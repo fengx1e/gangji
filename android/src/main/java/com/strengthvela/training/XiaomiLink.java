@@ -53,6 +53,7 @@ final class XiaomiLink {
     private long nextStaleResetAt;
     private boolean serviceWatched;
     private boolean serviceLost;
+    private boolean serviceSeen;
     private final OnServiceConnectionListener serviceListener = new OnServiceConnectionListener() {
         @Override public void onServiceConnected() { main.post(XiaomiLink.this::serviceConnected); }
         @Override public void onServiceDisconnected() { main.post(XiaomiLink.this::serviceDisconnected); }
@@ -166,11 +167,26 @@ final class XiaomiLink {
         listener.changed();
     }
 
+    /**
+     * The first call is the initial bind (or the SDK reporting an existing one). Any later call is a new
+     * service instance. Force-stopping 小米运动健康 reaches the SDK as onBindingDied, which rebinds without
+     * telling its listeners about the disconnect, so do not wait for serviceDisconnected first.
+     */
     private void serviceConnected() {
-        if (!serviceLost) return;
+        if (!serviceSeen) {
+            serviceSeen = true;
+            serviceLost = false;
+            return;
+        }
+        boolean announced = serviceLost;
         serviceLost = false;
-        listener.log("小米运动健康服务已重连");
+        listener.log(announced ? "小米运动健康服务已重连 · 重新注册监听" : "小米运动健康服务已重启 · 重新注册监听");
+        forgetSdkListener();
+        registeredNode = null;
+        changingListener = false;
         nextRepairAt = 0;
+        query++;
+        queryingSince = 0;
         refresh();
     }
 
