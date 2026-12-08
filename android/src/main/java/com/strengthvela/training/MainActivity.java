@@ -232,7 +232,7 @@ public final class MainActivity extends Activity {
                 toast("已开始同步，联网后完成");
             }
             case "cloudSyncTest" -> testCloudSync();
-            case "cloudSyncClear" -> { new CloudSync(this).clear(this); sendState(); toast("已关闭同步并清除本机密钥"); }
+            case "cloudSyncClear" -> { new CloudSync(this).clear(this); sendState(); toast("已关闭同步并清除本机凭证"); }
             case "exportData" -> createDocument("application/json", "杠迹-备份-" + stamp() + ".json", EXPORT_DATA);
             case "importData" -> selectBackup();
             case "saveTemplate" -> { training.store.saveTemplate(Templates.parse(command.getJSONObject("template"), false)); sendState(); }
@@ -303,13 +303,13 @@ public final class MainActivity extends Activity {
     private boolean saveCloudSync(JSONObject command) {
         CloudSync sync = new CloudSync(this);
         try {
-            sync.configure(command.optString("url"), command.optString("key"), command.optBoolean("enabled"));
+            sync.configure(command.optString("url"), command.optString("key"), command.optString("token"), command.optBoolean("enabled"));
         } catch (IllegalArgumentException invalid) {
             toast(invalid.getMessage());
             return false;
         } catch (GeneralSecurityException failed) {
             training.log("同步设置保存失败 · " + failed.getClass().getSimpleName());
-            toast("无法安全保存上传密钥");
+            toast("无法安全保存凭证");
             return false;
         }
         if (sync.enabled()) {
@@ -326,19 +326,21 @@ public final class MainActivity extends Activity {
 
     private void testCloudSync() {
         CloudSync sync = new CloudSync(this);
-        if (sync.base().isEmpty() || !sync.hasKey()) { toast("请先填写服务器地址和上传密钥"); return; }
-        String key;
-        try { key = sync.key(); }
-        catch (GeneralSecurityException | RuntimeException unreadable) { toast("无法读取上传密钥，请重新填写"); return; }
+        if (sync.base().isEmpty() || !sync.hasKey() || !sync.hasToken()) { toast("请先填写服务器地址、网关令牌和上传密钥"); return; }
+        CloudSync.Credentials auth;
+        try { auth = sync.credentials(); }
+        catch (GeneralSecurityException | RuntimeException unreadable) { toast("无法读取网关令牌或上传密钥，请重新填写"); return; }
         toast("正在测试连接");
         new Thread(() -> {
-            CloudSync.Result result = sync.status(key);
+            CloudSync.Result result = sync.status(auth);
             runOnUiThread(() -> {
                 training.log("测试同步连接 · " + (result.code() == 0 ? "无响应" : "HTTP " + result.code()));
                 if (isDestroyed()) return;
                 if (result.outcome() == CloudSync.Outcome.OK) {
-                    toast(result.body().isNull("exportedAt") ? "连接成功，服务器上还没有数据"
-                            : "连接成功，服务器上有 " + result.body().optInt("workouts") + " 次训练");
+                    toast(result.body().optLong("exportedAt") <= 0 ? "连接成功，服务器上还没有数据"
+                            : "连接成功，服务器上有 " + result.body().optInt("workouts") + " 次训练，数据截至 "
+                            + DateTimeFormatter.ofPattern("M月d日 HH:mm").format(java.time.Instant.ofEpochMilli(
+                                    result.body().optLong("exportedAt")).atZone(java.time.ZoneId.systemDefault())));
                 } else {
                     toast(result.message());
                 }

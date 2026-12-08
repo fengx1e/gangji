@@ -679,7 +679,7 @@
     const c = ui.model.cloudSync || {};
     return '<section class="card profile-card" id="cloud-sync-card"><div class="card-head"><h2>同步到 ChatGPT</h2>' +
       '<button type="button" class="btn btn-sm" data-act="openCloudSync">' + (c.url ? '设置' : '开启') + '</button></div>' +
-      '<p class="profile-note">开启后，训练记录、计划和身体记录在变化后自动上传到你自己部署的「杠迹训练」插件，ChatGPT 对话里就能读取。昵称不上传。</p>' +
+      '<p class="profile-note">开启后，训练记录、计划和身体记录在变化后自动上传到你自己的「杠迹训练」私有站点，ChatGPT 对话里 @杠迹训练 就能读取。昵称不上传。</p>' +
       '<p class="sync-status' + (c.enabled && c.lastError ? ' warn' : c.enabled ? ' on' : '') + '">' + esc(cloudSyncStatus(c)) + '</p>' +
       (c.enabled ? '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncNow">立即同步</button>' +
         '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncTest">测试连接</button></div>' : '') +
@@ -901,16 +901,17 @@
           '<div class="sheet-head"><h3 class="sheet-title">同步到 ChatGPT</h3><button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
           '<div class="sheet-body"><div class="profile-fields">' +
             '<label class="profile-field full">服务器地址<input name="url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="https://…" value="' + esc(c.url || '') + '"></label>' +
-            '<label class="profile-field full">上传密钥<input name="key" type="password" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="' + (c.hasKey ? '已保存，留空则不修改' : '从插件设置里复制') + '"></label>' +
+            '<label class="profile-field full">网关令牌<input name="token" type="password" autocapitalize="off" spellcheck="false" maxlength="4200" placeholder="' + (c.hasToken ? '已保存，留空则不修改' : 'Sites 设置里的 bypass token') + '"></label>' +
+            '<label class="profile-field full">上传密钥<input name="key" type="password" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="' + (c.hasKey ? '已保存，留空则不修改' : '插件站点「管理上传密钥」页面生成') + '"></label>' +
           '</div>' +
           '<div class="setting-row"><span>变化后自动上传</span><div class="ins-seg">' +
             [[true, '开'], [false, '关']].map(([v, label]) => '<button type="button" class="ins-seg-btn' + (v === on ? ' on' : '') +
               '" aria-pressed="' + (v === on) + '" data-act="syncEnabled" data-on="' + (v ? 1 : 0) + '">' + label + '</button>').join('') +
           '</div><input type="hidden" name="enabled" value="' + (on ? 1 : 0) + '"></div>' +
           '<p class="sync-status warn sync-form-error" hidden></p>' +
-          '<p class="profile-note">服务器地址和上传密钥由「杠迹训练」插件提供。密钥加密保存在本机，保存后不再显示。关闭同步或清除密钥不会删除服务器上的数据，需要时在插件里删除。</p></div>' +
+          '<p class="profile-note">服务器地址是「杠迹训练」私有站点的网址；网关令牌（Sign in with ChatGPT bypass token）在该站点的 Sites 设置中生成；上传密钥在站点的「管理上传密钥」页面生成。两份凭证加密保存在本机，保存后不再显示，更换后需在这里重新填写。关闭同步或清除凭证不会删除服务器上的数据。</p></div>' +
           '<button class="btn btn-primary btn-wide" type="submit">保存</button>' +
-          (c.url || c.hasKey ? '<button type="button" class="btn btn-danger btn-wide" data-act="cloudSyncClear">关闭并清除本机密钥</button>' : '') +
+          (c.url || c.hasKey || c.hasToken ? '<button type="button" class="btn btn-danger btn-wide" data-act="cloudSyncClear">关闭并清除本机凭证</button>' : '') +
         '</form>';
       return;
     }
@@ -1722,14 +1723,19 @@
       ui.overlay = null;
       render();
     } else if (form.dataset.form === 'cloudSync') {
+      const c = ui.model.cloudSync || {};
       const url = form.elements.url.value.trim(), key = form.elements.key.value.trim();
+      const token = form.elements.token.value.trim().replace(/^Bearer\s+/i, '');
       const problem = !/^https:\/\/[^\s/?#]+/i.test(url) ? '请填写以 https:// 开头的服务器地址'
-        : key && !/^[A-Za-z0-9_-]{32,256}$/.test(key) ? '上传密钥格式不对，请从插件设置里重新复制'
-        : !key && !(ui.model.cloudSync || {}).hasKey ? '请填写上传密钥' : '';
+        : token && !/^[\x21-\x7E]{16,4096}$/.test(token) ? '网关令牌格式不对，请从 Sites 设置里重新复制'
+        : !token && !c.hasToken ? '请填写网关令牌'
+        : key && !/^[A-Za-z0-9_-]{32,256}$/.test(key) ? '上传密钥格式不对，请从插件站点重新复制'
+        : !key && !c.hasKey ? '请填写上传密钥' : '';
       const note = form.querySelector('.sync-form-error');
       if (problem) { note.textContent = problem; note.hidden = false; return; }
-      bridgeSend('cloudSyncSave', { url, key, enabled: form.elements.enabled.value === '1' });
+      bridgeSend('cloudSyncSave', { url, key, token, enabled: form.elements.enabled.value === '1' });
       form.elements.key.value = '';
+      form.elements.token.value = '';
       closeOverlay();
     } else if (form.dataset.form === 'settings') {
       bridgeSend('saveSettings', { seconds: Number(form.elements.seconds.value) });

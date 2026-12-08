@@ -35,6 +35,16 @@ public class CloudSyncTest {
         assertFalse(CloudSync.validKey(null));
     }
 
+    @Test public void gatewayTokensArePrintableWithoutSpaces() {
+        assertTrue(CloudSync.validToken("eyJhbGciOiJIUzI1NiJ9.eyJzaXRlIjoiZ2FuZ2ppIn0.c2lnbmF0dXJl"));
+        assertTrue(CloudSync.validToken("sites_bypass_" + "x".repeat(40)));
+        assertFalse(CloudSync.validToken("short-token"));
+        assertFalse(CloudSync.validToken("has space " + "x".repeat(20)));
+        assertFalse(CloudSync.validToken("中文令牌" + "x".repeat(20)));
+        assertFalse(CloudSync.validToken("x".repeat(4097)));
+        assertFalse(CloudSync.validToken(null));
+    }
+
     @Test public void payloadIsTheBackupWithoutTheNickname() throws Exception {
         Workout done = new Workout();
         done.start(Workout.defaultTemplate(), 1_800_000_000_000L);
@@ -71,7 +81,18 @@ public class CloudSyncTest {
         for (int code : new int[]{408, 429, 500, 502, 503}) {
             assertEquals("HTTP " + code, CloudSync.Outcome.RETRY, CloudSync.classify(code, "<html>").outcome());
         }
-        String message = CloudSync.classify(401, "{\"message\":\"卧推 100kg\"}").message();
+        String message = CloudSync.classify(401, "{\"ok\":false,\"error\":\"unauthorized\",\"message\":\"卧推 100kg\"}").message();
         assertFalse("server text is never shown", message.contains("卧推"));
+        assertTrue("plugin 401 blames the upload key", message.contains("上传密钥"));
+    }
+
+    @Test public void gatewayRejectionsAreToldApartFromABadUploadKey() {
+        CloudSync.Result html = CloudSync.classify(401, "<!doctype html><title>Sign in</title>");
+        assertEquals(CloudSync.Outcome.FAIL, html.outcome());
+        assertEquals(CloudSync.GATEWAY_MESSAGE, html.message());
+        assertEquals(CloudSync.GATEWAY_MESSAGE, CloudSync.classify(403, "").message());
+        assertEquals(CloudSync.GATEWAY_MESSAGE, CloudSync.classify(302, "").message());
+        assertEquals(CloudSync.Outcome.FAIL, CloudSync.classify(302, "").outcome());
+        assertNotEquals(CloudSync.GATEWAY_MESSAGE, CloudSync.classify(401, "{\"ok\":false,\"error\":\"unauthorized\"}").message());
     }
 }
