@@ -16,7 +16,7 @@
   const METRICS = [['e1rm', '估算 1RM'], ['top', '最大重量'], ['volume', '训练容量'], ['reps', '总次数']];
 
   let ctx = null;
-  const state = { stack: [], period: 'month', metric: 'e1rm', recordsAll: false, preview: null, busy: false };
+  const state = { stack: [], period: 'month', metric: 'e1rm', recordsAll: false, preview: null, busy: false, bodyScope: 'week' };
 
   // ---------------------------------------------------------------- formatting
 
@@ -86,6 +86,8 @@
     return '<section class="card ins-body-card">' +
       '<div class="ins-card-head"><h2>' + (o.title || '训练部位') + '</h2>' +
       seg([['male', '男'], ['female', '女']], s, 'insSex', 'sex') + '</div>' +
+      (o.scope ? '<div class="ins-scope">' + seg([['week', '本周'], ['session', '本次']], o.scope.current, 'insBodyScope', 'scope') +
+        '<span class="profile-note">' + esc(o.scope.note) + '</span></div>' : '') +
       '<div class="ins-bodies"><figure>' + BODY.svg(s, 'front', levels, '正面') + '<figcaption>正面</figcaption></figure>' +
       '<figure>' + BODY.svg(s, 'back', levels, '背面') + '<figcaption>背面</figcaption></figure></div>' +
       '<div class="ins-legend"><span>' + (o.relative ? '少' : '1–2 组') + '</span>' +
@@ -313,7 +315,12 @@
       (d.compare != null ? '<div class="page-sub">比上次「' + esc(rec.name) + '」容量 ' + (d.compare > 0 ? '+' : '') + d.compare + '%</div>' : '') +
       d.milestones.map(m => '<p class="ins-highlight">' + milestoneText(m) + '</p>').join('') + '</section>';
 
-    html += bodyCard(sum.levels, sum.muscles, {});
+    // The week this workout belongs to (Monday to Sunday) by default: which parts got enough work this week.
+    const week = S.weekOf(list, when(rec));
+    const weekly = state.bodyScope !== 'session';
+    html += bodyCard(weekly ? week.levels : sum.levels, weekly ? week.totals.muscles : sum.muscles, {
+      scope: { current: weekly ? 'week' : 'session',
+        note: weekly ? shortDay(week.start) + '–' + shortDay(week.end - 86400000) + ' · ' + week.totals.workouts + ' 次训练' : '只看这次训练' } });
 
     if (d.prs.length) {
       html += '<section class="card"><div class="ins-card-head"><h2>本次新纪录</h2></div>' +
@@ -399,6 +406,43 @@
     };
   }
 
+  // The launcher icon (res/drawable/ic_launcher_foreground.xml on #101511), cropped to its visible 72 dp.
+  const ICON = {
+    bg: '#101511', fg: '#C8FF2E',
+    bar: 'M16,32 H20 V45 H16 Q13,45 13,42 V35 Q13,32 16,32 Z M25,26 H28 Q32,26 32,30 V34 H64 V30 Q64,26 68,26 H71 ' +
+      'Q75,26 75,30 V47 Q75,51 71,51 H68 Q64,51 64,47 V42 H32 V47 Q32,51 28,51 H25 Q21,51 21,47 V30 Q21,26 25,26 Z ' +
+      'M76,32 H80 Q83,32 83,35 V42 Q83,45 80,45 H76 Z',
+    check: 'M36,64 L44,72 L61,55',
+  };
+
+  function iconSvg(size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="18 18 72 72" aria-hidden="true">' +
+      '<rect x="18" y="18" width="72" height="72" rx="20" fill="' + ICON.bg + '"/>' +
+      '<g transform="translate(13.68 13.68) scale(0.84)"><path fill="' + ICON.fg + '" d="' + ICON.bar + '"/>' +
+      '<path fill="none" stroke="' + ICON.fg + '" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="' + ICON.check + '"/></g></svg>';
+  }
+
+  function drawIcon(g, x, y, size) {
+    const k = size / 72;
+    g.save();
+    roundRect(g, x, y, size, size, 20 * k);
+    g.fillStyle = ICON.bg;
+    g.fill();
+    g.clip();
+    g.translate(x - 18 * k, y - 18 * k);
+    g.scale(k, k);
+    g.translate(13.68, 13.68);
+    g.scale(0.84, 0.84);
+    g.fillStyle = ICON.fg;
+    g.fill(new Path2D(ICON.bar));
+    g.strokeStyle = ICON.fg;
+    g.lineWidth = 7;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.stroke(new Path2D(ICON.check));
+    g.restore();
+  }
+
   function roundRect(g, x, y, w, h, r) {
     g.beginPath();
     g.moveTo(x + r, y);
@@ -416,117 +460,124 @@
     return s + '…';
   }
 
-  /** Draws the summary poster at 1080 px wide in the current theme and returns a PNG data URL. */
-  function poster(rec, list, bodySex) {
+  const SET_TAG = { warmup: '热身', drop: '递减', failure: '力竭' };
+
+  function setText(set) {
+    return (set.weight > 0 ? kgText(set.weight) + ' kg × ' + set.reps : '自重 × ' + set.reps);
+  }
+
+  /**
+   * Draws the summary poster at 1080 px wide in the current theme and returns a PNG data URL: the
+   * headline numbers, then every exercise with each completed set's weight × reps. Laid out twice,
+   * once to measure the height and once on a canvas of exactly that height.
+   */
+  function poster(rec, list) {
     const d = summaryData(rec, list), sum = d.sum, c = colors();
+    const groups = S.exerciseSets(rec);
     const font = getComputedStyle(document.body).fontFamily;
     const U = 2, W = 540, P = 28;
+
+    function paint(g) {
+      const text = (s, x, y, size, color, weight, align) => {
+        g.font = (weight || 400) + ' ' + size + 'px ' + font;
+        g.fillStyle = color;
+        g.textAlign = align || 'left';
+        g.textBaseline = 'alphabetic';
+        g.fillText(s, x, y);
+      };
+      const line = y => { g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.strokeStyle = c.border; g.lineWidth = 1; g.stroke(); };
+      let y = P;
+      // brand and date
+      drawIcon(g, P, y, 30);
+      text('杠迹', P + 40, y + 21, 16, c.strong, 800);
+      text(day(rec.startedAt), W - P, y + 12, 12, c.muted, 600, 'right');
+      text(clock(rec.startedAt) + ' – ' + clock(rec.endedAt || rec.startedAt), W - P, y + 28, 12, c.muted, 400, 'right');
+      y += 66;
+      g.font = '800 27px ' + font;
+      text(fit(g, rec.name, W - 2 * P), P, y, 27, c.strong, 800);
+      y += 24;
+      text('本周第 ' + d.weekIndex + ' 练' + (d.streak > 1 ? ' · 连续训练 ' + d.streak + ' 周' : ''), P, y, 13, c.muted, 400);
+      y += 20;
+      // stat tiles
+      const stats = [[duration(sum.duration), '时长'], [volume(sum.volume), '训练容量'], [String(sum.sets), '完成组数'],
+        [String(new Set(d.prs.map(p => p.key)).size), '新纪录']];
+      const gap = 8, tw = (W - 2 * P - 3 * gap) / 4;
+      stats.forEach(([v, l], i) => {
+        const x = P + i * (tw + gap);
+        roundRect(g, x, y, tw, 62, 14); g.fillStyle = c.surface; g.fill();
+        g.strokeStyle = c.border; g.lineWidth = 1; g.stroke();
+        g.font = '800 20px ' + font;
+        text(fit(g, v, tw - 10), x + tw / 2, y + 30, 20, i === 3 && d.prs.length ? c.accent : c.strong, 800, 'center');
+        text(l, x + tw / 2, y + 50, 11, c.muted, 400, 'center');
+      });
+      y += 84;
+      for (const m of d.milestones) { text(milestoneText(m), P, y + 4, 14, c.accent, 800); y += 26; }
+      // every exercise, every set
+      line(y);
+      if (!groups.length) { y += 34; text('本次没有完成的组', P, y - 8, 13, c.muted, 400); line(y); }
+      for (const ex of groups) {
+        y += 30;
+        const pr = d.prKeys.has(ex.key);
+        const warm = ex.sets.length - ex.working;
+        const right = ex.working + ' 组' + (warm ? ' + 热身 ' + warm : '');
+        g.font = '400 12px ' + font;
+        const rw = g.measureText(right).width;
+        text(right, W - P, y, 12, c.muted, 400, 'right');
+        g.font = '700 15px ' + font;
+        const name = fit(g, nameOf(ex.key, ex.name), W - 2 * P - rw - (pr ? 46 : 14));
+        text(name, P, y, 15, c.ink, 700);
+        if (pr) {
+          const nx = P + g.measureText(name).width + 8;
+          roundRect(g, nx, y - 14, 28, 17, 5); g.fillStyle = c.accent; g.fill();
+          text('PR', nx + 14, y - 1.5, 10, c.accentInk, 900, 'center');
+        }
+        y += 12;
+        // set chips, in order: "1  100 kg × 5"; warm-ups dimmed, drop / failure tagged
+        let cx = P, rowTop = y;
+        ex.sets.forEach((set, i) => {
+          const tag = SET_TAG[set.type] || '';
+          const label = setText(set);
+          g.font = '700 13px ' + font;
+          const lw = g.measureText(label).width;
+          g.font = '600 10px ' + font;
+          const iw = g.measureText(String(i + 1)).width, tgw = tag ? g.measureText(tag).width + 6 : 0;
+          const w = 10 + iw + 7 + lw + (tag ? 6 + tgw : 0) + 10;
+          if (cx + w > W - P && cx > P) { cx = P; rowTop += 34; }
+          roundRect(g, cx, rowTop, w, 27, 8);
+          g.fillStyle = set.type === 'warmup' ? c.bg : c.surface; g.fill();
+          g.strokeStyle = c.border; g.lineWidth = 1; g.stroke();
+          let tx = cx + 10;
+          text(String(i + 1), tx, rowTop + 18, 10, c.dim, 600);
+          tx += iw + 7;
+          text(label, tx, rowTop + 18.5, 13, set.type === 'warmup' ? c.muted : c.strong, 700);
+          tx += lw + 6;
+          if (tag) {
+            roundRect(g, tx, rowTop + 6, tgw, 15, 4); g.fillStyle = c.surface2; g.fill();
+            text(tag, tx + 3, rowTop + 17, 10, c.muted, 600);
+          }
+          cx += w + 6;
+        });
+        y = rowTop + 27 + 14;
+        line(y);
+      }
+      y += 30;
+      text(d.compare != null ? '比上次同计划容量 ' + (d.compare > 0 ? '+' : '') + d.compare + '%' : (sum.warmups ? '热身 ' + sum.warmups + ' 组未计入容量' : ''), P, y, 11, c.muted, 400);
+      text('杠迹 · 力量训练记录', W - P, y, 11, c.dim, 400, 'right');
+      return y + P;
+    }
+
+    const probe = document.createElement('canvas');
+    probe.width = W; probe.height = 1;
+    const height = paint(probe.getContext('2d'));
     const canvas = document.createElement('canvas');
     canvas.width = W * U;
-    canvas.height = 2600 * U;
+    canvas.height = Math.ceil(height * U);
     const g = canvas.getContext('2d');
     g.scale(U, U);
     g.fillStyle = c.bg;
-    g.fillRect(0, 0, W, 2600);
-    const text = (s, x, y, size, color, weight, align) => {
-      g.font = (weight || 400) + ' ' + size + 'px ' + font;
-      g.fillStyle = color;
-      g.textAlign = align || 'left';
-      g.textBaseline = 'alphabetic';
-      g.fillText(s, x, y);
-    };
-    let y = P;
-    // brand
-    roundRect(g, P, y, 30, 30, 9); g.fillStyle = c.accent; g.fill();
-    text('杠', P + 15, y + 21, 17, c.accentInk, 900, 'center');
-    text('杠迹', P + 40, y + 21, 16, c.strong, 800);
-    text(day(rec.startedAt), W - P, y + 12, 12, c.muted, 600, 'right');
-    text(clock(rec.startedAt) + ' – ' + clock(rec.endedAt || rec.startedAt), W - P, y + 28, 12, c.muted, 400, 'right');
-    y += 66;
-    g.font = '800 27px ' + font;
-    text(fit(g, rec.name, W - 2 * P), P, y, 27, c.strong, 800);
-    y += 24;
-    text('本周第 ' + d.weekIndex + ' 练' + (d.streak > 1 ? ' · 连续训练 ' + d.streak + ' 周' : ''), P, y, 13, c.muted, 400);
-    y += 20;
-    // stat tiles
-    const stats = [[duration(sum.duration), '时长'], [volume(sum.volume), '训练容量'], [String(sum.sets), '完成组数'],
-      [String(new Set(d.prs.map(p => p.key)).size), '新纪录']];
-    const gap = 8, tw = (W - 2 * P - 3 * gap) / 4;
-    stats.forEach(([v, l], i) => {
-      const x = P + i * (tw + gap);
-      roundRect(g, x, y, tw, 62, 14); g.fillStyle = c.surface; g.fill();
-      g.strokeStyle = c.border; g.lineWidth = 1; g.stroke();
-      g.font = '800 20px ' + font;
-      text(fit(g, v, tw - 10), x + tw / 2, y + 30, 20, i === 3 && d.prs.length ? c.accent : c.strong, 800, 'center');
-      text(l, x + tw / 2, y + 50, 11, c.muted, 400, 'center');
-    });
-    y += 84;
-    // body map
-    const bh = 360, bodyColors = { base: c.surface2, tint: c.muted, neutral: c.deep, accent: c.accent, stroke: c.bg };
-    const fw = BODY.width(bodySex, 'front', bh), bw = BODY.width(bodySex, 'back', bh), bgap = 30;
-    const bx = (W - fw - bw - bgap) / 2;
-    BODY.draw(g, bodySex, 'front', sum.levels, bx, y, bh, bodyColors);
-    BODY.draw(g, bodySex, 'back', sum.levels, bx + fw + bgap, y, bh, bodyColors);
-    y += bh + 16;
-    text('正面', bx + fw / 2, y, 11, c.dim, 400, 'center');
-    text('背面', bx + fw + bgap + bw / 2, y, 11, c.dim, 400, 'center');
-    y += 22;
-    // legend
-    const lw = 22, lx = W / 2 - (4 * (lw + 5)) / 2;
-    text('1–2 组', lx - 8, y + 8, 11, c.dim, 400, 'right');
-    for (let i = 1; i <= 4; i++) {
-      const x = lx + (i - 1) * (lw + 5);
-      roundRect(g, x, y, lw, 9, 3); g.fillStyle = c.surface2; g.fill();
-      g.globalAlpha = 0.15; g.fillStyle = c.muted; g.fill(); g.globalAlpha = 1;
-      g.globalAlpha = BODY.OPACITY[i]; g.fillStyle = c.accent; g.fill(); g.globalAlpha = 1;
-    }
-    text('10+ 组', lx + 4 * (lw + 5) + 3, y + 8, 11, c.dim, 400);
-    y += 28;
-    // muscle chips
-    const chips = Object.keys(sum.muscles).sort((a, b) => sum.muscles[b] - sum.muscles[a]).slice(0, 8)
-      .map(k => muscleName(k) + ' ' + kgText(Math.round(sum.muscles[k] * 10) / 10) + ' 组');
-    let cx = P;
-    g.font = '600 12px ' + font;
-    for (const chip of chips) {
-      const w = g.measureText(chip).width + 20;
-      if (cx + w > W - P) { cx = P; y += 32; }
-      roundRect(g, cx, y, w, 25, 12.5); g.fillStyle = c.surface; g.fill(); g.strokeStyle = c.border; g.stroke();
-      text(chip, cx + 10, y + 17, 12, c.ink, 600);
-      cx += w + 6;
-    }
-    if (chips.length) y += 40;
-    // exercises
-    g.strokeStyle = c.border; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke();
-    const rows = sum.exercises.slice(0, 12);
-    for (const ex of rows) {
-      y += 34;
-      const right = ex.sets + ' 组 · 最佳 ' + kgText(ex.top.weight) + ' kg × ' + ex.top.reps;
-      g.font = '400 13px ' + font;
-      const rw = g.measureText(right).width;
-      text(right, W - P, y - 12, 13, c.muted, 400, 'right');
-      const pr = d.prKeys.has(ex.key);
-      g.font = '700 14px ' + font;
-      const name = fit(g, nameOf(ex.key, ex.name), W - 2 * P - rw - (pr ? 44 : 12));
-      text(name, P, y - 12, 14, c.ink, 700);
-      if (pr) {
-        const nx = P + g.measureText(name).width + 7;
-        roundRect(g, nx, y - 26, 28, 17, 5); g.fillStyle = c.accent; g.fill();
-        text('PR', nx + 14, y - 13.5, 10, c.accentInk, 900, 'center');
-      }
-      g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.strokeStyle = c.border; g.stroke();
-    }
-    if (sum.exercises.length > rows.length) { y += 26; text('另有 ' + (sum.exercises.length - rows.length) + ' 个动作', P, y - 6, 12, c.muted, 400); }
-    for (const m of d.milestones) { y += 28; text(milestoneText(m), P, y - 6, 14, c.accent, 800); }
-    y += 32;
-    text(d.compare != null ? '比上次同计划容量 ' + (d.compare > 0 ? '+' : '') + d.compare + '%' : (sum.warmups ? '热身 ' + sum.warmups + ' 组未计入' : ''), P, y, 11, c.muted, 400);
-    text('杠迹 · 力量训练记录', W - P, y, 11, c.dim, 400, 'right');
-    y += P;
-    const out = document.createElement('canvas');
-    out.width = W * U;
-    out.height = Math.ceil(y * U);
-    out.getContext('2d').drawImage(canvas, 0, 0);
-    return out.toDataURL('image/png');
+    g.fillRect(0, 0, W, height);
+    paint(g);
+    return canvas.toDataURL('image/png');
   }
 
   function previewHtml() {
@@ -574,6 +625,7 @@
       case 'insBack': back(); return;
       case 'insPeriod': state.period = ds.kind; ctx.render(); return;
       case 'insMetric': state.metric = ds.metric; ctx.render(); return;
+      case 'insBodyScope': state.bodyScope = ds.scope === 'session' ? 'session' : 'week'; ctx.render(); return;
       case 'insRecordsAll': state.recordsAll = !state.recordsAll; ctx.render(); return;
       case 'insSex': ctx.bridge('setBodySex', { sex: ds.sex }); ctx.model().personal = Object.assign({}, personal(), { bodySex: ds.sex }); ctx.render(); return;
       case 'insNote': ctx.editNote(ds.key, (personal().notes || {})[ds.key] || ''); return;
@@ -583,7 +635,7 @@
         state.busy = true;
         btn.textContent = '正在生成…';
         setTimeout(() => {
-          try { state.preview = poster(rec, history(), sex()); }
+          try { state.preview = poster(rec, history()); }
           finally { state.busy = false; ctx.render(); }
         }, 30);
         return;
@@ -609,5 +661,6 @@
     reset() { state.stack = []; state.preview = null; },
     open, renderInto, handle, back,
     poster, // exposed for tests and previews
+    iconSvg,
   };
 })();

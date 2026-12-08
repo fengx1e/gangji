@@ -3,12 +3,14 @@ package com.strengthvela.training;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +27,7 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +46,9 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_DATA = 14;
     private static final int IMPORT_DATA = 15;
     private static final int SAVE_IMAGE = 16;
+    private static final int TAKE_PHOTO = 17;
+    private static final int PICK_PHOTOS = 18;
+    private static final int MAX_PICKED_PHOTOS = 20;
     private static final int MAX_IMAGE_CHARS = 24 << 20;
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
@@ -54,6 +60,8 @@ public final class MainActivity extends Activity {
     private JSONObject app;
     private ExerciseMedia exerciseMedia;
     private List<String> mediaFiles = Collections.emptyList();
+    private ProgressPhotos photos;
+    private JSONArray photoList = new JSONArray();
     private String islandStatus = "";
     private String backgroundStatus = "";
     private FrameLayout safeArea;
@@ -70,6 +78,8 @@ public final class MainActivity extends Activity {
         app = Backup.appInfo(this);
         exerciseMedia = new ExerciseMedia(this);
         mediaFiles = exerciseMedia.files();
+        photos = new ProgressPhotos(this);
+        photoList = photos.list();
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowContentAccess(false);
@@ -77,7 +87,8 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return exerciseMedia.response(request.getUrl());
+                WebResourceResponse photo = photos.response(request.getUrl());
+                return photo != null ? photo : exerciseMedia.response(request.getUrl());
             }
         });
         web.addJavascriptInterface(new Phone(), "Strength");
@@ -163,7 +174,7 @@ public final class MainActivity extends Activity {
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
+                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
@@ -297,6 +308,15 @@ public final class MainActivity extends Activity {
                 }
             }
             case "importExerciseMedia" -> selectExerciseMedia();
+            case "takePhoto" -> takePhoto();
+            case "pickPhotos" -> pickPhotos();
+            case "deletePhoto" -> {
+                if (photos.delete(command.optString("id"))) {
+                    photoList = photos.list();
+                    sendState();
+                    toast("照片已删除");
+                }
+            }
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
@@ -450,6 +470,66 @@ public final class MainActivity extends Activity {
     }
 
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
+
+    /** The system camera writes into CameraProvider's single capture file; the result moves it into the wall. */
+    @SuppressWarnings("deprecation")
+    private void takePhoto() {
+        File capture = CameraProvider.file(this);
+        capture.delete();
+        Uri target = CameraProvider.uri();
+        Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, target)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.setClipData(ClipData.newRawUri("", target));
+        try {
+            startActivityForResult(intent, TAKE_PHOTO);
+        } catch (ActivityNotFoundException | SecurityException missing) {
+            toast("没有找到可用的相机应用");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void pickPhotos() {
+        Intent intent;
+        if (Build.VERSION.SDK_INT >= 33) {
+            intent = new Intent(MediaStore.ACTION_PICK_IMAGES)
+                    .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(MAX_PICKED_PHOTOS, MediaStore.getPickImagesMaxLimit()));
+        } else {
+            intent = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        try {
+            startActivityForResult(intent, PICK_PHOTOS);
+        } catch (ActivityNotFoundException missing) {
+            toast("没有找到可用的相册");
+        }
+    }
+
+    private void savePhotos(List<ProgressPhotos.Source> sources, List<Uri> uris, long takenAt, Runnable after) {
+        toast("正在保存照片…");
+        new Thread(() -> {
+            int saved = 0, failed = 0;
+            for (int i = 0; i < Math.max(sources.size(), uris.size()); i++) {
+                try {
+                    if (i < sources.size()) photos.add(sources.get(i), takenAt, System.currentTimeMillis());
+                    else photos.addUri(getContentResolver(), uris.get(i));
+                    saved++;
+                } catch (IOException | RuntimeException | OutOfMemoryError error) {
+                    failed++;
+                    training.log("照片保存失败 · " + error.getClass().getSimpleName());
+                }
+            }
+            if (after != null) after.run();
+            JSONArray next = photos.list();
+            int ok = saved, bad = failed;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                photoList = next;
+                sendState();
+                toast(bad == 0 ? "已保存 " + ok + " 张照片" : "已保存 " + ok + " 张，" + bad + " 张失败");
+            });
+        }, "save-photos").start();
+    }
 
     @SuppressWarnings("deprecation")
     private void selectExerciseMedia() {
@@ -624,6 +704,22 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         byte[] image = request == SAVE_IMAGE ? pendingImage : null;
         if (request == SAVE_IMAGE) pendingImage = null;
+        if (request == TAKE_PHOTO) {
+            // The camera returns no data: the photo, if any, is in the capture file.
+            File capture = CameraProvider.file(this);
+            if (result != RESULT_OK || !capture.isFile() || capture.length() == 0) { capture.delete(); return; }
+            savePhotos(List.of(() -> new java.io.FileInputStream(capture)), List.of(), System.currentTimeMillis(), capture::delete);
+            return;
+        }
+        if (request == PICK_PHOTOS) {
+            if (result != RESULT_OK || data == null) return;
+            List<Uri> picked = new java.util.ArrayList<>();
+            ClipData clip = data.getClipData();
+            if (clip != null) for (int i = 0; i < clip.getItemCount() && picked.size() < MAX_PICKED_PHOTOS; i++) picked.add(clip.getItemAt(i).getUri());
+            else if (data.getData() != null) picked.add(data.getData());
+            if (!picked.isEmpty()) savePhotos(List.of(), picked, 0, null);
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri destination = data.getData();
         if (request == SAVE_IMAGE) {

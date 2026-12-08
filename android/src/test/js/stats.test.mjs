@@ -175,3 +175,34 @@ test('warm-up ramp and plate maths', () => {
   assert.deepEqual(S.plates(15), { perSide: [], achieved: 20, remainder: 0 });
   assert.deepEqual(S.plates(60, { bar: 15, plates: [10, 5] }), { perSide: [10, 10], achieved: 55, remainder: 5 });
 });
+
+test('exercise sets keep workout order, warm-ups and set types', () => {
+  const w = workout(at(2026, 3, 2), [
+    ['ex_0025', [[20, 10, 1, 'warmup'], [100, 5], [100, 5, 0], [80, 10, 1, 'drop']]],
+    ['ex_0043', [[140, 5], [140, 4, 1, 'failure']]],
+  ]);
+  assert.deepEqual(S.exerciseSets(w), [
+    { key: 'ex_0025', name: 'ex_0025', working: 2, sets: [
+      { weight: 20, reps: 10, type: 'warmup' }, { weight: 100, reps: 5, type: '' }, { weight: 80, reps: 10, type: 'drop' }] },
+    { key: 'ex_0043', name: 'ex_0043', working: 2, sets: [
+      { weight: 140, reps: 5, type: '' }, { weight: 140, reps: 4, type: 'failure' }] },
+  ]);
+});
+
+test('the week of a workout spans Monday to Sunday and shades by weekly working sets', () => {
+  const list = [
+    workout(at(2026, 3, 1), [['ex_0025', [[100, 5], [100, 5]]]]), // Sunday, previous week
+    workout(at(2026, 3, 2), [['ex_0025', [[100, 5], [100, 5], [100, 5], [100, 5], [100, 5], [100, 5]]]]),
+    workout(at(2026, 3, 4), [['ex_0662', [[30, 10], [30, 10], [30, 10], [30, 10], [20, 10, 1, 'warmup']]]]),
+    workout(at(2026, 3, 8, 20), [['ex_0043', [[140, 5]]]]), // Sunday, same week
+    workout(at(2026, 3, 9), [['ex_0043', [[140, 5]]]]), // next Monday
+  ];
+  const week = S.weekOf(list, at(2026, 3, 4).getTime(), CATALOG);
+  assert.equal(week.start, at(2026, 3, 2, 0).getTime());
+  assert.equal(week.end, at(2026, 3, 9, 0).getTime());
+  assert.equal(week.totals.workouts, 3);
+  assert.equal(week.totals.muscles.chest, 10);
+  assert.equal(week.levels.chest, 4);
+  assert.equal(week.levels.triceps, 2); // 6 × 0.5 + 4 × 0.5 = 5 sets
+  assert.equal(week.levels.quadriceps, 1);
+});
