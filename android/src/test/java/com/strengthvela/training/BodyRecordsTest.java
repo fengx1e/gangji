@@ -22,12 +22,12 @@ public class BodyRecordsTest {
     }
 
     @Test public void editingChangesOneDayAndClearingAValueRemovesIt() throws Exception {
-        JSONArray history = BodyRecords.upsert(new JSONArray(), "2026-12-01", values("weight", 71, "waist", 82));
+        JSONArray history = BodyRecords.upsert(new JSONArray(), "2026-12-01", values("weight", 71, "chest", 96));
         history = BodyRecords.upsert(history, "2026-12-06", values("weight", 70));
-        history = BodyRecords.edit(history, "2026-12-01", values("weight", 70.6, "waist", 0));
+        history = BodyRecords.edit(history, "2026-12-01", values("weight", 70.6, "chest", 0));
         JSONObject first = history.getJSONObject(BodyRecords.find(history, "2026-12-01"));
         assertEquals(70.6, first.getDouble("weight"), 0.001);
-        assertFalse(first.has("waist"));
+        assertFalse(first.has("chest"));
         assertEquals(70, BodyRecords.latest(history).getDouble("weight"), 0.001);
     }
 
@@ -48,8 +48,8 @@ public class BodyRecordsTest {
     }
 
     @Test public void fieldsKeepCatalogOrderAndDropBaseOrUnknownKeys() throws Exception {
-        JSONArray fields = BodyRecords.fields(new JSONArray("[\"waist\",\"weight\",\"nope\",\"bodyFat\"]"));
-        assertEquals("[\"bodyFat\",\"waist\"]", fields.toString());
+        JSONArray fields = BodyRecords.fields(new JSONArray("[\"chest\",\"weight\",\"nope\",\"bodyFat\"]"));
+        assertEquals("[\"bodyFat\",\"chest\"]", fields.toString());
         JSONArray history = BodyRecords.upsert(new JSONArray(), "2026-12-06", values("weight", 70, "skeletalMuscle", 31.2));
         assertEquals("[\"skeletalMuscle\"]", BodyRecords.recordedFields(history).toString());
     }

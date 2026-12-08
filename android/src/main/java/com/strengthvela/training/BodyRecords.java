@@ -21,7 +21,6 @@ final class BodyRecords {
         RANGES.put("weight", new double[] {15, 500});
         RANGES.put("bodyFat", new double[] {0.1, 100});
         RANGES.put("skeletalMuscle", new double[] {0.1, 300});
-        RANGES.put("waist", new double[] {20, 300});
         RANGES.put("chest", new double[] {20, 300});
         RANGES.put("hip", new double[] {20, 300});
         RANGES.put("arm", new double[] {5, 150});
