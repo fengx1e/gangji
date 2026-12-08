@@ -21,6 +21,24 @@
 - 只提交本任务的文件。保留他人的未提交改动。需要改动别人的分支、现有 Release 或签名方案时先确认。
 - Gradle、Node.js 的项目产物留在各自工作树。覆盖用户设备上的版本需要保管原签名。用不同签名的测试包时，注明安装限制。
 
+## 当前并行任务：多样主题 × 统计与练后小结
+
+| 任务 | 负责 | 范围 |
+| --- | --- | --- |
+| 多样主题 | Antigravity（`antigravity/workspace`） | 主题颜色变量、主题切换、原生颜色（WebView 底色、通知强调色），以及手表端主题（如需要） |
+| 统计与练后小结 | Claude（`claude/workspace`） | 统计页、个人纪录、单动作页、练后小结与分享图、月报和年中/年度总结、肌肉映射与动作库重新导入 |
+
+- 开工前把各自分支同步到最新 `main`。`antigravity/workspace` 还停在初始导入的提交，未包含 PR #1、#2。
+- 合并顺序：
+  1. 主题先提一个只做「主题地基」的小 PR：在 `phone.css` 的 `:root` 定义语义颜色变量（背景、表面、文字、次要文字、强调、强调上的文字、休息、成功、危险、边框）；把 `phone.css` 和 `phone.js` 里写死的颜色都换成变量；在「我的 → 设置」加主题入口。
+  2. 地基合并前，Claude 只做不涉及界面颜色的部分：数据计算、肌肉映射、`scripts/import-exercises.py` 与 `catalog.js` 的重新导入。
+  3. 地基合并后，Claude 再做统计页和小结页的界面，新界面和分享图只用颜色变量，不写死颜色。
+- 文件边界：
+  - 新功能放新文件（如 `stats.js`、`summary.js`、`body-map.js` 及对应 CSS），`phone.js` 只加入口。主题相关改动集中在 `phone.css` 的 `:root` 和独立的主题文件。
+  - 双方都会改的位置是「我的 → 设置」、`PersonalData.java`、`MainActivity.java` 的命令分发。设置里主题和「人体图：男 / 女」各占一行，后合并的一方在相邻位置补上。偏好各用独立的键名。
+  - Claude 这次基本不改 `vela/`。手表端如要做主题，由主题这边负责。
+- 小步合并：每完成一块就开 PR 合进 `main`，另一方在对方合并后立即同步 `main` 再继续。
+
 ## 构建、验证和分发
 
 - 使用 JDK 21、Android SDK 36 / Build Tools 36.0.0、Node.js 24 和项目锁定的工具链。SDK 准备、双端构建与验签从 `scripts/build.ps1` 进入。运行 `.\gradlew.bat :android:testDebugUnitTest :android:lintRelease` 和 `node --test`（`vela` 目录）。手表各型号的 RPK 由 `node scripts/build-watch.mjs --expect <APK 签名 SHA-256>` 打包并逐个验签。
