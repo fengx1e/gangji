@@ -24,7 +24,7 @@
   };
   const BASE_METRICS = ['height', 'weight'];
   const WATCH_VERSION = '0.2.3';
-  const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 小米手环 9 Pro';
+  const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6';
 
   const bodyEl = document.getElementById('body');
   const restBarEl = document.getElementById('rest-bar');

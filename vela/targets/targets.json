@@ -1,7 +1,4 @@
 [
-  { "id": "s4", "name": "小米手表 S4", "screen": "466x466 圆屏", "designWidth": 466 },
-  { "id": "redmi-watch-6", "name": "Redmi Watch 6", "screen": "432x514 方屏", "designWidth": 432,
-    "template": "rect.template.ux", "style": "redmi-watch-6.css" },
-  { "id": "band-9-pro", "name": "小米手环 9 Pro", "screen": "336x480 方屏", "designWidth": 336,
-    "template": "rect.template.ux", "style": "band-9-pro.css" }
+  {"id": "s4", "name": "小米手表 S4", "screen": "466x466 圆屏", "designWidth": 466},
+  {"id": "redmi-watch-6", "name": "Redmi Watch 6", "screen": "432x514 方屏", "designWidth": 432, "template": "rect.template.ux", "style": "redmi-watch-6.css"}
 ]

@@ -1,5 +1,5 @@
 <!--
-  Rectangular-screen layout (Redmi Watch 6, Xiaomi Smart Band 9 Pro).
+  Rectangular-screen layout (Redmi Watch 6).
   Same views, wording and colors as the round S4 page; the round rest ring becomes a bar under the clock.
   The script is not copied here: scripts/build-watch.mjs takes it from src/pages/index/index.ux,
   so every target runs the same logic. Sizes come from targets/<device>.css.
