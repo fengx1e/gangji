@@ -2,6 +2,7 @@ package com.strengthvela.training;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -12,6 +13,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -25,14 +27,20 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
+import java.util.List;
 
 public final class MainActivity extends Activity {
     private static final int NEARBY = 10;
     private static final int NOTIFICATIONS = 11;
     private static final int EXPORT_LOG = 12;
+    private static final int IMPORT_MEDIA = 13;
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
     private PersonalData personal;
+    private ExerciseMedia exerciseMedia;
+    private List<String> mediaFiles = Collections.emptyList();
+    private String islandStatus = "";
     private WebView web;
     private boolean ready;
     private boolean connectionPermission;
@@ -43,6 +51,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         training = Training.get(this);
         personal = new PersonalData(this);
+        exerciseMedia = new ExerciseMedia(this);
+        mediaFiles = exerciseMedia.files();
         web = new WebView(this);
         web.setBackgroundColor(0xff050608);
         web.getSettings().setJavaScriptEnabled(true);
@@ -50,6 +60,9 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return exerciseMedia.response(request.getUrl());
+            }
         });
         web.addJavascriptInterface(new Phone(), "Strength");
         FrameLayout safeArea = new FrameLayout(this);
@@ -86,6 +99,13 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         training.refreshRestNotification();
+        updateIslandStatus();
+    }
+
+    private void updateIslandStatus() {
+        islandStatus = getSystemService(NotificationManager.class).areNotificationsEnabled()
+                ? XiaomiRestIsland.status(this) : "超级岛 · 应用通知权限未开启";
+        sendState();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -115,7 +135,8 @@ public final class MainActivity extends Activity {
                 ? "S4 已同步" : training.link.status();
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
-                "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot());
+                "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
+                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus);
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
         lastFrame = json;
@@ -177,6 +198,7 @@ public final class MainActivity extends Activity {
             case "saveProfile" -> { personal.saveProfile(command); sendState(); toast("个人信息已保存"); }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
             case "exportLogs" -> exportLog();
+            case "importExerciseMedia" -> selectExerciseMedia();
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
@@ -255,6 +277,7 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == NOTIFICATIONS) {
             training.refreshRestNotification();
+            updateIslandStatus();
             return;
         }
         if (code != NEARBY) return;
@@ -285,6 +308,31 @@ public final class MainActivity extends Activity {
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
 
     @SuppressWarnings("deprecation")
+    private void selectExerciseMedia() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed"});
+        startActivityForResult(intent, IMPORT_MEDIA);
+    }
+
+    private void importExerciseMedia(Uri uri) {
+        exerciseMedia.importZip(uri, error -> {
+            List<String> files = exerciseMedia.files();
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                mediaFiles = files;
+                sendState();
+                if (error != null) {
+                    training.log("动作动图导入中断 · " + error.getClass().getSimpleName());
+                    toast("导入中断 · 本机已保存 " + files.size() + " 张");
+                } else {
+                    toast("本机已保存 " + files.size() + " 张动图");
+                }
+            });
+        });
+    }
+
+    @SuppressWarnings("deprecation")
     private void exportLog() {
         String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -294,8 +342,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != EXPORT_LOG || result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri destination = data.getData();
+        if (request == IMPORT_MEDIA) {
+            toast("正在读取本地动图");
+            importExerciseMedia(destination);
+            return;
+        }
+        if (request != EXPORT_LOG) return;
         String log = "杠迹诊断日志\n当前手表状态：" + training.link.status() + "\n\n" +
                 String.join("\n", training.logs) + "\n";
         new Thread(() -> {

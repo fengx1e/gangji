@@ -5,6 +5,7 @@
   const LEGACY = window.LEGACY_EXERCISE_KEYS || {};
   const ATTRIBUTION = window.EXERCISE_ATTRIBUTION || '© Gym visual — https://gymvisual.com/';
   const BY_KEY = Object.create(null);
+  let localMedia = new Set();
   for (let i = 0; i < LIST.length; i++) BY_KEY[LIST[i].k] = LIST[i];
 
   const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
@@ -96,10 +97,14 @@
 
   function gifHtml(key, sizeClass) {
     const ex = resolveEx(key);
-    if (!ex || !ex.f) {
+    const file = ex ? ex.k.replace(/^ex_/, '') + '.gif' : '';
+    const url = localMedia.has(file)
+      ? 'https://appassets.androidplatform.net/exercise-media/' + file
+      : ex?.f;
+    if (!url) {
       return '<div class="gif-box ' + sizeClass + '" style="background:#1A1F27;color:#667182;font-size:11px;font-weight:700;">—</div>';
     }
-    return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(ex.f) + '" alt="' + esc(ex.n) + '" loading="lazy"></div>';
+    return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(url) + '" alt="' + esc(ex.n) + '" loading="lazy"></div>';
   }
 
   function isActive() {
@@ -578,7 +583,11 @@
       esc(defaultRest()) + '"></label><button class="btn" type="submit">保存</button></div>' +
       '<div class="profile-inline"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></form>' +
+      '<section class="card profile-card"><h2>动作动图</h2>' +
+      '<p class="profile-note" id="exercise-media-count">本机已保存 ' + localMedia.size + ' 张</p>' +
+      '<button type="button" class="btn" data-act="bridge" data-cmd="importExerciseMedia">导入动图 ZIP</button></section>' +
       '<section class="card profile-card"><h2>诊断日志</h2><p class="profile-note" id="diagnostic-status">' + esc(ui.model.status) + '</p>' +
+      '<p class="profile-note" id="island-status">' + esc(ui.model.islandStatus) + '</p>' +
       '<div class="log-box" id="diagnostic-logs">' + profileLogs() + '</div>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button></section></div>';
     if (previous) bodyEl.querySelector('.scroll-pane').scrollTop = scroll;
@@ -1344,6 +1353,7 @@
     const wasActive = isActive();
     const previousPersonal = ui.model.personal;
     ui.model = frame;
+    localMedia = new Set(frame.exerciseMedia || []);
     const nowActive = isActive();
 
     if (!ui.booted) {
@@ -1366,6 +1376,10 @@
       const logs = document.getElementById('diagnostic-logs');
       if (status) status.textContent = frame.status;
       if (logs) logs.innerHTML = profileLogs();
+      const island = document.getElementById('island-status');
+      if (island) island.textContent = frame.islandStatus || '';
+      const media = document.getElementById('exercise-media-count');
+      if (media) media.textContent = '本机已保存 ' + localMedia.size + ' 张';
       return;
     }
     const keepOverlay = ui.overlay && (ui.overlay.type === 'keypad' || ui.overlay.type === 'picker');
