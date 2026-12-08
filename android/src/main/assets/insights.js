@@ -147,12 +147,14 @@
       // Set counts only mean something against a weekly scale, so the body map lives on the week view alone.
       if (kind === 'week') html += weekBodyCard(list, now, '本周训练部位');
       html += partsCard(c.parts);
-      html += '<section class="card"><div class="ins-card-head"><h2>最常练的动作</h2></div>' +
+      // A week is too short for a favourites list; it starts at the month view.
+      if (kind !== 'week') html += '<section class="card"><div class="ins-card-head"><h2>最常练的动作</h2></div>' +
         c.topExercises.map(ex => exerciseRow(ex.key, ex.name, ex.sets + ' 组 · ' + volume(ex.volume))).join('') + '</section>';
     } else {
       html += empty('这段时间还没有训练。');
     }
-    html += recordsCard(list);
+    // Records are all-time bests, so they belong to the 全部 view only.
+    if (kind === 'all') html += recordsCard(list);
     return html + '</div></div>';
   }
 
