@@ -53,6 +53,11 @@ final class CloudSync {
     /** What one request achieved; message is fixed Chinese text, never server-supplied content. */
     record Result(Outcome outcome, String message, int code, JSONObject body) {}
 
+    /** The Sites gateway token (OAI-Sites-Authorization) and the plugin's upload key (Authorization). */
+    record Credentials(String token, String key) {}
+
+    static final String GATEWAY_MESSAGE = "网关令牌无效或已更换，请在 Sites 设置中查看后重新填写";
+
     private final SharedPreferences prefs;
 
     CloudSync(Context context) {
@@ -81,6 +86,11 @@ final class CloudSync {
         return key != null && key.matches("[A-Za-z0-9_-]{32,256}");
     }
 
+    /** The Sites bypass token is opaque: printable ASCII without spaces. */
+    static boolean validToken(String token) {
+        return token != null && token.matches("[\\x21-\\x7E]{16,4096}");
+    }
+
     /** The upload body: the backup as exported, minus the nickname. */
     static JSONObject payload(JSONObject backup) throws JSONException {
         JSONObject copy = new JSONObject(backup.toString());
@@ -100,9 +110,12 @@ final class CloudSync {
         try { body = text == null || text.isEmpty() ? new JSONObject() : new JSONObject(text); }
         catch (JSONException notJson) { body = new JSONObject(); }
         if (code >= 200 && code < 300) return new Result(Outcome.OK, "", code, body);
+        // The plugin always answers in JSON with an error code; anything else came from the Sites gateway.
+        boolean fromPlugin = body.has("error");
+        if (code >= 300 && code < 400) return new Result(Outcome.FAIL, GATEWAY_MESSAGE, code, body);
         return switch (code) {
             case 409 -> new Result(Outcome.OK, "服务器已有更新的数据", code, body);
-            case 401, 403 -> new Result(Outcome.FAIL, "上传密钥无效或已作废", code, body);
+            case 401, 403 -> new Result(Outcome.FAIL, fromPlugin ? "上传密钥无效或已作废" : GATEWAY_MESSAGE, code, body);
             case 400 -> new Result(Outcome.FAIL, "服务器无法识别上传的数据", code, body);
             case 404 -> new Result(Outcome.FAIL, "服务器地址不对，或插件尚未支持同步", code, body);
             case 413 -> new Result(Outcome.FAIL, "数据超过服务器的大小上限", code, body);
@@ -119,30 +132,39 @@ final class CloudSync {
     boolean enabled() { return prefs.getBoolean("enabled", false); }
     String base() { return prefs.getString("url", ""); }
     boolean hasKey() { return prefs.contains("keyData"); }
+    boolean hasToken() { return prefs.contains("tokenData"); }
     boolean pending() { return prefs.getBoolean("pending", false); }
     long dirtyAt() { return prefs.getLong("dirtyAt", 0); }
 
     /** What the page may see. Never includes the key. */
     JSONObject snapshot() {
-        return Wire.object("enabled", enabled(), "url", base(), "hasKey", hasKey(), "pending", pending(),
+        return Wire.object("enabled", enabled(), "url", base(), "hasKey", hasKey(), "hasToken", hasToken(), "pending", pending(),
                 "lastSuccessAt", prefs.getLong("lastSuccessAt", 0), "lastExportedAt", prefs.getLong("lastExportedAt", 0),
                 "lastWorkouts", prefs.getInt("lastWorkouts", 0), "lastError", prefs.getString("lastError", ""),
                 "lastErrorAt", prefs.getLong("lastErrorAt", 0));
     }
 
-    /** Saves the server and, when given, a new key. A blank key keeps the stored one. */
-    void configure(String url, String key, boolean enable) throws GeneralSecurityException {
+    /** Saves the server and, when given, a new key or token. A blank key or token keeps the stored one. */
+    void configure(String url, String key, String token, boolean enable) throws GeneralSecurityException {
         String base = normalizeBase(url);
         if (base == null) throw new IllegalArgumentException("请填写以 https:// 开头的服务器地址");
         String trimmed = key == null ? "" : key.trim();
+        String gate = token == null ? "" : token.trim();
+        if (gate.regionMatches(true, 0, "Bearer ", 0, 7)) gate = gate.substring(7).trim();
         if (!trimmed.isEmpty() && !validKey(trimmed)) throw new IllegalArgumentException("上传密钥格式不对，请从插件设置里重新复制");
         if (trimmed.isEmpty() && !hasKey()) throw new IllegalArgumentException("请填写上传密钥");
+        if (!gate.isEmpty() && !validToken(gate)) throw new IllegalArgumentException("网关令牌格式不对，请从 Sites 设置里重新复制");
+        if (gate.isEmpty() && !hasToken()) throw new IllegalArgumentException("请填写网关令牌");
         SharedPreferences.Editor edit = prefs.edit().putString("url", base).putBoolean("enabled", enable)
                 .remove("lastError").remove("lastErrorAt");
         if (!base.equals(base())) edit.remove("lastSuccessAt").remove("lastExportedAt").remove("lastWorkouts");
         if (!trimmed.isEmpty()) {
             String[] sealed = seal(trimmed);
             edit.putString("keyIv", sealed[0]).putString("keyData", sealed[1]);
+        }
+        if (!gate.isEmpty()) {
+            String[] sealed = seal(gate);
+            edit.putString("tokenIv", sealed[0]).putString("tokenData", sealed[1]);
         }
         edit.apply();
     }
@@ -160,9 +182,13 @@ final class CloudSync {
         jobs(context).cancel(JOB_ID);
     }
 
-    String key() throws GeneralSecurityException {
-        String iv = prefs.getString("keyIv", null), data = prefs.getString("keyData", null);
-        if (iv == null || data == null) throw new GeneralSecurityException("no key");
+    Credentials credentials() throws GeneralSecurityException {
+        return new Credentials(open("token"), open("key"));
+    }
+
+    private String open(String name) throws GeneralSecurityException {
+        String iv = prefs.getString(name + "Iv", null), data = prefs.getString(name + "Data", null);
+        if (iv == null || data == null) throw new GeneralSecurityException("missing " + name);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, secret(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
         return new String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), StandardCharsets.UTF_8);
@@ -238,15 +264,15 @@ final class CloudSync {
 
     // ---- Network (call off the main thread) ----
 
-    Result upload(byte[] gzipped, long exportedAt, String key) {
-        return request("PUT", BACKUP_PATH, key, gzipped, exportedAt);
+    Result upload(byte[] gzipped, long exportedAt, Credentials auth) {
+        return request("PUT", BACKUP_PATH, auth, gzipped, exportedAt);
     }
 
-    Result status(String key) {
-        return request("GET", STATUS_PATH, key, null, 0);
+    Result status(Credentials auth) {
+        return request("GET", STATUS_PATH, auth, null, 0);
     }
 
-    private Result request(String method, String path, String key, byte[] body, long exportedAt) {
+    private Result request(String method, String path, Credentials auth, byte[] body, long exportedAt) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(base() + path).openConnection();
@@ -255,7 +281,8 @@ final class CloudSync {
             connection.setReadTimeout(30_000);
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
-            connection.setRequestProperty("Authorization", "Bearer " + key);
+            connection.setRequestProperty("OAI-Sites-Authorization", "Bearer " + auth.token());
+            connection.setRequestProperty("Authorization", "Bearer " + auth.key());
             connection.setRequestProperty("Accept", "application/json");
             if (body != null) {
                 connection.setDoOutput(true);

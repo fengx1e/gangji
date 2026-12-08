@@ -22,12 +22,12 @@ public final class SyncJobService extends JobService {
         CloudSync sync = new CloudSync(this);
         if (!sync.enabled()) return false;
         Training training = Training.get(this);
-        String key;
+        CloudSync.Credentials auth;
         try {
-            key = sync.key();
+            auth = sync.credentials();
         } catch (GeneralSecurityException | RuntimeException unreadable) {
-            sync.recordFailure("无法读取上传密钥，请重新填写", System.currentTimeMillis());
-            training.log("同步到 ChatGPT · 失败 · 无法读取密钥");
+            sync.recordFailure("无法读取网关令牌或上传密钥，请重新填写", System.currentTimeMillis());
+            training.log("同步到 ChatGPT · 失败 · 无法读取凭证");
             refresh(training);
             return false;
         }
@@ -45,7 +45,7 @@ public final class SyncJobService extends JobService {
                 byte[] body = raw.length > CloudSync.MAX_UNCOMPRESSED ? null : CloudSync.gzip(raw);
                 result = body == null || body.length > CloudSync.MAX_COMPRESSED
                         ? new CloudSync.Result(CloudSync.Outcome.FAIL, "数据超过上传大小上限", 0, new JSONObject())
-                        : sync.upload(body, snapshotAt, key);
+                        : sync.upload(body, snapshotAt, auth);
             } catch (IOException | JSONException | RuntimeException error) {
                 result = new CloudSync.Result(CloudSync.Outcome.FAIL, "整理上传数据失败", 0, new JSONObject());
             }
