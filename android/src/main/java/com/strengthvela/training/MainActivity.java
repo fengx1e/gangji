@@ -509,6 +509,7 @@ public final class MainActivity extends Activity {
         toast("正在保存照片…");
         new Thread(() -> {
             int saved = 0, failed = 0;
+            List<String> errors = new java.util.ArrayList<>();
             for (int i = 0; i < Math.max(sources.size(), uris.size()); i++) {
                 try {
                     if (i < sources.size()) photos.add(sources.get(i), takenAt, System.currentTimeMillis());
@@ -516,13 +517,16 @@ public final class MainActivity extends Activity {
                     saved++;
                 } catch (IOException | RuntimeException | OutOfMemoryError error) {
                     failed++;
-                    training.log("照片保存失败 · " + error.getClass().getSimpleName());
+                    errors.add("照片保存失败 · " + error.getClass().getSimpleName()
+                            + (error.getMessage() == null ? "" : " · " + error.getMessage()));
                 }
             }
             if (after != null) after.run();
             JSONArray next = photos.list();
             int ok = saved, bad = failed;
             runOnUiThread(() -> {
+                // Logging refreshes the page, which only the main thread may do.
+                for (String line : errors) training.log(line);
                 if (isDestroyed()) return;
                 photoList = next;
                 sendState();

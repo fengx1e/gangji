@@ -16,7 +16,7 @@
   const METRICS = [['e1rm', '估算 1RM'], ['top', '最大重量'], ['volume', '训练容量'], ['reps', '总次数']];
 
   let ctx = null;
-  const state = { stack: [], period: 'month', metric: 'e1rm', recordsAll: false, preview: null, busy: false, bodyScope: 'week' };
+  const state = { stack: [], period: 'month', metric: 'e1rm', recordsAll: false, preview: null, busy: false };
 
   // ---------------------------------------------------------------- formatting
 
@@ -51,15 +51,6 @@
     return '<span class="ins-delta ' + (up ? 'up' : 'down') + '"><i aria-hidden="true">' + (up ? '▲' : '▼') + '</i>' + text + '</span>';
   }
 
-  /** Levels 1..4 relative to the busiest muscle, for periods where absolute set counts would all saturate. */
-  function relativeLevels(load) {
-    let max = 0;
-    for (const k in load) max = Math.max(max, load[k]);
-    const levels = {};
-    if (max > 0) for (const k in load) if (load[k] > 0) levels[k] = Math.max(1, Math.ceil(4 * load[k] / max));
-    return levels;
-  }
-
   function header(title, right) {
     return '<header class="active-header"><div class="active-bar">' +
       '<button type="button" class="icon-btn" data-act="insBack" aria-label="返回">‹</button>' +
@@ -78,20 +69,20 @@
       '<b class="tabular">' + value + '</b>' + (extra ? '<span class="ins-tile-extra">' + extra + '</span>' : '') + '</div>';
   }
 
-  function bodyCard(levels, load, opts) {
-    const o = opts || {};
-    const s = o.sex || sex();
-    const chips = Object.keys(load).filter(k => load[k] > 0).sort((a, b) => load[b] - load[a]).slice(0, o.chips || 6)
+  /** Body map for the Monday-to-Sunday week holding `t`, shaded by absolute working-set counts. Sex comes from 我的 → 设置. */
+  function weekBodyCard(list, t, title) {
+    const week = S.weekOf(list, t);
+    const load = week.totals.muscles;
+    const s = sex();
+    const chips = Object.keys(load).filter(k => load[k] > 0).sort((a, b) => load[b] - load[a]).slice(0, 6)
       .map(k => '<span class="ins-chip">' + esc(muscleName(k)) + ' <b class="tabular">' + kgText(Math.round(load[k] * 10) / 10) + '</b> 组</span>').join('');
     return '<section class="card ins-body-card">' +
-      '<div class="ins-card-head"><h2>' + (o.title || '训练部位') + '</h2>' +
-      seg([['male', '男'], ['female', '女']], s, 'insSex', 'sex') + '</div>' +
-      (o.scope ? '<div class="ins-scope">' + seg([['week', '本周'], ['session', '本次']], o.scope.current, 'insBodyScope', 'scope') +
-        '<span class="profile-note">' + esc(o.scope.note) + '</span></div>' : '') +
-      '<div class="ins-bodies"><figure>' + BODY.svg(s, 'front', levels, '正面') + '<figcaption>正面</figcaption></figure>' +
-      '<figure>' + BODY.svg(s, 'back', levels, '背面') + '<figcaption>背面</figcaption></figure></div>' +
-      '<div class="ins-legend"><span>' + (o.relative ? '少' : '1–2 组') + '</span>' +
-      [1, 2, 3, 4].map(l => '<i class="bm-swatch bm-l' + l + '"></i>').join('') + '<span>' + (o.relative ? '多' : '10+ 组') + '</span></div>' +
+      '<div class="ins-card-head"><h2>' + title + '</h2><span class="profile-note tabular">' +
+      shortDay(week.start) + '–' + shortDay(week.end - 86400000) + ' · ' + week.totals.workouts + ' 次训练</span></div>' +
+      '<div class="ins-bodies"><figure>' + BODY.svg(s, 'front', week.levels, '正面') + '<figcaption>正面</figcaption></figure>' +
+      '<figure>' + BODY.svg(s, 'back', week.levels, '背面') + '<figcaption>背面</figcaption></figure></div>' +
+      '<div class="ins-legend"><span>1–2 组</span>' +
+      [1, 2, 3, 4].map(l => '<i class="bm-swatch bm-l' + l + '"></i>').join('') + '<span>10+ 组</span></div>' +
       (chips ? '<div class="ins-chips">' + chips + '</div>' : '<p class="profile-note">这些动作没有对应的肌肉数据</p>') +
       '</section>';
   }
@@ -153,14 +144,17 @@
       milestoneBar('累计容量', ms.tonnes, ms.next.tonnes, ' 吨') + '</section>';
 
     if (c.workouts) {
-      html += bodyCard(relativeLevels(c.muscles), c.muscles, { relative: true, title: '训练部位分布' });
+      // Set counts only mean something against a weekly scale, so the body map lives on the week view alone.
+      if (kind === 'week') html += weekBodyCard(list, now, '本周训练部位');
       html += partsCard(c.parts);
-      html += '<section class="card"><div class="ins-card-head"><h2>最常练的动作</h2></div>' +
+      // A week is too short for a favourites list; it starts at the month view.
+      if (kind !== 'week') html += '<section class="card"><div class="ins-card-head"><h2>最常练的动作</h2></div>' +
         c.topExercises.map(ex => exerciseRow(ex.key, ex.name, ex.sets + ' 组 · ' + volume(ex.volume))).join('') + '</section>';
     } else {
       html += empty('这段时间还没有训练。');
     }
-    html += recordsCard(list);
+    // Records are all-time bests, so they belong to the 全部 view only.
+    if (kind === 'all') html += recordsCard(list);
     return html + '</div></div>';
   }
 
@@ -315,12 +309,8 @@
       (d.compare != null ? '<div class="page-sub">比上次「' + esc(rec.name) + '」容量 ' + (d.compare > 0 ? '+' : '') + d.compare + '%</div>' : '') +
       d.milestones.map(m => '<p class="ins-highlight">' + milestoneText(m) + '</p>').join('') + '</section>';
 
-    // The week this workout belongs to (Monday to Sunday) by default: which parts got enough work this week.
-    const week = S.weekOf(list, when(rec));
-    const weekly = state.bodyScope !== 'session';
-    html += bodyCard(weekly ? week.levels : sum.levels, weekly ? week.totals.muscles : sum.muscles, {
-      scope: { current: weekly ? 'week' : 'session',
-        note: weekly ? shortDay(week.start) + '–' + shortDay(week.end - 86400000) + ' · ' + week.totals.workouts + ' 次训练' : '只看这次训练' } });
+    // The week this workout belongs to (Monday to Sunday): which parts got enough work this week.
+    html += weekBodyCard(list, when(rec), '本周训练部位');
 
     if (d.prs.length) {
       html += '<section class="card"><div class="ins-card-head"><h2>本次新纪录</h2></div>' +
@@ -388,7 +378,6 @@
     if (r.longestStreakWeeks > 1) facts.push(['最长连续', r.longestStreakWeeks + ' 周']);
     html += '<section class="card info-list">' + facts.map(([k, v]) => '<div class="info-row"><span>' + k + '</span><b>' + esc(v) + '</b></div>').join('') + '</section>';
     if (c.workouts) {
-      html += bodyCard(relativeLevels(c.muscles), c.muscles, { relative: true, title: '训练部位分布' });
       html += '<section class="card"><div class="ins-card-head"><h2>最常练的动作</h2></div>' +
         c.topExercises.map(ex => exerciseRow(ex.key, ex.name, ex.sets + ' 组 · ' + volume(ex.volume))).join('') + '</section>';
     }
@@ -625,9 +614,7 @@
       case 'insBack': back(); return;
       case 'insPeriod': state.period = ds.kind; ctx.render(); return;
       case 'insMetric': state.metric = ds.metric; ctx.render(); return;
-      case 'insBodyScope': state.bodyScope = ds.scope === 'session' ? 'session' : 'week'; ctx.render(); return;
       case 'insRecordsAll': state.recordsAll = !state.recordsAll; ctx.render(); return;
-      case 'insSex': ctx.bridge('setBodySex', { sex: ds.sex }); ctx.model().personal = Object.assign({}, personal(), { bodySex: ds.sex }); ctx.render(); return;
       case 'insNote': ctx.editNote(ds.key, (personal().notes || {})[ds.key] || ''); return;
       case 'insPoster': {
         const rec = history().find(w => w.session === ds.session);

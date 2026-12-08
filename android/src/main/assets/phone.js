@@ -706,7 +706,7 @@
 
   function bodySexRow() {
     const sex = ui.model.personal?.bodySex === 'female' ? 'female' : 'male';
-    return '<div class="setting-row"><span>人体图</span><div class="ins-seg">' +
+    return '<div class="setting-row"><span>性别<small class="profile-note"> · 用于肌肉图</small></span><div class="ins-seg">' +
       [['male', '男'], ['female', '女']].map(([id, label]) => '<button type="button" class="ins-seg-btn' + (id === sex ? ' on' : '') +
         '" aria-pressed="' + (id === sex) + '" data-act="setBodySex" data-sex="' + id + '">' + label + '</button>').join('') + '</div></div>';
   }

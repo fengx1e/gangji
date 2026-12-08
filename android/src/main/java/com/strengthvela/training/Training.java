@@ -346,6 +346,11 @@ final class Training implements XiaomiLink.Listener {
     }
 
     @Override public void log(String text) {
+        // A log line redraws the page through the observer; WebView calls are only allowed on the main thread.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post(() -> log(text));
+            return;
+        }
         String stamp = time.format(new Date()) + "  ";
         String item = text.substring(0, Math.min(text.length(), MAX_LOG_LINE_LENGTH - stamp.length()))
                 .replace('\r', ' ').replace('\n', ' ');
