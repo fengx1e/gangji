@@ -10,6 +10,7 @@ import com.xiaomi.xms.wearable.auth.Permission;
 import com.xiaomi.xms.wearable.message.MessageApi;
 import com.xiaomi.xms.wearable.node.Node;
 import com.xiaomi.xms.wearable.node.NodeApi;
+import com.xiaomi.xms.wearable.service.OnServiceConnectionListener;
 import com.xiaomi.xms.wearable.tasks.Task;
 
 import java.nio.charset.StandardCharsets;
@@ -47,6 +48,15 @@ final class XiaomiLink {
     private long listenerRegisteredAt;
     private long nextRepairAt;
     private boolean repairLogged;
+    private int silentRepairs;
+    private long changingSince;
+    private long nextStaleResetAt;
+    private boolean serviceWatched;
+    private boolean serviceLost;
+    private final OnServiceConnectionListener serviceListener = new OnServiceConnectionListener() {
+        @Override public void onServiceConnected() { main.post(XiaomiLink.this::serviceConnected); }
+        @Override public void onServiceDisconnected() { main.post(XiaomiLink.this::serviceDisconnected); }
+    };
     private String lastError = "";
     private boolean manual;
     private boolean requestedAuth;
@@ -63,6 +73,14 @@ final class XiaomiLink {
         running = true;
         nodes = Wearable.getNodeApi(context);
         messages = Wearable.getMessageApi(context);
+        if (!serviceWatched) {
+            serviceWatched = true;
+            try {
+                Wearable.getServiceApi(context).registerServiceConnectionListener(serviceListener);
+            } catch (RuntimeException error) {
+                logError("监听小米运动健康服务", error);
+            }
+        }
         // Coming back from a pause: a listener that has heard nothing may have been dropped by XMS.
         nextRepairAt = 0;
         refresh();
@@ -119,7 +137,46 @@ final class XiaomiLink {
         nextRepairAt = at + 30_000;
         if (!repairLogged) listener.log("手表应用无回执 · 重建 XMS 消息监听");
         repairLogged = true;
+        if (++silentRepairs == 3) {
+            listener.log("重建监听后仍收不到手表消息 · 请确认手表上已打开杠迹；仍不行时强行停止小米运动健康再打开，杠迹会自动重新注册");
+        }
         removeListener();
+    }
+
+    /**
+     * The XMS SDK keeps one message listener per process in its client and forgets it only when the
+     * service confirms a removal. When 小米运动健康 restarts, the new service has no callback for us, yet
+     * the SDK still holds the old one: removal fails on the service side and adding fails locally with
+     * "you have registered", until our process dies. Clearing that record lets us register again.
+     */
+    private void forgetSdkListener() {
+        if (messages != null) messages.apiClient.l = null;
+    }
+
+    private void serviceDisconnected() {
+        if (serviceLost) return;
+        serviceLost = true;
+        listener.log("小米运动健康服务断开 · 重连后自动重新注册监听");
+        forgetSdkListener();
+        registeredNode = null;
+        // Calls queued in the SDK are dropped on disconnect, so their callbacks never arrive.
+        changingListener = false;
+        query++;
+        queryingSince = 0;
+        listener.changed();
+    }
+
+    private void serviceConnected() {
+        if (!serviceLost) return;
+        serviceLost = false;
+        listener.log("小米运动健康服务已重连");
+        nextRepairAt = 0;
+        refresh();
+    }
+
+    private void busy() {
+        changingListener = true;
+        changingSince = SystemClock.elapsedRealtime();
     }
 
     private void poll() {
@@ -131,6 +188,10 @@ final class XiaomiLink {
             return;
         }
         long now = SystemClock.elapsedRealtime();
+        if (changingListener && now - changingSince >= 15_000) {
+            changingListener = false;
+            listener.log("小米 SDK 未回应监听操作 · 重试");
+        }
         if (queryingSince == 0 || now - queryingSince >= 8_000) {
             queryingSince = now;
             long request = ++query;
@@ -195,14 +256,15 @@ final class XiaomiLink {
 
     private void removeListener() {
         String previous = registeredNode;
-        changingListener = true;
+        busy();
         call(() -> messages.removeListener(previous), ignored -> listenerRemoved(), error -> {
             if (error instanceof IllegalStateException && "you have not registered".equals(error.getMessage())) {
                 listenerRemoved();
                 return;
             }
-            // A failed removal usually means XMS already forgot the listener: register again regardless.
+            // The service no longer knows our listener (it restarted): drop the SDK's stale record too.
             logError("移除监听", error);
+            forgetSdkListener();
             listenerRemoved();
         });
     }
@@ -214,7 +276,7 @@ final class XiaomiLink {
     }
 
     private void register(String target) {
-        changingListener = true;
+        busy();
         call(() -> messages.addListener(target, (sender, bytes) -> {
             if (bytes == null || bytes.length > Wire.MAX_BYTES) return;
             String json = new String(bytes, StandardCharsets.UTF_8);
@@ -237,6 +299,16 @@ final class XiaomiLink {
             }
         }, error -> {
             changingListener = false;
+            long at = SystemClock.elapsedRealtime();
+            if (error instanceof IllegalStateException && "you have registered".equals(error.getMessage())
+                    && at >= nextStaleResetAt && running && node != null && node.id.equals(target)) {
+                // The SDK still holds a listener the service may have lost: remove it, then register again.
+                nextStaleResetAt = at + 10_000;
+                listener.log("小米 SDK 残留旧监听 · 清除后重新注册");
+                registeredNode = target;
+                removeListener();
+                return;
+            }
             logError("注册监听", error);
             if (running && manual && !requestedAuth && node != null && node.id.equals(target)
                     && "PermissionDeniedException".equals(error.getClass().getSimpleName())) {
@@ -252,6 +324,7 @@ final class XiaomiLink {
         boolean first = !watchResponding();
         lastReceive = SystemClock.elapsedRealtime();
         repairLogged = false;
+        silentRepairs = 0;
         if (first) listener.log("收到手表应用消息");
     }
 
