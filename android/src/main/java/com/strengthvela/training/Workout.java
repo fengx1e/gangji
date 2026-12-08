@@ -17,6 +17,9 @@ final class Workout {
     int selected, restSet, restSeconds = 90, nextId = 1;
     String session = "", name = "空白训练";
     JSONArray moves = new JSONArray(), kept = new JSONArray();
+    /** Phone-only details, never sent to the watch: set id -> {t: warmup|drop|failure, rpe}, and notes by exercise key. */
+    JSONObject marks = new JSONObject(), notes = new JSONObject();
+    static final String[] SET_TYPES = {"warmup", "drop", "failure"};
 
     Workout() { this(UUID.randomUUID().toString()); }
     private Workout(String epoch) { this.epoch = epoch; }
@@ -46,12 +49,15 @@ final class Workout {
         nextId = 1;
         moves = new JSONArray();
         kept = new JSONArray();
+        marks = new JSONObject();
+        notes = new JSONObject();
         JSONArray groups = template.optJSONArray("moves");
         if (groups != null) for (int i = 0; i < groups.length(); i++) {
             JSONObject group = groups.optJSONObject(i);
             JSONArray sets = group.optJSONArray("sets"), rows = new JSONArray();
             for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
+                if (row.length() > 4 && isSetType(row.optString(4))) Wire.put(marks, String.valueOf(nextId), Wire.object("t", row.optString(4)));
                 rows.put(set(nextId++, row.optInt(1), row.optInt(2), 0));
             }
             moves.put(exercise(group.optString("key"), group.optString("name"), rows));
@@ -70,6 +76,8 @@ final class Workout {
         if (!keepDetails) {
             moves = new JSONArray();
             kept = new JSONArray();
+            marks = new JSONObject();
+            notes = new JSONObject();
             selected = 0;
         }
         rev++;
@@ -141,7 +149,8 @@ final class Workout {
                 if (restSet == 0 || completed >= restStarted) {
                     selected = nextIncomplete(id);
                     long deadline = completed + restSeconds * 1000L;
-                    if (selected != 0 && restSeconds != 0 && deadline > now) {
+                    // A drop set follows without rest, so the timer does not start before it.
+                    if (selected != 0 && restSeconds != 0 && deadline > now && !"drop".equals(typeOf(selected))) {
                         restSet = id; restUntil = deadline; restStarted = completed;
                         restToken = op.optLong("completionToken", rev + 1);
                     } else clearRest();
@@ -214,6 +223,10 @@ final class Workout {
                 if (rows.optJSONArray(row).optInt(0) == restSet) clearRest();
                 rows.remove(row);
             }
+            case "markSet", "moveNote" -> {
+                String result = action.equals("markSet") ? mark(command) : note(command);
+                if (!result.equals(OK)) return result;
+            }
             default -> { return INVALID; }
         }
         JSONArray current = find(selected);
@@ -223,14 +236,131 @@ final class Workout {
         return OK;
     }
 
+    /** Phone-only: set type (or "" for a normal set) and RPE 0 (none) or 6..10 in half steps. */
+    private String mark(JSONObject command) {
+        int id = Wire.integer(command, "id", 0);
+        if (find(id) == null) return INVALID;
+        String type = command.optString("type");
+        double rpe = command.optDouble("rpe", 0);
+        if (!type.isEmpty() && !isSetType(type)) return INVALID;
+        if (rpe != 0 && (rpe < 6 || rpe > 10 || rpe * 2 != Math.rint(rpe * 2))) return INVALID;
+        JSONObject entry = new JSONObject();
+        if (!type.isEmpty()) Wire.put(entry, "t", type);
+        if (rpe != 0) Wire.put(entry, "rpe", rpe);
+        if (entry.length() == 0) marks.remove(String.valueOf(id));
+        else Wire.put(marks, String.valueOf(id), entry);
+        return OK;
+    }
+
+    private String note(JSONObject command) {
+        String key = command.optString("key"), text = command.optString("text").trim();
+        if (key.isEmpty() || text.length() > 200) return INVALID;
+        if (text.isEmpty()) notes.remove(key);
+        else Wire.put(notes, key, text);
+        return OK;
+    }
+
+    String typeOf(int id) {
+        JSONObject entry = marks.optJSONObject(String.valueOf(id));
+        return entry == null ? "" : entry.optString("t");
+    }
+
+    /**
+     * Replaces the exercises of a finished workout (history editing). Row ids are kept so set marks
+     * still apply; new rows get fresh ids. Marks and notes of rows or exercises that disappear are dropped.
+     */
+    void editFinished(JSONArray input, JSONObject newMarks, JSONObject newNotes) throws JSONException {
+        if (active() || endedAt == 0) throw new IllegalArgumentException("只能修改已结束的训练");
+        if (input.length() == 0 || input.length() > MAX_MOVES) throw new IllegalArgumentException("动作数量超出范围");
+        java.util.Set<Integer> seen = new java.util.HashSet<>(), used = new java.util.HashSet<>();
+        int next = Math.max(nextId, 1);
+        for (int i = 0; i < kept.length(); i++) collectIds(kept.optJSONObject(i), seen);
+        for (int i = 0; i < moves.length(); i++) next = Math.max(next, maxId(moves.optJSONObject(i)) + 1);
+        for (int i = 0; i < kept.length(); i++) next = Math.max(next, maxId(kept.optJSONObject(i)) + 1);
+        JSONArray groups = new JSONArray();
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (int i = 0; i < input.length(); i++) {
+            JSONObject group = input.getJSONObject(i);
+            String key = group.getString("key"), label = group.getString("name").trim();
+            if (key.isEmpty() || label.isEmpty() || label.length() > 40) throw new IllegalArgumentException("动作名称无效");
+            JSONArray sets = group.getJSONArray("sets"), rows = new JSONArray();
+            if (sets.length() < 1 || sets.length() > MAX_SETS) throw new IllegalArgumentException("组数超出范围");
+            for (int j = 0; j < sets.length(); j++) {
+                JSONArray row = sets.getJSONArray(j);
+                int id = row.optInt(0), weight = row.getInt(1), reps = row.getInt(2), done = row.optInt(3, 1);
+                if (weight < 0 || weight > 5000 || reps < 0 || reps > 999 || (done != 0 && done != 1)) throw new IllegalArgumentException("重量或次数超出范围");
+                if (id <= 0 || !seen.add(id)) id = next++;
+                used.add(id);
+                rows.put(set(id, weight, reps, done));
+            }
+            keys.add(key);
+            groups.put(exercise(key, label, rows));
+        }
+        JSONObject cleanMarks = new JSONObject(), cleanNotes = new JSONObject();
+        java.util.Iterator<String> ids = newMarks.keys();
+        while (ids.hasNext()) {
+            String id = ids.next();
+            JSONObject entry = newMarks.optJSONObject(id);
+            if (entry == null || !id.matches("[0-9]{1,9}") || !used.contains(Integer.parseInt(id))) continue;
+            JSONObject clean = new JSONObject();
+            if (isSetType(entry.optString("t"))) Wire.put(clean, "t", entry.optString("t"));
+            double rpe = entry.optDouble("rpe", 0);
+            if (rpe >= 6 && rpe <= 10 && rpe * 2 == Math.rint(rpe * 2)) Wire.put(clean, "rpe", rpe);
+            if (clean.length() != 0) Wire.put(cleanMarks, id, clean);
+        }
+        java.util.Iterator<String> noteKeys = newNotes.keys();
+        while (noteKeys.hasNext()) {
+            String key = noteKeys.next(), text = newNotes.optString(key).trim();
+            if (keys.contains(key) && !text.isEmpty() && text.length() <= 200) Wire.put(cleanNotes, key, text);
+        }
+        moves = groups;
+        marks = cleanMarks;
+        notes = cleanNotes;
+        nextId = next;
+    }
+
+    private static void collectIds(JSONObject group, java.util.Set<Integer> ids) {
+        JSONArray rows = group == null ? null : group.optJSONArray("sets");
+        if (rows != null) for (int j = 0; j < rows.length(); j++) ids.add(rows.optJSONArray(j).optInt(0));
+    }
+
+    private static int maxId(JSONObject group) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        collectIds(group, ids);
+        int max = 0;
+        for (int id : ids) max = Math.max(max, id);
+        return max;
+    }
+
+    static boolean isSetType(String type) {
+        for (String known : SET_TYPES) if (known.equals(type)) return true;
+        return false;
+    }
+
+    /** Templates remember set types in a fifth column so the next session starts with the same warm-ups. */
     JSONObject template() {
-        return Wire.object("id", templateId, "name", name, "restSeconds", restSeconds, "moves", moves);
+        JSONArray groups = new JSONArray();
+        for (int i = 0; i < moves.length(); i++) {
+            JSONObject group = moves.optJSONObject(i);
+            JSONArray rows = new JSONArray(), sets = group.optJSONArray("sets");
+            for (int j = 0; j < sets.length(); j++) {
+                JSONArray row = sets.optJSONArray(j);
+                JSONObject entry = marks.optJSONObject(String.valueOf(row.optInt(0)));
+                JSONArray copy = set(row.optInt(0), row.optInt(1), row.optInt(2), row.optInt(3));
+                if (entry != null && entry.has("t")) copy.put(entry.optString("t"));
+                rows.put(copy);
+            }
+            groups.put(exercise(group.optString("key"), group.optString("name"), rows));
+        }
+        return Wire.object("id", templateId, "name", name, "restSeconds", restSeconds, "moves", groups);
     }
     JSONObject json() {
         JSONObject data = wire();
         Wire.put(data, "templateId", templateId);
         Wire.put(data, "nextId", nextId);
         Wire.put(data, "kept", kept);
+        Wire.put(data, "marks", marks);
+        Wire.put(data, "notes", notes);
         return data;
     }
     JSONObject wire() {
@@ -254,6 +384,9 @@ final class Workout {
         state.name = data.optString("name", "全身力量");
         state.selected = data.optInt("selected");
         state.nextId = data.optInt("nextId", 1);
+        JSONObject marks = data.optJSONObject("marks"), notes = data.optJSONObject("notes");
+        if (marks != null) state.marks = marks;
+        if (notes != null) state.notes = notes;
         if (data.has("moves")) {
             state.moves = data.getJSONArray("moves");
             if (data.has("kept")) state.kept = data.getJSONArray("kept");

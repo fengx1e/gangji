@@ -147,6 +147,95 @@ public class WorkoutTest {
         assertTrue(migrated.selected > 0);
     }
 
+    @Test public void setMarksAndNotesStayOnThePhone() throws Exception {
+        Workout state = started();
+        int id = state.selected;
+        long rev = state.rev;
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", id, "type", "warmup", "rpe", 7.5)));
+        assertEquals(rev + 1, state.rev);
+        assertEquals("warmup", state.typeOf(id));
+        assertEquals(7.5, state.marks.optJSONObject(String.valueOf(id)).optDouble("rpe"), 0);
+        assertEquals("invalid", state.structure(Wire.object("action", "markSet", "id", id, "type", "giant")));
+        assertEquals("invalid", state.structure(Wire.object("action", "markSet", "id", id, "rpe", 7.3)));
+        assertEquals("invalid", state.structure(Wire.object("action", "markSet", "id", 9999, "type", "drop")));
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", id, "type", "", "rpe", 0)));
+        assertFalse(state.marks.has(String.valueOf(id)));
+
+        assertEquals("ok", state.structure(Wire.object("action", "moveNote", "key", "ex_0025", "text", " 握距一拳半 ")));
+        assertEquals("握距一拳半", state.notes.optString("ex_0025"));
+        assertEquals("ok", state.structure(Wire.object("action", "moveNote", "key", "ex_0025", "text", "")));
+        assertFalse(state.notes.has("ex_0025"));
+
+        state.structure(Wire.object("action", "markSet", "id", id, "type", "failure"));
+        assertFalse(state.wire().has("marks"));
+        assertFalse(state.wire().has("notes"));
+        Workout restored = Workout.read(state.json());
+        assertEquals("failure", restored.typeOf(id));
+    }
+
+    @Test public void dropSetStartsWithoutRestAndTemplatesKeepTypes() {
+        Workout state = started();
+        int first = state.selected;
+        int second = state.moves.optJSONObject(0).optJSONArray("sets").optJSONArray(1).optInt(0);
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", first, "type", "warmup")));
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", second, "type", "drop")));
+        assertEquals("ok", state.apply(edit(state, "done", first, 0, 1, START + 2_000), START + 2_000));
+        assertEquals(second, state.selected);
+        assertEquals(0, state.restUntil);
+
+        JSONObject template = state.template();
+        JSONArray rows = template.optJSONArray("moves").optJSONObject(0).optJSONArray("sets");
+        assertEquals("warmup", rows.optJSONArray(0).optString(4));
+        assertEquals("drop", rows.optJSONArray(1).optString(4));
+        assertEquals(4, rows.optJSONArray(2).length());
+
+        Workout next = new Workout();
+        next.start(template, START + 10_000);
+        JSONArray nextRows = next.moves.optJSONObject(0).optJSONArray("sets");
+        assertEquals(4, nextRows.optJSONArray(0).length());
+        assertEquals("warmup", next.typeOf(nextRows.optJSONArray(0).optInt(0)));
+        assertEquals("drop", next.typeOf(nextRows.optJSONArray(1).optInt(0)));
+        assertEquals("", next.typeOf(nextRows.optJSONArray(2).optInt(0)));
+    }
+
+    @Test public void finishedWorkoutCanBeEditedWithoutReusingIds() throws Exception {
+        Workout state = started();
+        assertThrows(IllegalArgumentException.class, () -> state.editFinished(new JSONArray(), new JSONObject(), new JSONObject()));
+        JSONObject first = state.moves.optJSONObject(0);
+        int keepId = first.optJSONArray("sets").optJSONArray(0).optInt(0);
+        int dropId = first.optJSONArray("sets").optJSONArray(1).optInt(0);
+        state.structure(Wire.object("action", "markSet", "id", dropId, "type", "drop"));
+        state.end(START + 60_000, true);
+
+        JSONArray sets = new JSONArray()
+                .put(new JSONArray().put(keepId).put(600).put(5).put(1))
+                .put(new JSONArray().put(keepId).put(500).put(8).put(1))
+                .put(new JSONArray().put(0).put(400).put(10).put(0));
+        JSONArray input = new JSONArray().put(Wire.object("key", first.optString("key"), "name", "卧推", "sets", sets));
+        JSONObject marks = Wire.object(String.valueOf(keepId), Wire.object("t", "warmup", "rpe", 8),
+                String.valueOf(dropId), Wire.object("t", "drop"), "x", Wire.object("t", "warmup"));
+        JSONObject notes = Wire.object(first.optString("key"), "  慢放 ", "ex_9999", "孤立备注");
+        state.editFinished(input, marks, notes);
+
+        JSONArray rows = state.moves.optJSONObject(0).optJSONArray("sets");
+        assertEquals(1, state.moves.length());
+        assertEquals(keepId, rows.optJSONArray(0).optInt(0));
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        for (int i = 0; i < rows.length(); i++) assertTrue(ids.add(rows.optJSONArray(i).optInt(0)));
+        assertEquals(600, rows.optJSONArray(0).optInt(1));
+        assertEquals("warmup", state.typeOf(keepId));
+        assertFalse(state.marks.has(String.valueOf(dropId)));
+        assertEquals(1, state.marks.length());
+        assertEquals("慢放", state.notes.optString(first.optString("key")));
+        assertEquals(1, state.notes.length());
+        assertTrue(state.nextId > rows.optJSONArray(2).optInt(0));
+
+        JSONArray bad = new JSONArray().put(Wire.object("key", "ex_0025", "name", "卧推",
+                "sets", new JSONArray().put(new JSONArray().put(0).put(-5).put(5).put(1))));
+        assertThrows(IllegalArgumentException.class, () -> state.editFinished(bad, new JSONObject(), new JSONObject()));
+        assertEquals(600, state.moves.optJSONObject(0).optJSONArray("sets").optJSONArray(0).optInt(1));
+    }
+
     private static Workout started() {
         Workout state = new Workout();
         state.start(Workout.defaultTemplate(), START);

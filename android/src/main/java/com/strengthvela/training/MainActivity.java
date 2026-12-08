@@ -230,7 +230,7 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
-            case "setRest", "addSet", "removeSet", "removeMove", "select" -> training.structure(command);
+            case "setRest", "addSet", "removeSet", "removeMove", "select", "markSet", "moveNote" -> training.structure(command);
             case "addMove", "replace" -> {
                 validateMove(command);
                 if (command.optInt("weight", -1) < 0 || command.optInt("weight") > 5000
@@ -272,7 +272,9 @@ public final class MainActivity extends Activity {
                 JSONArray row = sets.getJSONArray(j);
                 int weight = row.getInt(1), reps = row.getInt(2);
                 if (weight < 0 || weight > 5000 || reps < 0 || reps > 999) throw new IllegalArgumentException();
-                rows.put(Workout.set(0, weight, reps, 0));
+                JSONArray copy = Workout.set(0, weight, reps, 0);
+                if (row.length() > 4 && Workout.isSetType(row.optString(4))) copy.put(row.optString(4));
+                rows.put(copy);
             }
             result.put(Workout.exercise(entry.getString("key"), entry.getString("name"), rows));
         }
