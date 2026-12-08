@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
+import android.service.notification.StatusBarNotification;
 
 final class RestNotification {
     static final String OPEN_WORKOUT = "openWorkout";
@@ -20,29 +21,37 @@ final class RestNotification {
     private final Context app;
     private final NotificationManager manager;
     private RestSnapshot posted;
-    private boolean postedAsIsland;
+    private String postedText;
+    private long dismissedToken;
+    private long notedToken;
+    private String note;
 
     RestNotification(Context app) {
         this.app = app;
         manager = app.getSystemService(NotificationManager.class);
     }
 
-    void update(Workout workout) {
+    /** @return delay until the Live Update's remaining-time text changes, or 0 for none. */
+    long update(Workout workout) {
         long now = System.currentTimeMillis();
         RestSnapshot rest = RestSnapshot.from(workout, now);
         if (rest == null) {
             if (posted != null) manager.cancel(ID);
             posted = null;
-            return;
+            return 0;
         }
         if ((Build.VERSION.SDK_INT >= 33
                 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 || !manager.areNotificationsEnabled()) {
             posted = null;
-            return;
+            return 0;
         }
-        boolean island = XiaomiRestIsland.supported(app);
-        if (rest.equals(posted) && island == postedAsIsland) return;
+        // Live Update guidance: a rest the user swiped away stays gone until the next rest.
+        if (rest.token() == dismissedToken) return 0;
+        boolean live = RestLiveUpdate.supported();
+        long refresh = live ? rest.nextSecondIn(now) : 0;
+        String text = live ? rest.remainingText(now) : null;
+        if (rest.equals(posted) && (!live || text.equals(postedText))) return refresh;
 
         NotificationChannel channel = new NotificationChannel(CHANNEL, "组间休息", NotificationManager.IMPORTANCE_DEFAULT);
         channel.setSound(null, null);
@@ -52,28 +61,67 @@ final class RestNotification {
         Intent open = new Intent(app, MainActivity.class).putExtra(OPEN_WORKOUT, true)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content = PendingIntent.getActivity(app, ID, open, PendingIntent.FLAG_IMMUTABLE);
-        Notification.Action skip = action(rest, 0, "跳过", R.drawable.ic_rest_skip);
         Notification.Builder notification = new Notification.Builder(app, CHANNEL)
                 .setSmallIcon(R.drawable.ic_rest_timer).setColor(AMBER)
                 .setGroup(CHANNEL)
-                .setContentTitle("组间休息").setContentText(rest.nextTitle() + " · " + rest.nextDetail())
-                .setStyle(new Notification.BigTextStyle().bigText(
-                        (rest.groupNumber() == 0 ? "" : "下一组 · ") + rest.nextTitle() + "\n" + rest.nextDetail()))
-                .setContentIntent(content).setWhen(rest.deadline()).setShowWhen(true)
+                .setContentIntent(content).setDeleteIntent(dismissIntent(rest))
+                .setWhen(rest.deadline()).setShowWhen(true)
                 .setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(rest.deadline() - now)
                 .setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .addAction(action(rest, -10, "−10 秒", R.drawable.ic_rest_minus))
                 .addAction(action(rest, 10, "+10 秒", R.drawable.ic_rest_plus))
-                .addAction(skip);
-        if (island) XiaomiRestIsland.add(app, notification, rest, now, skip);
+                .addAction(action(rest, 0, "跳过", R.drawable.ic_rest_skip));
+        if (live) {
+            RestLiveUpdate.apply(app, notification, rest, now);
+        } else {
+            notification.setContentTitle("组间休息").setContentText(rest.nextTitle() + " · " + rest.nextDetail())
+                    .setStyle(new Notification.BigTextStyle().bigText(
+                            (rest.groupNumber() == 0 ? "" : "下一组 · ") + rest.nextTitle() + "\n" + rest.nextDetail()));
+        }
         try {
             manager.notify(ID, notification.build());
             posted = rest;
-            postedAsIsland = island;
+            postedText = text;
         } catch (SecurityException ignored) {
             // Permission may have been revoked between the check and the post.
             posted = null;
+            return 0;
         }
+        if (live && rest.token() != notedToken) {
+            notedToken = rest.token();
+            note = promotionNote();
+        }
+        return refresh;
+    }
+
+    /** One diagnostic line per rest about whether the system promoted the card; null when nothing new. */
+    String takeNote() {
+        String value = note;
+        note = null;
+        return value;
+    }
+
+    void dismissed(long token) {
+        dismissedToken = token;
+        posted = null;
+    }
+
+    private String promotionNote() {
+        for (StatusBarNotification active : manager.getActiveNotifications()) {
+            if (active.getId() != ID) continue;
+            Boolean promoted = RestLiveUpdate.promoted(active.getNotification());
+            if (promoted == null) return null;
+            return promoted ? "休息通知 · 系统已提升为实时更新" : "休息通知 · 系统未提升为实时更新，按普通通知显示";
+        }
+        return null;
+    }
+
+    private PendingIntent dismissIntent(RestSnapshot rest) {
+        Uri identity = new Uri.Builder().scheme("gangji-rest").appendPath(rest.session())
+                .appendPath(String.valueOf(rest.token())).appendPath(RestActionReceiver.DISMISSED).build();
+        Intent intent = new Intent(app, RestActionReceiver.class).setData(identity)
+                .putExtra(RestActionReceiver.DISMISSED, true).putExtra("token", rest.token());
+        return PendingIntent.getBroadcast(app, 0, intent, PendingIntent.FLAG_IMMUTABLE);
     }
 
     private Notification.Action action(RestSnapshot rest, int value, String label, int icon) {

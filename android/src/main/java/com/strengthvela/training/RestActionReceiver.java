@@ -5,12 +5,18 @@ import android.content.Context;
 import android.content.Intent;
 
 public final class RestActionReceiver extends BroadcastReceiver {
+    static final String DISMISSED = "dismissed";
+
     @Override public void onReceive(Context context, Intent intent) {
         Training training = Training.get(context);
+        long token = intent.getLongExtra("token", 0);
+        if (intent.getBooleanExtra(DISMISSED, false)) {
+            training.restDismissed(token);
+            return;
+        }
         RestSnapshot rest = RestSnapshot.from(training.state, System.currentTimeMillis());
         int value = intent.getIntExtra("value", Integer.MIN_VALUE);
         String session = intent.getStringExtra("session");
-        long token = intent.getLongExtra("token", 0);
         if (rest != null && rest.matchesAction(session, token, value)) {
             training.editSet(session, 0, "rest", 0, value, token);
         }

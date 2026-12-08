@@ -589,7 +589,8 @@
       '<section class="card profile-card"><h2>诊断日志</h2><p class="profile-note" id="diagnostic-status">' + esc(ui.model.status) + '</p>' +
       '<p class="profile-note" id="island-status">' + esc(ui.model.islandStatus) + '</p>' +
       '<div class="log-box" id="diagnostic-logs">' + profileLogs() + '</div>' +
-      '<button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button></section></div>';
+      '<div class="profile-inline"><button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button>' +
+      '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="liveUpdateSettings">实时动态设置</button></div></section></div>';
     if (previous) bodyEl.querySelector('.scroll-pane').scrollTop = scroll;
   }
 

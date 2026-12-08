@@ -2,7 +2,6 @@ package com.strengthvela.training;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -103,8 +102,7 @@ public final class MainActivity extends Activity {
     }
 
     private void updateIslandStatus() {
-        islandStatus = getSystemService(NotificationManager.class).areNotificationsEnabled()
-                ? XiaomiRestIsland.status(this) : "超级岛 · 应用通知权限未开启";
+        islandStatus = RestLiveUpdate.status(this);
         sendState();
     }
 
@@ -198,6 +196,13 @@ public final class MainActivity extends Activity {
             case "saveProfile" -> { personal.saveProfile(command); sendState(); toast("个人信息已保存"); }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
             case "exportLogs" -> exportLog();
+            case "liveUpdateSettings" -> {
+                try {
+                    startActivity(RestLiveUpdate.settings(this));
+                } catch (ActivityNotFoundException missing) {
+                    toast("请在系统设置 → 通知中打开杠迹的实时动态");
+                }
+            }
             case "importExerciseMedia" -> selectExerciseMedia();
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
