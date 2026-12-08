@@ -32,6 +32,9 @@ public class RestNotificationTest {
         RestSnapshot rest = new RestSnapshot("workout", 4, NOW + 73_001, "哑铃卧推", 3, 225, 8);
         JSONObject focus = XiaomiRestIsland.payload(rest, NOW).getJSONObject("param_v2");
         JSONObject island = focus.getJSONObject("param_island");
+        JSONObject big = island.getJSONObject("bigIslandArea");
+        assertEquals("哑铃卧推", big.getJSONObject("imageTextInfoLeft").getJSONObject("textInfo").getString("title"));
+        assertTrue(island.getJSONObject("smallIslandArea").has("picInfo"));
         JSONObject timer = island.getJSONObject("bigIslandArea").getJSONObject("sameWidthDigitInfo")
                 .getJSONObject("timerInfo");
         assertEquals(-1, timer.getInt("timerType"));
@@ -41,5 +44,15 @@ public class RestNotificationTest {
         assertEquals(rest.deadline(), focus.getJSONObject("hintInfo").getJSONObject("timerInfo").getLong("timerWhen"));
         assertEquals("第 3 组 · 22.5 kg × 8 次", focus.getJSONObject("baseInfo").getString("subContent"));
         assertFalse(focus.getBoolean("filterWhenNoPermission"));
+    }
+
+    @Test public void longExerciseNamesStayFullInTheExpandedCard() throws Exception {
+        RestSnapshot rest = new RestSnapshot("workout", 4, NOW + 60_000, "杠铃罗马尼亚硬拉", 2, 400, 8);
+        JSONObject focus = XiaomiRestIsland.payload(rest, NOW).getJSONObject("param_v2");
+        JSONObject left = focus.getJSONObject("param_island").getJSONObject("bigIslandArea")
+                .getJSONObject("imageTextInfoLeft");
+        assertEquals("杠铃罗…", left.getJSONObject("textInfo").getString("title"));
+        assertFalse(left.has("picInfo"));
+        assertEquals("杠铃罗马尼亚硬拉", focus.getJSONObject("baseInfo").getString("title"));
     }
 }

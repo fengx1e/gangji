@@ -14,8 +14,21 @@ final class XiaomiRestIsland {
     private static final String AMBER = "#FF9F0A";
 
     static boolean supported(Context context) {
-        return !context.getString(R.string.xiaomi_island_app_id).isEmpty()
-                && Settings.System.getInt(context.getContentResolver(), "notification_focus_protocol", 0) >= 3;
+        return hasAppId(context) && focusProtocol(context) >= 3;
+    }
+
+    private static boolean hasAppId(Context context) {
+        return !context.getString(R.string.xiaomi_island_app_id).isEmpty();
+    }
+
+    private static int focusProtocol(Context context) {
+        return Settings.System.getInt(context.getContentResolver(), "notification_focus_protocol", 0);
+    }
+
+    static String status(Context context) {
+        if (!hasAppId(context)) return "超级岛 · 未配置小米 App ID，使用普通通知";
+        if (focusProtocol(context) < 3) return "超级岛 · 系统未提供岛通知协议，使用普通通知";
+        return "超级岛 · 已配置客户端，显示由小米平台授权和系统设置决定";
     }
 
     static void add(Context context, Notification.Builder notification, RestSnapshot rest, long now,
@@ -37,7 +50,8 @@ final class XiaomiRestIsland {
         JSONObject mark = Wire.object("type", 1, "pic", MARK);
         JSONObject island = Wire.object("islandProperty", 1, "islandTimeout", seconds, "highlightColor", AMBER,
                 "bigIslandArea", Wire.object(
-                        "imageTextInfoLeft", Wire.object("type", 1, "picInfo", mark),
+                        "imageTextInfoLeft", Wire.object("type", 1, "textInfo", Wire.object(
+                                "title", summaryTitle(rest), "showHighlightColor", false)),
                         "sameWidthDigitInfo", Wire.object("timerInfo", timer, "showHighlightColor", true)),
                 "smallIslandArea", Wire.object("picInfo", mark));
 
@@ -52,5 +66,12 @@ final class XiaomiRestIsland {
                 "islandFirstFloat", false, "enableFloat", false, "updatable", true, "reopen", "reopen",
                 "filterWhenNoPermission", false, "timeout", (seconds + 59) / 60, "aodTitle", "组间休息",
                 "param_island", island, "baseInfo", next, "picInfo", mark, "hintInfo", button));
+    }
+
+    private static String summaryTitle(RestSnapshot rest) {
+        if (rest.groupNumber() == 0 || rest.exercise().trim().isEmpty()) return "组间休息";
+        String title = rest.exercise().trim();
+        if (title.codePointCount(0, title.length()) <= 4) return title;
+        return title.substring(0, title.offsetByCodePoints(0, 3)) + "…";
     }
 }
