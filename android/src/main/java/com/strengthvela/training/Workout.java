@@ -109,7 +109,7 @@ final class Workout {
         }
         return first;
     }
-    private void clearRest() { restUntil = 0; restSet = 0; restToken = 0; restStarted = 0; }
+    void clearRest() { restUntil = 0; restSet = 0; restToken = 0; restStarted = 0; }
     private static void setValue(JSONArray row, int index, int value) {
         try { row.put(index, value); }
         catch (JSONException error) { throw new IllegalArgumentException(error); }
@@ -282,7 +282,7 @@ final class Workout {
         for (int i = 0; i < input.length(); i++) {
             JSONObject group = input.getJSONObject(i);
             String key = group.getString("key"), label = group.getString("name").trim();
-            if (key.isEmpty() || label.isEmpty() || label.length() > 40) throw new IllegalArgumentException("动作名称无效");
+            if (key.isEmpty() || label.isEmpty() || label.length() > 64) throw new IllegalArgumentException("动作名称无效");
             JSONArray sets = group.getJSONArray("sets"), rows = new JSONArray();
             if (sets.length() < 1 || sets.length() > MAX_SETS) throw new IllegalArgumentException("组数超出范围");
             for (int j = 0; j < sets.length(); j++) {

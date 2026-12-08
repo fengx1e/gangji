@@ -23,7 +23,75 @@ final class PersonalData {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
-                "measurements", history);
+                "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"));
+    }
+
+    /** What a backup carries: no derived values, only what the user entered. */
+    JSONObject backup() {
+        JSONArray history = measurements();
+        return Wire.object("name", preferences.getString("name", ""), "fields", fields(history),
+                "defaultRest", preferences.getInt("defaultRest", 90), "measurements", history,
+                "notes", notes(), "bodySex", preferences.getString("bodySex", "male"));
+    }
+
+    /** Fills in from a backup without replacing anything set on this phone. Returns the body records added. */
+    int restore(JSONObject incoming) throws JSONException {
+        JSONArray history = measurements();
+        JSONArray days = incoming.optJSONArray("measurements");
+        int added = days == null ? 0 : BodyRecords.merge(history, days);
+        SharedPreferences.Editor editor = preferences.edit();
+        String name = incoming.optString("name").trim();
+        if (preferences.getString("name", "").isEmpty() && !name.isEmpty() && name.length() <= 24) editor.putString("name", name);
+        int rest = incoming.optInt("defaultRest", -1);
+        if (!preferences.contains("defaultRest") && rest >= 0 && rest <= 900) editor.putInt("defaultRest", rest);
+        String sex = incoming.optString("bodySex");
+        if (!preferences.contains("bodySex") && isSex(sex)) editor.putString("bodySex", sex);
+        JSONArray fields = incoming.optJSONArray("fields");
+        if (fields != null && fields.length() > 0) {
+            JSONArray union = new JSONArray();
+            JSONArray mine = fields(history);
+            for (int i = 0; i < mine.length(); i++) union.put(mine.get(i));
+            for (int i = 0; i < fields.length(); i++) union.put(fields.opt(i));
+            editor.putString("bodyFields", BodyRecords.fields(union).toString());
+        }
+        JSONObject notes = notes(), more = incoming.optJSONObject("notes");
+        if (more != null) {
+            java.util.Iterator<String> keys = more.keys();
+            while (keys.hasNext()) {
+                String key = keys.next(), text = more.optString(key).trim();
+                if (!notes.has(key) && validNoteKey(key) && !text.isEmpty() && text.length() <= 200) notes.put(key, text);
+            }
+            editor.putString("exerciseNotes", notes.toString());
+        }
+        editor.apply();
+        if (added > 0) keepLatest(history);
+        return added;
+    }
+
+    /** A note pinned to an exercise shows every time it is trained; empty text removes it. */
+    void pinNote(String key, String text) throws JSONException {
+        if (!validNoteKey(key)) throw new IllegalArgumentException("动作无效");
+        String clean = text.trim();
+        if (clean.length() > 200) throw new IllegalArgumentException("备注最多 200 个字");
+        JSONObject notes = notes();
+        if (clean.isEmpty()) notes.remove(key);
+        else notes.put(key, clean);
+        preferences.edit().putString("exerciseNotes", notes.toString()).apply();
+    }
+
+    /** Which body the muscle map draws. */
+    void saveBodySex(String sex) {
+        if (!isSex(sex)) throw new IllegalArgumentException("人体图类型无效");
+        preferences.edit().putString("bodySex", sex).apply();
+    }
+
+    private static boolean isSex(String sex) { return "male".equals(sex) || "female".equals(sex); }
+
+    private static boolean validNoteKey(String key) { return key.matches("[a-z][a-z0-9_-]{0,23}"); }
+
+    private JSONObject notes() {
+        try { return new JSONObject(preferences.getString("exerciseNotes", "{}")); }
+        catch (JSONException error) { return new JSONObject(); }
     }
 
     void saveProfile(JSONObject input) throws JSONException {
