@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16 Live Updates: lets the rest timer be promoted onto HyperOS's Super Island. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- Optional "sync to ChatGPT": uploads the backup to the user's own plugin server, off by default. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
@@ -20,6 +23,8 @@
         <service android:name=".TrainingService" android:exported="false"
             android:foregroundServiceType="connectedDevice" />
         <receiver android:name=".RestActionReceiver" android:exported="false" />
+        <service android:name=".SyncJobService" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider android:name=".ShareProvider" android:authorities="com.strengthvela.training.share"
             android:exported="false" android:grantUriPermissions="true" />
     </application>

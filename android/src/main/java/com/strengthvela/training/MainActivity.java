@@ -26,10 +26,12 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 public final class MainActivity extends Activity {
     private static final int NEARBY = 10;
@@ -40,6 +42,9 @@ public final class MainActivity extends Activity {
     private static final int IMPORT_DATA = 15;
     private static final int SAVE_IMAGE = 16;
     private static final int MAX_IMAGE_CHARS = 24 << 20;
+    /** Commands that change what a backup carries; each queues an upload when sync is on. */
+    private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
+            "deleteTemplate", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields");
     private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
@@ -59,7 +64,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         training = Training.get(this);
         personal = new PersonalData(this);
-        app = appInfo();
+        app = Backup.appInfo(this);
         exerciseMedia = new ExerciseMedia(this);
         mediaFiles = exerciseMedia.files();
         web = new WebView(this);
@@ -88,6 +93,7 @@ public final class MainActivity extends Activity {
         applyNativeTheme(personal.theme());
         safeArea.requestApplyInsets();
         web.loadUrl(HOME);
+        CloudSync.resume(this);
     }
 
     @Override public void onStart() {
@@ -143,25 +149,12 @@ public final class MainActivity extends Activity {
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus, "app", app);
+                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus, "app", app,
+                "cloudSync", new CloudSync(this).snapshot());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
         lastFrame = json;
         web.evaluateJavascript("window.strengthUpdate(JSON.parse(" + JSONObject.quote(json) + "))", null);
-    }
-
-    private JSONObject appInfo() {
-        String version = "";
-        long code = 0;
-        try {
-            var info = getPackageManager().getPackageInfo(getPackageName(), 0);
-            version = info.versionName;
-            code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
-        } catch (PackageManager.NameNotFoundException ignored) {
-            // our own package is always installed
-        }
-        return Wire.object("version", version, "code", code, "package", getPackageName(),
-                "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
     }
 
     private final class Phone {
@@ -208,7 +201,8 @@ public final class MainActivity extends Activity {
     }
 
     private void action(JSONObject command) throws JSONException {
-        switch (command.getString("action")) {
+        String type = command.getString("action");
+        switch (type) {
             case "start" -> { training.start(Templates.parse(command.getJSONObject("template"), true)); changeService(true); }
             case "finish" -> { if (current(command)) training.end(true, command.optBoolean("update")); }
             case "discard" -> { if (current(command)) training.end(false, false); }
@@ -228,6 +222,17 @@ public final class MainActivity extends Activity {
             }
             case "pinNote" -> { personal.pinNote(command.getString("key"), command.optString("text")); sendState(); }
             case "setBodySex" -> { personal.saveBodySex(command.getString("sex")); sendState(); }
+            case "cloudSyncSave" -> { if (!saveCloudSync(command)) return; }
+            case "cloudSyncNow" -> {
+                CloudSync sync = new CloudSync(this);
+                if (!sync.enabled()) { toast("请先开启同步"); return; }
+                sync.markDirty(System.currentTimeMillis());
+                CloudSync.schedule(this, 0);
+                sendState();
+                toast("已开始同步，联网后完成");
+            }
+            case "cloudSyncTest" -> testCloudSync();
+            case "cloudSyncClear" -> { new CloudSync(this).clear(this); sendState(); toast("已关闭同步并清除本机密钥"); }
             case "exportData" -> createDocument("application/json", "杠迹-备份-" + stamp() + ".json", EXPORT_DATA);
             case "importData" -> selectBackup();
             case "saveTemplate" -> { training.store.saveTemplate(Templates.parse(command.getJSONObject("template"), false)); sendState(); }
@@ -292,6 +297,53 @@ public final class MainActivity extends Activity {
             }
             default -> throw new IllegalArgumentException();
         }
+        if (SYNCED.contains(type)) CloudSync.changed(this);
+    }
+
+    private boolean saveCloudSync(JSONObject command) {
+        CloudSync sync = new CloudSync(this);
+        try {
+            sync.configure(command.optString("url"), command.optString("key"), command.optBoolean("enabled"));
+        } catch (IllegalArgumentException invalid) {
+            toast(invalid.getMessage());
+            return false;
+        } catch (GeneralSecurityException failed) {
+            training.log("同步设置保存失败 · " + failed.getClass().getSimpleName());
+            toast("无法安全保存上传密钥");
+            return false;
+        }
+        if (sync.enabled()) {
+            sync.markDirty(System.currentTimeMillis());
+            CloudSync.schedule(this, 0);
+            toast("已保存，正在同步");
+        } else {
+            CloudSync.cancel(this);
+            toast("已保存，自动同步已关闭");
+        }
+        sendState();
+        return true;
+    }
+
+    private void testCloudSync() {
+        CloudSync sync = new CloudSync(this);
+        if (sync.base().isEmpty() || !sync.hasKey()) { toast("请先填写服务器地址和上传密钥"); return; }
+        String key;
+        try { key = sync.key(); }
+        catch (GeneralSecurityException | RuntimeException unreadable) { toast("无法读取上传密钥，请重新填写"); return; }
+        toast("正在测试连接");
+        new Thread(() -> {
+            CloudSync.Result result = sync.status(key);
+            runOnUiThread(() -> {
+                training.log("测试同步连接 · " + (result.code() == 0 ? "无响应" : "HTTP " + result.code()));
+                if (isDestroyed()) return;
+                if (result.outcome() == CloudSync.Outcome.OK) {
+                    toast(result.body().isNull("exportedAt") ? "连接成功，服务器上还没有数据"
+                            : "连接成功，服务器上有 " + result.body().optInt("workouts") + " 次训练");
+                } else {
+                    toast(result.message());
+                }
+            });
+        }, "cloud-sync-test").start();
     }
 
     private boolean current(JSONObject command) { return training.state.session.equals(command.optString("session")); }
@@ -531,6 +583,7 @@ public final class MainActivity extends Activity {
                     int days = personal.restore(restore.personal());
                     training.log("恢复备份 · 训练 " + workouts + " · 计划 " + restore.templates().size()
                             + " · 身体记录 " + days + " · 跳过 " + restore.skipped());
+                    if (workouts + days + restore.templates().size() > 0) CloudSync.changed(this);
                     sendState();
                     toast(workouts + days + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
                             : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录");

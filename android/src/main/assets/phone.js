@@ -661,6 +661,31 @@
         '" aria-pressed="' + (id === sex) + '" data-act="setBodySex" data-sex="' + id + '">' + label + '</button>').join('') + '</div></div>';
   }
 
+  function syncWhen(ms) {
+    const d = new Date(ms), now = new Date();
+    const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return d.toDateString() === now.toDateString() ? '今天 ' + hm : (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+  }
+
+  function cloudSyncStatus(c) {
+    if (!c.enabled) return c.url ? '自动同步已关闭' : '未开启';
+    if (c.lastError) return '上次失败：' + c.lastError + (c.lastErrorAt ? '（' + syncWhen(c.lastErrorAt) + '）' : '');
+    if (c.pending) return '等待联网后上传…';
+    if (c.lastSuccessAt) return '已同步 ' + c.lastWorkouts + ' 次训练 · ' + syncWhen(c.lastSuccessAt);
+    return '已开启，等待首次上传';
+  }
+
+  function cloudSyncCard() {
+    const c = ui.model.cloudSync || {};
+    return '<section class="card profile-card" id="cloud-sync-card"><div class="card-head"><h2>同步到 ChatGPT</h2>' +
+      '<button type="button" class="btn btn-sm" data-act="openCloudSync">' + (c.url ? '设置' : '开启') + '</button></div>' +
+      '<p class="profile-note">开启后，训练记录、计划和身体记录在变化后自动上传到你自己部署的「杠迹训练」插件，ChatGPT 对话里就能读取。昵称不上传。</p>' +
+      '<p class="sync-status' + (c.enabled && c.lastError ? ' warn' : c.enabled ? ' on' : '') + '">' + esc(cloudSyncStatus(c)) + '</p>' +
+      (c.enabled ? '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncNow">立即同步</button>' +
+        '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncTest">测试连接</button></div>' : '') +
+      '</section>';
+  }
+
   function hasHistory(key) {
     return (ui.model.history || []).some(w => (w.kept || []).concat(w.moves || []).some(g => g.key === key && g.sets.some(s => s[3] === 1)));
   }
@@ -704,6 +729,7 @@
       '<p class="profile-note">把训练记录、计划和身体记录导出为一个 JSON 文件。恢复时只补充本机没有的记录，不会覆盖现有数据。</p>' +
       '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportData">导出备份</button>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="importData">从备份恢复</button></div></section>' +
+      cloudSyncCard() +
       '<section class="card menu-card">' + menuRow('openAbout', '关于杠迹', app.version ? 'v' + app.version : '') + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
@@ -861,6 +887,30 @@
           '<div class="sheet-body"><textarea class="note-input" name="text" maxlength="200" rows="4" placeholder="如：握距一拳半，下放 3 秒">' + esc(ov.text) + '</textarea>' +
           '<p class="profile-note">每次练这个动作时都能看到。清空后保存即删除。</p></div>' +
           '<button class="btn btn-primary btn-wide" type="submit">保存备注</button>' +
+        '</form>';
+      return;
+    }
+
+    if (ov.type === 'cloudSync') {
+      const c = ui.model.cloudSync || {};
+      const on = c.url ? !!c.enabled : true;
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<form class="sheet" data-form="cloudSync" autocomplete="off">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head"><h3 class="sheet-title">同步到 ChatGPT</h3><button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+          '<div class="sheet-body"><div class="profile-fields">' +
+            '<label class="profile-field full">服务器地址<input name="url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="https://…" value="' + esc(c.url || '') + '"></label>' +
+            '<label class="profile-field full">上传密钥<input name="key" type="password" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="' + (c.hasKey ? '已保存，留空则不修改' : '从插件设置里复制') + '"></label>' +
+          '</div>' +
+          '<div class="setting-row"><span>变化后自动上传</span><div class="ins-seg">' +
+            [[true, '开'], [false, '关']].map(([v, label]) => '<button type="button" class="ins-seg-btn' + (v === on ? ' on' : '') +
+              '" aria-pressed="' + (v === on) + '" data-act="syncEnabled" data-on="' + (v ? 1 : 0) + '">' + label + '</button>').join('') +
+          '</div><input type="hidden" name="enabled" value="' + (on ? 1 : 0) + '"></div>' +
+          '<p class="sync-status warn sync-form-error" hidden></p>' +
+          '<p class="profile-note">服务器地址和上传密钥由「杠迹训练」插件提供。密钥加密保存在本机，保存后不再显示。关闭同步或清除密钥不会删除服务器上的数据，需要时在插件里删除。</p></div>' +
+          '<button class="btn btn-primary btn-wide" type="submit">保存</button>' +
+          (c.url || c.hasKey ? '<button type="button" class="btn btn-danger btn-wide" data-act="cloudSyncClear">关闭并清除本机密钥</button>' : '') +
         '</form>';
       return;
     }
@@ -1175,6 +1225,18 @@
     if (act === 'profileBack') { profileBack(); return; }
     if (act === 'liveUpdateSettings') { bridgeSend('liveUpdateSettings'); return; }
     if (act === 'toggleMeasurements') { ui.allMeasurements = !ui.allMeasurements; render(); return; }
+    if (act === 'openCloudSync') { ui.overlay = { type: 'cloudSync' }; renderOverlay(); return; }
+    if (act === 'syncEnabled') {
+      const form = btn.closest('form');
+      form.elements.enabled.value = btn.dataset.on;
+      form.querySelectorAll('[data-act="syncEnabled"]').forEach(b => {
+        const sel = b === btn;
+        b.classList.toggle('on', sel);
+        b.setAttribute('aria-pressed', String(sel));
+      });
+      return;
+    }
+    if (act === 'cloudSyncClear') { bridgeSend('cloudSyncClear'); closeOverlay(); return; }
     if (act === 'openThemes') {
       ui.overlay = { type: 'themes' };
       renderOverlay();
@@ -1627,6 +1689,8 @@
       if (logs) logs.innerHTML = profileLogs();
       const island = document.getElementById('island-status');
       if (island) island.textContent = frame.islandStatus || '';
+      const sync = document.getElementById('cloud-sync-card');
+      if (sync) sync.outerHTML = cloudSyncCard();
       const media = document.getElementById('exercise-media-count');
       if (media) media.textContent = '本机已保存 ' + localMedia.size + ' 张';
       return;
@@ -1657,6 +1721,16 @@
       bridgeSend('pinNote', { key: form.dataset.key, text });
       ui.overlay = null;
       render();
+    } else if (form.dataset.form === 'cloudSync') {
+      const url = form.elements.url.value.trim(), key = form.elements.key.value.trim();
+      const problem = !/^https:\/\/[^\s/?#]+/i.test(url) ? '请填写以 https:// 开头的服务器地址'
+        : key && !/^[A-Za-z0-9_-]{32,256}$/.test(key) ? '上传密钥格式不对，请从插件设置里重新复制'
+        : !key && !(ui.model.cloudSync || {}).hasKey ? '请填写上传密钥' : '';
+      const note = form.querySelector('.sync-form-error');
+      if (problem) { note.textContent = problem; note.hidden = false; return; }
+      bridgeSend('cloudSyncSave', { url, key, enabled: form.elements.enabled.value === '1' });
+      form.elements.key.value = '';
+      closeOverlay();
     } else if (form.dataset.form === 'settings') {
       bridgeSend('saveSettings', { seconds: Number(form.elements.seconds.value) });
     }

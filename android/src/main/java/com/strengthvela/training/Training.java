@@ -274,6 +274,7 @@ final class Training implements XiaomiLink.Listener {
         }
         state = next;
         refreshRestNotification();
+        if (archive) CloudSync.changed(app);
         changed();
         return true;
     }

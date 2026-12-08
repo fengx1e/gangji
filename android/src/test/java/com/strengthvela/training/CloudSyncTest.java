@@ -1,0 +1,77 @@
+package com.strengthvela.training;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.zip.GZIPInputStream;
+
+import static org.junit.Assert.*;
+
+public class CloudSyncTest {
+    @Test public void acceptsOnlyPlainHttpsBaseUrls() {
+        assertEquals("https://gangji.example.com", CloudSync.normalizeBase("  https://Gangji.Example.com/ "));
+        assertEquals("https://example.com:8443/plugin", CloudSync.normalizeBase("https://example.com:8443/plugin//"));
+        assertNull(CloudSync.normalizeBase("http://example.com"));
+        assertNull(CloudSync.normalizeBase("example.com"));
+        assertNull(CloudSync.normalizeBase("https://user:pass@example.com"));
+        assertNull(CloudSync.normalizeBase("https://example.com/?token=1"));
+        assertNull(CloudSync.normalizeBase("https://example.com/#frag"));
+        assertNull(CloudSync.normalizeBase(""));
+        assertNull(CloudSync.normalizeBase(null));
+        assertNull(CloudSync.normalizeBase("https://" + "a".repeat(200) + ".com"));
+    }
+
+    @Test public void keysAreLongUrlSafeTokens() {
+        assertTrue(CloudSync.validKey("abcdefghijklmnopqrstuvwxyz012345"));
+        assertTrue(CloudSync.validKey("A-b_".repeat(16)));
+        assertFalse(CloudSync.validKey("short"));
+        assertFalse(CloudSync.validKey("abcdefghijklmnopqrstuvwxyz01234 "));
+        assertFalse(CloudSync.validKey("abcdefghijklmnopqrstuvwxyz0123+/"));
+        assertFalse(CloudSync.validKey(null));
+    }
+
+    @Test public void payloadIsTheBackupWithoutTheNickname() throws Exception {
+        Workout done = new Workout();
+        done.start(Workout.defaultTemplate(), 1_800_000_000_000L);
+        done.end(1_800_003_600_000L, true);
+        JSONObject backup = Backup.build(Wire.object("version", "0.3.0"), new JSONArray(), List.of(done),
+                Wire.object("name", "小王", "notes", Wire.object("ex_0025", "握距一拳半")), 1_800_004_000_000L);
+        JSONObject body = CloudSync.payload(backup);
+        assertEquals("gangji-backup", body.getString("format"));
+        assertEquals(1, body.getInt("version"));
+        assertEquals(1_800_004_000_000L, body.getLong("exportedAt"));
+        assertEquals(1, body.getJSONArray("history").length());
+        assertFalse(body.getJSONObject("personal").has("name"));
+        assertEquals("握距一拳半", body.getJSONObject("personal").getJSONObject("notes").getString("ex_0025"));
+        assertEquals("小王", backup.getJSONObject("personal").getString("name"));
+    }
+
+    @Test public void gzipRoundTrips() throws Exception {
+        byte[] raw = "{\"format\":\"gangji-backup\",\"history\":[]}".repeat(200).getBytes(StandardCharsets.UTF_8);
+        byte[] packed = CloudSync.gzip(raw);
+        assertTrue(packed.length < raw.length);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(packed))) { in.transferTo(out); }
+        assertArrayEquals(raw, out.toByteArray());
+    }
+
+    @Test public void responsesMapToRetryOrStopAsTheContractSays() {
+        CloudSync.Result ok = CloudSync.classify(200, "{\"ok\":true,\"workouts\":3}");
+        assertEquals(CloudSync.Outcome.OK, ok.outcome());
+        assertEquals(3, ok.body().optInt("workouts"));
+        assertEquals(CloudSync.Outcome.OK, CloudSync.classify(409, "{\"ok\":false,\"error\":\"stale\"}").outcome());
+        for (int code : new int[]{400, 401, 403, 404, 413, 415, 422, 418}) {
+            assertEquals("HTTP " + code, CloudSync.Outcome.FAIL, CloudSync.classify(code, "").outcome());
+        }
+        for (int code : new int[]{408, 429, 500, 502, 503}) {
+            assertEquals("HTTP " + code, CloudSync.Outcome.RETRY, CloudSync.classify(code, "<html>").outcome());
+        }
+        String message = CloudSync.classify(401, "{\"message\":\"卧推 100kg\"}").message();
+        assertFalse("server text is never shown", message.contains("卧推"));
+    }
+}
