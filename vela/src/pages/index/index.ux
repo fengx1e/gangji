@@ -56,22 +56,34 @@
       </div>
     </div>
 
-    <!-- PLAN OVERVIEW VIEW -->
+    <!-- PLAN OVERVIEW VIEW: one scrolling list, resume on top, end actions at the bottom -->
     <div elif="{{ view === 'overview' }}" class="panel">
-      <text class="overviewTag">训练计划总览</text>
-      <text class="headingSmall">{{ planName }}</text>
-      <list if="{{ overviewRows.length }}" class="planList">
+      <text class="planTitle">{{ planName }}</text>
+      <list class="planList">
+        <list-item if="{{ hasCurrent }}" type="resume" class="planRow">
+          <text class="resumeBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="resume">继续本组</text>
+        </list-item>
         <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
-          <text class="planItem" style="background-color: {{ tCard }};">{{ $item }}</text>
+          <div class="planCard" style="background-color: {{ tCard }};">
+            <text class="planName">{{ $item.name }}</text>
+            <text if="{{ $item.state === 'done' }}" class="planCount planDone">{{ $item.count }}</text>
+            <text elif="{{ $item.state === 'started' }}" class="planCount" style="color: {{ tAccent }};">{{ $item.count }}</text>
+            <text else class="planCount">{{ $item.count }}</text>
+          </div>
+        </list-item>
+        <list-item if="{{ overviewRows.length === 0 }}" type="empty" class="planRow">
+          <text class="planHint">请在手机添加动作</text>
+        </list-item>
+        <list-item if="{{ finishSupported }}" type="end" class="planEnd">
+          <div class="actions">
+            <text class="btn danger" style="background-color: {{ tBtn }}; color: {{ tDanger }};" onclick="askDiscard">放弃</text>
+            <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="askFinish">完成</text>
+          </div>
+        </list-item>
+        <list-item else type="old" class="planRow">
+          <text class="planHint">更新手机后可结束</text>
         </list-item>
       </list>
-      <text else class="subLabel">请在手机添加动作</text>
-      <div if="{{ finishSupported }}" class="actions">
-        <text class="btn danger" style="background-color: {{ tBtn }}; color: {{ tDanger }};" onclick="askDiscard">放弃</text>
-        <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="askFinish">完成</text>
-      </div>
-      <text else class="subLabel">更新手机后可结束</text>
-      <text if="{{ hasCurrent }}" class="continueBtn" style="color: {{ tAccent }};" onclick="resume">继续本组</text>
     </div>
 
     <div elif="{{ view === 'finish' }}" class="panel">
@@ -321,8 +333,12 @@ export default {
 
     if (this.view === 'overview') {
       this.planName = state.name
-      this.overviewRows = state.moves.map(group =>
-        group.name + '  ' + group.sets.filter(row => row[3]).length + '/' + group.sets.length)
+      this.overviewRows = state.moves.map(group => {
+        const done = group.sets.filter(row => row[3]).length
+        const total = group.sets.length
+        return { name: group.name, count: done + '/' + total,
+          state: total && done === total ? 'done' : done ? 'started' : 'todo' }
+      })
     }
 
     this.timer = pad2(Math.floor(seconds / 60)) + ':' + pad2(seconds % 60)
@@ -537,13 +553,6 @@ export default {
   color: #FF9F9D;
 }
 
-.continueBtn {
-  width: 186px;
-  height: 44px;
-  text-align: center;
-  font-size: 23px;
-  color: #C8FF2E;
-}
 
 /* Rest View */
 .restBadge {
@@ -660,41 +669,81 @@ export default {
   font-weight: bold;
 }
 
-/* Overview View */
-.overviewTag {
-  width: 220px;
-  height: 26px;
-  text-align: center;
-  color: #8F9AA9;
-  font-size: 20px;
-}
-
-.planList {
-  width: 302px;
-  height: 100px;
-  margin-top: 5px;
-  margin-bottom: 7px;
-}
-
-.planRow {
-  width: 302px;
-  height: 47px;
-  justify-content: center;
-  align-items: center;
-}
-
-.planItem {
-  width: 296px;
+/* Overview View: title 40 + list 264 = 304 (panel) */
+.planTitle {
+  width: 300px;
   height: 40px;
-  color: #F2F5FA;
-  background-color: #141820;
-  border-radius: 12px;
-  font-size: 23px;
   text-align: center;
+  color: #FFFFFF;
+  font-size: 30px;
+  font-weight: bold;
   lines: 1;
   text-overflow: ellipsis;
 }
-
+.planList {
+  width: 336px;
+  height: 264px;
+}
+.planRow {
+  width: 336px;
+  height: 78px;
+  justify-content: center;
+  align-items: center;
+}
+.planCard {
+  width: 330px;
+  height: 70px;
+  border-radius: 22px;
+  background-color: #141820;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 22px;
+  padding-right: 20px;
+}
+.planName {
+  width: 206px;
+  height: 40px;
+  color: #F2F5FA;
+  font-size: 29px;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.planCount {
+  width: 82px;
+  height: 40px;
+  text-align: right;
+  color: #8F9AA9;
+  font-size: 29px;
+  font-weight: bold;
+}
+.planDone {
+  color: #30D158;
+}
+.resumeBtn {
+  width: 330px;
+  height: 70px;
+  border-radius: 35px;
+  background-color: #C8FF2E;
+  color: #080B08;
+  text-align: center;
+  font-size: 30px;
+  font-weight: bold;
+}
+.planHint {
+  width: 320px;
+  height: 40px;
+  text-align: center;
+  color: #8F9AA9;
+  font-size: 25px;
+}
+.planEnd {
+  width: 336px;
+  height: 84px;
+  justify-content: center;
+  align-items: center;
+}
 /* Bottom status */
 .status {
   width: 216px;

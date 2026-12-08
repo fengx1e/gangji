@@ -1,0 +1,177 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const S = require('../../main/assets/stats.js');
+
+const CATALOG = [
+  { k: 'ex_0025', p: '胸部', m: { chest: 1, triceps: 0.5, deltoids: 0.5 } },
+  { k: 'ex_0043', p: '腿部', m: { quadriceps: 1, gluteal: 0.75, hamstring: 0.5 } },
+  { k: 'ex_0662', p: '胸部', m: { chest: 1, triceps: 0.5 } },
+];
+
+let seq = 0;
+/** groups: [[key, [[kg, reps, done?, type?, rpe?], ...]], ...] */
+function workout(date, groups, minutes = 60) {
+  const start = date.getTime();
+  const marks = {}, moves = [];
+  let id = 1;
+  for (const [key, rows] of groups) {
+    moves.push({ key, name: key, sets: rows.map(([kg, reps, done = 1, type, rpe]) => {
+      if (type || rpe) marks[id] = Object.assign(type ? { t: type } : {}, rpe ? { rpe } : {});
+      return [id++, Math.round(kg * 10), reps, done];
+    }) });
+  }
+  return { session: 's' + (++seq), name: '训练', startedAt: start, endedAt: start + minutes * 60000, moves, kept: [], marks };
+}
+const at = (y, m, d, h = 18) => new Date(y, m - 1, d, h);
+
+test('warm-up sets are left out of volume, sets and records', () => {
+  const w = workout(at(2026, 3, 2), [['ex_0025', [[20, 10, 1, 'warmup'], [60, 5, 1, 'warmup'], [100, 5], [100, 5, 0], [80, 10, 1, 'drop', 9]]]]);
+  const sum = S.summary(w, CATALOG);
+  assert.equal(sum.sets, 2);
+  assert.equal(sum.warmups, 2);
+  assert.equal(sum.volume, 1300);
+  assert.equal(sum.duration, 3600000);
+  assert.deepEqual(sum.muscles, { chest: 2, triceps: 1, deltoids: 1 });
+  assert.equal(sum.best.e1rm, 116.7);
+  const rec = S.records([w]).ex_0025;
+  assert.equal(rec.maxWeight.value, 100);
+  assert.equal(rec.bestSet.value, 800);
+  assert.equal(rec.repMax[5].value, 100);
+  assert.equal(rec.repMax[10].value, 80);
+  assert.equal(rec.repMax[12], undefined);
+});
+
+test('muscle shading follows absolute working-set levels', () => {
+  assert.deepEqual(S.muscleLevels({ chest: 12, triceps: 6, deltoids: 3, abs: 1, neck: 0 }),
+    { chest: 4, triceps: 3, deltoids: 2, abs: 1 });
+  const sets = Array.from({ length: 4 }, () => [100, 5]);
+  const w = workout(at(2026, 3, 2), [['ex_0043', sets]]);
+  assert.deepEqual(S.muscleLevels(S.muscleLoad(w, CATALOG)), { quadriceps: 2, gluteal: 2, hamstring: 1 });
+});
+
+test('epley estimate is only trusted up to 12 reps', () => {
+  assert.equal(S.e1rm(100, 1), 100);
+  assert.equal(S.e1rm(100, 10), 133.3);
+  assert.equal(S.e1rm(100, 13), 0);
+  assert.equal(S.e1rm(0, 5), 0);
+});
+
+test('new records compare with earlier workouts only, and a first attempt sets none', () => {
+  const a = workout(at(2026, 3, 2), [['ex_0025', [[100, 5]]], ['ex_0662', [[0, 20]]]]);
+  const b = workout(at(2026, 3, 5), [['ex_0025', [[105, 3], [90, 10]]], ['ex_0662', [[0, 25]]], ['ex_0043', [[140, 5]]]]);
+  assert.deepEqual(S.newRecords(a, [a, b]), []);
+  const prs = S.newRecords(b, [a, b]);
+  const kinds = prs.map(p => p.key + ':' + p.kind).sort();
+  assert.deepEqual(kinds, ['ex_0025:bestSession', 'ex_0025:bestSet', 'ex_0025:e1rm', 'ex_0025:maxWeight', 'ex_0662:maxReps']);
+  assert.equal(prs.find(p => p.kind === 'maxWeight').previous, 100);
+  assert.deepEqual(S.recordsBySession([b, a])[b.session].length, 5);
+});
+
+test('exercise history gives one point per workout in date order', () => {
+  const a = workout(at(2026, 3, 9), [['ex_0025', [[100, 5], [100, 4]]]]);
+  const b = workout(at(2026, 3, 2), [['ex_0025', [[95, 5]]]]);
+  const h = S.exerciseHistory([a, b], 'ex_0025');
+  assert.deepEqual(h.points.map(p => p.top.weight), [95, 100]);
+  assert.equal(h.points[1].volume, 900);
+  assert.equal(h.records.sessions, 2);
+  const w = workout(at(2026, 3, 12), [['ex_0025', [[40, 10, 1, 'warmup'], [102.5, 5]]]]);
+  const withWarmup = S.exerciseHistory([a, b, w], 'ex_0025').points[2];
+  assert.deepEqual(withWarmup.detail.map(s => s.type), ['warmup', '']);
+  assert.equal(withWarmup.sets, 1);
+  assert.equal(withWarmup.top.weight, 102.5);
+});
+
+test('periods compare with the previous period and with the same elapsed span', () => {
+  const history = [
+    workout(at(2026, 2, 3), [['ex_0025', [[100, 5]]]]),
+    workout(at(2026, 2, 20), [['ex_0025', [[100, 5]]]]),
+    workout(at(2026, 3, 4), [['ex_0025', [[100, 5], [100, 5]]]]),
+  ];
+  const p = S.period(history, 'month', at(2026, 3, 10, 12).getTime(), CATALOG);
+  assert.equal(p.current.workouts, 1);
+  assert.equal(p.previous.workouts, 2);
+  assert.equal(p.sameSpan.workouts, 1);
+  assert.equal(p.change.volume.diff, 0);
+  assert.equal(p.changeSameSpan.volume.ratio, 100);
+  assert.deepEqual(p.current.parts, { 胸部: 2 });
+  const week = S.period(history, 'week', at(2026, 3, 4).getTime(), CATALOG);
+  assert.equal(new Date(week.start).getDay(), 1);
+  assert.equal(S.period(history, 'all', Date.now(), CATALOG).current.workouts, 3);
+});
+
+test('week streak counts Monday-based weeks and tolerates an open current week', () => {
+  const history = [at(2026, 2, 16), at(2026, 2, 25), at(2026, 3, 1, 21), at(2026, 3, 5), at(2026, 1, 5)]
+    .map(d => workout(d, [['ex_0025', [[50, 5]]]]));
+  // weeks of 16 Feb, 23 Feb (25 Feb and Sunday 1 Mar), 2 Mar; Monday 9 Mar has nothing yet
+  assert.deepEqual(S.streakWeeks(history, at(2026, 3, 10).getTime()), { current: 3, longest: 3, thisWeek: false });
+  assert.equal(S.streakWeeks(history, at(2026, 3, 18).getTime()).current, 0);
+  assert.equal(S.restDays(history, at(2026, 3, 10, 8).getTime()), 5);
+  assert.equal(S.restDays([], Date.now()), -1);
+});
+
+test('review windows open on the agreed dates', () => {
+  const kinds = d => S.reportWindows(d.getTime()).map(w => w.kind + ':' + w.year + (w.month ? '-' + w.month : ''));
+  assert.deepEqual(kinds(at(2026, 3, 1)), ['month:2026-2']);
+  assert.deepEqual(kinds(at(2026, 3, 8)), []);
+  assert.deepEqual(kinds(at(2026, 1, 3)), ['month:2025-12', 'year:2025']);
+  assert.deepEqual(kinds(at(2026, 6, 24)), []);
+  assert.deepEqual(kinds(at(2026, 6, 25)), ['half:2026']);
+  assert.deepEqual(kinds(at(2026, 7, 6)), ['month:2026-6', 'half:2026']);
+  assert.deepEqual(kinds(at(2026, 7, 16)), []);
+  assert.deepEqual(kinds(at(2026, 12, 15)), ['year:2026']);
+  assert.deepEqual(kinds(at(2026, 1, 16)), []);
+});
+
+test('the year review needs ten workouts and lists records, favourites and extremes', () => {
+  const history = [];
+  for (let i = 0; i < 9; i++) history.push(workout(at(2026, 1 + i, 6, 7 + i), [['ex_0025', [[80 + i * 2.5, 5]]]], 45 + i));
+  history.push(workout(at(2025, 12, 1), [['ex_0025', [[70, 5]]]]));
+  let open = S.availableReports(history, at(2026, 12, 20).getTime(), CATALOG);
+  assert.equal(open.length, 1);
+  assert.equal(open[0].available, false);
+  history.push(workout(at(2026, 11, 2, 21), [['ex_0025', [[110, 3]]]], 90));
+  open = S.availableReports(history, at(2026, 12, 20).getTime(), CATALOG);
+  assert.equal(open[0].available, true);
+  const r = open[0].report;
+  assert.equal(r.current.workouts, 10);
+  assert.equal(r.previous.workouts, 1);
+  assert.equal(r.heaviest.weight, 110);
+  assert.equal(r.longest.duration, 90 * 60000);
+  assert.equal(r.earliest.minutes, 7 * 60);
+  assert.equal(r.latest.minutes, 21 * 60);
+  assert.equal(r.prExercises, 1);
+  assert.ok(r.prs.length >= 10);
+  assert.equal(r.firstTimeInPeriod, false);
+});
+
+test('anniversary and milestones', () => {
+  const first = workout(at(2024, 2, 29), [['ex_0043', [[100, 10]]]]);
+  assert.equal(S.anniversary([first], at(2025, 2, 28).getTime()).today, true);
+  assert.equal(S.anniversary([first], at(2026, 3, 1).getTime()).today, false);
+  assert.equal(S.anniversary([first], at(2026, 2, 28).getTime()).years, 2);
+  assert.equal(S.anniversary([], Date.now()), null);
+
+  const history = [];
+  for (let i = 0; i < 12; i++) history.push(workout(new Date(2026, 0, 1 + i, 18), [['ex_0043', [[100, 10]]]]));
+  const m = S.milestones(history);
+  assert.deepEqual(m.reached.map(r => r.kind + r.value), ['workouts10', 'tonnes10']);
+  assert.equal(m.reached[0].session, history[9].session);
+  assert.deepEqual(m.next, { workouts: 50, tonnes: 50 });
+  assert.equal(m.tonnes, 12);
+  assert.deepEqual(S.milestonesOf(history[9], history).map(r => r.kind), ['workouts', 'tonnes']);
+  assert.deepEqual(S.milestonesOf(history[10], history), []);
+});
+
+test('warm-up ramp and plate maths', () => {
+  assert.deepEqual(S.warmup(100), [{ weight: 20, reps: 10 }, { weight: 40, reps: 5 }, { weight: 60, reps: 3 }, { weight: 80, reps: 2 }]);
+  assert.deepEqual(S.warmup(40), [{ weight: 20, reps: 10 }, { weight: 25, reps: 3 }, { weight: 32.5, reps: 2 }]);
+  assert.deepEqual(S.warmup(20), []);
+  assert.deepEqual(S.warmup(30, { bar: 0 }), [{ weight: 15, reps: 8 }, { weight: 20, reps: 4 }, { weight: 25, reps: 2 }]);
+  assert.deepEqual(S.plates(102.5), { perSide: [25, 15, 1.25], achieved: 102.5, remainder: 0 });
+  assert.deepEqual(S.plates(101), { perSide: [25, 15], achieved: 100, remainder: 1 });
+  assert.deepEqual(S.plates(15), { perSide: [], achieved: 20, remainder: 0 });
+  assert.deepEqual(S.plates(60, { bar: 15, plates: [10, 5] }), { perSide: [10, 10], achieved: 55, remainder: 5 });
+});

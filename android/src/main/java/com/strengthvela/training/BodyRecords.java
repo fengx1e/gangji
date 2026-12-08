@@ -102,6 +102,23 @@ final class BodyRecords {
         return kept;
     }
 
+    /** Adds the days from {@code incoming} that {@code history} lacks; invalid entries are skipped. Returns how many were added. */
+    static int merge(JSONArray history, JSONArray incoming) throws JSONException {
+        int added = 0;
+        for (int i = 0; i < incoming.length(); i++) {
+            JSONObject source = incoming.optJSONObject(i);
+            String day = source == null ? "" : source.optString("day");
+            if (!day.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || find(history, day) >= 0) continue;
+            JSONObject entry = Wire.object("day", day);
+            try { apply(entry, source); }
+            catch (IllegalArgumentException invalid) { continue; }
+            if (empty(entry)) continue;
+            history.put(entry);
+            added++;
+        }
+        return added;
+    }
+
     /** The entry with the latest day, or null. */
     static JSONObject latest(JSONArray history) throws JSONException {
         JSONObject latest = null;

@@ -60,6 +60,51 @@ TARGET_MAP = {
     'cardiovascular system': '心肺耐力',
 }
 
+# Dataset muscle names -> body-map regions (react-native-body-highlighter slugs, see THIRD_PARTY_NOTICES).
+# Names that have no region on the body map (hip flexors, ankles, feet, hands, cardio) are left out.
+MUSCLE_SLUG = {
+    'pectorals': 'chest', 'chest': 'chest', 'upper chest': 'chest',
+    'lats': 'upper-back', 'latissimus dorsi': 'upper-back', 'upper back': 'upper-back',
+    'rhomboids': 'upper-back', 'back': 'upper-back',
+    'traps': 'trapezius', 'trapezius': 'trapezius', 'levator scapulae': 'trapezius',
+    'spine': 'lower-back', 'lower back': 'lower-back',
+    'delts': 'deltoids', 'deltoids': 'deltoids', 'shoulders': 'deltoids',
+    'rear deltoids': 'deltoids', 'rotator cuff': 'deltoids',
+    'biceps': 'biceps', 'brachialis': 'biceps', 'triceps': 'triceps',
+    'forearms': 'forearm', 'wrists': 'forearm', 'wrist flexors': 'forearm',
+    'wrist extensors': 'forearm', 'grip muscles': 'forearm',
+    'quads': 'quadriceps', 'quadriceps': 'quadriceps', 'hamstrings': 'hamstring',
+    'glutes': 'gluteal', 'abductors': 'gluteal',
+    'adductors': 'adductors', 'groin': 'adductors', 'inner thighs': 'adductors',
+    'calves': 'calves', 'soleus': 'calves', 'shins': 'tibialis',
+    'abs': 'abs', 'core': 'abs', 'abdominals': 'abs', 'lower abs': 'abs',
+    'obliques': 'obliques', 'serratus anterior': 'obliques',
+    'sternocleidomastoid': 'neck',
+}
+# The dataset files knee-dominant lifts under glutes and gives leg extensions a hamstring helper.
+KNEE_DOMINANT = ('squat', 'leg press', 'lunge', 'step-up', 'step up', 'split squat', 'hack')
+
+
+def muscles(item, part):
+    """Share of each body-map region per completed set: 1 for the target, 0.5 for helpers."""
+    if part == '有氧':
+        return {}
+    name = (item.get('name') or '').lower()
+    target = MUSCLE_SLUG.get((item.get('target') or '').lower())
+    found = {}
+    if target == 'gluteal' and any(word in name for word in KNEE_DOMINANT):
+        found = {'quadriceps': 1, 'gluteal': 0.75}
+    elif target:
+        found[target] = 1
+    if 'leg extension' in name:
+        return found
+    for muscle in item.get('secondary_muscles') or []:
+        slug = MUSCLE_SLUG.get(muscle.lower())
+        if slug and slug not in found:
+            found[slug] = 0.5
+    return found
+
+
 DEFAULT_WEIGHT_BY_EQUIP = {
     '杠铃': 400,
     '哑铃': 120,
@@ -103,6 +148,14 @@ def main():
     with open(json_path, 'r', encoding='utf-8') as f:
         raw = json.load(f)
 
+    # Public copies of the dataset lack name_zh; keep the Chinese names already in catalog.js.
+    known_names = {}
+    previous_js = assets_dir / 'catalog.js'
+    if previous_js.is_file():
+        for line in previous_js.read_text(encoding='utf-8').splitlines():
+            if line.startswith('window.EXERCISE_LIST='):
+                known_names = {entry['k']: entry['n'] for entry in json.loads(line[len('window.EXERCISE_LIST='):].rstrip(';'))}
+
     if media_dir.exists():
         shutil.rmtree(media_dir)
     media_dir.mkdir(parents=True, exist_ok=True)
@@ -115,7 +168,7 @@ def main():
     for item in raw:
         eid = str(item['id']).strip()
         key = f'ex_{eid}'
-        name_zh = (item.get('name_zh') or item.get('name') or '').strip()
+        name_zh = (item.get('name_zh') or known_names.get(key) or item.get('name') or '').strip()
         name_en = (item.get('name') or '').strip()
         by_exact_name[name_en.lower()] = (key, name_zh)
 
@@ -148,6 +201,7 @@ def main():
             'p': part,
             'e': equip,
             't': target,
+            'm': muscles(item, part),
             'f': f'media/{dst_gif_name}' if dst_gif_name else '',
             'w': DEFAULT_WEIGHT_BY_EQUIP.get(equip, 100),
             'r': DEFAULT_REPS_BY_EQUIP.get(equip, 12),

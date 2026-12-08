@@ -147,6 +147,48 @@ final class WorkoutStore extends SQLiteOpenHelper {
                 getWritableDatabase().delete("history", "session = ?", new String[]{session}) > 0;
     }
 
+    /** A finished workout by session, or null. */
+    Workout historyEntry(String session) {
+        try (Cursor rows = getReadableDatabase().rawQuery("SELECT value FROM history WHERE session = ?", new String[]{session})) {
+            return rows.moveToFirst() ? decode(rows.getString(0)) : null;
+        }
+    }
+
+    boolean replaceHistory(Workout record) {
+        ContentValues row = new ContentValues();
+        row.put("value", record.json().toString());
+        return getWritableDatabase().update("history", row, "session = ?", new String[]{record.session}) > 0;
+    }
+
+    java.util.Set<String> sessions() {
+        java.util.Set<String> sessions = new java.util.HashSet<>();
+        try (Cursor rows = getReadableDatabase().rawQuery("SELECT session FROM history", null)) {
+            while (rows.moveToNext()) sessions.add(rows.getString(0));
+        }
+        return sessions;
+    }
+
+    /** Adds restored workouts and plans in one transaction; existing sessions are left alone. */
+    int restore(List<Workout> history, List<JSONObject> templates) {
+        SQLiteDatabase db = getWritableDatabase();
+        int added = 0;
+        db.beginTransaction();
+        try {
+            for (Workout record : history) {
+                ContentValues row = new ContentValues();
+                row.put("session", record.session);
+                row.put("ended", record.endedAt);
+                row.put("value", record.json().toString());
+                if (db.insertWithOnConflict("history", null, row, SQLiteDatabase.CONFLICT_IGNORE) != -1) added++;
+            }
+            for (JSONObject template : templates) saveTemplate(db, template);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return added;
+    }
+
     static Workout copy(Workout source) { return decode(source.json().toString()); }
 
     private static Workout decode(String json) {

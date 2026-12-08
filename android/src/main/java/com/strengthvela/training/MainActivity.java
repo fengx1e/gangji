@@ -36,6 +36,11 @@ public final class MainActivity extends Activity {
     private static final int NOTIFICATIONS = 11;
     private static final int EXPORT_LOG = 12;
     private static final int IMPORT_MEDIA = 13;
+    private static final int EXPORT_DATA = 14;
+    private static final int IMPORT_DATA = 15;
+    private static final int SAVE_IMAGE = 16;
+    private static final int MAX_IMAGE_CHARS = 24 << 20;
+    private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
     private PersonalData personal;
@@ -168,6 +173,20 @@ public final class MainActivity extends Activity {
                 openWorkoutFromNotification();
             });
         }
+        /** A PNG data URL drawn by the page: "share" opens the system share sheet, "save" stores it in Pictures. */
+        @JavascriptInterface public void image(String dataUrl, String mode) {
+            if (dataUrl == null || dataUrl.length() > MAX_IMAGE_CHARS || !dataUrl.startsWith("data:image/png;base64,")) return;
+            new Thread(() -> {
+                byte[] png;
+                try { png = android.util.Base64.decode(dataUrl.substring(dataUrl.indexOf(',') + 1), android.util.Base64.DEFAULT); }
+                catch (IllegalArgumentException invalid) { return; }
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    if ("save".equals(mode)) saveImage(png);
+                    else shareImage(png);
+                });
+            }, "decode-image").start();
+        }
         @JavascriptInterface public void send(String raw) {
             if (raw.length() > 70_000) return;
             runOnUiThread(() -> {
@@ -190,14 +209,28 @@ public final class MainActivity extends Activity {
 
     private void action(JSONObject command) throws JSONException {
         switch (command.getString("action")) {
-            case "start" -> { training.start(template(command.getJSONObject("template"), true)); changeService(true); }
+            case "start" -> { training.start(Templates.parse(command.getJSONObject("template"), true)); changeService(true); }
             case "finish" -> { if (current(command)) training.end(true, command.optBoolean("update")); }
             case "discard" -> { if (current(command)) training.end(false, false); }
             case "deleteHistory" -> {
                 if (training.store.deleteHistory(command.getString("session"))) toast("训练记录已删除");
                 sendState();
             }
-            case "saveTemplate" -> { training.store.saveTemplate(template(command.getJSONObject("template"), false)); sendState(); }
+            case "editHistory" -> {
+                Workout record = training.store.historyEntry(command.getString("session"));
+                if (record == null) throw new IllegalArgumentException("找不到这条训练记录");
+                JSONArray moves = command.getJSONArray("moves");
+                for (int i = 0; i < moves.length(); i++) Templates.validateMove(moves.getJSONObject(i));
+                JSONObject marks = command.optJSONObject("marks"), notes = command.optJSONObject("notes");
+                record.editFinished(moves, marks == null ? new JSONObject() : marks, notes == null ? new JSONObject() : notes);
+                if (training.store.replaceHistory(record)) toast("训练记录已更新");
+                sendState();
+            }
+            case "pinNote" -> { personal.pinNote(command.getString("key"), command.optString("text")); sendState(); }
+            case "setBodySex" -> { personal.saveBodySex(command.getString("sex")); sendState(); }
+            case "exportData" -> createDocument("application/json", "杠迹-备份-" + stamp() + ".json", EXPORT_DATA);
+            case "importData" -> selectBackup();
+            case "saveTemplate" -> { training.store.saveTemplate(Templates.parse(command.getJSONObject("template"), false)); sendState(); }
             case "deleteTemplate" -> { training.store.deleteTemplate(command.optLong("id")); sendState(); }
             case "openWatch" -> training.link.openWatch();
             case "reconnect" -> connectWatch();
@@ -240,9 +273,9 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
-            case "setRest", "addSet", "removeSet", "removeMove", "select" -> training.structure(command);
+            case "setRest", "addSet", "removeSet", "removeMove", "select", "markSet", "moveNote" -> training.structure(command);
             case "addMove", "replace" -> {
-                validateMove(command);
+                Templates.validateMove(command);
                 if (command.optInt("weight", -1) < 0 || command.optInt("weight") > 5000
                         || command.optInt("reps", -1) < 0 || command.optInt("reps") > 999) throw new IllegalArgumentException();
                 training.structure(command);
@@ -262,32 +295,6 @@ public final class MainActivity extends Activity {
     }
 
     private boolean current(JSONObject command) { return training.state.session.equals(command.optString("session")); }
-
-    private static void validateMove(JSONObject entry) throws JSONException {
-        if (!entry.getString("key").matches("[a-z][a-z0-9_-]{0,23}") || entry.getString("name").trim().isEmpty()
-                || entry.getString("name").length() > 64) throw new IllegalArgumentException();
-    }
-    private static JSONObject template(JSONObject input, boolean canBeEmpty) throws JSONException {
-        String name = input.getString("name").trim();
-        int seconds = input.getInt("restSeconds");
-        JSONArray groups = input.getJSONArray("moves"), result = new JSONArray();
-        if (name.isEmpty() || name.length() > 30 || seconds < 0 || seconds > 900
-                || groups.length() > Workout.MAX_MOVES || (!canBeEmpty && groups.length() == 0)) throw new IllegalArgumentException();
-        for (int i = 0; i < groups.length(); i++) {
-            JSONObject entry = groups.getJSONObject(i);
-            validateMove(entry);
-            JSONArray sets = entry.getJSONArray("sets"), rows = new JSONArray();
-            if (sets.length() < 1 || sets.length() > Workout.MAX_SETS) throw new IllegalArgumentException();
-            for (int j = 0; j < sets.length(); j++) {
-                JSONArray row = sets.getJSONArray(j);
-                int weight = row.getInt(1), reps = row.getInt(2);
-                if (weight < 0 || weight > 5000 || reps < 0 || reps > 999) throw new IllegalArgumentException();
-                rows.put(Workout.set(0, weight, reps, 0));
-            }
-            result.put(Workout.exercise(entry.getString("key"), entry.getString("name"), rows));
-        }
-        return Wire.object("id", input.optLong("id"), "name", name, "restSeconds", seconds, "moves", result);
-    }
 
     private boolean nearby() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
@@ -393,37 +400,169 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void exportLog() { createDocument("text/plain", "杠迹-日志-" + stamp() + ".txt", EXPORT_LOG); }
+
+    private static String stamp() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")); }
+
     @SuppressWarnings("deprecation")
-    private void exportLog() {
-        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+    private void createDocument(String type, String title, int request) {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "杠迹-日志-" + stamp + ".txt");
-        startActivityForResult(intent, EXPORT_LOG);
+                .setType(type).putExtra(Intent.EXTRA_TITLE, title);
+        startActivityForResult(intent, request);
+    }
+
+    private void writeDocument(Uri destination, byte[] bytes, String done, String failed, String name) {
+        new Thread(() -> {
+            try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
+                if (stream == null) throw new IOException("无法打开目标文件");
+                stream.write(bytes);
+                runOnUiThread(() -> toast(done));
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> {
+                    training.log(failed + " · " + error.getClass().getSimpleName());
+                    toast(failed);
+                });
+            }
+        }, name).start();
+    }
+
+    private void exportData(Uri destination) {
+        List<Workout> history = training.store.history();
+        JSONObject backup = Backup.build(app, training.store.templates(), history, personal.backup(), System.currentTimeMillis());
+        writeDocument(destination, backup.toString().getBytes(StandardCharsets.UTF_8),
+                "已导出 " + history.size() + " 次训练", "备份导出失败", "export-backup");
+    }
+
+    private static String imageName() { return "gangji-" + stamp() + ".png"; }
+
+    private void shareImage(byte[] png) {
+        new Thread(() -> {
+            try {
+                java.io.File folder = new java.io.File(getCacheDir(), ShareProvider.FOLDER);
+                if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("无法创建分享目录");
+                java.io.File[] old = folder.listFiles();
+                if (old != null) for (java.io.File file : old) if (System.currentTimeMillis() - file.lastModified() > 3_600_000L) file.delete();
+                String name = imageName();
+                try (OutputStream stream = new java.io.FileOutputStream(new java.io.File(folder, name))) { stream.write(png); }
+                runOnUiThread(() -> {
+                    Intent send = new Intent(Intent.ACTION_SEND).setType("image/png")
+                            .putExtra(Intent.EXTRA_STREAM, ShareProvider.uri(name))
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    send.setClipData(android.content.ClipData.newRawUri("", ShareProvider.uri(name)));
+                    try { startActivity(Intent.createChooser(send, "分享训练小结")); }
+                    catch (ActivityNotFoundException none) { toast("没有可用于分享的应用"); }
+                });
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> {
+                    training.log("分享图片失败 · " + error.getClass().getSimpleName());
+                    toast("分享图片失败");
+                });
+            }
+        }, "share-image").start();
+    }
+
+    private void saveImage(byte[] png) {
+        if (Build.VERSION.SDK_INT < 29) {
+            pendingImage = png;
+            createDocument("image/png", imageName(), SAVE_IMAGE);
+            return;
+        }
+        new Thread(() -> {
+            android.content.ContentResolver resolver = getContentResolver();
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, imageName());
+            values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/杠迹");
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+            Uri item = null;
+            try {
+                item = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (item == null) throw new IOException("无法创建图片");
+                try (OutputStream stream = resolver.openOutputStream(item)) {
+                    if (stream == null) throw new IOException("无法写入图片");
+                    stream.write(png);
+                }
+                values.clear();
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                resolver.update(item, values, null, null);
+                runOnUiThread(() -> toast("已保存到相册 · 图片/杠迹"));
+            } catch (IOException | RuntimeException error) {
+                if (item != null) resolver.delete(item, null, null);
+                runOnUiThread(() -> {
+                    training.log("保存图片失败 · " + error.getClass().getSimpleName());
+                    toast("保存图片失败");
+                });
+            }
+        }, "save-image").start();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void selectBackup() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
+        startActivityForResult(intent, IMPORT_DATA);
+    }
+
+    private void importData(Uri source) {
+        toast("正在读取备份");
+        new Thread(() -> {
+            String text;
+            try (java.io.InputStream stream = getContentResolver().openInputStream(source)) {
+                if (stream == null) throw new IOException("无法打开备份文件");
+                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[64 * 1024];
+                for (int read; (read = stream.read(buffer)) != -1; ) {
+                    bytes.write(buffer, 0, read);
+                    if (bytes.size() > Backup.MAX_BYTES) throw new IOException("备份文件过大");
+                }
+                text = bytes.toString(StandardCharsets.UTF_8.name());
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> {
+                    training.log("读取备份失败 · " + error.getClass().getSimpleName());
+                    toast("无法读取备份文件");
+                });
+                return;
+            }
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                try {
+                    Backup.Restore restore = Backup.read(new JSONObject(text), training.store.sessions(), training.store.templates());
+                    int workouts = training.store.restore(restore.history(), restore.templates());
+                    int days = personal.restore(restore.personal());
+                    training.log("恢复备份 · 训练 " + workouts + " · 计划 " + restore.templates().size()
+                            + " · 身体记录 " + days + " · 跳过 " + restore.skipped());
+                    sendState();
+                    toast(workouts + days + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
+                            : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录");
+                } catch (JSONException | RuntimeException error) {
+                    training.log("恢复备份失败 · " + error.getClass().getSimpleName()
+                            + (error.getMessage() == null ? "" : " · " + error.getMessage()));
+                    toast(error instanceof IllegalArgumentException && error.getMessage() != null ? error.getMessage() : "备份文件无法识别");
+                }
+            });
+        }, "import-backup").start();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        byte[] image = request == SAVE_IMAGE ? pendingImage : null;
+        if (request == SAVE_IMAGE) pendingImage = null;
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri destination = data.getData();
+        if (request == SAVE_IMAGE) {
+            if (image != null) writeDocument(destination, image, "图片已保存", "保存图片失败", "save-image");
+            return;
+        }
         if (request == IMPORT_MEDIA) {
             toast("正在读取本地动图");
             importExerciseMedia(destination);
             return;
         }
+        if (request == EXPORT_DATA) { exportData(destination); return; }
+        if (request == IMPORT_DATA) { importData(destination); return; }
         if (request != EXPORT_LOG) return;
         String log = "杠迹诊断日志\n当前手表状态：" + training.link.status() + "\n\n" +
                 String.join("\n", training.logs) + "\n";
-        new Thread(() -> {
-            try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
-                if (stream == null) throw new IOException("无法打开目标文件");
-                stream.write(log.getBytes(StandardCharsets.UTF_8));
-                runOnUiThread(() -> toast("日志已导出"));
-            } catch (IOException | RuntimeException error) {
-                runOnUiThread(() -> {
-                    training.log("导出日志失败 · " + error.getClass().getSimpleName());
-                    toast("日志导出失败");
-                });
-            }
-        }, "export-diagnostics").start();
+        writeDocument(destination, log.getBytes(StandardCharsets.UTF_8), "日志已导出", "日志导出失败", "export-diagnostics");
     }
 }
