@@ -45,7 +45,8 @@ final class XiaomiLink {
     private long queryingSince;
     private long lastReceive;
     private long listenerRegisteredAt;
-    private long nextManualRepairAt;
+    private long nextRepairAt;
+    private boolean repairLogged;
     private String lastError = "";
     private boolean manual;
     private boolean requestedAuth;
@@ -62,6 +63,14 @@ final class XiaomiLink {
         running = true;
         nodes = Wearable.getNodeApi(context);
         messages = Wearable.getMessageApi(context);
+        // Coming back from a pause: a listener that has heard nothing may have been dropped by XMS.
+        nextRepairAt = 0;
+        refresh();
+    }
+
+    /** The app came back on screen: rebuild a listener that has stopped hearing the watch. */
+    void foreground() {
+        nextRepairAt = 0;
         refresh();
     }
 
@@ -94,11 +103,22 @@ final class XiaomiLink {
     void endManual() { manual = false; }
 
     void repairSilentListener() {
-        long now = SystemClock.elapsedRealtime();
-        if (!manual || !hasSilentListener() || changingListener || registeredTopology != topology
-                || now - listenerRegisteredAt < 5_000 || now < nextManualRepairAt) return;
-        nextManualRepairAt = now + 30_000;
-        listener.log("手表应用无回执 · 尝试重建 XMS 监听一次");
+        if (manual) repairIfSilent(true);
+    }
+
+    /**
+     * XMS can drop a registered listener without telling us: the phone can still send, but the watch's
+     * hello and taps never arrive. The watch says hello every 5 s while its page is open, so a listener
+     * that has heard nothing for a while is rebuilt, at most every 30 s. Re-registering is cheap and
+     * harmless when the watch page is simply closed.
+     */
+    private void repairIfSilent(boolean now) {
+        long at = SystemClock.elapsedRealtime();
+        if (!running || !hasSilentListener() || changingListener || registeredTopology != topology
+                || at - listenerRegisteredAt < (now ? 5_000 : 20_000) || at < nextRepairAt) return;
+        nextRepairAt = at + 30_000;
+        if (!repairLogged) listener.log("手表应用无回执 · 重建 XMS 消息监听");
+        repairLogged = true;
         removeListener();
     }
 
@@ -119,6 +139,7 @@ final class XiaomiLink {
                 queryingSince = 0;
                 changeNode(preferred(found));
                 ensureListening();
+                repairIfSilent(false);
             }, error -> {
                 if (!running || request != query) return;
                 queryingSince = 0;
@@ -180,9 +201,9 @@ final class XiaomiLink {
                 listenerRemoved();
                 return;
             }
-            changingListener = false;
+            // A failed removal usually means XMS already forgot the listener: register again regardless.
             logError("移除监听", error);
-            if (hasListener() && !watchResponding()) listener.connected();
+            listenerRemoved();
         });
     }
 
@@ -230,6 +251,7 @@ final class XiaomiLink {
     void received() {
         boolean first = !watchResponding();
         lastReceive = SystemClock.elapsedRealtime();
+        repairLogged = false;
         if (first) listener.log("收到手表应用消息");
     }
 

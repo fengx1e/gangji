@@ -87,6 +87,7 @@ final class Training implements XiaomiLink.Listener {
 
     /** One diagnostic line per app switch during a workout: what keeps the watch reachable now. */
     void visibility(boolean visible) {
+        if (visible) link.foreground();
         if (!state.active()) return;
         log((visible ? "应用回到前台" : "应用切到后台") + " · 后台服务" + (serviceRunning ? "运行中" : "未运行")
                 + " · " + linkStatus());
