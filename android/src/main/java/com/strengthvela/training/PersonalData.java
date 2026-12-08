@@ -31,7 +31,7 @@ final class PersonalData {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "fields", fields(history),
                 "defaultRest", preferences.getInt("defaultRest", 90), "measurements", history,
-                "notes", notes(), "bodySex", preferences.getString("bodySex", "male"));
+                "notes", notes(), "bodySex", preferences.getString("bodySex", "male"), "theme", theme());
     }
 
     /** Fills in from a backup without replacing anything set on this phone. Returns the body records added. */
@@ -46,6 +46,8 @@ final class PersonalData {
         if (!preferences.contains("defaultRest") && rest >= 0 && rest <= 900) editor.putInt("defaultRest", rest);
         String sex = incoming.optString("bodySex");
         if (!preferences.contains("bodySex") && isSex(sex)) editor.putString("bodySex", sex);
+        String theme = incoming.optString("theme");
+        if (!preferences.contains("theme") && AppTheme.isValid(theme)) editor.putString("theme", theme);
         JSONArray fields = incoming.optJSONArray("fields");
         if (fields != null && fields.length() > 0) {
             JSONArray union = new JSONArray();

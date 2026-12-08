@@ -38,6 +38,9 @@ public final class MainActivity extends Activity {
     private static final int IMPORT_MEDIA = 13;
     private static final int EXPORT_DATA = 14;
     private static final int IMPORT_DATA = 15;
+    private static final int SAVE_IMAGE = 16;
+    private static final int MAX_IMAGE_CHARS = 24 << 20;
+    private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
     private PersonalData personal;
@@ -169,6 +172,20 @@ public final class MainActivity extends Activity {
                 sendState();
                 openWorkoutFromNotification();
             });
+        }
+        /** A PNG data URL drawn by the page: "share" opens the system share sheet, "save" stores it in Pictures. */
+        @JavascriptInterface public void image(String dataUrl, String mode) {
+            if (dataUrl == null || dataUrl.length() > MAX_IMAGE_CHARS || !dataUrl.startsWith("data:image/png;base64,")) return;
+            new Thread(() -> {
+                byte[] png;
+                try { png = android.util.Base64.decode(dataUrl.substring(dataUrl.indexOf(',') + 1), android.util.Base64.DEFAULT); }
+                catch (IllegalArgumentException invalid) { return; }
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    if ("save".equals(mode)) saveImage(png);
+                    else shareImage(png);
+                });
+            }, "decode-image").start();
         }
         @JavascriptInterface public void send(String raw) {
             if (raw.length() > 70_000) return;
@@ -416,6 +433,69 @@ public final class MainActivity extends Activity {
                 "已导出 " + history.size() + " 次训练", "备份导出失败", "export-backup");
     }
 
+    private static String imageName() { return "gangji-" + stamp() + ".png"; }
+
+    private void shareImage(byte[] png) {
+        new Thread(() -> {
+            try {
+                java.io.File folder = new java.io.File(getCacheDir(), ShareProvider.FOLDER);
+                if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("无法创建分享目录");
+                java.io.File[] old = folder.listFiles();
+                if (old != null) for (java.io.File file : old) if (System.currentTimeMillis() - file.lastModified() > 3_600_000L) file.delete();
+                String name = imageName();
+                try (OutputStream stream = new java.io.FileOutputStream(new java.io.File(folder, name))) { stream.write(png); }
+                runOnUiThread(() -> {
+                    Intent send = new Intent(Intent.ACTION_SEND).setType("image/png")
+                            .putExtra(Intent.EXTRA_STREAM, ShareProvider.uri(name))
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    send.setClipData(android.content.ClipData.newRawUri("", ShareProvider.uri(name)));
+                    try { startActivity(Intent.createChooser(send, "分享训练小结")); }
+                    catch (ActivityNotFoundException none) { toast("没有可用于分享的应用"); }
+                });
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> {
+                    training.log("分享图片失败 · " + error.getClass().getSimpleName());
+                    toast("分享图片失败");
+                });
+            }
+        }, "share-image").start();
+    }
+
+    private void saveImage(byte[] png) {
+        if (Build.VERSION.SDK_INT < 29) {
+            pendingImage = png;
+            createDocument("image/png", imageName(), SAVE_IMAGE);
+            return;
+        }
+        new Thread(() -> {
+            android.content.ContentResolver resolver = getContentResolver();
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, imageName());
+            values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/杠迹");
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+            Uri item = null;
+            try {
+                item = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (item == null) throw new IOException("无法创建图片");
+                try (OutputStream stream = resolver.openOutputStream(item)) {
+                    if (stream == null) throw new IOException("无法写入图片");
+                    stream.write(png);
+                }
+                values.clear();
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                resolver.update(item, values, null, null);
+                runOnUiThread(() -> toast("已保存到相册 · 图片/杠迹"));
+            } catch (IOException | RuntimeException error) {
+                if (item != null) resolver.delete(item, null, null);
+                runOnUiThread(() -> {
+                    training.log("保存图片失败 · " + error.getClass().getSimpleName());
+                    toast("保存图片失败");
+                });
+            }
+        }, "save-image").start();
+    }
+
     @SuppressWarnings("deprecation")
     private void selectBackup() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -465,8 +545,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        byte[] image = request == SAVE_IMAGE ? pendingImage : null;
+        if (request == SAVE_IMAGE) pendingImage = null;
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri destination = data.getData();
+        if (request == SAVE_IMAGE) {
+            if (image != null) writeDocument(destination, image, "图片已保存", "保存图片失败", "save-image");
+            return;
+        }
         if (request == IMPORT_MEDIA) {
             toast("正在读取本地动图");
             importExerciseMedia(destination);
