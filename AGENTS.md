@@ -38,10 +38,11 @@
   - 双方都会改的位置是「我的 → 设置」、`PersonalData.java`、`MainActivity.java` 的命令分发。设置里主题和「人体图：男 / 女」各占一行，后合并的一方在相邻位置补上。偏好各用独立的键名。
   - Claude 这次基本不改 `vela/`。手表端如要做主题，由主题这边负责。
 - 小步合并：每完成一块就开 PR 合进 `main`，另一方在对方合并后立即同步 `main` 再继续。
+- 统计与练后小结的文件：计算在 `stats.js`（无 DOM，`node --test` 覆盖），页面与分享图在 `insights.js` / `insights.css`，人体图在 `body-map.js` 与 `body-paths.js`。组类型、RPE、动作备注只存手机（`Workout.json()` 的 `marks` / `notes`），`Workout.wire()` 与手表协议不变。
 
 ## 构建、验证和分发
 
-- 使用 JDK 21、Android SDK 36 / Build Tools 36.0.0、Node.js 24 和项目锁定的工具链。SDK 准备、双端构建与验签从 `scripts/build.ps1` 进入。运行 `.\gradlew.bat :android:testDebugUnitTest :android:lintRelease` 和 `node --test`（`vela` 目录）。手表各型号的 RPK 由 `node scripts/build-watch.mjs --expect <APK 签名 SHA-256>` 打包并逐个验签。
+- 使用 JDK 21、Android SDK 36 / Build Tools 36.0.0、Node.js 24 和项目锁定的工具链。SDK 准备、双端构建与验签从 `scripts/build.ps1` 进入。运行 `.\gradlew.bat :android:testDebugUnitTest :android:lintRelease`、`node --test`（`vela` 目录）和 `node --test android/src/test/js/stats.test.mjs`（手机统计）。手表各型号的 RPK 由 `node scripts/build-watch.mjs --expect <APK 签名 SHA-256>` 打包并逐个验签。
 - 变更通信后依序复测双向编辑、自动唤起、锁屏和蓝牙重连。真机、模拟器、协议测试的证据分别记录。保留用户手表原配对，真机操作前确认目标设备。
 - Git 中只提交可共享源码和素材。私钥、签名文件、授权配置、原始日志、本地训练或身体数据及构建产物留在本地。共享包在未导入外部媒体的干净工作树构建。随包分发第三方内容前核对许可并附上必要声明。 [第三方许可](THIRD_PARTY_NOTICES.md)
 - Release 写清 Android 与 Vela 各自的版本、签名情况、已验证场景和待验证场景。历史安装包注明实际版本与重新打包的改动。
