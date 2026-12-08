@@ -27,6 +27,7 @@
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6';
   const THEMES = window.GangjiThemes;
   const INS = window.GangjiInsights;
+  const PHOTOS = window.GangjiPhotos;
 
   const bodyEl = document.getElementById('body');
   const restBarEl = document.getElementById('rest-bar');
@@ -46,7 +47,7 @@
     libQuery: '',
     libLimit: PAGE_SIZE,
     bodyMetric: 'weight',
-    profilePage: null, // null | about | diagnostics
+    profilePage: null, // null | about | diagnostics | photos
     allMeasurements: false,
     calYear: todayDate.getFullYear(),
     calMonth: todayDate.getMonth() + 1,
@@ -682,7 +683,7 @@
       infoRow('适配手表', WATCH_DEVICES) +
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
-      infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称）到你配置的服务器') +
+      infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称）到你配置的服务器。照片墙的照片只保存在本机，不进入备份和同步') +
       infoRow('动作动图', ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card menu-card">' +
@@ -739,7 +740,20 @@
     return (ui.model.history || []).some(w => (w.kept || []).concat(w.moves || []).some(g => g.key === key && g.sets.some(s => s[3] === 1)));
   }
 
+  function renderPhotosPage() {
+    const previous = bodyEl.querySelector('.photo-pane');
+    const scroll = previous ? previous.scrollTop : 0;
+    bodyEl.innerHTML = PHOTOS.pageHtml(subPageHeader);
+    if (previous) bodyEl.querySelector('.photo-pane').scrollTop = scroll;
+  }
+
+  function photoWallRow() {
+    const n = PHOTOS ? PHOTOS.count() : 0;
+    return '<section class="card menu-card">' + menuRow('openPhotos', '照片墙', n ? n + ' 张' : '记录身材变化') + '</section>';
+  }
+
   function renderProfileTab() {
+    if (ui.profilePage === 'photos' && PHOTOS) return renderPhotosPage();
     if (ui.profilePage === 'about') return renderAboutPage();
     if (ui.profilePage === 'diagnostics') return renderDiagnosticsPage();
     const previous = bodyEl.querySelector('.profile-root');
@@ -761,6 +775,7 @@
       (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
         '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
         '<span class="profile-note">暂无身体记录</span>') + '</section>' +
+      photoWallRow() +
       '<form class="card profile-card" data-form="settings"><h2>设置</h2>' +
       '<div class="profile-field"><label for="rest-seconds">新建训练的默认休息（秒）</label><div class="field-row">' +
       '<input id="rest-seconds" name="seconds" type="number" inputmode="numeric" min="0" max="900" step="1" required value="' +
@@ -1240,6 +1255,7 @@
   }
 
   function profileBack() {
+    if (PHOTOS) PHOTOS.close();
     ui.profilePage = ui.profilePage === 'diagnostics' ? 'about' : null;
     render();
   }
@@ -1262,6 +1278,7 @@
       ui.tab = tabBtn.dataset.tab;
       ui.profilePage = null;
       if (INS) INS.reset();
+      if (PHOTOS) PHOTOS.close();
       ui.mode = 'tabs';
       ui.overlay = null;
       render();
@@ -1274,6 +1291,14 @@
 
     if (act === 'closeOverlay') { closeOverlay(); return; }
     if (INS && act.startsWith('ins')) { INS.handle(act, btn); return; }
+    if (PHOTOS && act.startsWith('photo')) { PHOTOS.handle(act, btn); return; }
+    if (act === 'openPhotos') {
+      ui.profilePage = 'photos';
+      render();
+      const pane = bodyEl.querySelector('.scroll-pane');
+      if (pane) pane.scrollTop = 0;
+      return;
+    }
     if (act === 'setBodySex') {
       ui.model.personal = Object.assign({}, ui.model.personal, { bodySex: btn.dataset.sex });
       bridgeSend('setBodySex', { sex: btn.dataset.sex });
@@ -1782,7 +1807,9 @@
     if (!frame) return;
     const wasActive = isActive();
     const previousPersonal = ui.model.personal;
+    const previousPhotos = JSON.stringify(ui.model.photos || []);
     ui.model = frame;
+    if (PHOTOS) PHOTOS.sync();
     if (THEMES) THEMES.apply(frame.personal?.theme);
     localMedia = new Set(frame.exerciseMedia || []);
     const nowActive = isActive();
@@ -1802,7 +1829,8 @@
     // Avoid tearing down an open keypad or picker when background heartbeat/status arrives
     const rev = frame.workout ? frame.workout.rev : -1;
     if (ui.mode === 'tabs' && ui.tab === 'profile' &&
-        JSON.stringify(previousPersonal) === JSON.stringify(frame.personal)) {
+        JSON.stringify(previousPersonal) === JSON.stringify(frame.personal) &&
+        previousPhotos === JSON.stringify(frame.photos || [])) {
       const status = document.getElementById('diagnostic-status');
       const logs = document.getElementById('diagnostic-logs');
       if (status) status.textContent = frame.status;
@@ -1871,6 +1899,7 @@
   });
 
   window.strengthBack = function () {
+    if (PHOTOS && PHOTOS.back()) return true;
     if (ui.overlay) { closeOverlay(); return true; }
     if (ui.mode === 'tabs' && INS && INS.active()) return INS.back();
     if (ui.mode === 'tabs' && ui.tab === 'profile' && ui.profilePage) { profileBack(); return true; }
@@ -1913,6 +1942,8 @@
       else { const a = document.createElement('a'); a.href = dataUrl; a.download = '杠迹-训练小结.png'; a.click(); }
     }
   });
+
+  if (PHOTOS) PHOTOS.init({ model: () => ui.model, esc, bridge: bridgeSend, render });
 
   if (window.Strength && typeof window.Strength.ready === 'function') {
     window.Strength.ready();

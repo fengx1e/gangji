@@ -11,6 +11,8 @@
 .ins-seg-btn.on { background: var(--surface-2); color: var(--ink-strong); box-shadow: 0 0 0 1px var(--border-strong); }
 .ins-card-head .ins-seg { flex: 0 0 auto; }
 .ins-card-head .ins-seg-btn { padding: 4px 12px; font-size: 12px; }
+.ins-scope { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.ins-scope .ins-seg-btn { padding: 4px 12px; font-size: 12px; }
 
 .ins-range { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); padding: 0 2px; }
 

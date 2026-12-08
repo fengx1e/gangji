@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; object-src 'none'; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: https://appassets.androidplatform.net/exercise-media/; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; object-src 'none'; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: https://appassets.androidplatform.net/exercise-media/ https://appassets.androidplatform.net/photos/; connect-src 'none'">
   <link rel="stylesheet" href="phone.css">
   <link rel="stylesheet" href="insights.css">
+  <link rel="stylesheet" href="photos.css">
   <link rel="stylesheet" href="themes.css">
   <title>杠迹</title>
 </head>
@@ -33,6 +34,7 @@
       </button>
     </nav>
     <div id="overlay" class="overlay hidden"></div>
+    <div id="photo-viewer" class="photo-viewer hidden" aria-hidden="true"></div>
   </div>
   <script src="catalog.js"></script>
   <script src="stats.js"></script>
@@ -40,6 +42,7 @@
   <script src="body-paths.js"></script>
   <script src="body-map.js"></script>
   <script src="insights.js"></script>
+  <script src="photos.js"></script>
   <script src="phone.js"></script>
 </body>
 </html>

@@ -88,6 +88,18 @@
   }
   function working(w) { return sets(w).filter(s => s.type !== 'warmup'); }
 
+  /** Completed sets per exercise in workout order, warm-ups included, for the share image. */
+  function exerciseSets(w) {
+    const out = [], byKey = Object.create(null);
+    for (const s of sets(w)) {
+      let ex = byKey[s.key];
+      if (!ex) { ex = byKey[s.key] = { key: s.key, name: s.name, sets: [], working: 0 }; out.push(ex); }
+      ex.sets.push({ weight: s.weight, reps: s.reps, type: s.type });
+      if (s.type !== 'warmup') ex.working++;
+    }
+    return out;
+  }
+
   function e1rm(weight, reps) {
     if (!(weight > 0) || !(reps >= 1) || reps > MAX_E1RM_REPS) return 0;
     return reps === 1 ? weight : round1(weight * (1 + reps / 30));
@@ -286,6 +298,13 @@
   }
 
   function between(history, start, end) { return history.filter(w => when(w) >= start && when(w) < end); }
+
+  /** Monday-to-Sunday totals for the week holding `t`, with absolute shade levels for the body map. */
+  function weekOf(history, t, catalog) {
+    const r = range('week', t);
+    const total = totals(between(history, r.start, r.end), catalog);
+    return { start: r.start, end: r.end, totals: total, levels: muscleLevels(total.muscles) };
+  }
 
   function change(cur, prev) {
     const delta = {};
@@ -494,7 +513,7 @@
   }
 
   const api = {
-    sets, working, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
+    sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX,
