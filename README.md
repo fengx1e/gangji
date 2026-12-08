@@ -23,6 +23,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 .\gradlew.bat :android:testDebugUnitTest :android:lintRelease
 Push-Location vela
 try { node --test } finally { Pop-Location }
+node --test android/src/test/js/stats.test.mjs
 ~~~
 
 只打手表包时运行 `node scripts/build-watch.mjs [s4|redmi-watch-6]`，产物在 `vela/dist`。S4 页面 `vela/src/pages/index/index.ux` 提供共用脚本，方屏的模板与尺寸在 `vela/targets`：Redmi Watch 6 为 432×514，以屏幕宽度为 `designWidth`。
