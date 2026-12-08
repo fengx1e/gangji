@@ -12,6 +12,16 @@ function adminPage({ configured, key, revoked = false }) {
     '</form><p>更换或作废后，旧上传密钥立即失效。</p></main>', '杠迹同步设置');
 }
 
+/**
+ * The key form only accepts posts from its own page. Browsers send `Origin: null` under some referrer policies, and
+ * behind the Sites gateway the worker's URL may not carry the public host, so `Sec-Fetch-Site` also counts.
+ */
+function sameOrigin(request) {
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== 'null') return origin === new URL(request.url).origin || request.headers.get('Sec-Fetch-Site') === 'same-origin';
+  return request.headers.get('Sec-Fetch-Site') === 'same-origin';
+}
+
 async function handleAdmin(request, db) {
   try {
     const ownerHash = await ownerAccess(db, request);
@@ -21,9 +31,7 @@ async function handleAdmin(request, db) {
       return adminPage({ configured: Boolean(state?.configured) });
     }
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, POST' } });
-    if (request.headers.get('Origin') !== new URL(request.url).origin) {
-      return new Response(null, { status: 403, headers });
-    }
+    if (!sameOrigin(request)) return new Response(null, { status: 403, headers });
     const chunks = [];
     try {
       await readChunks(request.body, 1024, chunk => chunks.push(chunk));

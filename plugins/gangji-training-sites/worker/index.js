@@ -94,6 +94,8 @@ function html(body, title, headOnly = false) {
     body + '</html>';
   return new Response(headOnly ? null : page, { headers: {
     ...headers,
+    // With no-referrer, browsers send `Origin: null` on the key form's POST, which the origin check then refuses.
+    'Referrer-Policy': 'same-origin',
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   } });
