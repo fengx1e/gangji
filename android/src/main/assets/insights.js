@@ -468,19 +468,19 @@
     BODY.draw(g, bodySex, 'front', sum.levels, bx, y, bh, bodyColors);
     BODY.draw(g, bodySex, 'back', sum.levels, bx + fw + bgap, y, bh, bodyColors);
     y += bh + 16;
-    text('正面', bx + fw / 2, y, 11, c.muted, 400, 'center');
-    text('背面', bx + fw + bgap + bw / 2, y, 11, c.muted, 400, 'center');
+    text('正面', bx + fw / 2, y, 11, c.dim, 400, 'center');
+    text('背面', bx + fw + bgap + bw / 2, y, 11, c.dim, 400, 'center');
     y += 22;
     // legend
     const lw = 22, lx = W / 2 - (4 * (lw + 5)) / 2;
-    text('1–2 组', lx - 8, y + 8, 11, c.muted, 400, 'right');
+    text('1–2 组', lx - 8, y + 8, 11, c.dim, 400, 'right');
     for (let i = 1; i <= 4; i++) {
       const x = lx + (i - 1) * (lw + 5);
       roundRect(g, x, y, lw, 9, 3); g.fillStyle = c.surface2; g.fill();
       g.globalAlpha = 0.15; g.fillStyle = c.muted; g.fill(); g.globalAlpha = 1;
       g.globalAlpha = BODY.OPACITY[i]; g.fillStyle = c.accent; g.fill(); g.globalAlpha = 1;
     }
-    text('10+ 组', lx + 4 * (lw + 5) + 3, y + 8, 11, c.muted, 400);
+    text('10+ 组', lx + 4 * (lw + 5) + 3, y + 8, 11, c.dim, 400);
     y += 28;
     // muscle chips
     const chips = Object.keys(sum.muscles).sort((a, b) => sum.muscles[b] - sum.muscles[a]).slice(0, 8)
@@ -520,7 +520,7 @@
     for (const m of d.milestones) { y += 28; text(milestoneText(m), P, y - 6, 14, c.accent, 800); }
     y += 32;
     text(d.compare != null ? '比上次同计划容量 ' + (d.compare > 0 ? '+' : '') + d.compare + '%' : (sum.warmups ? '热身 ' + sum.warmups + ' 组未计入' : ''), P, y, 11, c.muted, 400);
-    text('杠迹 · 力量训练记录', W - P, y, 11, c.muted, 400, 'right');
+    text('杠迹 · 力量训练记录', W - P, y, 11, c.dim, 400, 'right');
     y += P;
     const out = document.createElement('canvas');
     out.width = W * U;

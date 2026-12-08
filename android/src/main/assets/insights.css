@@ -12,20 +12,19 @@
 .ins-card-head .ins-seg { flex: 0 0 auto; }
 .ins-card-head .ins-seg-btn { padding: 4px 12px; font-size: 12px; }
 
-.ins-range { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 2px; }
+.ins-range { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); padding: 0 2px; }
 
 .ins-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ins-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ins-tile-label { font-size: 11px; color: var(--muted); }
 .ins-tile b { font-size: 18px; font-weight: 800; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ins-tile.accent b { color: var(--accent); }
-.ins-tile-extra { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins-tile-extra { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Numbers stay in text colors for contrast; only the arrow carries the success / neutral hue. */
 .ins-delta { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+.ins-delta.up { color: var(--success); }
+.ins-delta.down { color: var(--dim); }
 .ins-delta i { font-style: normal; font-size: 9px; margin-right: 2px; }
-.ins-delta.up i { color: var(--success); }
-.ins-delta.down i { color: var(--muted); }
 
 .ins-report-card { appearance: none; text-align: left; flex-direction: row !important; align-items: center; background: var(--card-gradient); border-color: var(--accent-border); color: var(--ink); }
 .ins-report-card b { flex: 1; font-size: 15px; color: var(--ink-strong); }
@@ -53,10 +52,10 @@
 .ins-row-main b { font-size: 14px; font-weight: 700; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ins-row-main span { font-size: 12px; color: var(--muted); }
 
-/* Body map */
+/* Body map. Tertiary text uses --dim only on --bg / --surface, where the theme guarantees >= 4.5:1. */
 .ins-bodies { display: flex; justify-content: center; gap: 18px; }
 .ins-bodies figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.ins-bodies figcaption { font-size: 11px; color: var(--muted); }
+.ins-bodies figcaption { font-size: 11px; color: var(--dim); }
 .body-map { height: 300px; width: auto; display: block; }
 .body-map path { stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; }
 .bm-neutral { fill: var(--surface-deep); }
@@ -81,7 +80,7 @@
   .bm-swatch.bm-l2 { background: color-mix(in srgb, var(--accent) 52%, var(--map-base)); opacity: 1; }
   .bm-swatch.bm-l3 { background: color-mix(in srgb, var(--accent) 76%, var(--map-base)); opacity: 1; }
 }
-.ins-legend { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.ins-legend { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
 .ins-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ins-chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink); }
 .ins-chip b { color: var(--ink-strong); }
@@ -92,29 +91,29 @@
 .ins-ex-hero { flex-direction: row !important; align-items: center; }
 .ins-ex-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--muted); }
 .ins-note { color: var(--ink); font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
-.ins-note.empty { color: var(--muted); }
+.ins-note.empty { color: var(--dim); }
 
 .ins-chart { width: 100%; height: auto; display: block; }
 .ins-grid { stroke: var(--border); stroke-width: 1; }
 .ins-area { fill: var(--accent-soft); }
 .ins-line { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .ins-dot { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
-.ins-axis { fill: var(--muted); font-size: 10px; }
+.ins-axis { fill: var(--dim); font-size: 10px; }
 
 .ins-repmax { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .ins-repmax div { display: flex; flex-direction: column; align-items: center; padding: 7px 2px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border-strong); }
 .ins-repmax span { font-size: 11px; color: var(--muted); font-weight: 700; }
 .ins-repmax b { font-size: 15px; color: var(--ink-strong); }
-.ins-repmax small { font-size: 10px; color: var(--muted); }
+.ins-repmax small { font-size: 10px; color: var(--dim); }
 
 .ins-log { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--ink); text-align: left; }
 .ins-card-head + .ins-log { border-top: 0; }
 .ins-log-day { width: 44px; flex-shrink: 0; font-size: 14px; font-weight: 800; color: var(--ink-strong); display: flex; flex-direction: column; }
-.ins-log-day small { font-size: 10px; color: var(--muted); font-weight: 600; }
+.ins-log-day small { font-size: 10px; color: var(--dim); font-weight: 600; }
 .ins-log-sets { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 5px; }
 .ins-set { font-size: 12px; padding: 3px 7px; border-radius: 8px; background: var(--surface-2); color: var(--ink); }
 .ins-set em { font-style: normal; font-size: 10px; margin-left: 4px; color: var(--muted); }
-.ins-set.warmup { background: transparent; border: 1px dashed var(--border-strong); color: var(--muted); }
+.ins-set.warmup { background: transparent; border: 1px dashed var(--border-strong); color: var(--dim); }
 .ins-set.drop em, .ins-set.failure em { color: var(--rest); }
 
 /* Summary */
@@ -133,7 +132,7 @@
 .ins-pr-main b { font-size: 14px; color: var(--ink-strong); }
 .ins-pr-main span { font-size: 12px; color: var(--muted); }
 .ins-pr-val { text-align: right; font-size: 15px; font-weight: 800; color: var(--accent); display: flex; flex-direction: column; }
-.ins-pr-val small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.ins-pr-val small { font-size: 11px; font-weight: 600; color: var(--dim); }
 
 .ins-share-actions { display: grid; }
 .ins-share-actions .btn { padding: 13px; font-size: 15px; border-radius: 16px; }
