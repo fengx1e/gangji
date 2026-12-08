@@ -6,7 +6,7 @@
 -->
 <template>
   <div class="screen">
-    <div class="topMeta">
+    <div if="{{ view !== 'pad' }}" class="topMeta">
       <text class="clockText">{{ metaText }}</text>
     </div>
 
@@ -52,12 +52,41 @@
       <text class="headingSmall">{{ title }}</text>
       <div class="stepper">
         <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="decrement">−</text>
-        <text class="editVal" style="color: {{ tAccent }};">{{ editValue }}</text>
+        <text class="editVal" style="color: {{ tAccent }}; background-color: {{ tCard }};" onclick="openPad">{{ editValue }}</text>
         <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="increment">+</text>
       </div>
       <div class="actions">
         <text class="btn" style="background-color: {{ tBtn }};" onclick="cancelEdit">返回</text>
         <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmEdit">确定</text>
+      </div>
+    </div>
+
+    <!-- KEYPAD VIEW: type the value; weight takes one decimal -->
+    <div elif="{{ view === 'pad' }}" class="padPanel">
+      <text class="padValue" style="color: {{ tAccent }};">{{ padShown }}</text>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('1')">1</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('2')">2</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('3')">3</text>
+      </div>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('4')">4</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('5')">5</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('6')">6</text>
+      </div>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('7')">7</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('8')">8</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('9')">9</text>
+      </div>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('.')">{{ editing === 'weight' ? '.' : 'C' }}</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('0')">0</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('back')">⌫</text>
+      </div>
+      <div class="padActions">
+        <text class="padBtn" style="background-color: {{ tBtn }};" onclick="closePad">返回</text>
+        <text class="padBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmPad">确定</text>
       </div>
     </div>
 
@@ -69,7 +98,7 @@
           <text class="resumeBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="resume">继续本组</text>
         </list-item>
         <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
-          <div class="planCard" style="background-color: {{ tCard }};">
+          <div class="planCard" style="background-color: {{ tCard }};" onclick="pick($item.first)">
             <text class="planName">{{ $item.name }}</text>
             <text if="{{ $item.state === 'done' }}" class="planCount planDone">{{ $item.count }}</text>
             <text elif="{{ $item.state === 'started' }}" class="planCount" style="color: {{ tAccent }};">{{ $item.count }}</text>
@@ -111,6 +140,6 @@
       <text class="subLabel">{{ idle }}</text>
     </div>
 
-    <text class="status" onclick="refresh">{{ status }}</text>
+    <text if="{{ view !== 'pad' }}" class="status" onclick="refresh">{{ status }}</text>
   </div>
 </template>

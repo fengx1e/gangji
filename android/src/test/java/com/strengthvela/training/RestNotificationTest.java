@@ -68,4 +68,27 @@ public class RestNotificationTest {
         RestSnapshot legacy = new RestSnapshot("workout", 4, NOW + 90_000, "深蹲", 1, 600, 5, 0);
         assertEquals(0, legacy.progressPermille(NOW + 45_000));
     }
+
+    @Test public void oneCardShowsTheSetToDoWhenNoRestRuns() {
+        Workout workout = new Workout();
+        workout.start(Workout.defaultTemplate(), NOW);
+        assertEquals("当前 · 杠铃卧推", WorkoutNotification.summary(workout));
+        assertEquals("第 1 组 · 40 kg × 10 次", WorkoutNotification.detail(workout));
+        String setKey = WorkoutNotification.key(workout, RestSnapshot.from(workout, NOW));
+        assertTrue(setKey.startsWith("set:"));
+
+        assertEquals(Workout.OK, workout.apply(Wire.object("epoch", workout.epoch, "session", workout.session,
+                "op", "done", "i", workout.selected, "expected", 0, "value", 1, "at", NOW, "completionToken", 77L), NOW));
+        assertEquals("rest:77", WorkoutNotification.key(workout, RestSnapshot.from(workout, NOW)));
+        assertTrue(WorkoutNotification.progress(workout).startsWith("已完成 1/"));
+        // After the rest the same card names the next set again.
+        long after = workout.restUntil;
+        assertNull(RestSnapshot.from(workout, after));
+        assertEquals("第 2 组 · 40 kg × 10 次", WorkoutNotification.detail(workout));
+        assertNotEquals(setKey, WorkoutNotification.key(workout, null));
+
+        workout.end(after, true);
+        assertEquals("训练已结束", WorkoutNotification.summary(workout));
+        assertTrue(WorkoutNotification.key(workout, null).startsWith("ended:"));
+    }
 }

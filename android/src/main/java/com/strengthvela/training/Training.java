@@ -30,16 +30,17 @@ final class Training implements XiaomiLink.Listener {
     final ArrayDeque<String> logs = new ArrayDeque<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Context app;
-    private final RestNotification restNotification;
+    private final WorkoutNotification notification;
     private final PersonalData personalData;
     private final SharedPreferences diagnostics;
     private final Runnable persistLogs = this::writeLogs;
     private final Runnable stopAfterFinish = this::stopFinishedService;
-    private final Runnable restTick = this::refreshRestNotification;
+    private final Runnable restTick = this::refreshNotification;
     Workout state;
     Runnable observer;
     boolean serviceRunning;
     long confirmedRevision = -1;
+    private int watchPending = -1;
     private String launchSession = "";
     private long launchBefore;
     private long messageId = System.currentTimeMillis();
@@ -59,7 +60,7 @@ final class Training implements XiaomiLink.Listener {
     private Training(Context app) {
         this.app = app;
         personalData = new PersonalData(app);
-        restNotification = new RestNotification(app);
+        notification = new WorkoutNotification(app);
         store = new WorkoutStore(app);
         state = store.load();
         link = new XiaomiLink(app, main, this);
@@ -76,9 +77,19 @@ final class Training implements XiaomiLink.Listener {
         if (!boundedLogs().equals(savedLogs)) writeLogs();
     }
 
+    /** The link keeps polling for the whole workout, not only while the app is on screen. */
     void updateLink() {
-        if (observer != null || serviceRunning) link.start();
+        boolean wanted = observer != null || serviceRunning || state.active();
+        if (wanted == link.running()) return;
+        if (wanted) link.start();
         else link.stop();
+    }
+
+    /** One diagnostic line per app switch during a workout: what keeps the watch reachable now. */
+    void visibility(boolean visible) {
+        if (!state.active()) return;
+        log((visible ? "应用回到前台" : "应用切到后台") + " · 后台服务" + (serviceRunning ? "运行中" : "未运行")
+                + " · " + linkStatus());
     }
 
     AppTheme currentTheme() {
@@ -87,28 +98,28 @@ final class Training implements XiaomiLink.Listener {
 
     void onThemeChanged() {
         AppTheme theme = currentTheme();
-        if (serviceRunning && state.active()) TrainingService.refreshTheme(app, theme);
-        refreshRestNotification();
+        refreshNotification();
         publish(null);
     }
 
-    void refreshRestNotification() {
+    void refreshNotification() {
         main.removeCallbacks(restTick);
         try {
-            long next = restNotification.update(state, currentTheme());
-            String note = restNotification.takeNote();
+            long next = notification.update(state, currentTheme(), serviceRunning);
+            String note = notification.takeNote();
             if (note != null) log(note);
-            // The Live Update's rest bar is static between posts; the countdown itself is system-driven.
+            // Redrawn each second for the Live Update text, and once when the rest ends to show the next set.
             if (next > 0) main.postDelayed(restTick, next);
         } catch (RuntimeException error) {
-            Log.w("StrengthVela", "组间休息通知更新失败", error);
+            Log.w("StrengthVela", "训练通知更新失败", error);
         }
     }
 
-    void restDismissed(long token) {
-        restNotification.dismissed(token);
-        main.removeCallbacks(restTick);
+    android.app.Notification foregroundNotification() {
+        return notification.build(state, currentTheme(), System.currentTimeMillis());
     }
+
+    void notificationDismissed(String key) { notification.dismissed(key); }
 
     void start(JSONObject template) {
         if (state.active()) return;
@@ -212,6 +223,7 @@ final class Training implements XiaomiLink.Listener {
             switch (frame.optString("type")) {
                 case "hello" -> {
                     link.received();
+                    notePending(Wire.integer(frame, "pending", -1));
                     if (state.epoch.equals(frame.optString("epoch"))) {
                         long seen = frame.optLong("seen", -1);
                         if (seen > confirmedRevision && seen <= state.rev) {
@@ -236,6 +248,14 @@ final class Training implements XiaomiLink.Listener {
         }
     }
 
+    /** Watch 0.3.2+ reports how many of its taps are still queued; log only when that changes. */
+    private void notePending(int pending) {
+        if (pending < 0 || pending == watchPending) return;
+        if (pending > 0) log("手表有 " + pending + " 条操作待同步");
+        else if (watchPending > 0) log("手表待同步操作已清空");
+        watchPending = pending;
+    }
+
     private void accept(JSONObject frame) {
         String client = frame.optString("client");
         long seq = Wire.sequence(frame);
@@ -256,7 +276,11 @@ final class Training implements XiaomiLink.Listener {
             boolean archive = ended && frame.optInt("value") == 1;
             if (!persist(next, client, new WorkoutStore.Receipt(seq, result), archive)) return;
             if (ended) finishCommitted();
-            log("手表事件 · " + frame.optString("op") + " #" + seq + " · " + result);
+            long now = System.currentTimeMillis();
+            long lag = Math.max(0, now - frame.optLong("at", now)) / 1000;
+            String rest = state.restUntil > now ? " · 休息剩余 " + (state.restUntil - now + 999) / 1000 + " 秒" : "";
+            log("手表事件 · " + frame.optString("op") + " #" + seq + " · " + result
+                    + (lag >= 5 ? " · 延迟 " + lag + " 秒送达" : "") + rest);
         }
         publish(Wire.object("client", client, "seq", seq, "result", result));
     }
@@ -273,7 +297,8 @@ final class Training implements XiaomiLink.Listener {
             return false;
         }
         state = next;
-        refreshRestNotification();
+        updateLink();
+        refreshNotification();
         if (archive) CloudSync.changed(app);
         changed();
         return true;

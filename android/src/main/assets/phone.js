@@ -23,7 +23,7 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.3.0';
+  const WATCH_VERSION = '0.3.2';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6';
   const THEMES = window.GangjiThemes;
   const INS = window.GangjiInsights;
@@ -41,7 +41,7 @@
     model: { workout: null, templates: [], history: [], status: '等待连接', online: false, hasNode: false, logs: [], personal: {} },
     tab: 'train',
     mode: 'tabs', // tabs | active | editor
-    collapsed: Object.create(null),
+    fold: loadFold(),
     libPart: '胸部',
     libQuery: '',
     libLimit: PAGE_SIZE,
@@ -52,10 +52,53 @@
     calMonth: todayDate.getMonth() + 1,
     selDate: todayStr,
     draft: null,
+    draftOrigin: '',
     overlay: null,
     booted: false,
     lastRev: -1
   };
+
+  // Fold state of exercise cards, per workout. A finished exercise folds itself; the user's own
+  // fold/unfold wins and survives app switches and WebView reloads.
+  function loadFold() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('gangji-fold') || 'null');
+      if (saved && typeof saved.session === 'string' && saved.open && saved.closed) return saved;
+    } catch (ignored) {}
+    return { session: '', open: {}, closed: {} };
+  }
+  function saveFold() { try { localStorage.setItem('gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
+  function foldFor(w) {
+    if (ui.fold.session !== w.session) { ui.fold = { session: w.session, open: {}, closed: {} }; saveFold(); }
+    return ui.fold;
+  }
+  function foldKey(g, gi) { return gi + ':' + g.key; }
+  function isFolded(w, g, gi) {
+    const fold = foldFor(w), k = foldKey(g, gi);
+    if (fold.closed[k]) return true;
+    if (fold.open[k]) return false;
+    return g.sets.length > 0 && g.sets.every(s => s[3] === 1);
+  }
+
+  function draftDirty() { return !!ui.draft && JSON.stringify(ui.draft) !== ui.draftOrigin; }
+  function openDraft(draft) {
+    ui.draft = draft;
+    ui.draftOrigin = JSON.stringify(draft);
+    ui.mode = 'editor';
+    ui.overlay = null;
+    render();
+  }
+  function leaveEditor() {
+    ui.draft = null;
+    ui.draftOrigin = '';
+    ui.mode = 'tabs';
+    ui.overlay = null;
+    render();
+  }
+  function requestLeaveEditor() {
+    if (draftDirty()) { ui.overlay = { type: 'leaveDraft' }; renderOverlay(); }
+    else leaveEditor();
+  }
 
   function bridgeSend(action, data) {
     const payload = Object.assign({ action }, data || {});
@@ -343,7 +386,7 @@
           const ex = resolveEx(g.key);
           const gd = g.sets.filter(s => s[3] === 1).length;
           const allDone = g.sets.length > 0 && gd === g.sets.length;
-          const isCollapsed = !!ui.collapsed[gi];
+          const isCollapsed = isFolded(w, g, gi);
           const gVol = Math.round(g.sets.reduce((acc, s) => acc + (s[3] ? (s[1] / 10) * s[2] : 0), 0));
 
           if (isCollapsed) {
@@ -440,6 +483,8 @@
 
   function renderTemplateEditor() {
     const d = ui.draft;
+    const previous = bodyEl.querySelector('.editor-pane');
+    const savedTop = previous ? previous.scrollTop : 0;
     const movesHtml = d.moves.map((g, gi) => {
       const rows = g.sets.map((s, si) =>
         '<div class="set-row" style="grid-template-columns:40px 1fr 1fr 38px;">' +
@@ -476,7 +521,7 @@
           '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="saveDraft">保存</button>' +
         '</div>' +
       '</header>' +
-      '<div class="scroll-pane"><div class="workout-list">' +
+      '<div class="scroll-pane editor-pane"><div class="workout-list">' +
         '<div class="card" style="display:flex;flex-direction:column;gap:10px;">' +
           '<div><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">模板名称</div>' +
             '<input id="draft-name" class="text-input" maxlength="30" placeholder="例如：推日分化 · 胸肩三头" value="' + esc(d.name) + '"></div>' +
@@ -492,6 +537,8 @@
 
     const nameInput = document.getElementById('draft-name');
     if (nameInput) nameInput.addEventListener('input', e => { ui.draft.name = e.target.value; });
+    const pane = bodyEl.querySelector('.editor-pane');
+    if (pane && savedTop) pane.scrollTop = savedTop;
   }
 
   // ==================== SPLIT-RAIL EXERCISE LIBRARY (Left Vertical Body Parts + Right Equipment Groups) ====================
@@ -635,7 +682,7 @@
       infoRow('适配手表', WATCH_DEVICES) +
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
-      infoRow('数据存储', '训练与身体记录只保存在本机，不上传云端') +
+      infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称）到你配置的服务器') +
       infoRow('动作动图', ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card menu-card">' +
@@ -648,10 +695,12 @@
     bodyEl.innerHTML = subPageHeader('诊断日志') + '<div class="scroll-pane profile-pane">' +
       '<section class="card profile-card"><h2>状态</h2>' +
       infoRow('手表连接', ui.model.status, 'diagnostic-status') +
-      infoRow('超级岛', ui.model.islandStatus, 'island-status') + '</section>' +
+      infoRow('超级岛', ui.model.islandStatus, 'island-status') +
+      infoRow('后台运行', ui.model.backgroundStatus, 'background-status') + '</section>' +
       '<section class="card profile-card"><h2>日志</h2><div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
       '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button>' +
-      '<button type="button" class="btn" data-act="bridge" data-cmd="liveUpdateSettings">实时动态设置</button></div></section></div>';
+      '<button type="button" class="btn" data-act="bridge" data-cmd="liveUpdateSettings">实时动态设置</button>' +
+      '<button type="button" class="btn" data-act="bridge" data-cmd="appSettings">应用设置</button></div></section></div>';
   }
 
   function bodySexRow() {
@@ -1019,12 +1068,12 @@
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
         '<div class="sheet">' +
-          '<div class="sheet-head">' +
-            '<div>' +
+          '<div class="sheet-head keypad-head">' +
+            '<div class="keypad-title">' +
               '<div class="page-sub">' + esc(ov.title) + '</div>' +
               '<div class="keypad-val tabular">' + esc(ov.text || '0') + ' <span style="font-size:14px;color:var(--muted);">' + (isW ? 'kg' : '次') + '</span></div>' +
             '</div>' +
-            '<div style="display:flex;gap:6px;">' +
+            '<div class="keypad-head-actions">' +
               '<button type="button" class="btn btn-sm" data-act="padSwitch">' + (isW ? '切到次数' : '切到重量') + '</button>' +
               '<button type="button" class="btn btn-primary btn-sm" data-act="padCommit">完成</button>' +
             '</div>' +
@@ -1032,6 +1081,7 @@
           '<div class="keypad-steps">' +
             steps.map(s => '<button type="button" class="btn btn-sm tabular" data-act="padStep" data-val="' + s + '">' + (s > 0 ? '+' + s : s) + '</button>').join('') +
           '</div>' +
+          fillButtons(ov) +
           '<div class="keypad-grid">' +
             keys.map(k => '<button type="button" class="key-btn tabular" data-act="padKey" data-val="' + k + '">' + k + '</button>').join('') +
           '</div>' +
@@ -1115,6 +1165,22 @@
           '</div>' +
           '<button type="button" class="btn btn-danger btn-wide" style="padding:13px;" data-act="doDiscard">确认放弃</button>' +
           '<button type="button" class="btn btn-ghost btn-wide" data-act="closeOverlay">取消</button>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'leaveDraft') {
+      // Opened by leaving with changes, or by saving an incomplete template.
+      const leaving = !ov.problem || ov.saving;
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<h3 class="sheet-title">' + (leaving ? '保存对模板的修改？' : '还不能保存') + '</h3>' +
+          '<p class="page-sub">' + esc(ov.problem || '退出后，这次的修改不会保留。') + '</p>' +
+          (ov.problem ? '' : '<button type="button" class="btn btn-primary btn-wide" data-act="saveDraft">保存并退出</button>') +
+          (leaving ? '<button type="button" class="btn btn-danger btn-wide" data-act="discardDraft">不保存，直接退出</button>' : '') +
+          '<button type="button" class="btn btn-ghost btn-wide" data-act="closeOverlay">继续编辑</button>' +
         '</div>';
       return;
     }
@@ -1299,52 +1365,46 @@
       ev.stopPropagation();
       const tpl = ui.model.templates.find(t => t.id === Number(btn.dataset.id));
       if (!tpl) return;
-      ui.collapsed = Object.create(null);
       ui.overlay = null;
       ui.mode = 'active';
       bridgeSend('start', { template: tpl });
       return;
     }
     if (act === 'startBlank') {
-      ui.collapsed = Object.create(null);
       ui.overlay = null;
       ui.mode = 'active';
       bridgeSend('start', { template: { id: 0, name: '自由力量训练', restSeconds: defaultRest(), moves: [] } });
       return;
     }
     if (act === 'newTpl') {
-      ui.draft = { id: 0, name: '', restSeconds: defaultRest(), moves: [] };
-      ui.mode = 'editor';
-      ui.overlay = null;
-      render();
+      openDraft({ id: 0, name: '', restSeconds: defaultRest(), moves: [] });
       return;
     }
     if (act === 'editTpl') {
       ev.stopPropagation();
       const tpl = ui.model.templates.find(t => t.id === Number(btn.dataset.id));
       if (!tpl) return;
-      ui.draft = JSON.parse(JSON.stringify(tpl));
-      ui.mode = 'editor';
-      ui.overlay = null;
-      render();
+      openDraft(JSON.parse(JSON.stringify(tpl)));
       return;
     }
-    if (act === 'closeEditor') { ui.draft = null; ui.mode = 'tabs'; render(); return; }
+    if (act === 'closeEditor') { requestLeaveEditor(); return; }
+    if (act === 'discardDraft') { leaveEditor(); return; }
     if (act === 'saveDraft') {
       if (!ui.draft) return;
       const name = (ui.draft.name || '').trim();
-      if (!name || !ui.draft.moves.length) return;
+      const problem = !name ? '请先填写模板名称' : !ui.draft.moves.length ? '请至少添加一个动作' : '';
+      if (problem) {
+        ui.overlay = { type: 'leaveDraft', problem, saving: ui.overlay && ui.overlay.type === 'leaveDraft' };
+        renderOverlay();
+        return;
+      }
       bridgeSend('saveTemplate', { template: Object.assign({}, ui.draft, { name }) });
-      ui.draft = null;
-      ui.mode = 'tabs';
-      render();
+      leaveEditor();
       return;
     }
     if (act === 'deleteDraft') {
       if (ui.draft && ui.draft.id) bridgeSend('deleteTemplate', { id: ui.draft.id });
-      ui.draft = null;
-      ui.mode = 'tabs';
-      render();
+      leaveEditor();
       return;
     }
     if (act === 'draftAddSet') {
@@ -1370,8 +1430,13 @@
 
     // Active workout mutations
     if (act === 'toggleFold') {
-      const gi = Number(btn.dataset.gi);
-      ui.collapsed[gi] = !ui.collapsed[gi];
+      const w = ui.model.workout;
+      const gi = Number(btn.dataset.gi), g = w && w.moves[gi];
+      if (!g) return;
+      const fold = foldFor(w), k = foldKey(g, gi);
+      if (isFolded(w, g, gi)) { fold.open[k] = true; delete fold.closed[k]; }
+      else { fold.closed[k] = true; delete fold.open[k]; }
+      saveFold();
       renderActiveWorkout();
       return;
     }
@@ -1386,11 +1451,12 @@
       const prev = Number(btn.dataset.prev);
       const next = prev === 1 ? 0 : 1;
       const entry = findRowById(w, rowId);
-      if (entry && next === 1) {
-        const remaining = entry.group.sets.filter(s => s[0] !== rowId && s[3] === 0).length;
-        if (remaining === 0) ui.collapsed[entry.gi] = true;
-      } else if (entry && next === 0) {
-        ui.collapsed[entry.gi] = false;
+      if (entry) {
+        // Finishing the last set folds the card again; reopening a set shows it.
+        const fold = foldFor(w), k = foldKey(entry.group, entry.gi);
+        delete fold.open[k];
+        delete fold.closed[k];
+        saveFold();
       }
       bridgeSend('edit', { session: w.session, id: rowId, op: 'done', expected: prev, value: next, token: 0 });
       return;
@@ -1506,6 +1572,7 @@
     }
     if (act === 'padCommit') { commitKeypad(false); return; }
     if (act === 'padSwitch') { commitKeypad(true); return; }
+    if (act === 'padFill') { fillKeypad(Number(btn.dataset.dir)); return; }
 
     // Library & Picker
     if (act === 'libPart') {
@@ -1618,13 +1685,65 @@
     }
   });
 
+  function keypadValue(ov) {
+    const num = parseFloat(ov.text);
+    if (Number.isNaN(num)) return null;
+    return ov.field === 'weight' ? Math.max(0, Math.min(5000, Math.round(num * 10))) : Math.max(0, Math.min(999, Math.round(num)));
+  }
+
+  // The sets of this exercise above (dir -1) or below (dir 1) the one being edited. During a workout
+  // finished sets keep their recorded values.
+  function fillTargets(ov, dir) {
+    let sets, index;
+    if (ov.target === 'active') {
+      const entry = findRowById(ui.model.workout, ov.rowId);
+      if (!entry) return [];
+      sets = entry.group.sets;
+      index = entry.si;
+    } else {
+      const g = ui.draft.moves[ov.gi];
+      if (!g) return [];
+      sets = g.sets;
+      index = ov.si;
+    }
+    const picked = dir < 0 ? sets.slice(0, index) : sets.slice(index + 1);
+    return ov.target === 'active' ? picked.filter(s => s[3] === 0) : picked;
+  }
+
+  function fillButtons(ov) {
+    const up = fillTargets(ov, -1).length, down = fillTargets(ov, 1).length;
+    if (!up && !down) return '';
+    return '<div class="keypad-fill">' +
+      '<button type="button" class="btn btn-sm" data-act="padFill" data-dir="-1"' + (up ? '' : ' disabled') + '>↑ 一键向上改' + (up ? ' (' + up + ')' : '') + '</button>' +
+      '<button type="button" class="btn btn-sm" data-act="padFill" data-dir="1"' + (down ? '' : ' disabled') + '>↓ 一键向下改' + (down ? ' (' + down + ')' : '') + '</button>' +
+    '</div>';
+  }
+
+  function fillKeypad(dir) {
+    const ov = ui.overlay;
+    if (!ov || ov.type !== 'keypad') return;
+    const val = keypadValue(ov);
+    if (val === null) return;
+    const index = ov.field === 'weight' ? 1 : 2;
+    const targets = fillTargets(ov, dir);
+    commitKeypad(false);
+    if (ov.target === 'active') {
+      const session = ui.model.workout.session;
+      targets.forEach(s => {
+        if (s[index] !== val) bridgeSend('edit', { session, id: s[0], op: ov.field, expected: s[index], value: val, token: 0 });
+      });
+    } else {
+      targets.forEach(s => { s[index] = val; });
+      renderTemplateEditor();
+    }
+  }
+
   function commitKeypad(switchField) {
     const ov = ui.overlay;
     if (!ov || ov.type !== 'keypad') return;
-    const num = parseFloat(ov.text);
     const isW = ov.field === 'weight';
-    if (!Number.isNaN(num)) {
-      const val = isW ? Math.max(0, Math.min(5000, Math.round(num * 10))) : Math.max(0, Math.min(999, Math.round(num)));
+    const val = keypadValue(ov);
+    if (val !== null) {
       if (ov.target === 'active') {
         if (val !== ov.expected) {
           bridgeSend('edit', { session: ui.model.workout.session, id: ov.rowId, op: ov.field, expected: ov.expected, value: val, token: 0 });
@@ -1690,6 +1809,8 @@
       if (logs) logs.innerHTML = profileLogs();
       const island = document.getElementById('island-status');
       if (island) island.textContent = frame.islandStatus || '';
+      const background = document.getElementById('background-status');
+      if (background) background.textContent = frame.backgroundStatus || '';
       const sync = document.getElementById('cloud-sync-card');
       if (sync) sync.outerHTML = cloudSyncCard();
       const media = document.getElementById('exercise-media-count');
@@ -1753,7 +1874,7 @@
     if (ui.overlay) { closeOverlay(); return true; }
     if (ui.mode === 'tabs' && INS && INS.active()) return INS.back();
     if (ui.mode === 'tabs' && ui.tab === 'profile' && ui.profilePage) { profileBack(); return true; }
-    if (ui.mode === 'editor') { ui.draft = null; ui.mode = 'tabs'; render(); return true; }
+    if (ui.mode === 'editor') { requestLeaveEditor(); return true; }
     if (ui.mode === 'active') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return true; }
     if (ui.tab !== 'train') { ui.tab = 'train'; render(); return true; }
     return false;

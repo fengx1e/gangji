@@ -7,6 +7,12 @@ record RestSnapshot(String session, long token, long deadline, String exercise,
                     int groupNumber, int weightTenths, int reps, long started) {
     static RestSnapshot from(Workout workout, long now) {
         if (!workout.active() || workout.restToken == 0 || workout.restUntil <= now) return null;
+        return next(workout);
+    }
+
+    /** The set to do next, whether or not a rest is running; null when no workout is active. */
+    static RestSnapshot next(Workout workout) {
+        if (!workout.active()) return null;
         JSONArray selected = workout.find(workout.selected);
         int nextId = selected != null && selected.optInt(3) == 0
                 ? workout.selected : workout.nextIncomplete(0);

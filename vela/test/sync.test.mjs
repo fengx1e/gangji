@@ -33,7 +33,7 @@ test('a reconnect verifies an already-cached state by echoing the request id', (
   sync.cache.state = state
   const frame = { v: 2, type: 'state', at: Date.now(), request: 731, state }
   receive(frame)
-  assert.deepEqual(sent.at(-1), { v: 2, type: 'hello', epoch: 'phone', seen: 18, receipt: true, request: 731 })
+  assert.deepEqual(sent.at(-1), { v: 2, type: 'hello', epoch: 'phone', seen: 18, receipt: true, request: 731, pending: 0 })
   const count = sent.length
   receive({ ...frame, state: { ...state, rev: 17 } })
   assert.equal(sent.length, count)
@@ -83,4 +83,29 @@ test('watch only offers a finish event when the phone supports it', () => {
   const compatible = { ...state, finishSupported: true }
   assert.equal(protocol.eventFor(compatible, 'watch-test', 1, 'finish', 0, at).value, 0)
   assert.equal(protocol.eventFor(compatible, 'watch-test', 1, 'finish', 2, at), null)
+})
+
+test('taps queued while offline reach the phone after reconnect with their original time', () => {
+  const { sync, sent, receive } = fixture()
+  const state = { epoch: 'phone', rev: 4, session: 'workout', endedAt: 0, selected: 1, restSeconds: 90,
+    restUntil: 0, restSet: 0, restToken: 0, restStarted: 0,
+    moves: [{ name: '卧推', sets: [[1, 425, 8, 0], [2, 425, 8, 0]] }] }
+  sync.cache.state = state
+  sync.lastMessage = 0
+  const at = Date.now()
+  sync.mutate('done', 1)
+  assert.equal(sent.filter(frame => frame.type === 'event').length, 0)
+  assert.equal(sync.state().restUntil > at, true)
+  sync.lastHello = 0
+  sync.pulse()
+  assert.equal(sent.at(-1).type, 'hello')
+  assert.equal(sent.at(-1).pending, 1)
+  receive({ v: 2, type: 'state', at: Date.now(), state })
+  const event = sent.filter(frame => frame.type === 'event').at(-1)
+  assert.equal(event.op, 'done')
+  assert.equal(event.i, 1)
+  assert.equal(Math.abs(event.at - at) < 1000, true)
+  receive({ v: 2, type: 'state', at: Date.now(), state: { ...state, rev: 5 },
+    ack: { client: event.client, seq: event.seq, result: 'ok' } })
+  assert.equal(sync.cache.pending.length, 0)
 })

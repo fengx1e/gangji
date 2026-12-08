@@ -8,6 +8,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -53,6 +55,7 @@ public final class MainActivity extends Activity {
     private ExerciseMedia exerciseMedia;
     private List<String> mediaFiles = Collections.emptyList();
     private String islandStatus = "";
+    private String backgroundStatus = "";
     private FrameLayout safeArea;
     private WebView web;
     private boolean ready;
@@ -100,6 +103,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         training.observer = observer;
         training.updateLink();
+        training.visibility(true);
         changeService(false);
         sendState();
     }
@@ -107,17 +111,27 @@ public final class MainActivity extends Activity {
     @Override public void onStop() {
         if (training.observer == observer) training.observer = null;
         training.updateLink();
+        if (!isChangingConfigurations()) training.visibility(false);
         super.onStop();
     }
 
     @Override protected void onResume() {
         super.onResume();
-        training.refreshRestNotification();
+        training.refreshNotification();
         updateIslandStatus();
+    }
+
+    /** HyperOS freezes background apps under battery optimisation; the watch then looks offline. */
+    static String backgroundStatus(android.content.Context context) {
+        PowerManager power = context.getSystemService(PowerManager.class);
+        if (power == null) return "未知";
+        return power.isIgnoringBatteryOptimizations(context.getPackageName()) ? "不受电池优化限制"
+                : "受电池优化限制 · 切到其他应用后手表可能离线，建议在应用设置 → 省电策略选「无限制」";
     }
 
     private void updateIslandStatus() {
         islandStatus = RestLiveUpdate.status(this);
+        backgroundStatus = backgroundStatus(this);
         sendState();
     }
 
@@ -149,7 +163,7 @@ public final class MainActivity extends Activity {
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus, "app", app,
+                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
@@ -195,8 +209,8 @@ public final class MainActivity extends Activity {
     }
 
     private void openWorkoutFromNotification() {
-        if (!ready || !getIntent().getBooleanExtra(RestNotification.OPEN_WORKOUT, false)) return;
-        getIntent().removeExtra(RestNotification.OPEN_WORKOUT);
+        if (!ready || !getIntent().getBooleanExtra(WorkoutNotification.OPEN_WORKOUT, false)) return;
+        getIntent().removeExtra(WorkoutNotification.OPEN_WORKOUT);
         web.evaluateJavascript("window.strengthShowWorkout()", null);
     }
 
@@ -272,6 +286,14 @@ public final class MainActivity extends Activity {
                     startActivity(RestLiveUpdate.settings(this));
                 } catch (ActivityNotFoundException missing) {
                     toast("请在系统设置 → 通知中打开杠迹的实时动态");
+                }
+            }
+            case "appSettings" -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", getPackageName(), null)));
+                } catch (ActivityNotFoundException missing) {
+                    toast("请在系统设置 → 应用管理中找到杠迹");
                 }
             }
             case "importExerciseMedia" -> selectExerciseMedia();
@@ -375,7 +397,7 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == NOTIFICATIONS) {
-            training.refreshRestNotification();
+            training.refreshNotification();
             updateIslandStatus();
             return;
         }

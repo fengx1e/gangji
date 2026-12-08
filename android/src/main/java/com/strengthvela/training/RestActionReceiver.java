@@ -9,11 +9,11 @@ public final class RestActionReceiver extends BroadcastReceiver {
 
     @Override public void onReceive(Context context, Intent intent) {
         Training training = Training.get(context);
-        long token = intent.getLongExtra("token", 0);
         if (intent.getBooleanExtra(DISMISSED, false)) {
-            training.restDismissed(token);
+            training.notificationDismissed(intent.getStringExtra("key"));
             return;
         }
+        long token = intent.getLongExtra("token", 0);
         RestSnapshot rest = RestSnapshot.from(training.state, System.currentTimeMillis());
         int value = intent.getIntExtra("value", Integer.MIN_VALUE);
         String session = intent.getStringExtra("session");

@@ -1021,6 +1021,25 @@ button {
   line-height: 1.1;
 }
 
+.keypad-head { align-items: flex-start; }
+.keypad-title { min-width: 0; flex: 1; }
+.keypad-title .page-sub {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.keypad-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.keypad-head-actions .btn { white-space: nowrap; }
+
+.keypad-fill {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.keypad-fill .btn { white-space: nowrap; }
+.keypad-fill .btn:disabled { opacity: 0.4; }
+
 .keypad-steps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

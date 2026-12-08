@@ -126,7 +126,14 @@ final class Workout {
         }
         int expected = Wire.integer(op, "expected", Integer.MIN_VALUE);
         int id = Wire.integer(op, "i", 0);
-        if (type.equals("rest")) {
+        if (type.equals("select")) {
+            // Watch 0.3.2+: jump to another exercise when its machine is free. Last tap wins.
+            JSONArray row = find(id);
+            if (row == null) return CLOSED;
+            if (row.optInt(3) != 0) return CONFLICT;
+            if (selected == id) return OK;
+            selected = id;
+        } else if (type.equals("rest")) {
             long at = Math.min(now, op.optLong("at", now));
             if (op.optLong("token") == 0 || op.optLong("token") != restToken || restUntil <= at) return CLOSED;
             if (value != -10 && value != 10 && value != 0) return INVALID;
