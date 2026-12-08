@@ -18,39 +18,38 @@ final class PersonalData {
     }
 
     JSONObject snapshot() {
-        return Wire.object("name", preferences.getString("name", ""),
-                "height", preferences.getFloat("height", 0), "weight", preferences.getFloat("weight", 0),
-                "bodyFat", preferences.getFloat("bodyFat", 0), "skeletalMuscle", preferences.getFloat("skeletalMuscle", 0),
-                "defaultRest", preferences.getInt("defaultRest", 90), "measurements", measurements());
+        JSONObject latest = new JSONObject();
+        for (String key : BodyRecords.keys()) Wire.put(latest, key, preferences.getFloat(key, 0));
+        JSONArray history = measurements();
+        return Wire.object("name", preferences.getString("name", ""), "latest", latest,
+                "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
+                "measurements", history);
     }
 
     void saveProfile(JSONObject input) throws JSONException {
         String name = input.optString("name").trim();
-        double cm = input.getDouble("height"), kg = input.getDouble("weight");
-        double fat = input.getDouble("bodyFat"), muscleKg = input.getDouble("skeletalMuscle");
-        if (name.length() > 24 || !valid(cm, 50, 260) || !valid(kg, 15, 500)
-                || !valid(fat, 0.1, 100) || !valid(muscleKg, 0.1, 300)) {
-            throw new IllegalArgumentException("个人信息超出范围");
-        }
-        float height = Math.round(cm * 10) / 10f, weight = Math.round(kg * 10) / 10f;
-        float bodyFat = Math.round(fat * 10) / 10f, skeletalMuscle = Math.round(muscleKg * 10) / 10f;
+        if (name.length() > 24) throw new IllegalArgumentException("昵称最多 24 个字");
+        JSONObject values = new JSONObject();
+        for (String key : BodyRecords.keys()) if (input.has(key)) values.put(key, input.getDouble(key));
+        JSONArray history = BodyRecords.upsert(measurements(), LocalDate.now().toString(), values);
         SharedPreferences.Editor editor = preferences.edit().putString("name", name)
-                .putFloat("height", height).putFloat("weight", weight)
-                .putFloat("bodyFat", bodyFat).putFloat("skeletalMuscle", skeletalMuscle);
-        if (height > 0 || weight > 0 || bodyFat > 0 || skeletalMuscle > 0) {
-            JSONArray history = measurements();
-            String today = LocalDate.now().toString();
-            JSONObject entry = Wire.object("day", today, "height", height, "weight", weight,
-                    "bodyFat", bodyFat, "skeletalMuscle", skeletalMuscle);
-            int replace = -1;
-            for (int i = 0; i < history.length(); i++) {
-                if (today.equals(history.getJSONObject(i).optString("day"))) { replace = i; break; }
-            }
-            if (replace >= 0) history.put(replace, entry);
-            else history.put(entry);
-            editor.putString("measurements", history.toString());
+                .putString("measurements", history.toString());
+        for (String key : BodyRecords.keys()) {
+            if (values.has(key)) editor.putFloat(key, BodyRecords.value(key, values.getDouble(key)));
         }
         editor.apply();
+    }
+
+    void editMeasurement(String day, JSONObject values) throws JSONException {
+        keepLatest(BodyRecords.edit(measurements(), day, values));
+    }
+
+    void deleteMeasurement(String day) throws JSONException {
+        keepLatest(BodyRecords.remove(measurements(), day));
+    }
+
+    void saveFields(JSONArray requested) {
+        preferences.edit().putString("bodyFields", BodyRecords.fields(requested).toString()).apply();
     }
 
     void saveRest(int seconds) {
@@ -58,8 +57,23 @@ final class PersonalData {
         preferences.edit().putInt("defaultRest", seconds).apply();
     }
 
-    private static boolean valid(double value, double min, double max) {
-        return value == 0 || Double.isFinite(value) && value >= min && value <= max;
+    /** The profile form is prefilled from the latest record, so editing history keeps them in step. */
+    private void keepLatest(JSONArray history) throws JSONException {
+        SharedPreferences.Editor editor = preferences.edit().putString("measurements", history.toString());
+        JSONObject latest = BodyRecords.latest(history);
+        if (latest != null) {
+            for (String key : BodyRecords.keys()) editor.putFloat(key, (float) latest.optDouble(key, 0));
+        }
+        editor.apply();
+    }
+
+    private JSONArray fields(JSONArray history) {
+        String stored = preferences.getString("bodyFields", null);
+        try {
+            return stored == null ? BodyRecords.recordedFields(history) : BodyRecords.fields(new JSONArray(stored));
+        } catch (JSONException error) {
+            return new JSONArray();
+        }
     }
 
     private JSONArray measurements() {

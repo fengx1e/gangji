@@ -34,6 +34,7 @@ final class Training implements XiaomiLink.Listener {
     private final SharedPreferences diagnostics;
     private final Runnable persistLogs = this::writeLogs;
     private final Runnable stopAfterFinish = this::stopFinishedService;
+    private final Runnable restTick = this::refreshRestNotification;
     Workout state;
     Runnable observer;
     boolean serviceRunning;
@@ -79,11 +80,21 @@ final class Training implements XiaomiLink.Listener {
     }
 
     void refreshRestNotification() {
+        main.removeCallbacks(restTick);
         try {
-            restNotification.update(state);
+            long next = restNotification.update(state);
+            String note = restNotification.takeNote();
+            if (note != null) log(note);
+            // The Live Update's rest bar is static between posts; the countdown itself is system-driven.
+            if (next > 0) main.postDelayed(restTick, next);
         } catch (RuntimeException error) {
             Log.w("StrengthVela", "组间休息通知更新失败", error);
         }
+    }
+
+    void restDismissed(long token) {
+        restNotification.dismissed(token);
+        main.removeCallbacks(restTick);
     }
 
     void start(JSONObject template) {

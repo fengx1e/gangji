@@ -2,8 +2,6 @@ plugins {
     id 'com.android.application'
 }
 
-def xiaomiIslandAppId = providers.gradleProperty('xiaomiIslandAppId').getOrElse('').trim()
-
 android {
     namespace = 'com.strengthvela.training'
     compileSdk = 36
@@ -12,17 +10,8 @@ android {
         applicationId = 'com.strengthvela.training'
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = '0.2.4'
-        resValue 'string', 'xiaomi_island_app_id', xiaomiIslandAppId
-        manifestPlaceholders.xiaomiIslandDebug = providers.gradleProperty('xiaomiIslandDebug').getOrElse('false')
-    }
-
-    if (!xiaomiIslandAppId.isEmpty()) {
-        sourceSets {
-            debug.manifest.srcFile 'src/island/AndroidManifest.xml'
-            release.manifest.srcFile 'src/island/AndroidManifest.xml'
-        }
+        versionCode = 11
+        versionName = '0.2.8'
     }
 
     signingConfigs {
@@ -43,10 +32,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        resValues = true
     }
 
     androidResources {

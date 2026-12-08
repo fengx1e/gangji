@@ -11,11 +11,20 @@
   const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
   const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
   const PAGE_SIZE = 40;
+  // Height and weight are always recorded; the rest are optional fields the user switches on.
   const BODY_METRICS = {
-    weight: { label: '体重', changeUnit: 'kg' },
-    bodyFat: { label: '体脂率', changeUnit: '百分点' },
-    skeletalMuscle: { label: '骨骼肌', changeUnit: 'kg' }
+    height: { label: '身高', unit: 'cm', min: 50, max: 260 },
+    weight: { label: '体重', unit: 'kg', min: 15, max: 500 },
+    bodyFat: { label: '体脂率', unit: '%', changeUnit: '百分点', min: 0.1, max: 100 },
+    skeletalMuscle: { label: '骨骼肌', unit: 'kg', min: 0.1, max: 300 },
+    chest: { label: '胸围', unit: 'cm', min: 20, max: 300 },
+    hip: { label: '臀围', unit: 'cm', min: 20, max: 300 },
+    arm: { label: '臂围', unit: 'cm', min: 5, max: 150 },
+    thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
+  const BASE_METRICS = ['height', 'weight'];
+  const WATCH_VERSION = '0.2.3';
+  const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 小米手环 9 Pro';
 
   const bodyEl = document.getElementById('body');
   const restBarEl = document.getElementById('rest-bar');
@@ -35,6 +44,8 @@
     libQuery: '',
     libLimit: PAGE_SIZE,
     bodyMetric: 'weight',
+    profilePage: null, // null | about | diagnostics
+    allMeasurements: false,
     calYear: todayDate.getFullYear(),
     calMonth: todayDate.getMonth() + 1,
     selDate: todayStr,
@@ -531,12 +542,30 @@
     return (ui.model.logs || []).map(line => '<div>' + esc(line) + '</div>').join('') || '暂无诊断日志';
   }
 
+  function bodyFields() {
+    const fields = (ui.model.personal.fields || []).filter(key => Object.hasOwn(BODY_METRICS, key) && !BASE_METRICS.includes(key));
+    return BASE_METRICS.concat(fields);
+  }
+
+  function trendMetrics() { return bodyFields().filter(key => key !== 'height'); }
+
+  function metricValue(value) { return value > 0 ? String(Math.round(value * 10) / 10) : ''; }
+
+  function metricInput(key, value) {
+    const m = BODY_METRICS[key];
+    return '<label class="profile-field">' + m.label + ' (' + m.unit + ')<input data-metric="' + key +
+      '" type="number" inputmode="decimal" min="' + m.min + '" max="' + m.max + '" step="0.1" value="' + esc(metricValue(value)) + '"></label>';
+  }
+
   function bodyTrend(entries) {
+    const options = trendMetrics();
+    if (!options.includes(ui.bodyMetric)) ui.bodyMetric = 'weight';
     const field = ui.bodyMetric;
-    const { label, changeUnit } = BODY_METRICS[field];
-    const filters = '<div class="trend-filters">' + Object.entries(BODY_METRICS).map(([key, metric]) =>
+    const metric = BODY_METRICS[field];
+    const label = metric.label;
+    const filters = '<div class="trend-filters">' + options.map(key =>
       '<button type="button" class="btn btn-sm ' + (key === field ? 'btn-primary' : '') +
-        '" aria-pressed="' + (key === field) + '" data-act="bodyMetric" data-key="' + key + '">' + metric.label + '</button>').join('') + '</div>';
+        '" aria-pressed="' + (key === field) + '" data-act="bodyMetric" data-key="' + key + '">' + BODY_METRICS[key].label + '</button>').join('') + '</div>';
     const samples = entries.filter(row => row[field] > 0).slice(-14);
     if (samples.length < 2) return filters + '<p class="profile-note">记录两个不同日期的' + label + '后，会显示变化趋势。</p>';
     const values = samples.map(row => row[field]);
@@ -551,46 +580,108 @@
       points.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ') + '"/>' +
       points.map(([x, y]) => '<circle fill="currentColor" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3"/>').join('') +
       '</svg><div class="trend-summary"><span>' + esc(samples[0].day) + '</span><b>' +
-      (delta > 0 ? '+' : '') + delta.toFixed(1) + ' ' + changeUnit + '</b><span>' + esc(samples.at(-1).day) + '</span></div>';
+      (delta > 0 ? '+' : '') + delta.toFixed(1) + ' ' + (metric.changeUnit || metric.unit) + '</b><span>' + esc(samples.at(-1).day) + '</span></div>';
   }
 
   function measurements() {
     return (ui.model.personal.measurements || []).slice().sort((a, b) => a.day.localeCompare(b.day));
   }
 
+  // Recorded keys of one entry: the enabled fields first, then anything recorded before a field was switched off.
+  function entryMetrics(row) {
+    const keys = bodyFields();
+    Object.keys(BODY_METRICS).forEach(key => { if (!keys.includes(key) && row[key] > 0) keys.push(key); });
+    return keys;
+  }
+
+  function measurementRow(row) {
+    const chips = entryMetrics(row).filter(key => row[key] > 0).map(key =>
+      '<span class="m-chip">' + BODY_METRICS[key].label + ' <b>' + esc(metricValue(row[key])) + '</b>' + BODY_METRICS[key].unit + '</span>').join('');
+    return '<button type="button" class="measurement-row" data-act="editMeasurement" data-day="' + esc(row.day) + '">' +
+      '<span class="m-day">' + esc(row.day.slice(5)) + '<small>' + esc(row.day.slice(0, 4)) + '</small></span>' +
+      '<span class="m-chips">' + (chips || '<span class="m-chip">无数据</span>') + '</span>' +
+      '<svg class="m-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>';
+  }
+
+  function subPageHeader(title) {
+    return '<header class="active-header"><div class="active-bar">' +
+      '<button type="button" class="icon-btn" data-act="profileBack" aria-label="返回">‹</button>' +
+      '<div class="active-center"><div class="active-name">' + title + '</div></div>' +
+      '<span class="icon-spacer"></span></div></header>';
+  }
+
+  function menuRow(act, title, detail) {
+    return '<button type="button" class="menu-row" data-act="' + act + '"><span class="menu-title">' + title + '</span>' +
+      '<span class="menu-detail">' + (detail ? esc(detail) : '') + '</span>' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>';
+  }
+
+  function infoRow(label, value, id) {
+    return '<div class="info-row"><span>' + label + '</span><b' + (id ? ' id="' + id + '"' : '') + '>' + esc(value) + '</b></div>';
+  }
+
+  function renderAboutPage() {
+    const app = ui.model.app || {};
+    bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
+      '<section class="card about-hero"><div class="about-logo">杠</div><div><div class="about-name">杠迹</div>' +
+      '<div class="page-sub">StrengthVela · 力量训练记录</div>' +
+      '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
+      '<section class="card profile-card info-list">' +
+      infoRow('手表端', 'Vela 快应用 ' + WATCH_VERSION) +
+      infoRow('适配手表', WATCH_DEVICES) +
+      infoRow('应用包名', app.package || 'com.strengthvela.training') +
+      infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
+      infoRow('数据存储', '训练与身体记录只保存在本机，不上传云端') +
+      infoRow('动作动图', ATTRIBUTION) + '</section>' +
+      '<section class="card menu-card">' +
+      menuRow('openDiagnostics', '诊断日志', ui.model.status) +
+      menuRow('liveUpdateSettings', '实时动态设置', '') + '</section>' +
+      '<p class="profile-note about-foot">杠迹仅用于记录训练，不提供医疗建议。</p></div>';
+  }
+
+  function renderDiagnosticsPage() {
+    bodyEl.innerHTML = subPageHeader('诊断日志') + '<div class="scroll-pane profile-pane">' +
+      '<section class="card profile-card"><h2>状态</h2>' +
+      infoRow('手表连接', ui.model.status, 'diagnostic-status') +
+      infoRow('超级岛', ui.model.islandStatus, 'island-status') + '</section>' +
+      '<section class="card profile-card"><h2>日志</h2><div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
+      '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button>' +
+      '<button type="button" class="btn" data-act="bridge" data-cmd="liveUpdateSettings">实时动态设置</button></div></section></div>';
+  }
+
   function renderProfileTab() {
-    const previous = bodyEl.querySelector('.scroll-pane');
+    if (ui.profilePage === 'about') return renderAboutPage();
+    if (ui.profilePage === 'diagnostics') return renderDiagnosticsPage();
+    const previous = bodyEl.querySelector('.profile-root');
     const scroll = previous ? previous.scrollTop : 0;
     const info = ui.model.personal || {};
+    const latest = info.latest || {};
     const entries = measurements();
-    const rows = entries.slice(-10).reverse().map(row =>
-      '<div class="measurement-row"><span>' + esc(row.day) + '</span>' +
-      ['height', 'weight', 'bodyFat', 'skeletalMuscle'].map(field =>
-        '<span>' + (row[field] > 0 ? esc(row[field]) : '—') + '</span>').join('') + '</div>').join('');
-    bodyEl.innerHTML = '<div class="scroll-pane profile-pane"><h1 class="page-title">我的</h1>' +
-      '<form class="card profile-card" data-form="profile"><h2>个人信息</h2><div class="profile-fields">' +
+    const shown = ui.allMeasurements ? entries.slice().reverse() : entries.slice(-10).reverse();
+    const more = entries.length > 10 ? '<button type="button" class="btn btn-ghost btn-sm" data-act="toggleMeasurements">' +
+      (ui.allMeasurements ? '只看最近 10 条' : '显示全部 ' + entries.length + ' 条') + '</button>' : '';
+    const app = ui.model.app || {};
+    bodyEl.innerHTML = '<div class="scroll-pane profile-pane profile-root"><h1 class="page-title">我的</h1>' +
+      '<form class="card profile-card" data-form="profile"><div class="card-head"><h2>个人信息</h2>' +
+      '<button type="button" class="btn btn-sm" data-act="openBodyFields">自定义记录项</button></div><div class="profile-fields">' +
       '<label class="profile-field full">昵称<input name="name" maxlength="24" value="' + esc(info.name) + '"></label>' +
-      '<label class="profile-field">身高 (cm)<input name="height" type="number" inputmode="decimal" min="50" max="260" step="0.1" value="' + esc(info.height || '') + '"></label>' +
-      '<label class="profile-field">体重 (kg)<input name="weight" type="number" inputmode="decimal" min="15" max="500" step="0.1" value="' + esc(info.weight || '') + '"></label>' +
-      '<label class="profile-field">体脂率 (%)<input name="bodyFat" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" value="' + esc(info.bodyFat || '') + '"></label>' +
-      '<label class="profile-field">骨骼肌量 (kg)<input name="skeletalMuscle" type="number" inputmode="decimal" min="0.1" max="300" step="0.1" value="' + esc(info.skeletalMuscle || '') + '"></label></div>' +
+      bodyFields().map(key => metricInput(key, latest[key])).join('') + '</div>' +
       '<button class="btn btn-primary" type="submit">保存今日记录</button></form>' +
-      '<section class="card profile-card"><h2>身体趋势</h2><div class="trend-panel" id="body-trend">' + bodyTrend(entries) + '</div><div class="measurement-list">' +
-      (rows ? '<div class="measurement-row measurement-head"><span>日期</span><span>身高 cm</span><span>体重 kg</span><span>体脂 %</span><span>骨骼肌 kg</span></div>' + rows :
-        '<span class="profile-note">暂无身体记录</span>') + '</div></section>' +
-      '<form class="card profile-card" data-form="settings"><h2>设置</h2><div class="profile-inline">' +
-      '<label class="profile-field">新建训练的默认休息（秒）<input name="seconds" type="number" inputmode="numeric" min="0" max="900" step="1" required value="' +
-      esc(defaultRest()) + '"></label><button class="btn" type="submit">保存</button></div>' +
-      '<div class="profile-inline"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
+      '<section class="card profile-card"><h2>身体趋势</h2><div class="trend-panel" id="body-trend">' + bodyTrend(entries) + '</div>' +
+      (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
+        '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
+        '<span class="profile-note">暂无身体记录</span>') + '</section>' +
+      '<form class="card profile-card" data-form="settings"><h2>设置</h2>' +
+      '<div class="profile-field"><label for="rest-seconds">新建训练的默认休息（秒）</label><div class="field-row">' +
+      '<input id="rest-seconds" name="seconds" type="number" inputmode="numeric" min="0" max="900" step="1" required value="' +
+      esc(defaultRest()) + '"><button class="btn" type="submit">保存</button></div></div>' +
+      '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></form>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +
       '<p class="profile-note" id="exercise-media-count">本机已保存 ' + localMedia.size + ' 张</p>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="importExerciseMedia">导入动图 ZIP</button></section>' +
-      '<section class="card profile-card"><h2>诊断日志</h2><p class="profile-note" id="diagnostic-status">' + esc(ui.model.status) + '</p>' +
-      '<p class="profile-note" id="island-status">' + esc(ui.model.islandStatus) + '</p>' +
-      '<div class="log-box" id="diagnostic-logs">' + profileLogs() + '</div>' +
-      '<button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button></section></div>';
-    if (previous) bodyEl.querySelector('.scroll-pane').scrollTop = scroll;
+      '<section class="card menu-card">' + menuRow('openAbout', '关于杠迹', app.version ? 'v' + app.version : '') + '</section></div>';
+    if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
 
   function renderLibraryTab() {
@@ -729,6 +820,42 @@
       return;
     }
     overlayEl.classList.remove('hidden');
+
+    if (ov.type === 'bodyFields') {
+      const chips = Object.keys(BODY_METRICS).map(key => {
+        const base = BASE_METRICS.includes(key);
+        const on = base || ov.fields.includes(key);
+        return '<button type="button" class="field-chip' + (on ? ' on' : '') + '"' + (base ? ' disabled' : ' data-act="toggleBodyField" data-key="' + key + '"') +
+          ' aria-pressed="' + on + '"><span>' + BODY_METRICS[key].label + '</span><small>' + (base ? '基础项' : BODY_METRICS[key].unit) + '</small></button>';
+      }).join('');
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head"><h3 class="sheet-title">自定义记录项</h3><button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+          '<div class="sheet-body"><p class="profile-note">身高和体重始终记录。打开的项目会出现在个人信息和身体趋势里，关闭不会删除已有数据。</p>' +
+          '<div class="field-chips">' + chips + '</div></div>' +
+          '<button type="button" class="btn btn-primary btn-wide" data-act="saveBodyFields">保存</button>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'editMeasurement') {
+      const row = measurements().find(entry => entry.day === ov.day);
+      if (!row) return closeOverlay();
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<form class="sheet" data-form="measurement" data-day="' + esc(row.day) + '">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head"><div><h3 class="sheet-title">编辑身体记录</h3><div class="page-sub tabular">' + esc(row.day) + '</div></div>' +
+            '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+          '<div class="sheet-body"><div class="profile-fields">' + entryMetrics(row).map(key => metricInput(key, row[key])).join('') + '</div>' +
+          '<p class="profile-note">清空某一项即删除这一天的该项数据。</p></div>' +
+          '<button class="btn btn-primary btn-wide" type="submit">保存修改</button>' +
+          '<button type="button" class="btn btn-danger btn-wide" data-act="deleteMeasurement">删除这条记录</button>' +
+        '</form>';
+      return;
+    }
 
     if (ov.type === 'previewTpl') {
       const tpl = ui.model.templates.find(t => t.id === ov.id);
@@ -949,6 +1076,17 @@
     }
   }
 
+  function profileBack() {
+    ui.profilePage = ui.profilePage === 'diagnostics' ? 'about' : null;
+    render();
+  }
+
+  function metricValues(form) {
+    const values = {};
+    form.querySelectorAll('[data-metric]').forEach(input => { values[input.dataset.metric] = Number(input.value); });
+    return values;
+  }
+
   function closeOverlay() {
     ui.overlay = null;
     renderOverlay();
@@ -959,6 +1097,7 @@
     const tabBtn = ev.target.closest('.tab-btn');
     if (tabBtn && tabBtn.dataset.tab) {
       ui.tab = tabBtn.dataset.tab;
+      ui.profilePage = null;
       ui.mode = 'tabs';
       ui.overlay = null;
       render();
@@ -973,6 +1112,47 @@
     if (act === 'resumeActive') { ui.mode = 'active'; ui.overlay = null; render(); return; }
     if (act === 'minimizeActive') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return; }
     if (act === 'bridge') { bridgeSend(btn.dataset.cmd); return; }
+    if (act === 'openAbout' || act === 'openDiagnostics') {
+      ui.profilePage = act === 'openAbout' ? 'about' : 'diagnostics';
+      render();
+      bodyEl.querySelector('.scroll-pane').scrollTop = 0;
+      return;
+    }
+    if (act === 'profileBack') { profileBack(); return; }
+    if (act === 'liveUpdateSettings') { bridgeSend('liveUpdateSettings'); return; }
+    if (act === 'toggleMeasurements') { ui.allMeasurements = !ui.allMeasurements; render(); return; }
+    if (act === 'openBodyFields') {
+      ui.overlay = { type: 'bodyFields', fields: (ui.model.personal.fields || []).slice() };
+      renderOverlay();
+      return;
+    }
+    if (act === 'toggleBodyField') {
+      const key = btn.dataset.key;
+      const fields = ui.overlay.fields;
+      ui.overlay.fields = fields.includes(key) ? fields.filter(k => k !== key) : fields.concat(key);
+      renderOverlay();
+      return;
+    }
+    if (act === 'saveBodyFields') {
+      bridgeSend('saveBodyFields', { fields: ui.overlay.fields });
+      closeOverlay();
+      return;
+    }
+    if (act === 'editMeasurement') {
+      ui.overlay = { type: 'editMeasurement', day: btn.dataset.day };
+      renderOverlay();
+      return;
+    }
+    if (act === 'deleteMeasurement') {
+      if (btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1';
+        btn.textContent = '再点一次确认删除';
+        return;
+      }
+      bridgeSend('deleteMeasurement', { day: ui.overlay.day });
+      closeOverlay();
+      return;
+    }
     if (act === 'bodyMetric') {
       if (Object.hasOwn(BODY_METRICS, btn.dataset.key)) {
         ui.bodyMetric = btn.dataset.key;
@@ -1370,7 +1550,7 @@
 
     // Avoid tearing down an open keypad or picker when background heartbeat/status arrives
     const rev = frame.workout ? frame.workout.rev : -1;
-    if (ui.mode === 'tabs' && ui.tab === 'profile' && !ui.overlay &&
+    if (ui.mode === 'tabs' && ui.tab === 'profile' &&
         JSON.stringify(previousPersonal) === JSON.stringify(frame.personal)) {
       const status = document.getElementById('diagnostic-status');
       const logs = document.getElementById('diagnostic-logs');
@@ -1396,9 +1576,10 @@
     if (!form.dataset.form) return;
     event.preventDefault();
     if (form.dataset.form === 'profile') {
-      bridgeSend('saveProfile', { name: form.elements.name.value, height: Number(form.elements.height.value),
-        weight: Number(form.elements.weight.value), bodyFat: Number(form.elements.bodyFat.value),
-        skeletalMuscle: Number(form.elements.skeletalMuscle.value) });
+      bridgeSend('saveProfile', Object.assign({ name: form.elements.name.value }, metricValues(form)));
+    } else if (form.dataset.form === 'measurement') {
+      bridgeSend('editMeasurement', { day: form.dataset.day, values: metricValues(form) });
+      closeOverlay();
     } else if (form.dataset.form === 'settings') {
       bridgeSend('saveSettings', { seconds: Number(form.elements.seconds.value) });
     }
@@ -1413,6 +1594,7 @@
 
   window.strengthBack = function () {
     if (ui.overlay) { closeOverlay(); return true; }
+    if (ui.mode === 'tabs' && ui.tab === 'profile' && ui.profilePage) { profileBack(); return true; }
     if (ui.mode === 'editor') { ui.draft = null; ui.mode = 'tabs'; render(); return true; }
     if (ui.mode === 'active') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return true; }
     if (ui.tab !== 'train') { ui.tab = 'train'; render(); return true; }

@@ -6,6 +6,7 @@ android/libs/*.aar
 vela/node_modules/
 vela/build/
 vela/dist/
+vela/.targets/
 vela/sign/
 .temp_vela/
 deliverables/

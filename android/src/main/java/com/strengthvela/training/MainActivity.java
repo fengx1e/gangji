@@ -2,7 +2,6 @@ package com.strengthvela.training;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -38,6 +37,7 @@ public final class MainActivity extends Activity {
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
     private PersonalData personal;
+    private JSONObject app;
     private ExerciseMedia exerciseMedia;
     private List<String> mediaFiles = Collections.emptyList();
     private String islandStatus = "";
@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         training = Training.get(this);
         personal = new PersonalData(this);
+        app = appInfo();
         exerciseMedia = new ExerciseMedia(this);
         mediaFiles = exerciseMedia.files();
         web = new WebView(this);
@@ -103,8 +104,7 @@ public final class MainActivity extends Activity {
     }
 
     private void updateIslandStatus() {
-        islandStatus = getSystemService(NotificationManager.class).areNotificationsEnabled()
-                ? XiaomiRestIsland.status(this) : "超级岛 · 应用通知权限未开启";
+        islandStatus = RestLiveUpdate.status(this);
         sendState();
     }
 
@@ -132,15 +132,29 @@ public final class MainActivity extends Activity {
         JSONArray history = new JSONArray();
         for (Workout record : training.store.history()) history.put(record.json());
         String status = training.link.watchResponding() && training.confirmedRevision == training.state.rev
-                ? "S4 已同步" : training.link.status();
+                ? "手表已同步" : training.link.status();
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus);
+                "exerciseMedia", new JSONArray(mediaFiles), "islandStatus", islandStatus, "app", app);
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
         lastFrame = json;
         web.evaluateJavascript("window.strengthUpdate(JSON.parse(" + JSONObject.quote(json) + "))", null);
+    }
+
+    private JSONObject appInfo() {
+        String version = "";
+        long code = 0;
+        try {
+            var info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            version = info.versionName;
+            code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // our own package is always installed
+        }
+        return Wire.object("version", version, "code", code, "package", getPackageName(),
+                "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
     }
 
     private final class Phone {
@@ -196,8 +210,22 @@ public final class MainActivity extends Activity {
                 else Toast.makeText(this, "请打开小米运动健康确认手表在线", Toast.LENGTH_LONG).show();
             }
             case "saveProfile" -> { personal.saveProfile(command); sendState(); toast("个人信息已保存"); }
+            case "editMeasurement" -> {
+                personal.editMeasurement(command.getString("day"), command.getJSONObject("values"));
+                sendState();
+                toast("身体记录已更新");
+            }
+            case "deleteMeasurement" -> { personal.deleteMeasurement(command.getString("day")); sendState(); toast("身体记录已删除"); }
+            case "saveBodyFields" -> { personal.saveFields(command.getJSONArray("fields")); sendState(); toast("记录项已更新"); }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
             case "exportLogs" -> exportLog();
+            case "liveUpdateSettings" -> {
+                try {
+                    startActivity(RestLiveUpdate.settings(this));
+                } catch (ActivityNotFoundException missing) {
+                    toast("请在系统设置 → 通知中打开杠迹的实时动态");
+                }
+            }
             case "importExerciseMedia" -> selectExerciseMedia();
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),

@@ -1,0 +1,104 @@
+<!--
+  Rectangular-screen layout (Redmi Watch 6, Xiaomi Smart Band 9 Pro).
+  Same views, wording and colors as the round S4 page; the round rest ring becomes a bar under the clock.
+  The script is not copied here: scripts/build-watch.mjs takes it from src/pages/index/index.ux,
+  so every target runs the same logic. Sizes come from targets/<device>.css.
+-->
+<template>
+  <div class="screen">
+    <div class="topMeta">
+      <text class="clockText">{{ metaText }}</text>
+    </div>
+
+    <!-- REST VIEW -->
+    <div if="{{ view === 'rest' }}" class="panel">
+      <text class="restBadge">组间休息</text>
+      <text class="clock">{{ timer }}</text>
+      <progress class="restBar" type="horizontal" percent="{{ restPercent }}"></progress>
+      <text class="next">下一组 · {{ title }}</text>
+      <text class="subLabel">{{ nextSet }}</text>
+      <div class="restActions">
+        <text class="smallBtn" onclick="lessRest">−10</text>
+        <text class="smallBtn" onclick="moreRest">+10</text>
+        <text class="smallBtn restPrimary" onclick="skipRest">跳过</text>
+      </div>
+    </div>
+
+    <!-- ACTIVE GROUP VIEW -->
+    <div elif="{{ view === 'group' }}" class="panel">
+      <text class="heading">{{ title }}</text>
+      <text class="subLabel">{{ setLabel }}</text>
+      <div class="metrics">
+        <div class="metric" onclick="editWeight">
+          <text class="caption">重量</text>
+          <text class="value">{{ weight }}</text>
+          <text class="unit">kg</text>
+        </div>
+        <div class="metric" onclick="editReps">
+          <text class="caption">次数</text>
+          <text class="value">{{ reps }}</text>
+          <text class="unit">次</text>
+        </div>
+      </div>
+      <div class="actions">
+        <text class="btn" onclick="overview">取消</text>
+        <text class="btn primary" onclick="complete">完成</text>
+      </div>
+    </div>
+
+    <!-- EDIT VALUE VIEW -->
+    <div elif="{{ view === 'edit' }}" class="panel">
+      <text class="editTag">{{ editTitle }} · {{ editUnit }}</text>
+      <text class="headingSmall">{{ title }}</text>
+      <div class="stepper">
+        <text class="stepBtn" onclick="decrement">−</text>
+        <text class="editVal">{{ editValue }}</text>
+        <text class="stepBtn" onclick="increment">+</text>
+      </div>
+      <div class="actions">
+        <text class="btn" onclick="cancelEdit">返回</text>
+        <text class="btn primary" onclick="confirmEdit">确定</text>
+      </div>
+    </div>
+
+    <!-- PLAN OVERVIEW VIEW -->
+    <div elif="{{ view === 'overview' }}" class="panel">
+      <text class="overviewTag">训练计划总览</text>
+      <text class="headingSmall">{{ planName }}</text>
+      <list if="{{ overviewRows.length }}" class="planList">
+        <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
+          <text class="planItem">{{ $item }}</text>
+        </list-item>
+      </list>
+      <text else class="subLabel">请在手机添加动作</text>
+      <div if="{{ finishSupported }}" class="actions">
+        <text class="btn danger" onclick="askDiscard">放弃</text>
+        <text class="btn primary" onclick="askFinish">完成</text>
+      </div>
+      <text else class="subLabel">更新手机后可结束</text>
+      <text if="{{ hasCurrent }}" class="continueBtn" onclick="resume">继续本组</text>
+    </div>
+
+    <div elif="{{ view === 'finish' }}" class="panel">
+      <text class="heading">{{ finishTitle }}</text>
+      <text class="subLabel">{{ finishDetail }}</text>
+      <div class="actions">
+        <text class="btn" onclick="overview">返回</text>
+        <text class="btn primary" onclick="confirmFinish">确认</text>
+      </div>
+    </div>
+
+    <div elif="{{ view === 'ending' }}" class="panel">
+      <text class="headingSmall">等待手机确认</text>
+      <text class="subLabel">恢复连接后会同步</text>
+    </div>
+
+    <!-- IDLE VIEW -->
+    <div else class="panel">
+      <text class="heading">杠迹</text>
+      <text class="subLabel">{{ idle }}</text>
+    </div>
+
+    <text class="status" onclick="refresh">{{ status }}</text>
+  </div>
+</template>

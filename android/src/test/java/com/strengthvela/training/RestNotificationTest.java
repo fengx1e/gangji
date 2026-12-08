@@ -1,6 +1,5 @@
 package com.strengthvela.training;
 
-import org.json.JSONObject;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
@@ -19,6 +18,7 @@ public class RestNotificationTest {
         assertNotNull(rest);
         assertEquals("杠铃卧推", rest.nextTitle());
         assertEquals("第 2 组 · 40 kg × 10 次", rest.nextDetail());
+        assertEquals(NOW, rest.started());
         assertTrue(rest.matchesAction(workout.session, rest.token(), -10));
         assertFalse(rest.matchesAction(workout.session, rest.token() + 1, 0));
         assertFalse(rest.matchesAction("previous-workout", rest.token(), 0));
@@ -28,31 +28,44 @@ public class RestNotificationTest {
         assertNull(RestSnapshot.from(workout, NOW + 1_000));
     }
 
-    @Test public void islandAndExpandedCardBothUseTheUpdatedAbsoluteDeadline() throws Exception {
-        RestSnapshot rest = new RestSnapshot("workout", 4, NOW + 73_001, "哑铃卧推", 3, 225, 8);
-        JSONObject focus = XiaomiRestIsland.payload(rest, NOW).getJSONObject("param_v2");
-        JSONObject island = focus.getJSONObject("param_island");
-        JSONObject big = island.getJSONObject("bigIslandArea");
-        assertEquals("哑铃卧推", big.getJSONObject("imageTextInfoLeft").getJSONObject("textInfo").getString("title"));
-        assertTrue(island.getJSONObject("smallIslandArea").has("picInfo"));
-        JSONObject timer = island.getJSONObject("bigIslandArea").getJSONObject("sameWidthDigitInfo")
-                .getJSONObject("timerInfo");
-        assertEquals(-1, timer.getInt("timerType"));
-        assertEquals(rest.deadline(), timer.getLong("timerWhen"));
-        assertEquals(NOW, timer.getLong("timerSystemCurrent"));
-        assertEquals(74, island.getInt("islandTimeout"));
-        assertEquals(rest.deadline(), focus.getJSONObject("hintInfo").getJSONObject("timerInfo").getLong("timerWhen"));
-        assertEquals("第 3 组 · 22.5 kg × 8 次", focus.getJSONObject("baseInfo").getString("subContent"));
-        assertFalse(focus.getBoolean("filterWhenNoPermission"));
+    @Test public void expandedCardNamesTheNextSet() {
+        RestSnapshot rest = new RestSnapshot("workout", 4, NOW + 60_000, "哑铃卧推", 3, 225, 8, NOW);
+        assertEquals("下一组 · 哑铃卧推", rest.liveTitle());
+        assertEquals("第 3 组 · 22.5 kg × 8 次", rest.nextDetail());
+
+        RestSnapshot longName = new RestSnapshot("workout", 4, NOW + 60_000, "杠铃罗马尼亚硬拉", 2, 400, 8, NOW);
+        assertEquals("下一组 · 杠铃罗马尼亚硬拉", longName.liveTitle());
+
+        RestSnapshot finished = new RestSnapshot("workout", 4, NOW + 60_000, "", 0, 0, 0, NOW);
+        assertEquals("组间休息 · 全部组已完成", finished.liveTitle());
     }
 
-    @Test public void longExerciseNamesStayFullInTheExpandedCard() throws Exception {
-        RestSnapshot rest = new RestSnapshot("workout", 4, NOW + 60_000, "杠铃罗马尼亚硬拉", 2, 400, 8);
-        JSONObject focus = XiaomiRestIsland.payload(rest, NOW).getJSONObject("param_v2");
-        JSONObject left = focus.getJSONObject("param_island").getJSONObject("bigIslandArea")
-                .getJSONObject("imageTextInfoLeft");
-        assertEquals("杠铃罗…", left.getJSONObject("textInfo").getString("title"));
-        assertFalse(left.has("picInfo"));
-        assertEquals("杠铃罗马尼亚硬拉", focus.getJSONObject("baseInfo").getString("title"));
+    @Test public void islandTextCountsDownBySecondAndTicksOnTheBoundary() {
+        RestSnapshot rest = new RestSnapshot("workout", 4, NOW + 85_000, "深蹲", 1, 600, 5, NOW);
+        assertEquals("1:25", rest.remainingText(NOW));
+        assertEquals("1:25", rest.remainingText(NOW + 1));
+        assertEquals("1:24", rest.remainingText(NOW + 1_000));
+        assertEquals("0:05", rest.remainingText(NOW + 80_000));
+        assertEquals("0:01", rest.remainingText(NOW + 84_999));
+        assertEquals("0:00", rest.remainingText(NOW + 90_000));
+        assertEquals("12:30", new RestSnapshot("w", 1, NOW + 750_000, "", 0, 0, 0, NOW).remainingText(NOW));
+
+        assertEquals(1_020, rest.nextSecondIn(NOW));
+        assertEquals(320, rest.nextSecondIn(NOW + 700));
+        assertEquals(0, rest.nextSecondIn(NOW + 85_000));
+    }
+
+    @Test public void restBarFollowsTheAdjustedDeadline() {
+        RestSnapshot rest = new RestSnapshot("workout", 4, NOW + 90_000, "深蹲", 1, 600, 5, NOW);
+        assertEquals(0, rest.progressPermille(NOW));
+        assertEquals(500, rest.progressPermille(NOW + 45_000));
+        assertEquals(1000, rest.progressPermille(NOW + 120_000));
+
+        // +10 s keeps the start and pushes the deadline, so the bar slows instead of jumping back.
+        RestSnapshot extended = new RestSnapshot("workout", 4, NOW + 100_000, "深蹲", 1, 600, 5, NOW);
+        assertEquals(450, extended.progressPermille(NOW + 45_000));
+
+        RestSnapshot legacy = new RestSnapshot("workout", 4, NOW + 90_000, "深蹲", 1, 600, 5, 0);
+        assertEquals(0, legacy.progressPermille(NOW + 45_000));
     }
 }
