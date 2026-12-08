@@ -23,8 +23,9 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.2.3';
+  const WATCH_VERSION = '0.2.4';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6';
+  const THEMES = window.GangjiThemes;
 
   const bodyEl = document.getElementById('body');
   const restBarEl = document.getElementById('rest-bar');
@@ -63,6 +64,7 @@
   }
 
   function defaultRest() { return ui.model.personal?.defaultRest ?? 90; }
+  function currentTheme() { return THEMES ? THEMES.normalize(ui.model.personal?.theme) : 'volt'; }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
@@ -113,7 +115,7 @@
       ? 'https://appassets.androidplatform.net/exercise-media/' + file
       : ex?.f;
     if (!url) {
-      return '<div class="gif-box ' + sizeClass + '" style="background:#1A1F27;color:#667182;font-size:11px;font-weight:700;">—</div>';
+      return '<div class="gif-box ' + sizeClass + '" style="background:var(--surface-2);color:var(--dim);font-size:11px;font-weight:700;">—</div>';
     }
     return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(url) + '" alt="' + esc(ex.n) + '" loading="lazy"></div>';
   }
@@ -230,10 +232,10 @@
         miniBarEl.innerHTML =
           '<div class="mini-card" data-act="resumeActive">' +
             '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
-              '<span style="width:9px;height:9px;border-radius:50%;background:#C8FF2E;box-shadow:0 0 8px #C8FF2E;flex-shrink:0;"></span>' +
+              '<span style="width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent-glow);flex-shrink:0;"></span>' +
               '<div style="min-width:0;">' +
-                '<div style="font-size:13px;font-weight:800;color:#FFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(w.name) + ' · 进行中</div>' +
-                '<div id="mini-elapsed" class="tabular" style="font-size:12px;color:#8B96A6;">' + formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组</div>' +
+                '<div style="font-size:13px;font-weight:800;color:var(--ink-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(w.name) + ' · 进行中</div>' +
+                '<div id="mini-elapsed" class="tabular" style="font-size:12px;color:var(--muted);">' + formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组</div>' +
               '</div>' +
             '</div>' +
             '<span class="btn btn-primary btn-pill btn-sm">回到训练</span>' +
@@ -267,7 +269,7 @@
         '<div class="rest-inner">' +
           '<div style="min-width:0;">' +
             '<div style="display:flex;align-items:baseline;gap:8px;">' +
-              '<span style="font-size:12px;font-weight:800;color:#FF9F0A;">组间休息</span>' +
+              '<span style="font-size:12px;font-weight:800;color:var(--rest);">组间休息</span>' +
               '<span class="rest-time tabular">' + formatDur(remain * 1000) + '</span>' +
             '</div>' +
             '<div class="rest-next">' + (cur ? ('下一组 · ' + esc(cur.group.name) + ' 第 ' + (cur.si + 1) + ' 组') : '全部组已完成') + '</div>' +
@@ -320,7 +322,7 @@
         '</div>' +
         (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
         '<div class="section-bar"><span>我的训练计划</span><span class="tabular">' + templates.length + ' 套计划</span></div>' +
-        (cardsHtml || '<div class="card" style="text-align:center;color:#8B96A6;">暂无训练模板，点击右上角新建</div>') +
+        (cardsHtml || '<div class="card" style="text-align:center;color:var(--muted);">暂无训练模板，点击右上角新建</div>') +
       '</div></div>';
   }
 
@@ -334,7 +336,7 @@
     const online = !!ui.model.online;
 
     const movesHtml = !(w.moves || []).length
-      ? '<div class="card" style="text-align:center;padding:24px;"><div style="font-weight:800;color:#FFF;">空白训练已就绪</div><div style="font-size:12px;color:#8B96A6;margin-top:4px;">点击下方「添加动作」从动作库挑选动作</div></div>'
+      ? '<div class="card" style="text-align:center;padding:24px;"><div style="font-weight:800;color:var(--ink-strong);">空白训练已就绪</div><div style="font-size:12px;color:var(--muted);margin-top:4px;">点击下方「添加动作」从动作库挑选动作</div></div>'
       : w.moves.map((g, gi) => {
           const ex = resolveEx(g.key);
           const gd = g.sets.filter(s => s[3] === 1).length;
@@ -349,12 +351,12 @@
                   gifHtml(g.key, 'gif-sm') +
                   '<div style="min-width:0;">' +
                     '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
-                    '<div class="ex-sub tabular" style="color:' + (allDone ? '#30D158' : '#8B96A6') + ';">' + gd + '/' + g.sets.length + ' 组' + (gVol ? ' · ' + gVol + ' kg' : '') + '</div>' +
+                    '<div class="ex-sub tabular" style="color:' + (allDone ? 'var(--success)' : 'var(--muted)') + ';">' + gd + '/' + g.sets.length + ' 组' + (gVol ? ' · ' + gVol + ' kg' : '') + '</div>' +
                   '</div>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
-                  (allDone ? '<span style="width:22px;height:22px;border-radius:50%;background:#30D158;color:#051108;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;">✓</span>' : '') +
-                  '<span style="font-size:12px;color:#8B96A6;font-weight:700;">展开 ▾</span>' +
+                  (allDone ? '<span style="width:22px;height:22px;border-radius:50%;background:var(--success);color:var(--success-ink);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;">✓</span>' : '') +
+                  '<span style="font-size:12px;color:var(--muted);font-weight:700;">展开 ▾</span>' +
                 '</div>' +
               '</section>'
             );
@@ -368,7 +370,7 @@
               '<div class="' + cls + '">' +
                 '<button type="button" class="set-idx tabular" data-act="focusSet" data-id="' + s[0] + '">' +
                   '<span>' + (si + 1) + '</span>' +
-                  (isFoc ? '<span style="width:5px;height:5px;border-radius:50%;background:#C8FF2E;"></span>' : '') +
+                  (isFoc ? '<span style="width:5px;height:5px;border-radius:50%;background:var(--accent);"></span>' : '') +
                 '</button>' +
                 '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + kg(s[1]) + '</button>' +
                 '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="reps">' + s[2] + '</button>' +
@@ -424,7 +426,7 @@
       '<div class="scroll-pane"><div class="workout-list">' +
         movesHtml +
         '<div class="workout-footer-grid">' +
-          '<button type="button" class="btn" style="background:#182012;color:#C8FF2E;border-color:rgba(200,255,46,0.34);" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
+          '<button type="button" class="btn btn-accent-soft" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
           '<button type="button" class="btn tabular" data-act="openRestSetting">休息 · ' + (w.restSeconds ? w.restSeconds + 's' : '关闭') + '</button>' +
         '</div>' +
         '<button type="button" class="btn btn-danger btn-wide" data-act="openDiscard">放弃本次训练</button>' +
@@ -474,15 +476,15 @@
       '</header>' +
       '<div class="scroll-pane"><div class="workout-list">' +
         '<div class="card" style="display:flex;flex-direction:column;gap:10px;">' +
-          '<div><div style="font-size:12px;color:#8B96A6;margin-bottom:6px;">模板名称</div>' +
+          '<div><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">模板名称</div>' +
             '<input id="draft-name" class="text-input" maxlength="30" placeholder="例如：推日分化 · 胸肩三头" value="' + esc(d.name) + '"></div>' +
           '<div style="display:flex;align-items:center;justify-content:space-between;">' +
             '<span style="font-size:13px;font-weight:700;">默认组间休息</span>' +
             '<button type="button" class="btn btn-sm tabular" data-act="openDraftRest">' + (d.restSeconds ? d.restSeconds + ' 秒' : '关闭') + '</button>' +
           '</div>' +
         '</div>' +
-        (movesHtml || '<div class="card" style="text-align:center;color:#8B96A6;">请点击下方添加至少一个动作</div>') +
-        '<button type="button" class="btn btn-wide" style="background:#182012;color:#C8FF2E;border-color:rgba(200,255,46,0.34);" data-act="openPicker" data-mode="draftAdd">＋ 添加动作</button>' +
+        (movesHtml || '<div class="card" style="text-align:center;color:var(--muted);">请点击下方添加至少一个动作</div>') +
+        '<button type="button" class="btn btn-accent-soft btn-wide" data-act="openPicker" data-mode="draftAdd">＋ 添加动作</button>' +
         (d.id ? '<button type="button" class="btn btn-danger btn-wide" data-act="deleteDraft">删除该模板</button>' : '') +
       '</div></div>';
 
@@ -501,7 +503,7 @@
       matched.push(ex);
     }
     if (!matched.length) {
-      return '<div style="padding:40px 12px;text-align:center;color:#667182;font-size:13px;">未找到匹配的动作</div>';
+      return '<div style="padding:40px 12px;text-align:center;color:var(--dim);font-size:13px;">未找到匹配的动作</div>';
     }
     const groups = Object.create(null);
     for (let i = 0; i < EQUIPS.length; i++) groups[EQUIPS[i]] = [];
@@ -675,6 +677,9 @@
       '<div class="profile-field"><label for="rest-seconds">新建训练的默认休息（秒）</label><div class="field-row">' +
       '<input id="rest-seconds" name="seconds" type="number" inputmode="numeric" min="0" max="900" step="1" required value="' +
       esc(defaultRest()) + '"><button class="btn" type="submit">保存</button></div></div>' +
+      '<button type="button" class="menu-row" style="padding:10px 2px;" data-act="openThemes"><span class="menu-title" style="font-size:14px;">界面主题</span>' +
+      '<span class="menu-detail">' + (THEMES ? THEMES.swatchBadge(currentTheme()) : '') + '</span>' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>' +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></form>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +
@@ -771,21 +776,21 @@
             '<section class="card" style="cursor:pointer;" data-act="historyDetail" data-session="' + esc(r.session) + '">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
                 '<div style="min-width:0;flex:1;">' +
-                  '<div style="font-size:16px;font-weight:800;color:#FFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</div>' +
-                  '<div class="tabular" style="font-size:12px;color:#8B96A6;margin-top:4px;">' + esc(ui.selDate) + ' · ' + durMin + ' 分钟 · ' + c.done + '/' + c.total + ' 组</div>' +
+                  '<div style="font-size:16px;font-weight:800;color:var(--ink-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</div>' +
+                  '<div class="tabular" style="font-size:12px;color:var(--muted);margin-top:4px;">' + esc(ui.selDate) + ' · ' + durMin + ' 分钟 · ' + c.done + '/' + c.total + ' 组</div>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
                   '<div style="text-align:right;">' +
-                    '<div class="tabular" style="font-size:16px;font-weight:800;color:#C8FF2E;">' + calcVolume(r) + ' kg</div>' +
-                    '<div style="font-size:11px;color:#667182;">总容量</div>' +
+                    '<div class="tabular" style="font-size:16px;font-weight:800;color:var(--accent);">' + calcVolume(r) + ' kg</div>' +
+                    '<div style="font-size:11px;color:var(--dim);">总容量</div>' +
                   '</div>' +
-                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667182" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>' +
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>' +
                 '</div>' +
               '</div>' +
             '</section>'
           );
         }).join('')
-      : '<div class="card" style="text-align:center;padding:18px;"><div style="font-size:13px;font-weight:700;color:#DCE3EE;">' + esc(ui.selDate) + ' · 休息日</div><div style="font-size:12px;color:#667182;margin-top:4px;">当天暂无训练记录</div></div>';
+      : '<div class="card" style="text-align:center;padding:18px;"><div style="font-size:13px;font-weight:700;color:var(--ink-soft);">' + esc(ui.selDate) + ' · 休息日</div><div style="font-size:12px;color:var(--dim);margin-top:4px;">当天暂无训练记录</div></div>';
 
     bodyEl.innerHTML =
       '<div class="scroll-pane"><div class="page-pad">' +
@@ -820,6 +825,11 @@
       return;
     }
     overlayEl.classList.remove('hidden');
+
+    if (ov.type === 'themes' && THEMES) {
+      overlayEl.innerHTML = THEMES.sheetHtml(currentTheme());
+      return;
+    }
 
     if (ov.type === 'bodyFields') {
       const chips = Object.keys(BODY_METRICS).map(key => {
@@ -871,7 +881,7 @@
                 '<div class="lib-item-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + m.sets.length + ' 组 · ' + kg(m.sets[0][1]) + ' kg × ' + m.sets[0][2] + '</div>' +
               '</div>' +
             '</div>' +
-            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#667182" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
           '</div>'
         );
       }).join('');
@@ -907,9 +917,9 @@
           '<div class="sheet-body">' +
             '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
-              '<div style="font-size:11px;color:#667182;">' + esc(ATTRIBUTION) + '</div>' +
+              '<div style="font-size:11px;color:var(--dim);">' + esc(ATTRIBUTION) + '</div>' +
             '</div>' +
-            (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:#C8FF2E;">动作要领</div>' + steps + '</div>' : '') +
+            (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
           '</div>' +
           (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
         '</div>';
@@ -922,11 +932,11 @@
       const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', isW ? '.' : '00', '0', '⌫'];
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
-        '<div class="sheet" style="background:#101319;">' +
+        '<div class="sheet">' +
           '<div class="sheet-head">' +
             '<div>' +
               '<div class="page-sub">' + esc(ov.title) + '</div>' +
-              '<div class="keypad-val tabular">' + esc(ov.text || '0') + ' <span style="font-size:14px;color:#8B96A6;">' + (isW ? 'kg' : '次') + '</span></div>' +
+              '<div class="keypad-val tabular">' + esc(ov.text || '0') + ' <span style="font-size:14px;color:var(--muted);">' + (isW ? 'kg' : '次') + '</span></div>' +
             '</div>' +
             '<div style="display:flex;gap:6px;">' +
               '<button type="button" class="btn btn-sm" data-act="padSwitch">' + (isW ? '切到次数' : '切到重量') + '</button>' +
@@ -950,7 +960,7 @@
       const isRep = ov.mode === 'replace' || ov.mode === 'draftReplace';
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
-        '<div class="sheet" style="height:84%;padding:12px 0 0;background:#050608;">' +
+        '<div class="sheet" style="height:84%;padding:12px 0 0;background:var(--bg);">' +
           '<div style="padding:0 16px 10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">' +
             '<div class="sheet-head"><h3 class="sheet-title">' + (isRep ? '替换动作' : '添加动作') + '</h3><button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
             '<div class="search-wrap"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
@@ -997,7 +1007,7 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div style="text-align:center;padding:4px 0;">' +
-            '<div style="font-size:12px;font-weight:800;color:#C8FF2E;">训练总结</div>' +
+            '<div style="font-size:12px;font-weight:800;color:var(--accent);">训练总结</div>' +
             '<h3 class="sheet-title" style="margin-top:4px;">结束「' + esc(w.name) + '」？</h3>' +
             '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur(Date.now() - w.startedAt) + '</div>' +
           '</div>' +
@@ -1055,7 +1065,7 @@
             g.sets.map((s, idx) => '<div class="detail-set-pill tabular">#' + (idx + 1) + ' ' + kg(s[1]) + '×' + s[2] + '</div>').join('') +
           '</div>' +
         '</div>'
-      ).join('') || '<div class="card" style="text-align:center;color:#8B96A6;">本次无已完成组</div>';
+      ).join('') || '<div class="card" style="text-align:center;color:var(--muted);">本次无已完成组</div>';
 
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
@@ -1121,6 +1131,18 @@
     if (act === 'profileBack') { profileBack(); return; }
     if (act === 'liveUpdateSettings') { bridgeSend('liveUpdateSettings'); return; }
     if (act === 'toggleMeasurements') { ui.allMeasurements = !ui.allMeasurements; render(); return; }
+    if (act === 'openThemes') {
+      ui.overlay = { type: 'themes' };
+      renderOverlay();
+      return;
+    }
+    if (act === 'chooseTheme' && THEMES) {
+      const id = THEMES.apply(btn.dataset.theme);
+      ui.model.personal = Object.assign({}, ui.model.personal, { theme: id });
+      bridgeSend('saveTheme', { theme: id });
+      render();
+      return;
+    }
     if (act === 'openBodyFields') {
       ui.overlay = { type: 'bodyFields', fields: (ui.model.personal.fields || []).slice() };
       renderOverlay();
@@ -1533,6 +1555,7 @@
     const wasActive = isActive();
     const previousPersonal = ui.model.personal;
     ui.model = frame;
+    if (THEMES) THEMES.apply(frame.personal?.theme);
     localMedia = new Set(frame.exerciseMedia || []);
     const nowActive = isActive();
 

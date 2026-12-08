@@ -8,7 +8,7 @@ const ONLINE_MS = 16000
 
 function emptyCache() {
   return { client: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 13),
-    seq: 0, state: null, pending: [], rejected: [], retired: [], offset: 0 }
+    seq: 0, state: null, pending: [], rejected: [], retired: [], offset: 0, theme: 'volt' }
 }
 
 class Sync {
@@ -147,6 +147,10 @@ class Sync {
       this.cache.state = frame.state
       changed = true
     }
+    if (typeof frame.theme === 'string' && frame.theme && this.cache.theme !== frame.theme) {
+      this.cache.theme = frame.theme
+      changed = true
+    }
     const now = Date.now()
     if (!before || newEpoch || frame.state.rev >= before.rev) {
       this.cache.offset = frame.at - now
@@ -231,6 +235,8 @@ class Sync {
   phoneNow() { return Date.now() + this.cache.offset }
 
   state() { return preview(this.cache.state, this.cache.pending) }
+
+  theme() { return this.cache.theme || 'volt' }
 
   finishPending() {
     const state = this.cache.state

@@ -8,8 +8,10 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -43,6 +45,7 @@ public final class MainActivity extends Activity {
     private ExerciseMedia exerciseMedia;
     private List<String> mediaFiles = Collections.emptyList();
     private String islandStatus = "";
+    private FrameLayout safeArea;
     private WebView web;
     private boolean ready;
     private boolean connectionPermission;
@@ -57,7 +60,6 @@ public final class MainActivity extends Activity {
         exerciseMedia = new ExerciseMedia(this);
         mediaFiles = exerciseMedia.files();
         web = new WebView(this);
-        web.setBackgroundColor(0xff050608);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setAllowFileAccess(false);
@@ -68,8 +70,7 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Phone(), "Strength");
-        FrameLayout safeArea = new FrameLayout(this);
-        safeArea.setBackgroundColor(0xff050608);
+        safeArea = new FrameLayout(this);
         safeArea.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -81,6 +82,7 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(safeArea);
+        applyNativeTheme(personal.theme());
         safeArea.requestApplyInsets();
         web.loadUrl(HOME);
     }
@@ -234,6 +236,14 @@ public final class MainActivity extends Activity {
             case "deleteMeasurement" -> { personal.deleteMeasurement(command.getString("day")); sendState(); toast("身体记录已删除"); }
             case "saveBodyFields" -> { personal.saveFields(command.getJSONArray("fields")); sendState(); toast("记录项已更新"); }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
+            case "saveTheme" -> {
+                String themeId = command.getString("theme");
+                personal.saveTheme(themeId);
+                applyNativeTheme(themeId);
+                training.onThemeChanged();
+                sendState();
+                toast("主题已切换");
+            }
             case "exportLogs" -> exportLog();
             case "liveUpdateSettings" -> {
                 try {
@@ -321,6 +331,29 @@ public final class MainActivity extends Activity {
             return;
         }
         training.reconnect(ok -> { if (!isDestroyed()) toast(ok ? "手表连接成功" : "手表连接失败"); });
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyNativeTheme(String themeId) {
+        AppTheme theme = AppTheme.of(themeId);
+        if (safeArea != null) safeArea.setBackgroundColor(theme.bg);
+        if (web != null) web.setBackgroundColor(theme.bg);
+        getWindow().setStatusBarColor(theme.bg);
+        getWindow().setNavigationBarColor(theme.bg);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(theme.lightBars ? mask : 0, mask);
+            }
+        } else {
+            View decor = getWindow().getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            if (theme.lightBars) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            decor.setSystemUiVisibility(flags);
+        }
     }
 
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }

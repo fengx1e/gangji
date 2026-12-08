@@ -17,11 +17,11 @@ final class RestNotification {
     static final String OPEN_WORKOUT = "openWorkout";
     private static final String CHANNEL = "workout_rest";
     private static final int ID = 2;
-    private static final int AMBER = 0xffff9f0a;
     private final Context app;
     private final NotificationManager manager;
     private RestSnapshot posted;
     private String postedText;
+    private int postedColor;
     private long dismissedToken;
     private long notedToken;
     private String note;
@@ -32,7 +32,8 @@ final class RestNotification {
     }
 
     /** @return delay until the Live Update's remaining-time text changes, or 0 for none. */
-    long update(Workout workout) {
+    long update(Workout workout, AppTheme theme) {
+        int restColor = (theme == null ? AppTheme.of(null) : theme).rest;
         long now = System.currentTimeMillis();
         RestSnapshot rest = RestSnapshot.from(workout, now);
         if (rest == null) {
@@ -51,7 +52,7 @@ final class RestNotification {
         boolean live = RestLiveUpdate.supported();
         long refresh = live ? rest.nextSecondIn(now) : 0;
         String text = live ? rest.remainingText(now) : null;
-        if (rest.equals(posted) && (!live || text.equals(postedText))) return refresh;
+        if (rest.equals(posted) && restColor == postedColor && (!live || text.equals(postedText))) return refresh;
 
         NotificationChannel channel = new NotificationChannel(CHANNEL, "组间休息", NotificationManager.IMPORTANCE_DEFAULT);
         channel.setSound(null, null);
@@ -62,7 +63,7 @@ final class RestNotification {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content = PendingIntent.getActivity(app, ID, open, PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder notification = new Notification.Builder(app, CHANNEL)
-                .setSmallIcon(R.drawable.ic_rest_timer).setColor(AMBER)
+                .setSmallIcon(R.drawable.ic_rest_timer).setColor(restColor)
                 .setGroup(CHANNEL)
                 .setContentIntent(content).setDeleteIntent(dismissIntent(rest))
                 .setWhen(rest.deadline()).setShowWhen(true)
@@ -72,7 +73,7 @@ final class RestNotification {
                 .addAction(action(rest, 10, "+10 秒", R.drawable.ic_rest_plus))
                 .addAction(action(rest, 0, "跳过", R.drawable.ic_rest_skip));
         if (live) {
-            RestLiveUpdate.apply(app, notification, rest, now);
+            RestLiveUpdate.apply(app, notification, rest, now, restColor);
         } else {
             notification.setContentTitle("组间休息").setContentText(rest.nextTitle() + " · " + rest.nextDetail())
                     .setStyle(new Notification.BigTextStyle().bigText(
@@ -82,6 +83,7 @@ final class RestNotification {
             manager.notify(ID, notification.build());
             posted = rest;
             postedText = text;
+            postedColor = restColor;
         } catch (SecurityException ignored) {
             // Permission may have been revoked between the check and the post.
             posted = null;

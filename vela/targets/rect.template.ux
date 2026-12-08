@@ -1,6 +1,6 @@
 <!--
-  Rectangular-screen layout (Redmi Watch 6).
-  Same views, wording and colors as the round S4 page; the round rest ring becomes a bar under the clock.
+  Rectangular-screen layout (Redmi Watch 6; Band 9 Pro paused).
+  Same views, wording and synced theme tokens as the round S4 page; the round rest ring becomes a bar under the clock.
   The script is not copied here: scripts/build-watch.mjs takes it from src/pages/index/index.ux,
   so every target runs the same logic. Sizes come from targets/<device>.css.
 -->
@@ -12,15 +12,15 @@
 
     <!-- REST VIEW -->
     <div if="{{ view === 'rest' }}" class="panel">
-      <text class="restBadge">组间休息</text>
+      <text class="restBadge" style="background-color: {{ tRestBg }}; color: {{ tRest }};">组间休息</text>
       <text class="clock">{{ timer }}</text>
-      <progress class="restBar" type="horizontal" percent="{{ restPercent }}"></progress>
+      <progress class="restBar" style="color: {{ tRest }}; layer-color: {{ tRestTrack }};" type="horizontal" percent="{{ restPercent }}"></progress>
       <text class="next">下一组 · {{ title }}</text>
       <text class="subLabel">{{ nextSet }}</text>
       <div class="restActions">
-        <text class="smallBtn" onclick="lessRest">−10</text>
-        <text class="smallBtn" onclick="moreRest">+10</text>
-        <text class="smallBtn restPrimary" onclick="skipRest">跳过</text>
+        <text class="smallBtn" style="background-color: {{ tBtn }};" onclick="lessRest">−10</text>
+        <text class="smallBtn" style="background-color: {{ tBtn }};" onclick="moreRest">+10</text>
+        <text class="smallBtn restPrimary" style="background-color: {{ tRest }}; color: {{ tRestInk }};" onclick="skipRest">跳过</text>
       </div>
     </div>
 
@@ -29,35 +29,35 @@
       <text class="heading">{{ title }}</text>
       <text class="subLabel">{{ setLabel }}</text>
       <div class="metrics">
-        <div class="metric" onclick="editWeight">
+        <div class="metric" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editWeight">
           <text class="caption">重量</text>
           <text class="value">{{ weight }}</text>
-          <text class="unit">kg</text>
+          <text class="unit" style="color: {{ tAccent }};">kg</text>
         </div>
-        <div class="metric" onclick="editReps">
+        <div class="metric" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editReps">
           <text class="caption">次数</text>
           <text class="value">{{ reps }}</text>
-          <text class="unit">次</text>
+          <text class="unit" style="color: {{ tAccent }};">次</text>
         </div>
       </div>
       <div class="actions">
-        <text class="btn" onclick="overview">取消</text>
-        <text class="btn primary" onclick="complete">完成</text>
+        <text class="btn" style="background-color: {{ tBtn }};" onclick="overview">取消</text>
+        <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="complete">完成</text>
       </div>
     </div>
 
     <!-- EDIT VALUE VIEW -->
     <div elif="{{ view === 'edit' }}" class="panel">
-      <text class="editTag">{{ editTitle }} · {{ editUnit }}</text>
+      <text class="editTag" style="color: {{ tAccent }};">{{ editTitle }} · {{ editUnit }}</text>
       <text class="headingSmall">{{ title }}</text>
       <div class="stepper">
-        <text class="stepBtn" onclick="decrement">−</text>
-        <text class="editVal">{{ editValue }}</text>
-        <text class="stepBtn" onclick="increment">+</text>
+        <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="decrement">−</text>
+        <text class="editVal" style="color: {{ tAccent }};">{{ editValue }}</text>
+        <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="increment">+</text>
       </div>
       <div class="actions">
-        <text class="btn" onclick="cancelEdit">返回</text>
-        <text class="btn primary" onclick="confirmEdit">确定</text>
+        <text class="btn" style="background-color: {{ tBtn }};" onclick="cancelEdit">返回</text>
+        <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmEdit">确定</text>
       </div>
     </div>
 
@@ -66,13 +66,13 @@
       <text class="planTitle">{{ planName }}</text>
       <list class="planList">
         <list-item if="{{ hasCurrent }}" type="resume" class="planRow">
-          <text class="resumeBtn" onclick="resume">继续本组</text>
+          <text class="resumeBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="resume">继续本组</text>
         </list-item>
         <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
-          <div class="planCard">
+          <div class="planCard" style="background-color: {{ tCard }};">
             <text class="planName">{{ $item.name }}</text>
             <text if="{{ $item.state === 'done' }}" class="planCount planDone">{{ $item.count }}</text>
-            <text elif="{{ $item.state === 'started' }}" class="planCount planStarted">{{ $item.count }}</text>
+            <text elif="{{ $item.state === 'started' }}" class="planCount" style="color: {{ tAccent }};">{{ $item.count }}</text>
             <text else class="planCount">{{ $item.count }}</text>
           </div>
         </list-item>
@@ -81,8 +81,8 @@
         </list-item>
         <list-item if="{{ finishSupported }}" type="end" class="planEnd">
           <div class="actions">
-            <text class="btn danger" onclick="askDiscard">放弃</text>
-            <text class="btn primary" onclick="askFinish">完成</text>
+            <text class="btn danger" style="background-color: {{ tBtn }}; color: {{ tDanger }};" onclick="askDiscard">放弃</text>
+            <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="askFinish">完成</text>
           </div>
         </list-item>
         <list-item else type="old" class="planRow">
@@ -95,8 +95,8 @@
       <text class="heading">{{ finishTitle }}</text>
       <text class="subLabel">{{ finishDetail }}</text>
       <div class="actions">
-        <text class="btn" onclick="overview">返回</text>
-        <text class="btn primary" onclick="confirmFinish">确认</text>
+        <text class="btn" style="background-color: {{ tBtn }};" onclick="overview">返回</text>
+        <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmFinish">确认</text>
       </div>
     </div>
 
