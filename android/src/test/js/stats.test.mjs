@@ -77,6 +77,11 @@ test('exercise history gives one point per workout in date order', () => {
   assert.deepEqual(h.points.map(p => p.top.weight), [95, 100]);
   assert.equal(h.points[1].volume, 900);
   assert.equal(h.records.sessions, 2);
+  const w = workout(at(2026, 3, 12), [['ex_0025', [[40, 10, 1, 'warmup'], [102.5, 5]]]]);
+  const withWarmup = S.exerciseHistory([a, b, w], 'ex_0025').points[2];
+  assert.deepEqual(withWarmup.detail.map(s => s.type), ['warmup', '']);
+  assert.equal(withWarmup.sets, 1);
+  assert.equal(withWarmup.top.weight, 102.5);
 });
 
 test('periods compare with the previous period and with the same elapsed span', () => {

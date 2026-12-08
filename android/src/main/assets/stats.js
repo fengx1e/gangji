@@ -251,7 +251,7 @@
       }
       points.push({ session: w.session, date: when(w), sets: own.length, reps, volume: Math.round(volume),
         top: { weight: top.weight, reps: top.reps }, e1rm: best,
-        detail: own.map(s => ({ weight: s.weight, reps: s.reps, type: s.type, rpe: s.rpe })) });
+        detail: sets(w).filter(s => s.key === key).map(s => ({ weight: s.weight, reps: s.reps, type: s.type, rpe: s.rpe })) });
     }
     return { key, points, records: records(history)[key] || null };
   }

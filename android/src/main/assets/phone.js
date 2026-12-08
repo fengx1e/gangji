@@ -23,9 +23,10 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.2.4';
+  const WATCH_VERSION = '0.3.0';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6';
   const THEMES = window.GangjiThemes;
+  const INS = window.GangjiInsights;
 
   const bodyEl = document.getElementById('body');
   const restBarEl = document.getElementById('rest-bar');
@@ -220,7 +221,8 @@
       tabBarEl.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === ui.tab);
       });
-      if (ui.tab === 'train') renderTrainTab();
+      if (INS && INS.active()) INS.renderInto(bodyEl);
+      else if (ui.tab === 'train') renderTrainTab();
       else if (ui.tab === 'library') renderLibraryTab();
       else if (ui.tab === 'profile') renderProfileTab();
       else renderHistoryTab();
@@ -634,7 +636,8 @@
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
       infoRow('数据存储', '训练与身体记录只保存在本机，不上传云端') +
-      infoRow('动作动图', ATTRIBUTION) + '</section>' +
+      infoRow('动作动图', ATTRIBUTION) +
+      infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card menu-card">' +
       menuRow('openDiagnostics', '诊断日志', ui.model.status) +
       menuRow('liveUpdateSettings', '实时动态设置', '') + '</section>' +
@@ -649,6 +652,17 @@
       '<section class="card profile-card"><h2>日志</h2><div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
       '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="liveUpdateSettings">实时动态设置</button></div></section></div>';
+  }
+
+  function bodySexRow() {
+    const sex = ui.model.personal?.bodySex === 'female' ? 'female' : 'male';
+    return '<div class="setting-row"><span>人体图</span><div class="ins-seg">' +
+      [['male', '男'], ['female', '女']].map(([id, label]) => '<button type="button" class="ins-seg-btn' + (id === sex ? ' on' : '') +
+        '" aria-pressed="' + (id === sex) + '" data-act="setBodySex" data-sex="' + id + '">' + label + '</button>').join('') + '</div></div>';
+  }
+
+  function hasHistory(key) {
+    return (ui.model.history || []).some(w => (w.kept || []).concat(w.moves || []).some(g => g.key === key && g.sets.some(s => s[3] === 1)));
   }
 
   function renderProfileTab() {
@@ -680,11 +694,16 @@
       '<button type="button" class="menu-row" style="padding:10px 2px;" data-act="openThemes"><span class="menu-title" style="font-size:14px;">界面主题</span>' +
       '<span class="menu-detail">' + (THEMES ? THEMES.swatchBadge(currentTheme()) : '') + '</span>' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>' +
+      bodySexRow() +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></form>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +
       '<p class="profile-note" id="exercise-media-count">本机已保存 ' + localMedia.size + ' 张</p>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="importExerciseMedia">导入动图 ZIP</button></section>' +
+      '<section class="card profile-card"><h2>数据备份</h2>' +
+      '<p class="profile-note">把训练记录、计划和身体记录导出为一个 JSON 文件。恢复时只补充本机没有的记录，不会覆盖现有数据。</p>' +
+      '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportData">导出备份</button>' +
+      '<button type="button" class="btn" data-act="bridge" data-cmd="importData">从备份恢复</button></div></section>' +
       '<section class="card menu-card">' + menuRow('openAbout', '关于杠迹', app.version ? 'v' + app.version : '') + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
@@ -797,6 +816,7 @@
         '<div class="page-head">' +
           '<h1 class="page-title">历史</h1>' +
           '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<button type="button" class="btn btn-sm btn-accent-soft btn-pill" data-act="insStats">统计</button>' +
             '<button type="button" class="icon-btn" data-act="calPrev">‹</button>' +
             '<span class="tabular" style="font-size:14px;font-weight:800;padding:0 4px;">' + y + '年 ' + m + '月</span>' +
             '<button type="button" class="icon-btn" data-act="calNext">›</button>' +
@@ -828,6 +848,20 @@
 
     if (ov.type === 'themes' && THEMES) {
       overlayEl.innerHTML = THEMES.sheetHtml(currentTheme());
+      return;
+    }
+
+    if (ov.type === 'note') {
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<form class="sheet" data-form="note" data-key="' + esc(ov.key) + '">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head"><div><h3 class="sheet-title">置顶备注</h3><div class="page-sub">' + esc((resolveEx(ov.key) || {}).n || ov.key) + '</div></div>' +
+            '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+          '<div class="sheet-body"><textarea class="note-input" name="text" maxlength="200" rows="4" placeholder="如：握距一拳半，下放 3 秒">' + esc(ov.text) + '</textarea>' +
+          '<p class="profile-note">每次练这个动作时都能看到。清空后保存即删除。</p></div>' +
+          '<button class="btn btn-primary btn-wide" type="submit">保存备注</button>' +
+        '</form>';
       return;
     }
 
@@ -921,6 +955,7 @@
             '</div>' +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
           '</div>' +
+          (hasHistory(ex.k) ? '<button type="button" class="btn btn-accent-soft btn-wide" data-act="insExercise" data-key="' + esc(ex.k) + '">纪录与变化曲线</button>' : '') +
           (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
         '</div>';
       return;
@@ -1081,6 +1116,7 @@
             '<div><div class="cal-stat-label">动作数</div><div class="cal-stat-val tabular">' + groups.length + ' 个</div></div>' +
           '</div>' +
           '<div class="sheet-body">' + bodyRows + '</div>' +
+          '<button type="button" class="btn btn-primary btn-wide" data-act="insSummary" data-session="' + esc(rec.session) + '">训练小结与分享图</button>' +
           '<button type="button" class="btn btn-danger btn-wide" data-act="deleteHistory" data-session="' + esc(rec.session) + '">删除训练记录</button>' +
         '</div>';
     }
@@ -1108,6 +1144,7 @@
     if (tabBtn && tabBtn.dataset.tab) {
       ui.tab = tabBtn.dataset.tab;
       ui.profilePage = null;
+      if (INS) INS.reset();
       ui.mode = 'tabs';
       ui.overlay = null;
       render();
@@ -1119,6 +1156,13 @@
     const act = btn.dataset.act;
 
     if (act === 'closeOverlay') { closeOverlay(); return; }
+    if (INS && act.startsWith('ins')) { INS.handle(act, btn); return; }
+    if (act === 'setBodySex') {
+      ui.model.personal = Object.assign({}, ui.model.personal, { bodySex: btn.dataset.sex });
+      bridgeSend('setBodySex', { sex: btn.dataset.sex });
+      render();
+      return;
+    }
     if (act === 'resumeActive') { ui.mode = 'active'; ui.overlay = null; render(); return; }
     if (act === 'minimizeActive') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return; }
     if (act === 'bridge') { bridgeSend(btn.dataset.cmd); return; }
@@ -1320,7 +1364,8 @@
     }
     if (act === 'openFinish') { ui.overlay = { type: 'finish' }; renderOverlay(); return; }
     if (act === 'doFinish') {
-      bridgeSend('finish', { session: ui.model.workout.session, update: btn.dataset.upd === '1' });
+      const finished = ui.model.workout.session;
+      bridgeSend('finish', { session: finished, update: btn.dataset.upd === '1' });
       ui.overlay = null;
       ui.mode = 'tabs';
       ui.tab = 'history';
@@ -1328,6 +1373,7 @@
       ui.calYear = now.getFullYear();
       ui.calMonth = now.getMonth() + 1;
       ui.selDate = dateKey(now);
+      if (INS) { INS.reset(); INS.open({ page: 'summary', session: finished, pendingSince: Date.now() }); return; }
       render();
       return;
     }
@@ -1603,6 +1649,14 @@
     } else if (form.dataset.form === 'measurement') {
       bridgeSend('editMeasurement', { day: form.dataset.day, values: metricValues(form) });
       closeOverlay();
+    } else if (form.dataset.form === 'note') {
+      const text = form.elements.text.value.trim();
+      const notes = Object.assign({}, ui.model.personal.notes || {});
+      if (text) notes[form.dataset.key] = text; else delete notes[form.dataset.key];
+      ui.model.personal = Object.assign({}, ui.model.personal, { notes });
+      bridgeSend('pinNote', { key: form.dataset.key, text });
+      ui.overlay = null;
+      render();
     } else if (form.dataset.form === 'settings') {
       bridgeSend('saveSettings', { seconds: Number(form.elements.seconds.value) });
     }
@@ -1617,6 +1671,7 @@
 
   window.strengthBack = function () {
     if (ui.overlay) { closeOverlay(); return true; }
+    if (ui.mode === 'tabs' && INS && INS.active()) return INS.back();
     if (ui.mode === 'tabs' && ui.tab === 'profile' && ui.profilePage) { profileBack(); return true; }
     if (ui.mode === 'editor') { ui.draft = null; ui.mode = 'tabs'; render(); return true; }
     if (ui.mode === 'active') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return true; }
@@ -1647,6 +1702,16 @@
       renderRestBar();
     }
   }, 500);
+
+  if (INS) INS.init({
+    model: () => ui.model, esc, kg, gifHtml, resolveEx, render, closeOverlay: () => { if (ui.overlay) closeOverlay(); },
+    bridge: bridgeSend,
+    editNote: (key, text) => { ui.overlay = { type: 'note', key, text }; renderOverlay(); },
+    shareImage: (dataUrl, mode) => {
+      if (window.Strength && typeof window.Strength.image === 'function') window.Strength.image(dataUrl, mode);
+      else { const a = document.createElement('a'); a.href = dataUrl; a.download = '杠迹-训练小结.png'; a.click(); }
+    }
+  });
 
   if (window.Strength && typeof window.Strength.ready === 'function') {
     window.Strength.ready();
