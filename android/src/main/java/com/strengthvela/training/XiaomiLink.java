@@ -1,0 +1,323 @@
+package com.strengthvela.training;
+
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.SystemClock;
+
+import com.xiaomi.xms.wearable.Wearable;
+import com.xiaomi.xms.wearable.auth.Permission;
+import com.xiaomi.xms.wearable.message.MessageApi;
+import com.xiaomi.xms.wearable.node.Node;
+import com.xiaomi.xms.wearable.node.NodeApi;
+import com.xiaomi.xms.wearable.tasks.Task;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+
+final class XiaomiLink {
+    interface Listener {
+        void receive(String json);
+        void connected();
+        void nodeChanged();
+        void changed();
+        void log(String text);
+    }
+
+    private final Context context;
+    private final Handler main;
+    private final Executor callbacks;
+    private final Listener listener;
+    private final Runnable poll = this::poll;
+    private NodeApi nodes;
+    private MessageApi messages;
+    private Node node;
+    private boolean running;
+    private String registeredNode;
+    private long registeredTopology;
+    private boolean changingListener;
+    private boolean companionInstalled;
+    private long topology;
+    private long query;
+    private long queryingSince;
+    private long lastReceive;
+    private long listenerRegisteredAt;
+    private long nextManualRepairAt;
+    private String lastError = "";
+    private boolean manual;
+    private boolean requestedAuth;
+
+    XiaomiLink(Context context, Handler main, Listener listener) {
+        this.context = context;
+        this.main = main;
+        this.callbacks = main::post;
+        this.listener = listener;
+    }
+
+    void start() {
+        if (running) return;
+        running = true;
+        nodes = Wearable.getNodeApi(context);
+        messages = Wearable.getMessageApi(context);
+        refresh();
+    }
+
+    void stop() {
+        running = false;
+        main.removeCallbacks(poll);
+        query++;
+        queryingSince = 0;
+        changeNode(null);
+    }
+
+    void refresh() {
+        if (!running) return;
+        main.removeCallbacks(poll);
+        poll();
+    }
+
+    void beginManual() {
+        manual = true;
+        requestedAuth = false;
+        refresh();
+    }
+
+    void endManual() { manual = false; }
+
+    void repairSilentListener() {
+        long now = SystemClock.elapsedRealtime();
+        if (!manual || !hasSilentListener() || changingListener || registeredTopology != topology
+                || now - listenerRegisteredAt < 5_000 || now < nextManualRepairAt) return;
+        nextManualRepairAt = now + 30_000;
+        listener.log("手表应用无回执 · 尝试重建 XMS 监听一次");
+        removeListener();
+    }
+
+    private void poll() {
+        companionInstalled = hasPackage("com.mi.health") || hasPackage("com.xiaomi.wearable");
+        if (!companionInstalled) {
+            changeNode(null);
+            listener.changed();
+            main.postDelayed(poll, 4_000);
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (queryingSince == 0 || now - queryingSince >= 8_000) {
+            queryingSince = now;
+            long request = ++query;
+            call(() -> nodes.getConnectedNodes(), found -> {
+                if (!running || request != query) return;
+                queryingSince = 0;
+                changeNode(preferred(found));
+                ensureListening();
+            }, error -> {
+                if (!running || request != query) return;
+                queryingSince = 0;
+                changeNode(null);
+                logError("查询节点", error);
+            });
+        }
+        listener.changed();
+        main.postDelayed(poll, 4_000);
+    }
+
+    private boolean hasPackage(String name) {
+        try {
+            return context.getPackageManager().getApplicationInfo(name, 0).enabled;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return false;
+        }
+    }
+
+    private Node preferred(List<Node> candidates) {
+        if (candidates == null || candidates.isEmpty()) return null;
+        for (Node candidate : candidates) {
+            if (node != null && node.id.equals(candidate.id)) return candidate;
+        }
+        for (Node candidate : candidates) {
+            if (candidate.name != null && candidate.name.toLowerCase(Locale.ROOT).contains("watch s4")) {
+                return candidate;
+            }
+        }
+        return candidates.get(0);
+    }
+
+    private void changeNode(Node next) {
+        if (node == null && next == null) return;
+        if (node != null && next != null && node.id.equals(next.id)) return;
+        node = next;
+        topology++;
+        lastReceive = 0;
+        lastError = "";
+        listener.nodeChanged();
+        listener.log(next == null ? "手表节点断开" : "发现节点 · " + next.name);
+    }
+
+    private void ensureListening() {
+        if (!running || node == null || changingListener) return;
+        if (registeredNode == null) {
+            register(node.id);
+        } else if (!hasListener() || registeredTopology != topology) {
+            // XMS keeps one listener per process. Remove it only after a node is available again.
+            removeListener();
+        }
+    }
+
+    private void removeListener() {
+        String previous = registeredNode;
+        changingListener = true;
+        call(() -> messages.removeListener(previous), ignored -> listenerRemoved(), error -> {
+            if (error instanceof IllegalStateException && "you have not registered".equals(error.getMessage())) {
+                listenerRemoved();
+                return;
+            }
+            changingListener = false;
+            logError("移除监听", error);
+            if (hasListener() && !watchResponding()) listener.connected();
+        });
+    }
+
+    private void listenerRemoved() {
+        changingListener = false;
+        registeredNode = null;
+        ensureListening();
+    }
+
+    private void register(String target) {
+        changingListener = true;
+        call(() -> messages.addListener(target, (sender, bytes) -> {
+            if (bytes == null || bytes.length > Wire.MAX_BYTES) return;
+            String json = new String(bytes, StandardCharsets.UTF_8);
+            main.post(() -> {
+                if (running && node != null && node.id.equals(target) && target.equals(sender)) {
+                    listener.receive(json);
+                }
+            });
+        }), ignored -> {
+            changingListener = false;
+            registeredNode = target;
+            registeredTopology = topology;
+            listenerRegisteredAt = SystemClock.elapsedRealtime();
+            lastError = "";
+            if (running && hasListener()) {
+                listener.log("XMS 消息监听已注册");
+                listener.connected();
+            } else {
+                ensureListening();
+            }
+        }, error -> {
+            changingListener = false;
+            logError("注册监听", error);
+            if (running && manual && !requestedAuth && node != null && node.id.equals(target)
+                    && "PermissionDeniedException".equals(error.getClass().getSimpleName())) {
+                requestedAuth = true;
+                requestPermission();
+            }
+        });
+    }
+
+    private boolean hasListener() { return node != null && node.id.equals(registeredNode); }
+
+    void received() {
+        boolean first = !watchResponding();
+        lastReceive = SystemClock.elapsedRealtime();
+        if (first) listener.log("收到手表应用消息");
+    }
+
+    boolean watchResponding() {
+        return lastReceive != 0 && SystemClock.elapsedRealtime() - lastReceive < 16_000;
+    }
+
+    boolean hasNode() { return node != null; }
+    boolean hasSilentListener() { return hasListener() && !watchResponding(); }
+
+    String status() {
+        if (!running) return "同步已暂停";
+        if (!companionInstalled) return "未检测到小米运动健康";
+        if (node == null) return "等待已配对手表";
+        if (watchResponding()) return "手表应用在线 · " + node.name;
+        if (hasListener()) return "手表节点在线 · 等待应用回应";
+        return "手表节点在线 · 等待消息通道";
+    }
+
+    void send(List<String> packets) {
+        if (!running || !hasListener()) return;
+        sendPacket(packets, 0, node.id, topology);
+    }
+
+    private void sendPacket(List<String> packets, int index, String target, long generation) {
+        if (index >= packets.size() || !running || generation != topology || !hasListener()) return;
+        byte[] bytes = packets.get(index).getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > Wire.MAX_BYTES) {
+            listener.log("发送已取消 · 消息超过 1024 字节");
+            return;
+        }
+        call(() -> messages.sendMessage(target, bytes), ignored -> sendPacket(packets, index + 1, target, generation), error -> {
+            if (generation == topology) logError("发送", error);
+        });
+    }
+
+    void openWatch() {
+        if (node == null) {
+            listener.log("未发现手表节点，请在手表手动打开");
+            refresh();
+            return;
+        }
+        String target = node.id;
+        long generation = topology;
+        call(() -> nodes.isWearAppInstalled(target), installed -> {
+            if (generation != topology) return;
+            if (!Boolean.TRUE.equals(installed)) {
+                listener.log("小米 SDK 报告手表端未安装");
+                return;
+            }
+            launch(target, generation);
+        }, error -> {
+            if (generation != topology) return;
+            logError("查询手表应用", error);
+            launch(target, generation);
+        });
+    }
+
+    private void launch(String target, long generation) {
+        call(() -> nodes.launchWearApp(target, "pages/index"), ignored -> {
+            if (generation == topology) listener.log("唤起调用成功 · 等待手表页面回执");
+        }, error -> {
+            if (generation == topology) logError("唤起手表", error);
+        });
+    }
+
+    void requestPermission() {
+        if (node == null) {
+            listener.log("授权需要已连接的手表节点");
+            return;
+        }
+        String target = node.id;
+        call(() -> Wearable.getAuthApi(context).requestPermission(target, Permission.DEVICE_MANAGER),
+                granted -> {
+                    listener.log("小米 SDK 授权返回 · " + (granted == null ? 0 : granted.length) + " 项");
+                    refresh();
+                }, error -> logError("小米 SDK 授权", error));
+    }
+
+    private void logError(String operation, Exception error) {
+        String report = operation + " · " + error.getClass().getSimpleName()
+                + (error.getMessage() == null ? "" : " · " + error.getMessage());
+        if (report.equals(lastError)) return;
+        lastError = report;
+        listener.log(report);
+    }
+
+    private <T> void call(java.util.function.Supplier<Task<T>> task, Consumer<T> success,
+                          Consumer<Exception> failed) {
+        try {
+            task.get().addOnSuccessListener(callbacks, success::accept)
+                    .addOnFailureListener(callbacks, failed::accept);
+        } catch (RuntimeException error) {
+            main.post(() -> failed.accept(error));
+        }
+    }
+}

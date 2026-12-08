@@ -1,0 +1,257 @@
+import { eventFor, LIMIT, PartReceiver, preview, VERSION } from './protocol.js'
+import * as disk from './cache.js'
+import { open, send } from './interconnect.js'
+
+const HEARTBEAT_MS = 5000
+const ACK_RETRY_MS = 2200
+const ONLINE_MS = 16000
+
+function emptyCache() {
+  return { client: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 13),
+    seq: 0, state: null, pending: [], rejected: [], retired: [], offset: 0 }
+}
+
+class Sync {
+  constructor() {
+    this.cache = emptyCache()
+    this.loaded = false
+    this.loading = false
+    this.diskError = false
+    this.writing = false
+    this.revision = 0
+    this.saved = 0
+    this.lastMessage = 0
+    this.lastHello = 0
+    this.nextEventAt = 0
+    this.channelError = 0
+    this.queueFull = false
+    this.receiver = new PartReceiver()
+    this.nextConnectAt = 0
+  }
+
+  show(render) {
+    this.render = render
+    if (!this.timer) this.timer = setInterval(() => this.pulse(), 300)
+    this.lastHello = 0
+    this.pulse()
+  }
+
+  hide() {
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
+    this.render = null
+  }
+
+  pulse() {
+    if (!this.loaded) {
+      if (!this.loading) this.load()
+      this.update()
+      return
+    }
+    const now = Date.now()
+    if (!this.channel && now >= this.nextConnectAt) this.connect()
+    if (this.channel && now - this.lastHello >= HEARTBEAT_MS) {
+      this.lastHello = now
+      this.hello(false)
+    }
+    this.write()
+    this.sendPending()
+    this.update()
+  }
+
+  load() {
+    this.loading = true
+    disk.load(cache => {
+      if (cache && (!Array.isArray(cache.pending) || !Array.isArray(cache.rejected) ||
+          !Array.isArray(cache.retired) || typeof cache.client !== 'string')) {
+        this.loadFailed()
+        return
+      }
+      if (cache) this.cache = cache
+      this.loading = false
+      this.loaded = true
+      this.diskError = false
+      this.pulse()
+    }, () => this.loadFailed())
+  }
+
+  loadFailed() {
+    this.loading = false
+    this.diskError = true
+    this.update()
+  }
+
+  connect() {
+    try {
+      const channel = open(raw => this.receive(raw), () => {
+        this.nextEventAt = 0
+        this.lastHello = 0
+        setTimeout(() => this.pulse(), 0)
+      }, code => {
+        this.lost(channel, code)
+      })
+      this.channel = channel
+    } catch (error) {
+      this.channelError = 1000
+      this.nextConnectAt = Date.now() + 1500
+    }
+  }
+
+  lost(channel, code) {
+    if (channel !== this.channel) return
+    this.channel = null
+    this.lastMessage = 0
+    this.lastHello = 0
+    this.nextConnectAt = Date.now() + 1500
+    this.channelError = code
+    this.update()
+  }
+
+  hello(receipt, request = 0) {
+    const state = this.cache.state
+    this.transmit({ v: VERSION, type: 'hello', epoch: state ? state.epoch : '',
+      seen: state ? state.rev : -1, receipt, request })
+  }
+
+  transmit(frame) {
+    if (!this.channel) return
+    const channel = this.channel
+    try {
+      send(channel, frame, code => {
+        if (channel !== this.channel) return
+        if (code === 1006) { this.lost(channel, code); return }
+        this.channelError = code
+        this.update()
+      })
+    } catch (error) {
+      this.channelError = 1000
+      this.update()
+    }
+  }
+
+  receive(raw) {
+    const frame = this.receiver.decode(raw)
+    if (!frame || !this.loaded || this.cache.retired.indexOf(frame.state.epoch) !== -1) return
+    const before = this.cache.state
+    const newEpoch = before && before.epoch !== frame.state.epoch
+    const fresher = !before || newEpoch || before.rev < frame.state.rev
+    let changed = false
+    if (newEpoch) {
+      this.cache.retired.push(before.epoch)
+      this.cache.retired = this.cache.retired.slice(-4)
+      for (const event of this.cache.pending) this.reject(event, 'closed')
+      this.cache.pending = []
+      this.queueFull = false
+    }
+    if (fresher) {
+      this.cache.state = frame.state
+      changed = true
+    }
+    const now = Date.now()
+    if (!before || newEpoch || frame.state.rev >= before.rev) {
+      this.cache.offset = frame.at - now
+    }
+    this.lastMessage = now
+    this.channelError = 0
+    const head = this.cache.pending[0]
+    const ack = frame.ack
+    if (head && ack && ack.client === head.client && ack.seq === head.seq) {
+      if (ack.result !== 'ok' && ack.result !== 'duplicate') this.reject(head, ack.result)
+      this.cache.pending.shift()
+      this.queueFull = false
+      this.nextEventAt = 0
+      changed = true
+    }
+    // A heartbeat can deliver the finished snapshot before the event's own reply.
+    if (fresher && frame.state.endedAt && this.cache.pending.length) {
+      this.cache.pending = this.cache.pending.filter(event => {
+        if (event.session !== frame.state.session) return true
+        if (event.op !== 'finish') this.reject(event, 'closed')
+        changed = true
+        return false
+      })
+      if (changed) this.queueFull = false
+    }
+    if (changed) this.dirty()
+    if (fresher || (frame.request && this.cache.state.rev === frame.state.rev)) this.hello(true, frame.request || 0)
+    this.sendPending()
+    this.update()
+  }
+
+  reject(event, result) {
+    this.cache.rejected.push({ op: event.op, i: event.i, value: event.value, result })
+    this.cache.rejected = this.cache.rejected.slice(-LIMIT)
+  }
+
+  mutate(op, value, rowId) {
+    if (!this.loaded || this.finishPending()) return
+    if (this.cache.pending.length >= LIMIT) {
+      this.queueFull = true
+      this.update()
+      return
+    }
+    const event = eventFor(this.state(), this.cache.client, this.cache.seq + 1, op, value, this.phoneNow(), rowId)
+    if (!event) return
+    this.cache.seq = event.seq
+    this.cache.pending.push(event)
+    this.dirty()
+    this.update()
+  }
+
+  dirty() {
+    this.revision++
+    this.write()
+  }
+
+  write() {
+    if (this.writing || this.revision === this.saved) return
+    const saving = this.revision
+    this.writing = true
+    disk.save(this.cache, () => {
+      this.saved = saving
+      this.writing = false
+      this.diskError = false
+      this.write()
+      this.sendPending()
+      this.update()
+    }, () => {
+      this.writing = false
+      this.diskError = true
+      this.update()
+    })
+  }
+
+  sendPending() {
+    if (!this.channel || !this.cache.pending.length || this.saved !== this.revision ||
+        Date.now() - this.lastMessage >= ONLINE_MS || Date.now() < this.nextEventAt) return
+    this.nextEventAt = Date.now() + ACK_RETRY_MS
+    this.transmit(this.cache.pending[0])
+  }
+
+  phoneNow() { return Date.now() + this.cache.offset }
+
+  state() { return preview(this.cache.state, this.cache.pending) }
+
+  finishPending() {
+    const state = this.cache.state
+    return !!state && this.cache.pending.some(event =>
+      event.op === 'finish' && event.epoch === state.epoch && event.session === state.session)
+  }
+
+  status() {
+    if (this.diskError) return '手表存储失败'
+    if (this.queueFull) return '离线队列已满'
+    if (this.saved !== this.revision) return '保存中'
+    if (!this.loaded) return '读取记录…'
+    const online = Date.now() - this.lastMessage < ONLINE_MS
+    if (this.cache.pending.length) return (online ? '同步中 · ' : '离线已存 · ') + this.cache.pending.length
+    if (online) return '手机已同步'
+    return this.channelError ? '断开 · ' + this.channelError : '等待手机'
+  }
+
+  update() {
+    if (this.render) this.render(this.state(), this.status(), this.cache.rejected)
+  }
+}
+
+export default new Sync()

@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+def xiaomiIslandAppId = providers.gradleProperty('xiaomiIslandAppId').getOrElse('').trim()
+
+android {
+    namespace = 'com.strengthvela.training'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.strengthvela.training'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 6
+        versionName = '0.2.3'
+        resValue 'string', 'xiaomi_island_app_id', xiaomiIslandAppId
+        manifestPlaceholders.xiaomiIslandDebug = providers.gradleProperty('xiaomiIslandDebug').getOrElse('false')
+    }
+
+    if (!xiaomiIslandAppId.isEmpty()) {
+        sourceSets {
+            debug.manifest.srcFile 'src/island/AndroidManifest.xml'
+            release.manifest.srcFile 'src/island/AndroidManifest.xml'
+        }
+    }
+
+    signingConfigs {
+        localTest {
+            storeFile = rootProject.file('.keys/training.p12')
+            storeType = 'PKCS12'
+            storePassword = System.getenv('STRENGTH_VELA_KEY_PASSWORD') ?: 'strength-vela-local-test'
+            keyAlias = 'training'
+            keyPassword = storePassword
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig = signingConfigs.localTest }
+        release { signingConfig = signingConfigs.localTest }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        resValues = true
+    }
+
+    androidResources {
+        noCompress += ['gif']
+    }
+}
+
+dependencies {
+    implementation files('libs/xms-wearable-lib_1.4_release.aar')
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+}

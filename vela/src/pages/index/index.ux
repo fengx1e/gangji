@@ -1,0 +1,678 @@
+<template>
+  <div class="screen">
+    <progress if="{{ view === 'rest' }}" class="restRing" type="arc" percent="{{ restPercent }}"></progress>
+    <!-- Top safe-arc header: current clock + total workout duration -->
+    <div class="topMeta">
+      <text class="clockText">{{ metaText }}</text>
+    </div>
+
+    <!-- REST VIEW -->
+    <div if="{{ view === 'rest' }}" class="panel">
+      <text class="restBadge">组间休息</text>
+      <text class="clock">{{ timer }}</text>
+      <text class="next">下一组 · {{ title }}</text>
+      <text class="subLabel">{{ nextSet }}</text>
+      <div class="restActions">
+        <text class="smallBtn" onclick="lessRest">−10</text>
+        <text class="smallBtn" onclick="moreRest">+10</text>
+        <text class="smallBtn restPrimary" onclick="skipRest">跳过</text>
+      </div>
+    </div>
+
+    <!-- ACTIVE GROUP VIEW -->
+    <div elif="{{ view === 'group' }}" class="panel">
+      <text class="heading">{{ title }}</text>
+      <text class="subLabel">{{ setLabel }}</text>
+      <div class="metrics">
+        <div class="metric" onclick="editWeight">
+          <text class="caption">重量</text>
+          <text class="value">{{ weight }}</text>
+          <text class="unit">kg</text>
+        </div>
+        <div class="metric" onclick="editReps">
+          <text class="caption">次数</text>
+          <text class="value">{{ reps }}</text>
+          <text class="unit">次</text>
+        </div>
+      </div>
+      <div class="actions">
+        <text class="btn" onclick="overview">取消</text>
+        <text class="btn primary" onclick="complete">完成</text>
+      </div>
+    </div>
+
+    <!-- EDIT VALUE VIEW -->
+    <div elif="{{ view === 'edit' }}" class="panel">
+      <text class="editTag">{{ editTitle }} · {{ editUnit }}</text>
+      <text class="headingSmall">{{ title }}</text>
+      <div class="stepper">
+        <text class="stepBtn" onclick="decrement">−</text>
+        <text class="editVal">{{ editValue }}</text>
+        <text class="stepBtn" onclick="increment">+</text>
+      </div>
+      <div class="actions">
+        <text class="btn" onclick="cancelEdit">返回</text>
+        <text class="btn primary" onclick="confirmEdit">确定</text>
+      </div>
+    </div>
+
+    <!-- PLAN OVERVIEW VIEW -->
+    <div elif="{{ view === 'overview' }}" class="panel">
+      <text class="overviewTag">训练计划总览</text>
+      <text class="headingSmall">{{ planName }}</text>
+      <list if="{{ overviewRows.length }}" class="planList">
+        <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
+          <text class="planItem">{{ $item }}</text>
+        </list-item>
+      </list>
+      <text else class="subLabel">请在手机添加动作</text>
+      <div if="{{ finishSupported }}" class="actions">
+        <text class="btn danger" onclick="askDiscard">放弃</text>
+        <text class="btn primary" onclick="askFinish">完成</text>
+      </div>
+      <text else class="subLabel">更新手机后可结束</text>
+      <text if="{{ hasCurrent }}" class="continueBtn" onclick="resume">继续本组</text>
+    </div>
+
+    <div elif="{{ view === 'finish' }}" class="panel">
+      <text class="heading">{{ finishTitle }}</text>
+      <text class="subLabel">{{ finishDetail }}</text>
+      <div class="actions">
+        <text class="btn" onclick="overview">返回</text>
+        <text class="btn primary" onclick="confirmFinish">确认</text>
+      </div>
+    </div>
+
+    <div elif="{{ view === 'ending' }}" class="panel">
+      <text class="headingSmall">等待手机确认</text>
+      <text class="subLabel">恢复连接后会同步</text>
+    </div>
+
+    <!-- IDLE VIEW -->
+    <div else class="panel">
+      <text class="heading">杠迹</text>
+      <text class="subLabel">{{ idle }}</text>
+    </div>
+
+    <!-- Bottom safe-arc status -->
+    <text class="status" onclick="refresh">{{ status }}</text>
+  </div>
+</template>
+
+<script>
+import brightness from '@system.brightness'
+import vibrator from '@system.vibrator'
+import sync from '../../common/sync.js'
+import { active, current } from '../../common/protocol.js'
+
+function pad2(n) {
+  return (n < 10 ? '0' : '') + String(n)
+}
+
+function formatClock(ms) {
+  const d = new Date(ms)
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+}
+
+function formatElapsed(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = sec % 60
+  if (h > 0) return String(h) + ':' + pad2(m) + ':' + pad2(s)
+  return pad2(m) + ':' + pad2(s)
+}
+
+export default {
+  private: {
+    view: 'idle',
+    metaText: '00:00',
+    title: '',
+    setLabel: '',
+    weight: '',
+    reps: '',
+    nextSet: '',
+    timer: '00:00',
+    restPercent: 100,
+    planName: '',
+    overviewRows: [],
+    hasCurrent: false,
+    finishSupported: false,
+    saveOnFinish: true,
+    finishTitle: '',
+    finishDetail: '',
+    idle: '请在手机开始训练',
+    status: '等待手机',
+    screen: 'group',
+    sessionId: '',
+    shown: false,
+    keepRequested: false,
+    editing: '',
+    editRow: 0,
+    draft: 0,
+    editTitle: '',
+    editUnit: '',
+    editValue: '',
+    buzzToken: 0,
+    buzzLastSec: 9999,
+    buzzZeroDone: true
+  },
+
+  onShow() {
+    this.shown = true
+    sync.show((state, status, issues) => this.paint(state, status, issues))
+  },
+
+  onHide() { this.release() },
+  onDestroy() { this.release() },
+
+  release() {
+    this.shown = false
+    this.keep(false)
+    this.resetBuzz()
+    sync.hide()
+  },
+
+  resetBuzz() {
+    this.buzzToken = 0
+    this.buzzLastSec = 9999
+    this.buzzZeroDone = true
+  },
+
+  vibrate(mode) {
+    try {
+      vibrator.vibrate({ mode })
+    } catch (error) {
+      console.warn('vibrate(' + mode + '): ' + String(error))
+    }
+  },
+
+  handleCountdownHaptics(state, seconds) {
+    if (!this.shown || !active(state) || !state.restToken || !state.restUntil) {
+      if (this.buzzToken && !this.buzzZeroDone && this.buzzLastSec > 0 && this.buzzLastSec <= 5 &&
+          active(state) && !state.restUntil) {
+        // Rest cleared remotely or skipped: do not trigger false zero-buzz
+      }
+      this.resetBuzz()
+      return
+    }
+    if (this.buzzToken !== state.restToken) {
+      this.buzzToken = state.restToken
+      this.buzzLastSec = seconds > 5 ? seconds : Math.max(seconds + 1, 6)
+      this.buzzZeroDone = false
+    }
+    if (seconds > 5) {
+      this.buzzLastSec = seconds
+      this.buzzZeroDone = false
+      return
+    }
+    if (seconds >= 1 && seconds <= 5) {
+      if (seconds < this.buzzLastSec) {
+        this.buzzLastSec = seconds
+        this.vibrate('short')
+      }
+      return
+    }
+    if (seconds === 0 && !this.buzzZeroDone && this.buzzLastSec > 0 && this.buzzLastSec <= 5) {
+      this.buzzZeroDone = true
+      this.buzzLastSec = 0
+      this.vibrate('long')
+    }
+  },
+
+  keep(value) {
+    if (this.keepRequested === value) return
+    this.keepRequested = value
+    brightness.setKeepScreenOn({
+      keepScreenOn: value,
+      fail: (error, code) => {
+        console.warn('setKeepScreenOn(' + String(value) + '): ' + String(code))
+        if (this.keepRequested === value) this.keepRequested = !value
+      }
+    })
+  },
+
+  paint(state, link, issues) {
+    const nowLocal = Date.now()
+    const nowPhone = sync.phoneNow()
+    const clockStr = formatClock(nowLocal)
+
+    this.status = issues.length ? link + ' · 有提示' : link
+    const isAct = active(state)
+    const entry = isAct ? current(state) : null
+    this.keep(this.shown && isAct)
+
+    if (isAct && state.startedAt) {
+      this.metaText = clockStr + '  ·  ' + formatElapsed(nowPhone - state.startedAt)
+    } else {
+      this.metaText = clockStr
+    }
+
+    if (!isAct) {
+      this.view = 'idle'
+      this.idle = state && state.endedAt ? '训练已结束' : '请在手机开始训练'
+      this.screen = 'group'
+      this.resetBuzz()
+      return
+    }
+
+    if (this.sessionId !== state.session) {
+      this.sessionId = state.session
+      this.screen = 'group'
+      this.resetBuzz()
+    }
+    if (!entry && (this.screen === 'group' || this.screen === 'edit')) this.screen = 'overview'
+    if (this.screen === 'edit' && this.editRow !== entry.row[0]) this.screen = 'group'
+
+    const pending = sync.finishPending()
+    if (pending) this.screen = 'ending'
+    else if (this.screen === 'ending') this.screen = 'overview'
+    this.hasCurrent = !!entry
+    this.finishSupported = state.finishSupported === true
+
+    const remainMs = state.restUntil - nowPhone
+    const seconds = remainMs > 0 ? Math.ceil(remainMs / 1000) : 0
+    this.handleCountdownHaptics(state, seconds)
+
+    this.view = this.screen === 'group' && seconds > 0 ? 'rest' : this.screen
+    if (entry) {
+      this.title = entry.group.name
+      this.setLabel = '第 ' + (entry.index + 1) + ' / ' + entry.group.sets.length + ' 组'
+      this.weight = String(entry.row[1] / 10)
+      this.reps = String(entry.row[2])
+      this.nextSet = '第 ' + (entry.index + 1) + ' 组 · ' + this.weight + ' kg × ' + this.reps + ' 次'
+    }
+
+    if (this.view === 'rest') {
+      const totalMs = Math.max(1000, state.restUntil - (state.restStarted || (state.restUntil - (state.restSeconds || 90) * 1000)))
+      const ratio = Math.max(0, Math.min(1, remainMs / totalMs))
+      this.restPercent = Math.ceil(100 * ratio)
+    }
+
+    if (this.view === 'overview') {
+      this.planName = state.name
+      this.overviewRows = state.moves.map(group =>
+        group.name + '  ' + group.sets.filter(row => row[3]).length + '/' + group.sets.length)
+    }
+
+    this.timer = pad2(Math.floor(seconds / 60)) + ':' + pad2(seconds % 60)
+  },
+
+  refresh() { sync.lastHello = 0; sync.pulse() },
+  overview() { this.screen = 'overview'; sync.update() },
+  resume() { this.screen = 'group'; sync.update() },
+  askDiscard() { this.askEnd(false) },
+  askFinish() { this.askEnd(true) },
+  askEnd(save) {
+    if (this.view !== 'overview' || !this.finishSupported) return
+    this.saveOnFinish = save
+    this.finishTitle = save ? '完成训练？' : '放弃训练？'
+    this.finishDetail = save ? '保存到手机历史' : '本次训练不计入历史'
+    this.screen = 'finish'
+    sync.update()
+  },
+  confirmFinish() {
+    if (this.view !== 'finish') return
+    sync.mutate('finish', this.saveOnFinish ? 1 : 0)
+  },
+  editWeight() { this.edit('weight', 1) },
+  editReps() { this.edit('reps', 2) },
+
+  edit(field, index) {
+    const state = sync.state()
+    const entry = active(state) ? current(state) : null
+    if (!entry || this.view !== 'group') return
+    this.editing = field
+    this.editRow = entry.row[0]
+    this.draft = entry.row[index]
+    this.editTitle = field === 'weight' ? '编辑重量' : '编辑次数'
+    this.editUnit = field === 'weight' ? '0.5 kg' : '1 次'
+    this.screen = 'edit'
+    this.step(0)
+    sync.update()
+  },
+
+  decrement() { this.step(-1) },
+  increment() { this.step(1) },
+
+  step(delta) {
+    const isWeight = this.editing === 'weight'
+    this.draft = Math.max(0, Math.min(isWeight ? 5000 : 999, this.draft + delta * (isWeight ? 5 : 1)))
+    this.editValue = String(isWeight ? this.draft / 10 : this.draft)
+  },
+
+  cancelEdit() { this.screen = 'group'; sync.update() },
+
+  confirmEdit() {
+    if (this.screen !== 'edit') return
+    sync.mutate(this.editing, this.draft, this.editRow)
+    this.cancelEdit()
+  },
+
+  complete() {
+    if (this.view === 'group') sync.mutate('done', 1)
+  },
+
+  lessRest() { sync.mutate('rest', -10) },
+  moreRest() { sync.mutate('rest', 10) },
+  skipRest() {
+    this.resetBuzz()
+    sync.mutate('rest', 0)
+  }
+}
+</script>
+
+<style>
+/* Pure black 466x466 circular OLED safe-area layout: zero bezel clipping */
+.screen {
+  width: 466px;
+  height: 466px;
+  background-color: #000000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 42px;
+  padding-bottom: 38px;
+}
+
+.topMeta {
+  width: 248px;
+  height: 30px;
+  justify-content: center;
+  align-items: center;
+}
+
+.clockText {
+  width: 248px;
+  height: 28px;
+  text-align: center;
+  color: #9AA5B4;
+  font-size: 22px;
+  font-weight: bold;
+  lines: 1;
+}
+
+.panel {
+  width: 344px;
+  height: 304px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.heading {
+  width: 310px;
+  height: 51px;
+  text-align: center;
+  color: #FFFFFF;
+  font-size: 38px;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.headingSmall {
+  width: 294px;
+  height: 42px;
+  text-align: center;
+  color: #FFFFFF;
+  font-size: 31px;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.subLabel {
+  width: 301px;
+  height: 34px;
+  text-align: center;
+  color: #8F9AA9;
+  font-size: 24px;
+  lines: 1;
+}
+
+.metrics {
+  width: 332px;
+  height: 126px;
+  margin-top: 7px;
+  margin-bottom: 9px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.metric {
+  width: 158px;
+  height: 122px;
+  border-radius: 22px;
+  border-width: 2px;
+  border-color: #2B3340;
+  background-color: #141820;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.caption {
+  width: 120px;
+  height: 26px;
+  color: #8F9AA9;
+  text-align: center;
+  font-size: 21px;
+}
+
+.value {
+  width: 128px;
+  height: 52px;
+  text-align: center;
+  color: #FFFFFF;
+  font-size: 43px;
+  font-weight: bold;
+}
+
+.unit {
+  width: 120px;
+  height: 26px;
+  color: #C8FF2E;
+  text-align: center;
+  font-size: 21px;
+  font-weight: bold;
+}
+
+.actions {
+  width: 276px;
+  height: 62px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.btn {
+  width: 129px;
+  height: 58px;
+  border-radius: 26px;
+  background-color: #1C212A;
+  color: #E2E8F0;
+  text-align: center;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.primary {
+  background-color: #C8FF2E;
+  color: #080B08;
+}
+
+.danger {
+  color: #FF9F9D;
+}
+
+.continueBtn {
+  width: 186px;
+  height: 44px;
+  text-align: center;
+  font-size: 23px;
+  color: #C8FF2E;
+}
+
+/* Rest View */
+.restBadge {
+  width: 144px;
+  height: 37px;
+  border-radius: 16px;
+  background-color: #2B1F0B;
+  color: #FF9F0A;
+  text-align: center;
+  font-size: 23px;
+  font-weight: bold;
+}
+
+.clock {
+  width: 305px;
+  height: 95px;
+  margin-top: 4px;
+  text-align: center;
+  font-size: 80px;
+  color: #FFFFFF;
+  font-weight: bold;
+}
+
+.restRing {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 450px;
+  height: 450px;
+  center-x: 225px;
+  center-y: 225px;
+  radius: 215px;
+  color: #FF9F0A;
+  layer-color: #30220D;
+  stroke-width: 8px;
+  start-angle: 0deg;
+  total-angle: 360deg;
+}
+
+.next {
+  width: 315px;
+  height: 37px;
+  font-size: 27px;
+  text-align: center;
+  font-weight: bold;
+  color: #F2F5FA;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.restActions {
+  width: 284px;
+  height: 62px;
+  margin-top: 9px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.smallBtn {
+  width: 87px;
+  height: 58px;
+  border-radius: 25px;
+  background-color: #1C212A;
+  color: #FFFFFF;
+  text-align: center;
+  font-size: 27px;
+  font-weight: bold;
+}
+
+.restPrimary {
+  width: 93px;
+  background-color: #FF9F0A;
+  color: #0A0C0E;
+}
+
+/* Edit View */
+.editTag {
+  width: 250px;
+  height: 28px;
+  text-align: center;
+  color: #C8FF2E;
+  font-size: 21px;
+  font-weight: bold;
+}
+
+.stepper {
+  width: 315px;
+  height: 92px;
+  margin-top: 12px;
+  margin-bottom: 16px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stepBtn {
+  width: 74px;
+  height: 74px;
+  border-radius: 37px;
+  background-color: #1C212A;
+  color: #FFFFFF;
+  text-align: center;
+  font-size: 38px;
+  font-weight: bold;
+}
+
+.editVal {
+  width: 140px;
+  height: 58px;
+  text-align: center;
+  color: #C8FF2E;
+  font-size: 51px;
+  font-weight: bold;
+}
+
+/* Overview View */
+.overviewTag {
+  width: 220px;
+  height: 26px;
+  text-align: center;
+  color: #8F9AA9;
+  font-size: 20px;
+}
+
+.planList {
+  width: 302px;
+  height: 100px;
+  margin-top: 5px;
+  margin-bottom: 7px;
+}
+
+.planRow {
+  width: 302px;
+  height: 47px;
+  justify-content: center;
+  align-items: center;
+}
+
+.planItem {
+  width: 296px;
+  height: 40px;
+  color: #F2F5FA;
+  background-color: #141820;
+  border-radius: 12px;
+  font-size: 23px;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+/* Bottom status */
+.status {
+  width: 216px;
+  height: 28px;
+  text-align: center;
+  font-size: 18px;
+  color: #6B7688;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+</style>

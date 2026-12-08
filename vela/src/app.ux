@@ -1,0 +1,5 @@
+<script>
+export default {
+  onCreate() { console.info('杠迹已启动') }
+}
+</script>

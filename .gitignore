@@ -1,0 +1,24 @@
+.keys/
+.gradle/
+build/
+local.properties
+android/libs/*.aar
+vela/node_modules/
+vela/build/
+vela/dist/
+vela/sign/
+.temp_vela/
+deliverables/
+# Local data and release artifacts
+android/src/main/assets/media/
+debug-logs/
+*.log
+*.apk
+*.rpk
+*.p12
+*.pem
+*.jks
+*.keystore
+.env
+.env.*
+.claude/settings.local.json

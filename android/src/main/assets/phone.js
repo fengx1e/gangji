@@ -1,0 +1,1437 @@
+'use strict';
+
+(function () {
+  const LIST = window.EXERCISE_LIST || [];
+  const LEGACY = window.LEGACY_EXERCISE_KEYS || {};
+  const ATTRIBUTION = window.EXERCISE_ATTRIBUTION || '© Gym visual — https://gymvisual.com/';
+  const BY_KEY = Object.create(null);
+  for (let i = 0; i < LIST.length; i++) BY_KEY[LIST[i].k] = LIST[i];
+
+  const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
+  const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
+  const PAGE_SIZE = 40;
+  const BODY_METRICS = {
+    weight: { label: '体重', changeUnit: 'kg' },
+    bodyFat: { label: '体脂率', changeUnit: '百分点' },
+    skeletalMuscle: { label: '骨骼肌', changeUnit: 'kg' }
+  };
+
+  const bodyEl = document.getElementById('body');
+  const restBarEl = document.getElementById('rest-bar');
+  const miniBarEl = document.getElementById('mini-bar');
+  const tabBarEl = document.getElementById('tab-bar');
+  const overlayEl = document.getElementById('overlay');
+
+  const todayDate = new Date();
+  const todayStr = dateKey(todayDate);
+
+  const ui = {
+    model: { workout: null, templates: [], history: [], status: '等待连接', online: false, hasNode: false, logs: [], personal: {} },
+    tab: 'train',
+    mode: 'tabs', // tabs | active | editor
+    collapsed: Object.create(null),
+    libPart: '胸部',
+    libQuery: '',
+    libLimit: PAGE_SIZE,
+    bodyMetric: 'weight',
+    calYear: todayDate.getFullYear(),
+    calMonth: todayDate.getMonth() + 1,
+    selDate: todayStr,
+    draft: null,
+    overlay: null,
+    booted: false,
+    lastRev: -1
+  };
+
+  function bridgeSend(action, data) {
+    const payload = Object.assign({ action }, data || {});
+    if (window.Strength && typeof window.Strength.send === 'function') {
+      window.Strength.send(JSON.stringify(payload));
+    }
+  }
+
+  function defaultRest() { return ui.model.personal?.defaultRest ?? 90; }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  function dateKey(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function kg(tenths) {
+    if (!tenths) return '0';
+    const n = tenths / 10;
+    return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  }
+
+  function formatDur(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+  }
+
+  function compactVol(v) {
+    if (v >= 10000) return (v / 1000).toFixed(1) + 't';
+    if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
+    return Math.round(v) + 'kg';
+  }
+
+  function shortPlan(name) {
+    if (!name) return '训练';
+    const head = String(name).split('·')[0].trim();
+    return head.replace(/分化|强化|训练/g, '').slice(0, 3) || head.slice(0, 3);
+  }
+
+  function resolveEx(key) {
+    if (!key) return null;
+    return BY_KEY[key] || (LEGACY[key] ? BY_KEY[LEGACY[key]] : null);
+  }
+
+  function gifHtml(key, sizeClass) {
+    const ex = resolveEx(key);
+    if (!ex || !ex.f) {
+      return '<div class="gif-box ' + sizeClass + '" style="background:#1A1F27;color:#667182;font-size:11px;font-weight:700;">—</div>';
+    }
+    return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(ex.f) + '" alt="' + esc(ex.n) + '" loading="lazy"></div>';
+  }
+
+  function isActive() {
+    return !!(ui.model.workout && ui.model.workout.session && !ui.model.workout.endedAt);
+  }
+
+  function completedGroups(w) {
+    if (!w) return [];
+    const all = (w.kept || []).concat(w.moves || []);
+    return all.map(g => ({ key: g.key, name: g.name, sets: (g.sets || []).filter(s => s[3] === 1) }))
+      .filter(g => g.sets.length > 0);
+  }
+
+  function calcVolume(w) {
+    let total = 0;
+    const groups = completedGroups(w);
+    for (let i = 0; i < groups.length; i++) {
+      for (let j = 0; j < groups[i].sets.length; j++) {
+        const s = groups[i].sets[j];
+        total += (s[1] / 10) * s[2];
+      }
+    }
+    return Math.round(total);
+  }
+
+  function calcCounts(w) {
+    let done = 0, total = 0;
+    if (!w) return { done: 0, total: 0 };
+    const kept = w.kept || [];
+    for (let i = 0; i < kept.length; i++) {
+      done += kept[i].sets.length;
+      total += kept[i].sets.length;
+    }
+    const moves = w.moves || [];
+    for (let i = 0; i < moves.length; i++) {
+      for (let j = 0; j < moves[i].sets.length; j++) {
+        total++;
+        if (moves[i].sets[j][3] === 1) done++;
+      }
+    }
+    return { done, total };
+  }
+
+  function findRowById(w, rowId) {
+    if (!w) return null;
+    for (let gi = 0; gi < (w.moves || []).length; gi++) {
+      const g = w.moves[gi];
+      for (let si = 0; si < g.sets.length; si++) {
+        if (g.sets[si][0] === rowId) return { group: g, gi, row: g.sets[si], si };
+      }
+    }
+    return null;
+  }
+
+  function currentFocus(w) {
+    if (!w) return null;
+    const exact = findRowById(w, w.selected);
+    if (exact && !exact.row[3]) return exact;
+    for (let gi = 0; gi < (w.moves || []).length; gi++) {
+      const g = w.moves[gi];
+      for (let si = 0; si < g.sets.length; si++) {
+        if (!g.sets[si][3]) return { group: g, gi, row: g.sets[si], si };
+      }
+    }
+    return null;
+  }
+
+  function hasTemplateChanged(w) {
+    if (!w || !w.templateId) return false;
+    const tpl = ui.model.templates.find(t => t.id === w.templateId);
+    if (!tpl) return false;
+    if (tpl.restSeconds !== w.restSeconds) return true;
+    const a = tpl.moves || [], b = w.moves || [];
+    if (a.length !== b.length) return true;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].key !== b[i].key || a[i].sets.length !== b[i].sets.length) return true;
+      for (let j = 0; j < a[i].sets.length; j++) {
+        if (a[i].sets[j][1] !== b[i].sets[j][1] || a[i].sets[j][2] !== b[i].sets[j][2]) return true;
+      }
+    }
+    return false;
+  }
+
+  // ==================== MAIN RENDERERS ====================
+  function render() {
+    const active = isActive();
+    if (!active && ui.mode === 'active') ui.mode = 'tabs';
+
+    if (ui.mode === 'active' && active) {
+      tabBarEl.classList.add('hidden');
+      miniBarEl.classList.add('hidden');
+      renderActiveWorkout();
+    } else if (ui.mode === 'editor' && ui.draft) {
+      tabBarEl.classList.add('hidden');
+      miniBarEl.classList.add('hidden');
+      renderTemplateEditor();
+    } else {
+      ui.mode = 'tabs';
+      tabBarEl.classList.remove('hidden');
+      tabBarEl.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === ui.tab);
+      });
+      if (ui.tab === 'train') renderTrainTab();
+      else if (ui.tab === 'library') renderLibraryTab();
+      else if (ui.tab === 'profile') renderProfileTab();
+      else renderHistoryTab();
+
+      if (active) {
+        const w = ui.model.workout;
+        const c = calcCounts(w);
+        miniBarEl.classList.remove('hidden');
+        miniBarEl.innerHTML =
+          '<div class="mini-card" data-act="resumeActive">' +
+            '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+              '<span style="width:9px;height:9px;border-radius:50%;background:#C8FF2E;box-shadow:0 0 8px #C8FF2E;flex-shrink:0;"></span>' +
+              '<div style="min-width:0;">' +
+                '<div style="font-size:13px;font-weight:800;color:#FFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(w.name) + ' · 进行中</div>' +
+                '<div id="mini-elapsed" class="tabular" style="font-size:12px;color:#8B96A6;">' + formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="btn btn-primary btn-pill btn-sm">回到训练</span>' +
+          '</div>';
+      } else {
+        miniBarEl.classList.add('hidden');
+        miniBarEl.innerHTML = '';
+      }
+    }
+
+    renderRestBar();
+    renderOverlay();
+  }
+
+  function renderRestBar() {
+    const w = ui.model.workout;
+    const show = isActive() && ui.mode === 'active';
+    const remain = show ? Math.max(0, Math.ceil((w.restUntil - Date.now()) / 1000)) : 0;
+    if (!show || remain <= 0) {
+      restBarEl.classList.add('hidden');
+      restBarEl.innerHTML = '';
+      return;
+    }
+    const total = Math.max(1, Math.round((w.restUntil - (w.restStarted || (w.restUntil - w.restSeconds * 1000))) / 1000));
+    const pct = Math.min(100, Math.max(0, (remain / total) * 100));
+    const cur = currentFocus(w);
+    restBarEl.classList.remove('hidden');
+    restBarEl.innerHTML =
+      '<div class="rest-card">' +
+        '<div class="rest-track"><div class="rest-fill" style="width:' + pct + '%;"></div></div>' +
+        '<div class="rest-inner">' +
+          '<div style="min-width:0;">' +
+            '<div style="display:flex;align-items:baseline;gap:8px;">' +
+              '<span style="font-size:12px;font-weight:800;color:#FF9F0A;">组间休息</span>' +
+              '<span class="rest-time tabular">' + formatDur(remain * 1000) + '</span>' +
+            '</div>' +
+            '<div class="rest-next">' + (cur ? ('下一组 · ' + esc(cur.group.name) + ' 第 ' + (cur.si + 1) + ' 组') : '全部组已完成') + '</div>' +
+          '</div>' +
+          '<div class="rest-btns">' +
+            '<button type="button" class="btn btn-sm tabular" data-act="restDelta" data-val="-10">−10</button>' +
+            '<button type="button" class="btn btn-sm tabular" data-act="restDelta" data-val="10">+10</button>' +
+            '<button type="button" class="btn btn-amber btn-sm" data-act="restDelta" data-val="0">跳过</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderTrainTab() {
+    const templates = ui.model.templates || [];
+    const active = isActive();
+    const cardsHtml = templates.map(tpl => {
+      const totalSets = (tpl.moves || []).reduce((n, m) => n + m.sets.length, 0);
+      const grid = (tpl.moves || []).map(m =>
+        '<div class="tpl-chip">' +
+          gifHtml(m.key, 'gif-xs') +
+          '<div style="min-width:0;flex:1;">' +
+            '<div class="tpl-chip-name">' + esc(m.name) + '</div>' +
+            '<div class="tpl-chip-sets tabular">' + m.sets.length + ' 组</div>' +
+          '</div>' +
+        '</div>'
+      ).join('');
+      return (
+        '<section class="card tpl-card" data-act="previewTpl" data-id="' + tpl.id + '">' +
+          '<div class="tpl-top">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div class="tpl-title">' + esc(tpl.name) + '</div>' +
+              '<div class="tpl-meta tabular">' + tpl.moves.length + ' 个动作 · 共 ' + totalSets + ' 组 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') + '</div>' +
+            '</div>' +
+            '<div class="tpl-actions">' +
+              '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
+              (active ? '' : '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="startTpl" data-id="' + tpl.id + '">开始</button>') +
+            '</div>' +
+          '</div>' +
+          '<div class="tpl-grid">' + grid + '</div>' +
+        '</section>'
+      );
+    }).join('');
+
+    bodyEl.innerHTML =
+      '<div class="scroll-pane"><div class="page-pad">' +
+        '<div class="page-head">' +
+          '<div><div class="page-sub">杠迹</div><h1 class="page-title">训练</h1></div>' +
+          '<button type="button" class="btn btn-sm btn-pill" data-act="newTpl">＋ 新建模板</button>' +
+        '</div>' +
+        (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
+        '<div class="section-bar"><span>我的训练计划</span><span class="tabular">' + templates.length + ' 套计划</span></div>' +
+        (cardsHtml || '<div class="card" style="text-align:center;color:#8B96A6;">暂无训练模板，点击右上角新建</div>') +
+      '</div></div>';
+  }
+
+  function renderActiveWorkout() {
+    const prevScroll = bodyEl.querySelector('.scroll-pane');
+    const savedTop = prevScroll ? prevScroll.scrollTop : 0;
+    const w = ui.model.workout;
+    const c = calcCounts(w);
+    const vol = calcVolume(w);
+    const focus = currentFocus(w);
+    const online = !!ui.model.online;
+
+    const movesHtml = !(w.moves || []).length
+      ? '<div class="card" style="text-align:center;padding:24px;"><div style="font-weight:800;color:#FFF;">空白训练已就绪</div><div style="font-size:12px;color:#8B96A6;margin-top:4px;">点击下方「添加动作」从动作库挑选动作</div></div>'
+      : w.moves.map((g, gi) => {
+          const ex = resolveEx(g.key);
+          const gd = g.sets.filter(s => s[3] === 1).length;
+          const allDone = g.sets.length > 0 && gd === g.sets.length;
+          const isCollapsed = !!ui.collapsed[gi];
+          const gVol = Math.round(g.sets.reduce((acc, s) => acc + (s[3] ? (s[1] / 10) * s[2] : 0), 0));
+
+          if (isCollapsed) {
+            return (
+              '<section class="ex-card ex-card-collapsed ' + (allDone ? 'all-done' : '') + '" data-act="toggleFold" data-gi="' + gi + '">' +
+                '<div class="ex-id-group">' +
+                  gifHtml(g.key, 'gif-sm') +
+                  '<div style="min-width:0;">' +
+                    '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                    '<div class="ex-sub tabular" style="color:' + (allDone ? '#30D158' : '#8B96A6') + ';">' + gd + '/' + g.sets.length + ' 组' + (gVol ? ' · ' + gVol + ' kg' : '') + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
+                  (allDone ? '<span style="width:22px;height:22px;border-radius:50%;background:#30D158;color:#051108;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;">✓</span>' : '') +
+                  '<span style="font-size:12px;color:#8B96A6;font-weight:700;">展开 ▾</span>' +
+                '</div>' +
+              '</section>'
+            );
+          }
+
+          const rows = g.sets.map((s, si) => {
+            const done = s[3] === 1;
+            const isFoc = !!(focus && focus.row[0] === s[0]);
+            const cls = 'set-row' + (done ? ' done' : isFoc ? ' focused' : '');
+            return (
+              '<div class="' + cls + '">' +
+                '<button type="button" class="set-idx tabular" data-act="focusSet" data-id="' + s[0] + '">' +
+                  '<span>' + (si + 1) + '</span>' +
+                  (isFoc ? '<span style="width:5px;height:5px;border-radius:50%;background:#C8FF2E;"></span>' : '') +
+                '</button>' +
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + kg(s[1]) + '</button>' +
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="reps">' + s[2] + '</button>' +
+                '<div class="set-ops">' +
+                  (g.sets.length > 1 ? '<button type="button" class="del-set-btn" data-act="removeSet" data-gi="' + gi + '" data-si="' + si + '">×</button>' : '') +
+                  '<button type="button" class="done-btn ' + (done ? 'checked' : '') + '" data-act="toggleDone" data-id="' + s[0] + '" data-prev="' + s[3] + '">✓</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          return (
+            '<section class="ex-card">' +
+              '<div class="ex-head">' +
+                '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
+                  gifHtml(g.key, 'gif-sm') +
+                  '<div style="min-width:0;">' +
+                    '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                    '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="ex-tools">' +
+                  '<button type="button" class="tool-chip" data-act="openPicker" data-mode="replace" data-gi="' + gi + '">换</button>' +
+                  '<button type="button" class="tool-chip" data-act="toggleFold" data-gi="' + gi + '">收起</button>' +
+                  '<button type="button" class="tool-chip danger" data-act="removeMove" data-gi="' + gi + '">✕</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="set-head"><span>组</span><span>重量 (kg)</span><span>次数</span><span>完成</span></div>' +
+              rows +
+              '<button type="button" class="add-set-btn" data-act="addSet" data-gi="' + gi + '">＋ 添加一组</button>' +
+            '</section>'
+          );
+        }).join('');
+
+    bodyEl.innerHTML =
+      '<header class="active-header">' +
+        '<div class="active-bar">' +
+          '<button type="button" class="icon-btn" data-act="minimizeActive" aria-label="收起">‹</button>' +
+          '<div class="active-center">' +
+            '<div class="active-name">' + esc(w.name) + '</div>' +
+            '<button type="button" class="watch-pill ' + (online ? 'online' : 'offline') + '" data-act="bridge" data-cmd="reconnect">' +
+              '<span class="dot"></span><span>连接手表</span>' +
+            '</button>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="openFinish">结束</button>' +
+        '</div>' +
+        '<div class="metric-strip">' +
+          '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(Date.now() - w.startedAt) + '</span></div>' +
+          '<div class="metric-box"><span class="metric-label">容量</span><span class="metric-val lime tabular">' + vol + 'kg</span></div>' +
+          '<div class="metric-box"><span class="metric-label">进度</span><span class="metric-val tabular">' + c.done + '/' + c.total + '</span></div>' +
+        '</div>' +
+      '</header>' +
+      '<div class="scroll-pane"><div class="workout-list">' +
+        movesHtml +
+        '<div class="workout-footer-grid">' +
+          '<button type="button" class="btn" style="background:#182012;color:#C8FF2E;border-color:rgba(200,255,46,0.34);" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
+          '<button type="button" class="btn tabular" data-act="openRestSetting">休息 · ' + (w.restSeconds ? w.restSeconds + 's' : '关闭') + '</button>' +
+        '</div>' +
+        '<button type="button" class="btn btn-danger btn-wide" data-act="openDiscard">放弃本次训练</button>' +
+      '</div></div>';
+
+    const nextScroll = bodyEl.querySelector('.scroll-pane');
+    if (nextScroll && savedTop) nextScroll.scrollTop = savedTop;
+  }
+
+  function renderTemplateEditor() {
+    const d = ui.draft;
+    const movesHtml = d.moves.map((g, gi) => {
+      const rows = g.sets.map((s, si) =>
+        '<div class="set-row" style="grid-template-columns:40px 1fr 1fr 38px;">' +
+          '<div class="set-idx tabular">' + (si + 1) + '</div>' +
+          '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="weight">' + kg(s[1]) + '</button>' +
+          '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="reps">' + s[2] + '</button>' +
+          '<button type="button" class="del-set-btn" data-act="draftRemoveSet" data-gi="' + gi + '" data-si="' + si + '" ' + (g.sets.length <= 1 ? 'disabled style="opacity:0.35;"' : '') + '>×</button>' +
+        '</div>'
+      ).join('');
+      return (
+        '<section class="ex-card">' +
+          '<div class="ex-head">' +
+            '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
+              gifHtml(g.key, 'gif-sm') +
+              '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+            '</div>' +
+            '<div class="ex-tools">' +
+              '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
+              '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="set-head" style="grid-template-columns:40px 1fr 1fr 38px;"><span>组</span><span>重量 (kg)</span><span>次数</span><span></span></div>' +
+          rows +
+          '<button type="button" class="add-set-btn" data-act="draftAddSet" data-gi="' + gi + '">＋ 添加一组</button>' +
+        '</section>'
+      );
+    }).join('');
+
+    bodyEl.innerHTML =
+      '<header class="active-header">' +
+        '<div class="active-bar">' +
+          '<button type="button" class="icon-btn" data-act="closeEditor">‹</button>' +
+          '<div class="active-center"><div class="active-name">' + (d.id ? '编辑模板' : '新建模板') + '</div></div>' +
+          '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="saveDraft">保存</button>' +
+        '</div>' +
+      '</header>' +
+      '<div class="scroll-pane"><div class="workout-list">' +
+        '<div class="card" style="display:flex;flex-direction:column;gap:10px;">' +
+          '<div><div style="font-size:12px;color:#8B96A6;margin-bottom:6px;">模板名称</div>' +
+            '<input id="draft-name" class="text-input" maxlength="30" placeholder="例如：推日分化 · 胸肩三头" value="' + esc(d.name) + '"></div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+            '<span style="font-size:13px;font-weight:700;">默认组间休息</span>' +
+            '<button type="button" class="btn btn-sm tabular" data-act="openDraftRest">' + (d.restSeconds ? d.restSeconds + ' 秒' : '关闭') + '</button>' +
+          '</div>' +
+        '</div>' +
+        (movesHtml || '<div class="card" style="text-align:center;color:#8B96A6;">请点击下方添加至少一个动作</div>') +
+        '<button type="button" class="btn btn-wide" style="background:#182012;color:#C8FF2E;border-color:rgba(200,255,46,0.34);" data-act="openPicker" data-mode="draftAdd">＋ 添加动作</button>' +
+        (d.id ? '<button type="button" class="btn btn-danger btn-wide" data-act="deleteDraft">删除该模板</button>' : '') +
+      '</div></div>';
+
+    const nameInput = document.getElementById('draft-name');
+    if (nameInput) nameInput.addEventListener('input', e => { ui.draft.name = e.target.value; });
+  }
+
+  // ==================== SPLIT-RAIL EXERCISE LIBRARY (Left Vertical Body Parts + Right Equipment Groups) ====================
+  function buildGroupedListHtml(part, query, limit, itemAct) {
+    const q = (query || '').trim().toLowerCase();
+    const matched = [];
+    for (let i = 0; i < LIST.length; i++) {
+      const ex = LIST[i];
+      if (part !== '全部' && ex.p !== part) continue;
+      if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q))) continue;
+      matched.push(ex);
+    }
+    if (!matched.length) {
+      return '<div style="padding:40px 12px;text-align:center;color:#667182;font-size:13px;">未找到匹配的动作</div>';
+    }
+    const groups = Object.create(null);
+    for (let i = 0; i < EQUIPS.length; i++) groups[EQUIPS[i]] = [];
+    for (let i = 0; i < matched.length; i++) {
+      const g = groups[matched[i].e] || groups['其他'];
+      g.push(matched[i]);
+    }
+
+    let rendered = 0;
+    let html = '';
+    for (let i = 0; i < EQUIPS.length; i++) {
+      const eq = EQUIPS[i];
+      const items = groups[eq];
+      if (!items.length) continue;
+      if (rendered >= limit) break;
+      const slice = items.slice(0, limit - rendered);
+      rendered += slice.length;
+      html += '<section class="equip-group"><div class="equip-head"><span>' + eq +
+        '</span><span class="equip-count tabular">' + items.length + '</span></div>';
+      html += '<div class="lib-grid">';
+      for (let j = 0; j < slice.length; j++) {
+        const ex = slice[j];
+        html +=
+          '<button type="button" class="lib-item" data-act="' + itemAct + '" data-key="' + esc(ex.k) +
+            '" aria-label="' + esc(ex.n) + '">' + gifHtml(ex.k, 'gif-grid') +
+            '<span class="lib-item-name">' + esc(ex.n) + '</span></button>';
+      }
+      html += '</div></section>';
+    }
+
+    if (matched.length > rendered) {
+      html += '<button type="button" class="btn btn-sm lib-more" data-act="loadMoreLib">加载更多（剩余 ' + (matched.length - rendered) + ' 个）</button>';
+    }
+    return html;
+  }
+
+  function profileLogs() {
+    return (ui.model.logs || []).map(line => '<div>' + esc(line) + '</div>').join('') || '暂无诊断日志';
+  }
+
+  function bodyTrend(entries) {
+    const field = ui.bodyMetric;
+    const { label, changeUnit } = BODY_METRICS[field];
+    const filters = '<div class="trend-filters">' + Object.entries(BODY_METRICS).map(([key, metric]) =>
+      '<button type="button" class="btn btn-sm ' + (key === field ? 'btn-primary' : '') +
+        '" aria-pressed="' + (key === field) + '" data-act="bodyMetric" data-key="' + key + '">' + metric.label + '</button>').join('') + '</div>';
+    const samples = entries.filter(row => row[field] > 0).slice(-14);
+    if (samples.length < 2) return filters + '<p class="profile-note">记录两个不同日期的' + label + '后，会显示变化趋势。</p>';
+    const values = samples.map(row => row[field]);
+    const low = Math.min(...values);
+    const span = Math.max(1, Math.max(...values) - low);
+    const times = samples.map(row => Date.parse(row.day));
+    const elapsed = times.at(-1) - times[0];
+    const points = values.map((value, index) => [12 + (times[index] - times[0]) * 256 / elapsed,
+      77 - (value - low) * 58 / span]);
+    const delta = values.at(-1) - values[0];
+    return filters + '<svg class="profile-trend" role="img" aria-label="' + label + '趋势" viewBox="0 0 280 90"><polyline fill="none" stroke="currentColor" stroke-width="2" points="' +
+      points.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ') + '"/>' +
+      points.map(([x, y]) => '<circle fill="currentColor" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3"/>').join('') +
+      '</svg><div class="trend-summary"><span>' + esc(samples[0].day) + '</span><b>' +
+      (delta > 0 ? '+' : '') + delta.toFixed(1) + ' ' + changeUnit + '</b><span>' + esc(samples.at(-1).day) + '</span></div>';
+  }
+
+  function measurements() {
+    return (ui.model.personal.measurements || []).slice().sort((a, b) => a.day.localeCompare(b.day));
+  }
+
+  function renderProfileTab() {
+    const previous = bodyEl.querySelector('.scroll-pane');
+    const scroll = previous ? previous.scrollTop : 0;
+    const info = ui.model.personal || {};
+    const entries = measurements();
+    const rows = entries.slice(-10).reverse().map(row =>
+      '<div class="measurement-row"><span>' + esc(row.day) + '</span>' +
+      ['height', 'weight', 'bodyFat', 'skeletalMuscle'].map(field =>
+        '<span>' + (row[field] > 0 ? esc(row[field]) : '—') + '</span>').join('') + '</div>').join('');
+    bodyEl.innerHTML = '<div class="scroll-pane profile-pane"><h1 class="page-title">我的</h1>' +
+      '<form class="card profile-card" data-form="profile"><h2>个人信息</h2><div class="profile-fields">' +
+      '<label class="profile-field full">昵称<input name="name" maxlength="24" value="' + esc(info.name) + '"></label>' +
+      '<label class="profile-field">身高 (cm)<input name="height" type="number" inputmode="decimal" min="50" max="260" step="0.1" value="' + esc(info.height || '') + '"></label>' +
+      '<label class="profile-field">体重 (kg)<input name="weight" type="number" inputmode="decimal" min="15" max="500" step="0.1" value="' + esc(info.weight || '') + '"></label>' +
+      '<label class="profile-field">体脂率 (%)<input name="bodyFat" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" value="' + esc(info.bodyFat || '') + '"></label>' +
+      '<label class="profile-field">骨骼肌量 (kg)<input name="skeletalMuscle" type="number" inputmode="decimal" min="0.1" max="300" step="0.1" value="' + esc(info.skeletalMuscle || '') + '"></label></div>' +
+      '<button class="btn btn-primary" type="submit">保存今日记录</button></form>' +
+      '<section class="card profile-card"><h2>身体趋势</h2><div class="trend-panel" id="body-trend">' + bodyTrend(entries) + '</div><div class="measurement-list">' +
+      (rows ? '<div class="measurement-row measurement-head"><span>日期</span><span>身高 cm</span><span>体重 kg</span><span>体脂 %</span><span>骨骼肌 kg</span></div>' + rows :
+        '<span class="profile-note">暂无身体记录</span>') + '</div></section>' +
+      '<form class="card profile-card" data-form="settings"><h2>设置</h2><div class="profile-inline">' +
+      '<label class="profile-field">新建训练的默认休息（秒）<input name="seconds" type="number" inputmode="numeric" min="0" max="900" step="1" required value="' +
+      esc(defaultRest()) + '"></label><button class="btn" type="submit">保存</button></div>' +
+      '<div class="profile-inline"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
+      '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></form>' +
+      '<section class="card profile-card"><h2>诊断日志</h2><p class="profile-note" id="diagnostic-status">' + esc(ui.model.status) + '</p>' +
+      '<div class="log-box" id="diagnostic-logs">' + profileLogs() + '</div>' +
+      '<button type="button" class="btn" data-act="bridge" data-cmd="exportLogs">导出日志</button></section></div>';
+    if (previous) bodyEl.querySelector('.scroll-pane').scrollTop = scroll;
+  }
+
+  function renderLibraryTab() {
+    const rails = PARTS.map(p =>
+      '<button type="button" class="rail-btn ' + (ui.libPart === p ? 'active' : '') + '" data-act="libPart" data-part="' + p + '">' + p + '</button>'
+    ).join('');
+
+    bodyEl.innerHTML =
+      '<div class="lib-shell">' +
+        '<div class="lib-top">' +
+          '<h1 class="page-title">动作库</h1>' +
+          '<div class="search-wrap">' +
+            '<svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+            '<input id="lib-search" class="search-input" type="search" placeholder="搜索中文/英文动作、肌群或器械…" value="' + esc(ui.libQuery) + '">' +
+          '</div>' +
+        '</div>' +
+        '<div class="lib-split">' +
+          '<aside class="muscle-rail">' + rails + '</aside>' +
+          '<div id="lib-right" class="lib-right">' + buildGroupedListHtml(ui.libPart, ui.libQuery, ui.libLimit, 'exDetail') + '</div>' +
+        '</div>' +
+      '</div>';
+
+    const input = document.getElementById('lib-search');
+    if (input) {
+      input.addEventListener('input', e => {
+        ui.libQuery = e.target.value;
+        ui.libLimit = PAGE_SIZE;
+        const right = document.getElementById('lib-right');
+        if (right) {
+          right.innerHTML = buildGroupedListHtml(ui.libPart, ui.libQuery, ui.libLimit, 'exDetail');
+          right.scrollTop = 0;
+        }
+      });
+    }
+  }
+
+  // ==================== CALENDAR HISTORY TAB ====================
+  function renderHistoryTab() {
+    const y = ui.calYear, m = ui.calMonth;
+    const first = new Date(y, m - 1, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const prefix = y + '-' + String(m).padStart(2, '0') + '-';
+
+    const byDate = Object.create(null);
+    let mCount = 0, mVol = 0, mSets = 0;
+    const trainedDays = Object.create(null);
+
+    const hist = ui.model.history || [];
+    for (let i = 0; i < hist.length; i++) {
+      const rec = hist[i];
+      const dk = dateKey(new Date(rec.startedAt || rec.endedAt));
+      if (!byDate[dk]) byDate[dk] = [];
+      byDate[dk].push(rec);
+      if (dk.startsWith(prefix)) {
+        trainedDays[dk] = true;
+        mVol += calcVolume(rec);
+        mSets += calcCounts(rec).done;
+      }
+    }
+    mCount = Object.keys(trainedDays).length;
+
+    let cells = '';
+    for (let i = 0; i < offset; i++) cells += '<div></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dk = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const recs = byDate[dk];
+      const has = !!(recs && recs.length);
+      const isSel = dk === ui.selDate;
+      const isToday = dk === todayStr;
+      const cls = 'cal-cell' + (isSel ? ' selected' : has ? ' trained' : isToday ? ' today' : '');
+      const dayVol = has ? recs.reduce((n, r) => n + calcVolume(r), 0) : 0;
+      const planText = has ? shortPlan(recs[0].name) : '';
+      cells +=
+        '<button type="button" class="' + cls + '" data-act="calDay" data-date="' + dk + '">' +
+          '<span class="cal-day-num tabular">' + d + '</span>' +
+          (has ? '<span class="cal-plan">' + esc(planText) + '</span><span class="cal-vol tabular">' + compactVol(dayVol) + '</span>' : '') +
+        '</button>';
+    }
+
+    const selRecs = byDate[ui.selDate] || [];
+    const summaryHtml = selRecs.length
+      ? selRecs.map(r => {
+          const c = calcCounts(r);
+          const durMin = Math.max(1, Math.round(((r.endedAt || r.startedAt) - (r.startedAt || r.endedAt)) / 60000));
+          return (
+            '<section class="card" style="cursor:pointer;" data-act="historyDetail" data-session="' + esc(r.session) + '">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+                '<div style="min-width:0;flex:1;">' +
+                  '<div style="font-size:16px;font-weight:800;color:#FFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</div>' +
+                  '<div class="tabular" style="font-size:12px;color:#8B96A6;margin-top:4px;">' + esc(ui.selDate) + ' · ' + durMin + ' 分钟 · ' + c.done + '/' + c.total + ' 组</div>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
+                  '<div style="text-align:right;">' +
+                    '<div class="tabular" style="font-size:16px;font-weight:800;color:#C8FF2E;">' + calcVolume(r) + ' kg</div>' +
+                    '<div style="font-size:11px;color:#667182;">总容量</div>' +
+                  '</div>' +
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667182" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>' +
+                '</div>' +
+              '</div>' +
+            '</section>'
+          );
+        }).join('')
+      : '<div class="card" style="text-align:center;padding:18px;"><div style="font-size:13px;font-weight:700;color:#DCE3EE;">' + esc(ui.selDate) + ' · 休息日</div><div style="font-size:12px;color:#667182;margin-top:4px;">当天暂无训练记录</div></div>';
+
+    bodyEl.innerHTML =
+      '<div class="scroll-pane"><div class="page-pad">' +
+        '<div class="page-head">' +
+          '<h1 class="page-title">历史</h1>' +
+          '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<button type="button" class="icon-btn" data-act="calPrev">‹</button>' +
+            '<span class="tabular" style="font-size:14px;font-weight:800;padding:0 4px;">' + y + '年 ' + m + '月</span>' +
+            '<button type="button" class="icon-btn" data-act="calNext">›</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cal-stats">' +
+          '<div><div class="cal-stat-label">本月打卡</div><div class="cal-stat-val tabular">' + mCount + ' 天</div></div>' +
+          '<div><div class="cal-stat-label">本月容量</div><div class="cal-stat-val lime tabular">' + mVol + ' kg</div></div>' +
+          '<div><div class="cal-stat-label">完成组数</div><div class="cal-stat-val amber tabular">' + mSets + ' 组</div></div>' +
+        '</div>' +
+        '<div class="cal-card">' +
+          '<div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
+          '<div class="cal-grid">' + cells + '</div>' +
+        '</div>' +
+        '<div class="section-bar"><span>当日记录</span></div>' +
+        summaryHtml +
+      '</div></div>';
+  }
+
+  // ==================== OVERLAYS / SHEETS ====================
+  function renderOverlay() {
+    const ov = ui.overlay;
+    if (!ov) {
+      overlayEl.classList.add('hidden');
+      overlayEl.innerHTML = '';
+      return;
+    }
+    overlayEl.classList.remove('hidden');
+
+    if (ov.type === 'previewTpl') {
+      const tpl = ui.model.templates.find(t => t.id === ov.id);
+      if (!tpl) return closeOverlay();
+      const rows = (tpl.moves || []).map(m => {
+        const ex = resolveEx(m.key);
+        return (
+          '<div class="lib-item" data-act="exDetail" data-key="' + esc(m.key) + '">' +
+            '<div class="lib-item-main">' +
+              gifHtml(m.key, 'gif-md') +
+              '<div style="min-width:0;flex:1;">' +
+                '<div class="lib-item-name">' + esc(m.name) + '</div>' +
+                '<div class="lib-item-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + m.sets.length + ' 组 · ' + kg(m.sets[0][1]) + ' kg × ' + m.sets[0][2] + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#667182" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
+          '</div>'
+        );
+      }).join('');
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head">' +
+            '<div><h3 class="sheet-title">' + esc(tpl.name) + '</h3><div class="page-sub tabular">' + tpl.moves.length + ' 个动作 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') + '</div></div>' +
+            '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
+          '</div>' +
+          '<div class="sheet-body">' + rows + '</div>' +
+          (isActive() ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="startTpl" data-id="' + tpl.id + '">开始本次训练</button>') +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'exDetail') {
+      const ex = resolveEx(ov.key);
+      if (!ex) return closeOverlay();
+      const steps = (ex.s || []).map((st, idx) =>
+        '<div class="step-row"><span class="step-num">0' + (idx + 1) + '</span><span>' + esc(st) + '</span></div>'
+      ).join('');
+      const canAdd = ui.mode === 'tabs' && ui.tab === 'library';
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head">' +
+            '<div style="min-width:0;"><h3 class="sheet-title">' + esc(ex.n) + '</h3><div class="page-sub">' + esc(ex.p + ' · ' + ex.e + ' · ' + ex.t) + '</div></div>' +
+            '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
+          '</div>' +
+          '<div class="sheet-body">' +
+            '<div class="detail-stage">' +
+              gifHtml(ex.k, 'gif-lg') +
+              '<div style="font-size:11px;color:#667182;">' + esc(ATTRIBUTION) + '</div>' +
+            '</div>' +
+            (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:#C8FF2E;">动作要领</div>' + steps + '</div>' : '') +
+          '</div>' +
+          (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'keypad') {
+      const isW = ov.field === 'weight';
+      const steps = isW ? [-2.5, -0.5, 0.5, 2.5] : [-2, -1, 1, 2];
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', isW ? '.' : '00', '0', '⌫'];
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet" style="background:#101319;">' +
+          '<div class="sheet-head">' +
+            '<div>' +
+              '<div class="page-sub">' + esc(ov.title) + '</div>' +
+              '<div class="keypad-val tabular">' + esc(ov.text || '0') + ' <span style="font-size:14px;color:#8B96A6;">' + (isW ? 'kg' : '次') + '</span></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<button type="button" class="btn btn-sm" data-act="padSwitch">' + (isW ? '切到次数' : '切到重量') + '</button>' +
+              '<button type="button" class="btn btn-primary btn-sm" data-act="padCommit">完成</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="keypad-steps">' +
+            steps.map(s => '<button type="button" class="btn btn-sm tabular" data-act="padStep" data-val="' + s + '">' + (s > 0 ? '+' + s : s) + '</button>').join('') +
+          '</div>' +
+          '<div class="keypad-grid">' +
+            keys.map(k => '<button type="button" class="key-btn tabular" data-act="padKey" data-val="' + k + '">' + k + '</button>').join('') +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'picker') {
+      const rails = PARTS.map(p =>
+        '<button type="button" class="rail-btn ' + (ov.part === p ? 'active' : '') + '" data-act="pickPart" data-part="' + p + '">' + p + '</button>'
+      ).join('');
+      const isRep = ov.mode === 'replace' || ov.mode === 'draftReplace';
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet" style="height:84%;padding:12px 0 0;background:#050608;">' +
+          '<div style="padding:0 16px 10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">' +
+            '<div class="sheet-head"><h3 class="sheet-title">' + (isRep ? '替换动作' : '添加动作') + '</h3><button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+            '<div class="search-wrap"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+              '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、部位或器械…" value="' + esc(ov.query) + '"></div>' +
+          '</div>' +
+          '<div class="lib-split">' +
+            '<aside class="muscle-rail">' + rails + '</aside>' +
+            '<div id="pick-right" class="lib-right">' + buildGroupedListHtml(ov.part, ov.query, ov.limit, 'chooseEx') + '</div>' +
+          '</div>' +
+        '</div>';
+      const pi = document.getElementById('pick-search');
+      if (pi) {
+        pi.addEventListener('input', e => {
+          ov.query = e.target.value;
+          ov.limit = PAGE_SIZE;
+          const r = document.getElementById('pick-right');
+          if (r) { r.innerHTML = buildGroupedListHtml(ov.part, ov.query, ov.limit, 'chooseEx'); r.scrollTop = 0; }
+        });
+      }
+      return;
+    }
+
+    if (ov.type === 'restSetting') {
+      const cur = ov.forDraft ? ui.draft.restSeconds : ui.model.workout.restSeconds;
+      const opts = [0, 60, 90, 120, 150, 180];
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head"><h3 class="sheet-title">默认组间休息时长</h3><button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">' +
+            opts.map(s => '<button type="button" class="btn tabular ' + (cur === s ? 'btn-amber' : '') + '" style="padding:14px 0;" data-act="setRestVal" data-val="' + s + '">' + (s === 0 ? '关闭' : s + ' 秒') + '</button>').join('') +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'finish') {
+      const w = ui.model.workout;
+      const c = calcCounts(w);
+      const changed = hasTemplateChanged(w);
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div style="text-align:center;padding:4px 0;">' +
+            '<div style="font-size:12px;font-weight:800;color:#C8FF2E;">训练总结</div>' +
+            '<h3 class="sheet-title" style="margin-top:4px;">结束「' + esc(w.name) + '」？</h3>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur(Date.now() - w.startedAt) + '</div>' +
+          '</div>' +
+          (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="doFinish" data-upd="1">保存记录并同步更新模板</button>' : '') +
+          '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="doFinish" data-upd="0">保存本次训练记录</button>' +
+          '<button type="button" class="btn btn-ghost btn-wide" data-act="closeOverlay">继续训练</button>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'discard') {
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div style="text-align:center;">' +
+            '<h3 class="sheet-title">放弃本次训练？</h3>' +
+            '<div class="page-sub" style="margin-top:4px;">当前未保存的数据将被清空，不会记入历史日历</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-danger btn-wide" style="padding:13px;" data-act="doDiscard">确认放弃</button>' +
+          '<button type="button" class="btn btn-ghost btn-wide" data-act="closeOverlay">取消</button>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'deleteHistory') {
+      const rec = ui.model.history.find(h => h.session === ov.session);
+      if (!rec) return closeOverlay();
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<h3 class="sheet-title">删除这条训练记录？</h3>' +
+          '<p class="page-sub">「' + esc(rec.name) + '」将从历史日历中移除，删除后无法恢复。</p>' +
+          '<button type="button" class="btn btn-danger btn-wide" data-act="confirmDeleteHistory">确认删除</button>' +
+          '<button type="button" class="btn btn-ghost btn-wide" data-act="historyDetail" data-session="' + esc(rec.session) + '">取消</button>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'historyDetail') {
+      const rec = (ui.model.history || []).find(h => h.session === ov.session);
+      if (!rec) return closeOverlay();
+      const c = calcCounts(rec);
+      const dk = dateKey(new Date(rec.startedAt || rec.endedAt));
+      const durMin = Math.max(1, Math.round(((rec.endedAt || rec.startedAt) - (rec.startedAt || rec.endedAt)) / 60000));
+      const groups = completedGroups(rec);
+      const bodyRows = groups.map(g =>
+        '<div class="card" style="padding:12px;">' +
+          '<div style="display:flex;align-items:center;gap:10px;">' +
+            gifHtml(g.key, 'gif-sm') +
+            '<div class="ex-name">' + esc(g.name) + '</div>' +
+          '</div>' +
+          '<div class="detail-set-grid">' +
+            g.sets.map((s, idx) => '<div class="detail-set-pill tabular">#' + (idx + 1) + ' ' + kg(s[1]) + '×' + s[2] + '</div>').join('') +
+          '</div>' +
+        '</div>'
+      ).join('') || '<div class="card" style="text-align:center;color:#8B96A6;">本次无已完成组</div>';
+
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head">' +
+            '<div><div class="page-sub tabular">' + esc(dk) + ' · ' + durMin + ' 分钟</div><h3 class="sheet-title">' + esc(rec.name) + '</h3></div>' +
+            '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
+          '</div>' +
+          '<div class="cal-stats">' +
+            '<div><div class="cal-stat-label">总容量</div><div class="cal-stat-val lime tabular">' + calcVolume(rec) + ' kg</div></div>' +
+            '<div><div class="cal-stat-label">完成组</div><div class="cal-stat-val tabular">' + c.done + '/' + c.total + '</div></div>' +
+            '<div><div class="cal-stat-label">动作数</div><div class="cal-stat-val tabular">' + groups.length + ' 个</div></div>' +
+          '</div>' +
+          '<div class="sheet-body">' + bodyRows + '</div>' +
+          '<button type="button" class="btn btn-danger btn-wide" data-act="deleteHistory" data-session="' + esc(rec.session) + '">删除训练记录</button>' +
+        '</div>';
+    }
+  }
+
+  function closeOverlay() {
+    ui.overlay = null;
+    renderOverlay();
+  }
+
+  // ==================== EVENT DELEGATION ====================
+  document.addEventListener('click', function (ev) {
+    const tabBtn = ev.target.closest('.tab-btn');
+    if (tabBtn && tabBtn.dataset.tab) {
+      ui.tab = tabBtn.dataset.tab;
+      ui.mode = 'tabs';
+      ui.overlay = null;
+      render();
+      return;
+    }
+
+    const btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+
+    if (act === 'closeOverlay') { closeOverlay(); return; }
+    if (act === 'resumeActive') { ui.mode = 'active'; ui.overlay = null; render(); return; }
+    if (act === 'minimizeActive') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return; }
+    if (act === 'bridge') { bridgeSend(btn.dataset.cmd); return; }
+    if (act === 'bodyMetric') {
+      if (Object.hasOwn(BODY_METRICS, btn.dataset.key)) {
+        ui.bodyMetric = btn.dataset.key;
+        document.getElementById('body-trend').innerHTML = bodyTrend(measurements());
+      }
+      return;
+    }
+
+    if (act === 'previewTpl') {
+      ui.overlay = { type: 'previewTpl', id: Number(btn.dataset.id) };
+      renderOverlay();
+      return;
+    }
+    if (act === 'startTpl') {
+      ev.stopPropagation();
+      const tpl = ui.model.templates.find(t => t.id === Number(btn.dataset.id));
+      if (!tpl) return;
+      ui.collapsed = Object.create(null);
+      ui.overlay = null;
+      ui.mode = 'active';
+      bridgeSend('start', { template: tpl });
+      return;
+    }
+    if (act === 'startBlank') {
+      ui.collapsed = Object.create(null);
+      ui.overlay = null;
+      ui.mode = 'active';
+      bridgeSend('start', { template: { id: 0, name: '自由力量训练', restSeconds: defaultRest(), moves: [] } });
+      return;
+    }
+    if (act === 'newTpl') {
+      ui.draft = { id: 0, name: '', restSeconds: defaultRest(), moves: [] };
+      ui.mode = 'editor';
+      ui.overlay = null;
+      render();
+      return;
+    }
+    if (act === 'editTpl') {
+      ev.stopPropagation();
+      const tpl = ui.model.templates.find(t => t.id === Number(btn.dataset.id));
+      if (!tpl) return;
+      ui.draft = JSON.parse(JSON.stringify(tpl));
+      ui.mode = 'editor';
+      ui.overlay = null;
+      render();
+      return;
+    }
+    if (act === 'closeEditor') { ui.draft = null; ui.mode = 'tabs'; render(); return; }
+    if (act === 'saveDraft') {
+      if (!ui.draft) return;
+      const name = (ui.draft.name || '').trim();
+      if (!name || !ui.draft.moves.length) return;
+      bridgeSend('saveTemplate', { template: Object.assign({}, ui.draft, { name }) });
+      ui.draft = null;
+      ui.mode = 'tabs';
+      render();
+      return;
+    }
+    if (act === 'deleteDraft') {
+      if (ui.draft && ui.draft.id) bridgeSend('deleteTemplate', { id: ui.draft.id });
+      ui.draft = null;
+      ui.mode = 'tabs';
+      render();
+      return;
+    }
+    if (act === 'draftAddSet') {
+      const g = ui.draft.moves[Number(btn.dataset.gi)];
+      if (g && g.sets.length < 30) {
+        const last = g.sets[g.sets.length - 1] || [0, 200, 10, 0];
+        g.sets.push([0, last[1], last[2], 0]);
+        render();
+      }
+      return;
+    }
+    if (act === 'draftRemoveSet') {
+      const g = ui.draft.moves[Number(btn.dataset.gi)];
+      if (g && g.sets.length > 1) { g.sets.splice(Number(btn.dataset.si), 1); render(); }
+      return;
+    }
+    if (act === 'draftRemoveMove') {
+      ui.draft.moves.splice(Number(btn.dataset.gi), 1);
+      render();
+      return;
+    }
+    if (act === 'openDraftRest') { ui.overlay = { type: 'restSetting', forDraft: true }; renderOverlay(); return; }
+
+    // Active workout mutations
+    if (act === 'toggleFold') {
+      const gi = Number(btn.dataset.gi);
+      ui.collapsed[gi] = !ui.collapsed[gi];
+      renderActiveWorkout();
+      return;
+    }
+    if (act === 'focusSet') {
+      const w = ui.model.workout;
+      if (w) bridgeSend('select', { session: w.session, id: Number(btn.dataset.id) });
+      return;
+    }
+    if (act === 'toggleDone') {
+      const w = ui.model.workout;
+      const rowId = Number(btn.dataset.id);
+      const prev = Number(btn.dataset.prev);
+      const next = prev === 1 ? 0 : 1;
+      const entry = findRowById(w, rowId);
+      if (entry && next === 1) {
+        const remaining = entry.group.sets.filter(s => s[0] !== rowId && s[3] === 0).length;
+        if (remaining === 0) ui.collapsed[entry.gi] = true;
+      } else if (entry && next === 0) {
+        ui.collapsed[entry.gi] = false;
+      }
+      bridgeSend('edit', { session: w.session, id: rowId, op: 'done', expected: prev, value: next, token: 0 });
+      return;
+    }
+    if (act === 'addSet') {
+      bridgeSend('addSet', { session: ui.model.workout.session, index: Number(btn.dataset.gi) });
+      return;
+    }
+    if (act === 'removeSet') {
+      bridgeSend('removeSet', { session: ui.model.workout.session, index: Number(btn.dataset.gi), row: Number(btn.dataset.si) });
+      return;
+    }
+    if (act === 'removeMove') {
+      bridgeSend('removeMove', { session: ui.model.workout.session, index: Number(btn.dataset.gi) });
+      return;
+    }
+    if (act === 'restDelta') {
+      const w = ui.model.workout;
+      bridgeSend('edit', { session: w.session, id: 0, op: 'rest', expected: 0, value: Number(btn.dataset.val), token: w.restToken || 0 });
+      return;
+    }
+    if (act === 'openRestSetting') { ui.overlay = { type: 'restSetting', forDraft: false }; renderOverlay(); return; }
+    if (act === 'setRestVal') {
+      const seconds = Number(btn.dataset.val);
+      if (ui.overlay && ui.overlay.forDraft) {
+        ui.draft.restSeconds = seconds;
+        closeOverlay();
+        render();
+      } else {
+        bridgeSend('setRest', { session: ui.model.workout.session, seconds });
+        closeOverlay();
+      }
+      return;
+    }
+    if (act === 'openFinish') { ui.overlay = { type: 'finish' }; renderOverlay(); return; }
+    if (act === 'doFinish') {
+      bridgeSend('finish', { session: ui.model.workout.session, update: btn.dataset.upd === '1' });
+      ui.overlay = null;
+      ui.mode = 'tabs';
+      ui.tab = 'history';
+      const now = new Date();
+      ui.calYear = now.getFullYear();
+      ui.calMonth = now.getMonth() + 1;
+      ui.selDate = dateKey(now);
+      render();
+      return;
+    }
+    if (act === 'openDiscard') { ui.overlay = { type: 'discard' }; renderOverlay(); return; }
+    if (act === 'doDiscard') {
+      bridgeSend('discard', { session: ui.model.workout.session });
+      ui.overlay = null;
+      ui.mode = 'tabs';
+      ui.tab = 'train';
+      render();
+      return;
+    }
+
+    // Custom Numeric Keypad
+    if (act === 'openPad') {
+      const target = btn.dataset.target;
+      const field = btn.dataset.field;
+      if (target === 'active') {
+        const entry = findRowById(ui.model.workout, Number(btn.dataset.id));
+        if (!entry) return;
+        const rawVal = field === 'weight' ? entry.row[1] : entry.row[2];
+        ui.overlay = {
+          type: 'keypad', target: 'active', rowId: entry.row[0], field,
+          expected: rawVal, title: entry.group.name + ' · 第 ' + (entry.si + 1) + ' 组',
+          text: field === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+        };
+      } else {
+        const gi = Number(btn.dataset.gi), si = Number(btn.dataset.si);
+        const g = ui.draft.moves[gi], s = g.sets[si];
+        const rawVal = field === 'weight' ? s[1] : s[2];
+        ui.overlay = {
+          type: 'keypad', target: 'draft', gi, si, field,
+          title: g.name + ' · 第 ' + (si + 1) + ' 组',
+          text: field === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+        };
+      }
+      renderOverlay();
+      return;
+    }
+    if (act === 'padKey') {
+      const ov = ui.overlay;
+      const k = btn.dataset.val;
+      if (k === '⌫') { ov.text = ov.fresh ? '' : ov.text.slice(0, -1); ov.fresh = false; }
+      else if (k === '.') { if (ov.fresh) { ov.text = '0.'; ov.fresh = false; } else if (!ov.text.includes('.')) ov.text += '.'; }
+      else {
+        if (ov.fresh) { ov.text = k === '00' ? '0' : k; ov.fresh = false; }
+        else {
+          const next = ov.text + k;
+          if (ov.field === 'weight' && next.includes('.') && next.split('.')[1].length > 1) return;
+          if (next.length > 5) return;
+          ov.text = next;
+        }
+      }
+      renderOverlay();
+      return;
+    }
+    if (act === 'padStep') {
+      const ov = ui.overlay;
+      const delta = Number(btn.dataset.val);
+      const cur = parseFloat(ov.text) || 0;
+      const max = ov.field === 'weight' ? 500 : 999;
+      const next = Math.max(0, Math.min(max, Math.round((cur + delta) * 10) / 10));
+      ov.text = ov.field === 'weight' ? (Number.isInteger(next) ? String(next) : next.toFixed(1)) : String(Math.round(next));
+      ov.fresh = false;
+      renderOverlay();
+      return;
+    }
+    if (act === 'padCommit') { commitKeypad(false); return; }
+    if (act === 'padSwitch') { commitKeypad(true); return; }
+
+    // Library & Picker
+    if (act === 'libPart') {
+      ui.libPart = btn.dataset.part;
+      ui.libLimit = PAGE_SIZE;
+      renderLibraryTab();
+      return;
+    }
+    if (act === 'loadMoreLib') {
+      if (ui.overlay && ui.overlay.type === 'picker') {
+        ui.overlay.limit += PAGE_SIZE;
+        const r = document.getElementById('pick-right');
+        if (r) r.innerHTML = buildGroupedListHtml(ui.overlay.part, ui.overlay.query, ui.overlay.limit, 'chooseEx');
+      } else {
+        ui.libLimit += PAGE_SIZE;
+        const r = document.getElementById('lib-right');
+        if (r) r.innerHTML = buildGroupedListHtml(ui.libPart, ui.libQuery, ui.libLimit, 'exDetail');
+      }
+      return;
+    }
+    if (act === 'exDetail') {
+      ui.overlay = { type: 'exDetail', key: btn.dataset.key };
+      renderOverlay();
+      return;
+    }
+    if (act === 'addFromDetail') {
+      const ex = resolveEx(btn.dataset.key);
+      if (!ex) return;
+      if (isActive()) {
+        bridgeSend('addMove', { session: ui.model.workout.session, key: ex.k, name: ex.n.slice(0, 60), weight: ex.w, reps: ex.r, sets: 4 });
+        ui.overlay = null;
+        ui.mode = 'active';
+        render();
+      } else {
+        const sets = [[0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0]];
+        ui.overlay = null;
+        ui.mode = 'active';
+        bridgeSend('start', { template: { id: 0, name: ex.n.slice(0, 28), restSeconds: 90, moves: [{ key: ex.k, name: ex.n.slice(0, 60), sets }] } });
+      }
+      return;
+    }
+    if (act === 'openPicker') {
+      ui.overlay = { type: 'picker', mode: btn.dataset.mode, gi: Number(btn.dataset.gi || -1), part: '胸部', query: '', limit: PAGE_SIZE };
+      renderOverlay();
+      return;
+    }
+    if (act === 'pickPart') {
+      ui.overlay.part = btn.dataset.part;
+      ui.overlay.limit = PAGE_SIZE;
+      renderOverlay();
+      return;
+    }
+    if (act === 'chooseEx') {
+      const ov = ui.overlay;
+      const ex = resolveEx(btn.dataset.key);
+      if (!ov || !ex) return;
+      const safeName = ex.n.slice(0, 60);
+      if (ov.mode === 'add') {
+        bridgeSend('addMove', { session: ui.model.workout.session, key: ex.k, name: safeName, weight: ex.w, reps: ex.r, sets: 4 });
+      } else if (ov.mode === 'replace') {
+        bridgeSend('replace', { session: ui.model.workout.session, index: ov.gi, key: ex.k, name: safeName, weight: ex.w, reps: ex.r });
+      } else if (ov.mode === 'draftAdd') {
+        if (ui.draft.moves.length < 24) {
+          ui.draft.moves.push({ key: ex.k, name: safeName, sets: [[0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0]] });
+        }
+      } else if (ov.mode === 'draftReplace') {
+        const old = ui.draft.moves[ov.gi];
+        const count = old ? old.sets.length : 4;
+        const sets = [];
+        for (let i = 0; i < count; i++) sets.push([0, ex.w, ex.r, 0]);
+        ui.draft.moves[ov.gi] = { key: ex.k, name: safeName, sets };
+      }
+      closeOverlay();
+      if (ov.mode === 'draftAdd' || ov.mode === 'draftReplace') render();
+      return;
+    }
+
+    // Calendar History (tap date ONLY selects date; tap summary card opens detail!)
+    if (act === 'calPrev') {
+      ui.calMonth--;
+      if (ui.calMonth < 1) { ui.calMonth = 12; ui.calYear--; }
+      renderHistoryTab();
+      return;
+    }
+    if (act === 'calNext') {
+      ui.calMonth++;
+      if (ui.calMonth > 12) { ui.calMonth = 1; ui.calYear++; }
+      renderHistoryTab();
+      return;
+    }
+    if (act === 'calDay') {
+      ui.selDate = btn.dataset.date;
+      renderHistoryTab();
+      return;
+    }
+    if (act === 'historyDetail') {
+      ui.overlay = { type: 'historyDetail', session: btn.dataset.session };
+      renderOverlay();
+      return;
+    }
+    if (act === 'deleteHistory') {
+      ui.overlay = { type: 'deleteHistory', session: btn.dataset.session };
+      renderOverlay();
+      return;
+    }
+    if (act === 'confirmDeleteHistory' && ui.overlay?.type === 'deleteHistory') {
+      const { session } = ui.overlay;
+      closeOverlay();
+      bridgeSend('deleteHistory', { session });
+    }
+  });
+
+  function commitKeypad(switchField) {
+    const ov = ui.overlay;
+    if (!ov || ov.type !== 'keypad') return;
+    const num = parseFloat(ov.text);
+    const isW = ov.field === 'weight';
+    if (!Number.isNaN(num)) {
+      const val = isW ? Math.max(0, Math.min(5000, Math.round(num * 10))) : Math.max(0, Math.min(999, Math.round(num)));
+      if (ov.target === 'active') {
+        if (val !== ov.expected) {
+          bridgeSend('edit', { session: ui.model.workout.session, id: ov.rowId, op: ov.field, expected: ov.expected, value: val, token: 0 });
+        }
+      } else {
+        const s = ui.draft.moves[ov.gi].sets[ov.si];
+        s[isW ? 1 : 2] = val;
+        renderTemplateEditor();
+      }
+    }
+    if (!switchField) { closeOverlay(); return; }
+
+    const nextField = isW ? 'reps' : 'weight';
+    if (ov.target === 'active') {
+      const entry = findRowById(ui.model.workout, ov.rowId);
+      if (!entry) return closeOverlay();
+      const rawVal = nextField === 'weight' ? entry.row[1] : entry.row[2];
+      ui.overlay = {
+        type: 'keypad', target: 'active', rowId: ov.rowId, field: nextField,
+        expected: rawVal, title: ov.title,
+        text: nextField === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+      };
+    } else {
+      const s = ui.draft.moves[ov.gi].sets[ov.si];
+      const rawVal = nextField === 'weight' ? s[1] : s[2];
+      ui.overlay = {
+        type: 'keypad', target: 'draft', gi: ov.gi, si: ov.si, field: nextField,
+        title: ov.title, text: nextField === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+      };
+    }
+    renderOverlay();
+  }
+
+  // ==================== ANDROID WEBVIEW BRIDGE ====================
+  window.strengthUpdate = function (frame) {
+    if (!frame) return;
+    const wasActive = isActive();
+    const previousPersonal = ui.model.personal;
+    ui.model = frame;
+    const nowActive = isActive();
+
+    if (!ui.booted) {
+      ui.booted = true;
+      if (nowActive) ui.mode = 'active';
+    } else if (!wasActive && nowActive) {
+      ui.mode = 'active';
+      ui.overlay = null;
+    } else if (wasActive && !nowActive && ui.mode === 'active') {
+      ui.mode = 'tabs';
+      ui.tab = 'train';
+      ui.overlay = null;
+    }
+
+    // Avoid tearing down an open keypad or picker when background heartbeat/status arrives
+    const rev = frame.workout ? frame.workout.rev : -1;
+    if (ui.mode === 'tabs' && ui.tab === 'profile' && !ui.overlay &&
+        JSON.stringify(previousPersonal) === JSON.stringify(frame.personal)) {
+      const status = document.getElementById('diagnostic-status');
+      const logs = document.getElementById('diagnostic-logs');
+      if (status) status.textContent = frame.status;
+      if (logs) logs.innerHTML = profileLogs();
+      return;
+    }
+    const keepOverlay = ui.overlay && (ui.overlay.type === 'keypad' || ui.overlay.type === 'picker');
+    if (keepOverlay && rev === ui.lastRev) {
+      renderRestBar();
+      return;
+    }
+    ui.lastRev = rev;
+    render();
+  };
+
+  document.addEventListener('submit', function (event) {
+    const form = event.target;
+    if (!form.dataset.form) return;
+    event.preventDefault();
+    if (form.dataset.form === 'profile') {
+      bridgeSend('saveProfile', { name: form.elements.name.value, height: Number(form.elements.height.value),
+        weight: Number(form.elements.weight.value), bodyFat: Number(form.elements.bodyFat.value),
+        skeletalMuscle: Number(form.elements.skeletalMuscle.value) });
+    } else if (form.dataset.form === 'settings') {
+      bridgeSend('saveSettings', { seconds: Number(form.elements.seconds.value) });
+    }
+  });
+
+  window.addEventListener('error', function (event) {
+    if (event.message) bridgeSend('uiError', { message: String(event.message).slice(0, 300) });
+  });
+  window.addEventListener('unhandledrejection', function (event) {
+    bridgeSend('uiError', { message: String(event.reason).slice(0, 300) });
+  });
+
+  window.strengthBack = function () {
+    if (ui.overlay) { closeOverlay(); return true; }
+    if (ui.mode === 'editor') { ui.draft = null; ui.mode = 'tabs'; render(); return true; }
+    if (ui.mode === 'active') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return true; }
+    if (ui.tab !== 'train') { ui.tab = 'train'; render(); return true; }
+    return false;
+  };
+
+  window.strengthShowWorkout = function () {
+    if (!isActive()) return;
+    ui.overlay = null;
+    ui.mode = 'active';
+    ui.tab = 'train';
+    render();
+  };
+
+  // Live 500ms ticker for elapsed workout clock & rest countdown
+  setInterval(function () {
+    if (!isActive()) return;
+    const w = ui.model.workout;
+    const el = document.getElementById('active-elapsed');
+    if (el) el.textContent = formatDur(Date.now() - w.startedAt);
+    const mel = document.getElementById('mini-elapsed');
+    if (mel) {
+      const c = calcCounts(w);
+      mel.textContent = formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组';
+    }
+    if (w.restUntil > 0 && w.restUntil >= Date.now() - 1500) {
+      renderRestBar();
+    }
+  }, 500);
+
+  if (window.Strength && typeof window.Strength.ready === 'function') {
+    window.Strength.ready();
+  } else {
+    render();
+  }
+})();

@@ -1,0 +1,21 @@
+{
+  "package": "com.strengthvela.training",
+  "name": "杠迹",
+  "versionName": "0.2.2",
+  "versionCode": 5,
+  "minPlatformVersion": 1200,
+  "minAPILevel": 1,
+  "icon": "/icon.png",
+  "deviceTypeList": ["watch"],
+  "features": [
+    { "name": "system.interconnect" },
+    { "name": "system.storage" },
+    { "name": "system.brightness" },
+    { "name": "system.vibrator" }
+  ],
+  "config": { "designWidth": 466 },
+  "router": {
+    "entry": "pages/index",
+    "pages": { "pages/index": { "component": "index" } }
+  }
+}

@@ -1,0 +1,320 @@
+package com.strengthvela.training;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+
+import org.json.JSONException;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.Date;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+/** Process-wide coordinator. UI, service and SDK callbacks enter on the main thread. */
+final class Training implements XiaomiLink.Listener {
+    private static final int MAX_LOG_ENTRIES = 120;
+    private static final int MAX_LOG_LINE_LENGTH = 320;
+    private static final int MAX_LOG_BYTES = 64 * 1024;
+    private static Training instance;
+    final WorkoutStore store;
+    final XiaomiLink link;
+    final ArrayDeque<String> logs = new ArrayDeque<>();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Context app;
+    private final RestNotification restNotification;
+    private final SharedPreferences diagnostics;
+    private final Runnable persistLogs = this::writeLogs;
+    private final Runnable stopAfterFinish = this::stopFinishedService;
+    Workout state;
+    Runnable observer;
+    boolean serviceRunning;
+    long confirmedRevision = -1;
+    private String launchSession = "";
+    private long launchBefore;
+    private long messageId = System.currentTimeMillis();
+    private long lastLaunchAttempt;
+    private long reconnectId;
+    private boolean triedManualLaunch;
+    private Consumer<Boolean> reconnectResult;
+    private final Runnable reconnectTimeout = this::reconnectTimedOut;
+    private final Runnable repairListener;
+    private final SimpleDateFormat time = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
+
+    static Training get(Context context) {
+        if (instance == null) instance = new Training(context.getApplicationContext());
+        return instance;
+    }
+
+    private Training(Context app) {
+        this.app = app;
+        restNotification = new RestNotification(app);
+        store = new WorkoutStore(app);
+        state = store.load();
+        link = new XiaomiLink(app, main, this);
+        repairListener = link::repairSilentListener;
+        diagnostics = app.getSharedPreferences("diagnostics", Context.MODE_PRIVATE);
+        String savedLogs = diagnostics.getString("entries", "[]");
+        try {
+            JSONArray history = new JSONArray(savedLogs);
+            for (int i = 0; i < Math.min(history.length(), MAX_LOG_ENTRIES); i++) {
+                String line = history.getString(i);
+                logs.addLast(line.substring(0, Math.min(line.length(), MAX_LOG_LINE_LENGTH)));
+            }
+        } catch (JSONException ignored) { logs.clear(); }
+        if (!boundedLogs().equals(savedLogs)) writeLogs();
+    }
+
+    void updateLink() {
+        if (observer != null || serviceRunning) link.start();
+        else link.stop();
+    }
+
+    void refreshRestNotification() {
+        try {
+            restNotification.update(state);
+        } catch (RuntimeException error) {
+            Log.w("StrengthVela", "组间休息通知更新失败", error);
+        }
+    }
+
+    void start(JSONObject template) {
+        if (state.active()) return;
+        Workout next = WorkoutStore.copy(state);
+        next.start(template, System.currentTimeMillis());
+        if (persist(next, null, null, false)) {
+            main.removeCallbacks(stopAfterFinish);
+            launchSession = state.session;
+            launchBefore = SystemClock.elapsedRealtime() + 12_000;
+            publish(null);
+            tryLaunch();
+            if (!launchSession.isEmpty()) link.refresh();
+        }
+    }
+
+    void end(boolean archive, boolean updateTemplate) {
+        if (!state.active()) return;
+        Workout next = WorkoutStore.copy(state);
+        next.end(System.currentTimeMillis(), archive);
+        if (persist(next, null, null, archive, updateTemplate && next.templateId > 0 ? next.template() : null)) {
+            finishCommitted();
+            publish(null);
+        }
+    }
+
+    private void finishCommitted() {
+        launchSession = "";
+        // Keep the SDK alive while the final snapshot reaches the watch, even if the phone is locked.
+        main.removeCallbacks(stopAfterFinish);
+        if (serviceRunning) main.postDelayed(stopAfterFinish, 20_000);
+    }
+
+    private void stopFinishedService() {
+        main.removeCallbacks(stopAfterFinish);
+        if (serviceRunning && !state.active()) app.stopService(new Intent(app, TrainingService.class));
+    }
+
+    void reconnect(Consumer<Boolean> result) {
+        if (reconnectResult != null) return;
+        reconnectResult = result;
+        reconnectId = ++messageId;
+        triedManualLaunch = false;
+        confirmedRevision = -1;
+        main.postDelayed(reconnectTimeout, 20_000);
+        main.postDelayed(repairListener, 8_000);
+        link.beginManual();
+        log("发起手表连接");
+        publish(null);
+    }
+
+    private String linkStatus() { return link.status(); }
+
+    private void reconnectTimedOut() {
+        if (link.hasSilentListener()) log("手表节点在线但没有应用消息 · 可在系统设置强行停止小米运动健康，重新打开后再连接");
+        finishReconnect(false, "等待手表回执超时 · " + linkStatus());
+    }
+
+    private void finishReconnect(boolean success, String detail) {
+        Consumer<Boolean> result = reconnectResult;
+        if (result == null) return;
+        reconnectResult = null;
+        reconnectId = 0;
+        main.removeCallbacks(reconnectTimeout);
+        main.removeCallbacks(repairListener);
+        link.endManual();
+        log((success ? "手表连接成功 · " : "手表连接失败 · ") + detail);
+        result.accept(success);
+    }
+
+    void structure(JSONObject data) {
+        if (!state.session.equals(data.optString("session"))) return;
+        Workout next = WorkoutStore.copy(state);
+        String result = next.structure(data);
+        if (result.equals(Workout.OK) && persist(next, null, null, false)) publish(null);
+        else if (!result.equals(Workout.OK)) log("训练操作未保存 · " + result);
+    }
+
+    void editSet(String session, int row, String type, int expected, int value, long token) {
+        long now = System.currentTimeMillis();
+        JSONObject op = Wire.object("epoch", state.epoch, "session", session, "op", type,
+                "i", row, "expected", expected, "value", value, "at", now, "token", token);
+        Workout next = WorkoutStore.copy(state);
+        String result = next.apply(op, now);
+        if (!result.equals(Workout.OK)) {
+            log("手机操作未保存 · " + result);
+            return;
+        }
+        if (next.rev != state.rev && persist(next, null, null, false)) publish(null);
+    }
+
+    @Override public void receive(String json) {
+        try {
+            JSONObject frame = new JSONObject(json);
+            if (Wire.integer(frame, "v", -1) != Wire.VERSION) {
+                String detail = "手表协议 v" + frame.optInt("v", -1) + " 与手机 v" + Wire.VERSION +
+                        " 不匹配，请覆盖安装新版 RPK";
+                if (reconnectResult != null) finishReconnect(false, detail);
+                else if (logs.isEmpty() || !logs.peekFirst().endsWith(detail)) log(detail);
+                return;
+            }
+            switch (frame.optString("type")) {
+                case "hello" -> {
+                    link.received();
+                    if (state.epoch.equals(frame.optString("epoch"))) {
+                        long seen = frame.optLong("seen", -1);
+                        if (seen > confirmedRevision && seen <= state.rev) {
+                            confirmedRevision = seen;
+                            log("手表已收到状态 · v" + seen);
+                        }
+                        if (reconnectResult != null && seen == state.rev
+                                && (frame.optLong("request") == reconnectId || !frame.has("request"))) {
+                            finishReconnect(true, "手表确认训练状态 v" + seen);
+                        }
+                        if (frame.optBoolean("receipt") && seen == state.rev && !state.active()) {
+                            stopFinishedService();
+                        }
+                    }
+                    if (!frame.optBoolean("receipt")) publish(null);
+                }
+                case "event" -> accept(frame);
+                default -> log("收到未知手表消息");
+            }
+        } catch (JSONException error) {
+            log("手表消息不是有效 JSON");
+        }
+    }
+
+    private void accept(JSONObject frame) {
+        String client = frame.optString("client");
+        long seq = Wire.sequence(frame);
+        if (seq < 0 || !client.matches("[a-z0-9-]{8,48}")) {
+            log("手表事件标识无效");
+            return;
+        }
+        link.received();
+        WorkoutStore.Receipt previous = store.receipt(client);
+        String result;
+        if (seq <= previous.seq()) {
+            result = seq == previous.seq() ? previous.result() : "duplicate";
+            log("手表重试事件 · #" + seq);
+        } else {
+            Workout next = WorkoutStore.copy(state);
+            result = next.apply(frame, System.currentTimeMillis());
+            boolean ended = state.active() && !next.active();
+            boolean archive = ended && frame.optInt("value") == 1;
+            if (!persist(next, client, new WorkoutStore.Receipt(seq, result), archive)) return;
+            if (ended) finishCommitted();
+            log("手表事件 · " + frame.optString("op") + " #" + seq + " · " + result);
+        }
+        publish(Wire.object("client", client, "seq", seq, "result", result));
+    }
+
+    private boolean persist(Workout next, String client, WorkoutStore.Receipt receipt, boolean archive) {
+        return persist(next, client, receipt, archive, null);
+    }
+
+    private boolean persist(Workout next, String client, WorkoutStore.Receipt receipt, boolean archive, JSONObject template) {
+        try {
+            store.save(next, client, receipt, archive, template);
+        } catch (RuntimeException error) {
+            log("训练写入失败 · " + error.getClass().getSimpleName());
+            return false;
+        }
+        state = next;
+        refreshRestNotification();
+        changed();
+        return true;
+    }
+
+    void publish(JSONObject ack) {
+        if (!link.hasNode()) return;
+        long now = System.currentTimeMillis();
+        String frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
+                "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId).toString();
+        link.send(Wire.packets(frame, ++messageId));
+    }
+
+    @Override public void connected() {
+        publish(null);
+        tryLaunch();
+    }
+
+    @Override public void nodeChanged() { confirmedRevision = -1; triedManualLaunch = false; }
+
+    void tryLaunch() {
+        if (reconnectResult != null && !triedManualLaunch && link.hasNode()) {
+            triedManualLaunch = true;
+            launch(true);
+        }
+        if (SystemClock.elapsedRealtime() > launchBefore) launchSession = "";
+        if (state.active() && state.session.equals(launchSession) && link.hasNode()) {
+            if (!link.watchResponding()) launch(false);
+            else launchSession = "";
+        }
+    }
+
+    private void launch(boolean force) {
+        long now = SystemClock.elapsedRealtime();
+        if (!force && lastLaunchAttempt != 0 && now - lastLaunchAttempt < 2_000) return;
+        launchSession = "";
+        lastLaunchAttempt = now;
+        link.openWatch();
+    }
+
+    @Override public void changed() {
+        tryLaunch();
+        if (observer != null) observer.run();
+    }
+
+    @Override public void log(String text) {
+        String stamp = time.format(new Date()) + "  ";
+        String item = text.substring(0, Math.min(text.length(), MAX_LOG_LINE_LENGTH - stamp.length()))
+                .replace('\r', ' ').replace('\n', ' ');
+        Log.i("StrengthVela", item);
+        logs.addFirst(stamp + item);
+        boundedLogs();
+        main.removeCallbacks(persistLogs);
+        main.post(persistLogs);
+        changed();
+    }
+
+    private String boundedLogs() {
+        while (logs.size() > MAX_LOG_ENTRIES) logs.removeLast();
+        String json = new JSONArray(logs).toString();
+        while (json.getBytes(StandardCharsets.UTF_8).length > MAX_LOG_BYTES) {
+            logs.removeLast();
+            json = new JSONArray(logs).toString();
+        }
+        return json;
+    }
+
+    private void writeLogs() { diagnostics.edit().putString("entries", boundedLogs()).apply(); }
+}

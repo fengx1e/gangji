@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import * as protocol from '../src/common/protocol.js'
+
+// Replace only the device adapters. The watch coordinator and wire format run unchanged.
+const functionBody = readFileSync(new URL('../src/common/sync.js', import.meta.url), 'utf8')
+  .replace(/^import .*$/gm, '')
+  .replace('export default new Sync()', 'return new Sync()')
+
+function fixture() {
+  let incoming, closed, opens = 0
+  const sent = []
+  const open = (receive, _onOpen, fail) => {
+    incoming = receive
+    closed = fail
+    opens++
+    return {}
+  }
+  const disk = { save: (_cache, done) => done() }
+  const sync = new Function('eventFor', 'LIMIT', 'PartReceiver', 'preview', 'VERSION', 'open', 'send', 'disk', functionBody)(
+    protocol.eventFor, protocol.LIMIT, protocol.PartReceiver, protocol.preview, protocol.VERSION,
+    open, (_channel, frame) => sent.push(frame), disk)
+  sync.loaded = true
+  sync.connect()
+  return { sync, sent, receive: (frame) => incoming(frame), close: () => closed(1006), opens: () => opens }
+}
+
+test('a reconnect verifies an already-cached state by echoing the request id', () => {
+  const { sync, sent, receive } = fixture()
+  const state = { epoch: 'phone', rev: 18, session: 'workout', endedAt: 0, selected: 1,
+    moves: [{ name: '卧推', sets: [[1, 425, 8, 0]] }] }
+  sync.cache.state = state
+  const frame = { v: 2, type: 'state', at: Date.now(), request: 731, state }
+  receive(frame)
+  assert.deepEqual(sent.at(-1), { v: 2, type: 'hello', epoch: 'phone', seen: 18, receipt: true, request: 731 })
+  const count = sent.length
+  receive({ ...frame, state: { ...state, rev: 17 } })
+  assert.equal(sent.length, count)
+  assert.equal(sync.state().rev, 18)
+})
+
+test('a closed channel is reopened and requests state again', () => {
+  const { sync, sent, close, opens } = fixture()
+  close()
+  sync.pulse()
+  assert.equal(opens(), 1)
+  assert.equal(sync.channel, null)
+  sync.nextConnectAt = 0
+  sync.pulse()
+  assert.equal(opens(), 2)
+  assert.equal(sent.at(-1).type, 'hello')
+  assert.equal(sent.at(-1).receipt, false)
+})
+
+test('finishing waits for phone authority and survives an offline request', () => {
+  const { sync, sent, receive } = fixture()
+  const state = { epoch: 'phone', rev: 18, session: 'workout', endedAt: 0, selected: 1, finishSupported: true,
+    moves: [{ name: '卧推', sets: [[1, 425, 8, 0]] }] }
+  sync.cache.state = state
+  sync.mutate('finish', 1)
+  sync.mutate('finish', 0)
+  assert.equal(sync.cache.pending.length, 1)
+  assert.equal(sync.finishPending(), true)
+  assert.equal(protocol.active(sync.state()), true)
+  assert.equal(sent.length, 0)
+
+  const at = Date.now()
+  receive({ v: 2, type: 'state', at, state })
+  assert.equal(sent.at(-1).op, 'finish')
+  assert.equal(sent.at(-1).value, 1)
+  receive({ v: 2, type: 'state', at, state: { ...state, rev: 19, endedAt: at } })
+  assert.equal(sync.cache.pending.length, 0)
+  assert.equal(sync.finishPending(), false)
+  assert.equal(protocol.active(sync.state()), false)
+  assert.equal(sent.at(-1).receipt, true)
+})
+
+test('watch only offers a finish event when the phone supports it', () => {
+  const state = { epoch: 'phone', session: 'workout', endedAt: 0, moves: [] }
+  const at = Date.now()
+  assert.equal(protocol.eventFor(state, 'watch-test', 1, 'finish', 0, at), null)
+  const compatible = { ...state, finishSupported: true }
+  assert.equal(protocol.eventFor(compatible, 'watch-test', 1, 'finish', 0, at).value, 0)
+  assert.equal(protocol.eventFor(compatible, 'watch-test', 1, 'finish', 2, at), null)
+})
