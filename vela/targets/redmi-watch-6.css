@@ -145,13 +145,6 @@
   color: #FF9F9D;
 }
 
-.continueBtn {
-  width: 220px;
-  height: 46px;
-  text-align: center;
-  font-size: 25px;
-  color: #C8FF2E;
-}
 
 /* Rest View: 40 + 112 + 36 + 40 + 34 + 82 = 344 <= 396 */
 .restBadge {
@@ -263,39 +256,9 @@
 }
 
 /* Overview View: 28 + 44 + 180 + 72 + 46 + margins = 386 <= 396 */
-.overviewTag {
-  width: 260px;
-  height: 28px;
-  text-align: center;
-  color: #8F9AA9;
-  font-size: 21px;
-}
 
-.planList {
-  width: 380px;
-  height: 180px;
-  margin-top: 6px;
-  margin-bottom: 8px;
-}
 
-.planRow {
-  width: 380px;
-  height: 52px;
-  justify-content: center;
-  align-items: center;
-}
 
-.planItem {
-  width: 372px;
-  height: 44px;
-  color: #F2F5FA;
-  background-color: #141820;
-  border-radius: 14px;
-  font-size: 25px;
-  text-align: center;
-  lines: 1;
-  text-overflow: ellipsis;
-}
 
 .status {
   width: 340px;
@@ -305,4 +268,93 @@
   color: #6B7688;
   lines: 1;
   text-overflow: ellipsis;
+}
+
+/* Overview: title 46 + list 350 = 396 (panel) */
+.planTitle {
+  width: 380px;
+  height: 46px;
+  text-align: center;
+  color: #FFFFFF;
+  font-size: 33px;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.planList {
+  width: 396px;
+  height: 350px;
+}
+
+.planRow {
+  width: 396px;
+  height: 88px;
+  justify-content: center;
+  align-items: center;
+}
+
+.planCard {
+  width: 392px;
+  height: 80px;
+  border-radius: 24px;
+  background-color: #141820;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 24px;
+  padding-right: 22px;
+}
+
+.planName {
+  width: 250px;
+  height: 46px;
+  color: #F2F5FA;
+  font-size: 32px;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.planCount {
+  width: 92px;
+  height: 46px;
+  text-align: right;
+  color: #8F9AA9;
+  font-size: 32px;
+  font-weight: bold;
+}
+
+.planStarted {
+  color: #C8FF2E;
+}
+
+.planDone {
+  color: #30D158;
+}
+
+.resumeBtn {
+  width: 392px;
+  height: 80px;
+  border-radius: 40px;
+  background-color: #C8FF2E;
+  color: #080B08;
+  text-align: center;
+  font-size: 33px;
+  font-weight: bold;
+}
+
+.planHint {
+  width: 380px;
+  height: 44px;
+  text-align: center;
+  color: #8F9AA9;
+  font-size: 27px;
+}
+
+.planEnd {
+  width: 396px;
+  height: 90px;
+  justify-content: center;
+  align-items: center;
 }
