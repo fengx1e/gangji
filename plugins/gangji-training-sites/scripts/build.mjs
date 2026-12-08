@@ -1,0 +1,38 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const file = relative => new URL(relative, import.meta.url);
+const read = relative => readFileSync(file(relative), 'utf8');
+
+function commonJS(source, parameters, args) {
+  return [
+    '(function(' + ['module', ...parameters].join(', ') + ') {',
+    source,
+    '  return module.exports;',
+    '})(' + ['{ exports: {} }', ...args].join(', ') + ')',
+  ].join('\n');
+}
+
+function upstream(name) {
+  // Sites gets a self-contained source checkout. In the GitHub checkout use the nearby shared files.
+  const staged = file('../upstream/' + name);
+  if (existsSync(staged)) return readFileSync(staged, 'utf8');
+  return read('../../gangji-training/server/' + (name === 'tools.cjs' ? '' : 'vendor/') + name);
+}
+
+const stats = commonJS(upstream('stats.js'), ['Date', 'globalThis'], ['ShanghaiDate', '{}']);
+const catalog = JSON.parse(upstream('catalog.json'));
+const tools = commonJS(upstream('tools.cjs'), ['require', 'Date'], ['importGangji', 'ShanghaiDate']);
+const parts = ['storage', 'sync', 'admin', 'index'];
+const output = [
+  read('../worker/shanghai-date.js'),
+  'const stats = ' + stats + ';',
+  'const catalog = ' + JSON.stringify(catalog) + ';',
+  read('../worker/data-source.js'),
+  'const engine = ' + tools + ';',
+  ...parts.map(name => read('../worker/' + name + '.js')),
+].join('\n');
+
+mkdirSync(file('../dist/server/'), { recursive: true });
+mkdirSync(file('../dist/.openai/'), { recursive: true });
+writeFileSync(file('../dist/server/index.js'), output);
+copyFileSync(file('../.openai/hosting.json'), file('../dist/.openai/hosting.json'));

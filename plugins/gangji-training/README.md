@@ -2,6 +2,8 @@
 
 在 Windows 上的 Codex 本地会话里查询杠迹训练。插件启动一个使用标准输入输出的本地 MCP 进程，运行时只需要 Node.js 24 和导出的备份。
 
+手机同步和 ChatGPT 云端调用见[杠迹训练的私有 Sites 版](../gangji-training-sites/README.md)。
+
 ## 导出并配置备份
 
 1. 在杠迹 Android App 打开 **我的 → 数据备份 → 导出备份**，保存 JSON。
