@@ -124,8 +124,9 @@ final class ProgressPhotos {
         Bitmap decoded;
         try (InputStream in = source.open()) { decoded = BitmapFactory.decodeStream(in, null, options); }
         if (decoded == null) throw new IOException("not an image");
-        Bitmap full = upright(scaled(decoded, FULL_EDGE), orientation);
-        Bitmap thumb = scaled(full, THUMB_EDGE);
+        Bitmap full = upright(scaled(decoded, FULL_EDGE, true), orientation);
+        // The full image is still written below, so the thumbnail must not recycle it.
+        Bitmap thumb = scaled(full, THUMB_EDGE, false);
 
         long at = takenAt > 0 ? takenAt : exifAt > 0 ? exifAt : fallback;
         String id = newId(at);
@@ -215,13 +216,14 @@ final class ProgressPhotos {
         }
     }
 
-    private static Bitmap scaled(Bitmap source, int edge) {
+    /** Scales down to `edge` on the long side; `recycleSource` frees the original once it is replaced. */
+    private static Bitmap scaled(Bitmap source, int edge, boolean recycleSource) {
         int longEdge = Math.max(source.getWidth(), source.getHeight());
         if (longEdge <= edge) return source;
         float ratio = edge / (float) longEdge;
         Bitmap out = Bitmap.createScaledBitmap(source, Math.max(1, Math.round(source.getWidth() * ratio)),
                 Math.max(1, Math.round(source.getHeight() * ratio)), true);
-        if (out != source) source.recycle();
+        if (recycleSource && out != source) source.recycle();
         return out;
     }
 
