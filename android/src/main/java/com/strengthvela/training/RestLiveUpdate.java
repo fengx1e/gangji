@@ -39,14 +39,14 @@ final class RestLiveUpdate {
         return extras;
     }
 
-    /** Collapsed: timer icon + remaining time. Expanded: next set, amber rest bar, ±10 s / skip. */
-    static void apply(Context context, Notification.Builder notification, RestSnapshot rest, long now) {
+    /** Collapsed: timer icon + remaining time. Expanded: next set, themed rest bar, ±10 s / skip. */
+    static void apply(Context context, Notification.Builder notification, RestSnapshot rest, long now, int restColor) {
         if (!supported()) return;
         notification.setContentTitle(rest.liveTitle()).setContentText(rest.nextDetail()).setSubText("组间休息")
                 .addExtras(extras(rest, now));
         notification.setStyle(new Notification.ProgressStyle()
                 .setStyledByProgress(true)
-                .setProgressSegments(List.of(new Notification.ProgressStyle.Segment(PROGRESS_MAX).setColor(AMBER)))
+                .setProgressSegments(List.of(new Notification.ProgressStyle.Segment(PROGRESS_MAX).setColor(restColor)))
                 .setProgress(rest.progressPermille(now))
                 .setProgressStartIcon(Icon.createWithResource(context, R.drawable.ic_rest_timer))
                 .setProgressEndIcon(Icon.createWithResource(context, R.drawable.ic_launcher_foreground)));

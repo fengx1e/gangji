@@ -21,13 +21,8 @@ public final class TrainingService extends Service {
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL, "训练同步",
                 NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification notification = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_training)
-                .setContentTitle("力量训练进行中")
-                .setContentText("保持与手表同步，点此返回训练")
-                .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true).build();
+        AppTheme theme = training.currentTheme();
+        Notification notification = buildNotification(this, theme);
         try {
             startForeground(1, notification);
         } catch (SecurityException | IllegalStateException error) {
@@ -50,4 +45,23 @@ public final class TrainingService extends Service {
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
+
+    static void refreshTheme(android.content.Context context, AppTheme theme) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        try {
+            manager.notify(1, buildNotification(context, theme));
+        } catch (SecurityException ignored) {}
+    }
+
+    private static Notification buildNotification(android.content.Context context, AppTheme theme) {
+        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_training)
+                .setColor((theme == null ? AppTheme.of(null) : theme).accent)
+                .setContentTitle("力量训练进行中")
+                .setContentText("保持与手表同步，点此返回训练")
+                .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true).build();
+    }
 }
