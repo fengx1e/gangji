@@ -141,6 +141,21 @@ test('only the pinned owner signs into MCP and key management; bypass-only reque
     method: 'POST', body: 'action=rotate',
     headers: { Origin: 'https://elsewhere.example', 'oai-authenticated-user-id': siteOwner },
   })).status, 403);
+  for (const [extra, status] of [
+    [{ Origin: 'null', 'Sec-Fetch-Site': 'same-origin' }, 200],
+    [{ 'Sec-Fetch-Site': 'same-origin' }, 200],
+    [{ Origin: 'https://internal.example', 'Sec-Fetch-Site': 'same-origin' }, 200],
+    [{ Origin: 'null' }, 403],
+    [{ Origin: 'null', 'Sec-Fetch-Site': 'cross-site' }, 403],
+    [{ Origin: 'https://elsewhere.example', 'Sec-Fetch-Site': 'cross-site' }, 403],
+    [{}, 403],
+  ]) {
+    assert.equal((await request(env, '/manage/sync', {
+      method: 'POST', body: 'action=rotate', headers: { ...extra, 'oai-authenticated-user-id': siteOwner },
+    })).status, status, JSON.stringify(extra));
+  }
+  const page = await request(env, '/manage/sync', { headers: { 'oai-authenticated-user-id': siteOwner } });
+  assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const { result } = await (await rpc(env, 'tools/list')).json();
   assert.equal(result.tools.length, 6);
   assert.ok(result.tools.every(tool => tool.annotations.readOnlyHint));
