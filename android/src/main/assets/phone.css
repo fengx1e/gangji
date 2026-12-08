@@ -841,6 +841,8 @@ button {
 .icon-spacer { width:34px; flex-shrink:0; }
 .about-hero { display:flex; align-items:center; gap:14px; }
 .about-logo { width:56px; height:56px; border-radius:16px; background:var(--lime); color:var(--lime-ink); display:grid; place-items:center; font-size:28px; font-weight:900; flex-shrink:0; }
+.about-logo:has(svg) { background:none; overflow:hidden; }
+.about-logo svg { display:block; }
 .about-name { font-size:20px; font-weight:800; color:var(--ink-strong); }
 .about-version { margin-top:6px; font-size:12px; font-weight:700; color:var(--lime); }
 .about-foot { text-align:center; margin:0; }

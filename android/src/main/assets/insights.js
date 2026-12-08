@@ -406,6 +406,43 @@
     };
   }
 
+  // The launcher icon (res/drawable/ic_launcher_foreground.xml on #101511), cropped to its visible 72 dp.
+  const ICON = {
+    bg: '#101511', fg: '#C8FF2E',
+    bar: 'M16,32 H20 V45 H16 Q13,45 13,42 V35 Q13,32 16,32 Z M25,26 H28 Q32,26 32,30 V34 H64 V30 Q64,26 68,26 H71 ' +
+      'Q75,26 75,30 V47 Q75,51 71,51 H68 Q64,51 64,47 V42 H32 V47 Q32,51 28,51 H25 Q21,51 21,47 V30 Q21,26 25,26 Z ' +
+      'M76,32 H80 Q83,32 83,35 V42 Q83,45 80,45 H76 Z',
+    check: 'M36,64 L44,72 L61,55',
+  };
+
+  function iconSvg(size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="18 18 72 72" aria-hidden="true">' +
+      '<rect x="18" y="18" width="72" height="72" rx="20" fill="' + ICON.bg + '"/>' +
+      '<g transform="translate(13.68 13.68) scale(0.84)"><path fill="' + ICON.fg + '" d="' + ICON.bar + '"/>' +
+      '<path fill="none" stroke="' + ICON.fg + '" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="' + ICON.check + '"/></g></svg>';
+  }
+
+  function drawIcon(g, x, y, size) {
+    const k = size / 72;
+    g.save();
+    roundRect(g, x, y, size, size, 20 * k);
+    g.fillStyle = ICON.bg;
+    g.fill();
+    g.clip();
+    g.translate(x - 18 * k, y - 18 * k);
+    g.scale(k, k);
+    g.translate(13.68, 13.68);
+    g.scale(0.84, 0.84);
+    g.fillStyle = ICON.fg;
+    g.fill(new Path2D(ICON.bar));
+    g.strokeStyle = ICON.fg;
+    g.lineWidth = 7;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.stroke(new Path2D(ICON.check));
+    g.restore();
+  }
+
   function roundRect(g, x, y, w, h, r) {
     g.beginPath();
     g.moveTo(x + r, y);
@@ -451,8 +488,7 @@
       const line = y => { g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.strokeStyle = c.border; g.lineWidth = 1; g.stroke(); };
       let y = P;
       // brand and date
-      roundRect(g, P, y, 30, 30, 9); g.fillStyle = c.accent; g.fill();
-      text('杠', P + 15, y + 21, 17, c.accentInk, 900, 'center');
+      drawIcon(g, P, y, 30);
       text('杠迹', P + 40, y + 21, 16, c.strong, 800);
       text(day(rec.startedAt), W - P, y + 12, 12, c.muted, 600, 'right');
       text(clock(rec.startedAt) + ' – ' + clock(rec.endedAt || rec.startedAt), W - P, y + 28, 12, c.muted, 400, 'right');
@@ -625,5 +661,6 @@
     reset() { state.stack = []; state.preview = null; },
     open, renderInto, handle, back,
     poster, // exposed for tests and previews
+    iconSvg,
   };
 })();

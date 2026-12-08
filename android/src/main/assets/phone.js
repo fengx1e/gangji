@@ -675,7 +675,7 @@
   function renderAboutPage() {
     const app = ui.model.app || {};
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
-      '<section class="card about-hero"><div class="about-logo">杠</div><div><div class="about-name">杠迹</div>' +
+      '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '杠') + '</div><div><div class="about-name">杠迹</div>' +
       '<div class="page-sub">StrengthVela · 力量训练记录</div>' +
       '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
       '<section class="card profile-card info-list">' +
