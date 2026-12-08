@@ -2,7 +2,7 @@
 
 ## 项目要求
 
-- 杠迹是离线优先的力量训练记录工具。手机端为 Android APK，手表端为 Vela RPK，目标为国行 Xiaomi Watch S4、Redmi Watch 6 和小米手环 9 Pro。当前实现为 Android 0.2.8、Watch 0.2.3。除另有需求外，范围不扩展到账号、云端、Health Connect、实时心率或聊天插件。
+- 杠迹是离线优先的力量训练记录工具。手机端为 Android APK，手表端为 Vela RPK，当前活跃目标为国行 Xiaomi Watch S4 和 Redmi Watch 6（小米手环 9 Pro 暂停开发，保留 `vela/targets/band-9-pro.css` 以便需要时重启）。除另有需求外，范围不扩展到账号、云端、Health Connect、实时心率或聊天插件。
 - 手机端支持模板、动作库、训练组编辑、休息倒计时、日历历史和单条删除，以及身高、体重（基础项）和用户自选的体脂率、骨骼肌等身体记录（可修改、删除），「关于」页及其中有上限的本地诊断日志。训练结束由用户选择保存或放弃。手表支持当前组编辑、完成组、休息调整、总览中的完成或放弃，以及训练前台常亮和离线暂存。
 - 手机是训练状态权威端。沿用小米 XMS Wearable 1.4 和 Vela `system.interconnect`，保持包名 `com.strengthvela.training` 与现有签名兼容。跨端事件按训练会话去重并确认，版本和休息截止时间以手机为准。改协议、存储或离线行为时，用同一个 PR 交付相关的双端修改或清晰说明兼容策略。
 - 常规手机休息通知和超级岛从同一状态计算。超级岛走 Android 16 原生 Live Update，不接入小米焦点通知私有接口，不申请平台授权。对系统版本、实时动态开关、外显结果分别记录。保护已有绑定，通过原版的小米运动健康联调。
@@ -32,7 +32,7 @@
 - 合并顺序：
   1. 主题先提一个只做「主题地基」的小 PR：在 `phone.css` 的 `:root` 定义语义颜色变量（背景、表面、文字、次要文字、强调、强调上的文字、休息、成功、危险、边框）；把 `phone.css` 和 `phone.js` 里写死的颜色都换成变量；在「我的 → 设置」加主题入口。
   2. 地基合并前，Claude 只做不涉及界面颜色的部分：数据计算、肌肉映射、`scripts/import-exercises.py` 与 `catalog.js` 的重新导入。
-  3. 地基合并后，Claude 再做统计页和小结页的界面，新界面和分享图只用颜色变量，不写死颜色。
+  3. 地基合并后，Claude 再做统计页和小结页的界面，新界面和分享图只用颜色变量，不写死颜色。核心语义变量定义在 `android/src/main/assets/phone.css` 的 `:root`（由 `themes.css` 通过 `[data-theme="..."]` 覆写）：`--bg`、`--surface`、`--surface-2`、`--surface-deep`、`--header-bg`、`--sheet-bg`、`--border`、`--border-strong`、`--ink`、`--ink-strong`、`--ink-soft`、`--muted`、`--dim`、`--accent`、`--accent-ink`、`--accent-soft`、`--accent-border`、`--rest`、`--rest-ink`、`--rest-soft`、`--rest-border`、`--success`、`--success-ink`、`--success-soft`、`--danger`、`--danger-soft`、`--danger-border`、`--card-gradient`、`--shadow-card`（旧变量 `--lime`、`--lime-ink`、`--green`、`--amber`、`--red` 作为兼容别名保留）。分享图 Canvas 绘制可通过 `getComputedStyle(document.documentElement)` 读取上述变量。
 - 文件边界：
   - 新功能放新文件（如 `stats.js`、`summary.js`、`body-map.js` 及对应 CSS），`phone.js` 只加入口。主题相关改动集中在 `phone.css` 的 `:root` 和独立的主题文件。
   - 双方都会改的位置是「我的 → 设置」、`PersonalData.java`、`MainActivity.java` 的命令分发。设置里主题和「人体图：男 / 女」各占一行，后合并的一方在相邻位置补上。偏好各用独立的键名。

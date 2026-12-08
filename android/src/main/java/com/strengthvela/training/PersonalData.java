@@ -23,7 +23,7 @@ final class PersonalData {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
-                "measurements", history);
+                "theme", theme(), "measurements", history);
     }
 
     void saveProfile(JSONObject input) throws JSONException {
@@ -55,6 +55,15 @@ final class PersonalData {
     void saveRest(int seconds) {
         if (seconds < 0 || seconds > 900) throw new IllegalArgumentException("休息秒数超出范围");
         preferences.edit().putInt("defaultRest", seconds).apply();
+    }
+
+    String theme() {
+        return AppTheme.of(preferences.getString("theme", AppTheme.DEFAULT_ID)).id;
+    }
+
+    void saveTheme(String id) {
+        if (!AppTheme.isValid(id)) throw new IllegalArgumentException("不支持的主题");
+        preferences.edit().putString("theme", id).apply();
     }
 
     /** The profile form is prefilled from the latest record, so editing history keeps them in step. */

@@ -31,6 +31,7 @@ final class Training implements XiaomiLink.Listener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Context app;
     private final RestNotification restNotification;
+    private final PersonalData personalData;
     private final SharedPreferences diagnostics;
     private final Runnable persistLogs = this::writeLogs;
     private final Runnable stopAfterFinish = this::stopFinishedService;
@@ -57,6 +58,7 @@ final class Training implements XiaomiLink.Listener {
 
     private Training(Context app) {
         this.app = app;
+        personalData = new PersonalData(app);
         restNotification = new RestNotification(app);
         store = new WorkoutStore(app);
         state = store.load();
@@ -79,10 +81,21 @@ final class Training implements XiaomiLink.Listener {
         else link.stop();
     }
 
+    AppTheme currentTheme() {
+        return AppTheme.of(personalData.theme());
+    }
+
+    void onThemeChanged() {
+        AppTheme theme = currentTheme();
+        if (serviceRunning && state.active()) TrainingService.refreshTheme(app, theme);
+        refreshRestNotification();
+        publish(null);
+    }
+
     void refreshRestNotification() {
         main.removeCallbacks(restTick);
         try {
-            long next = restNotification.update(state);
+            long next = restNotification.update(state, currentTheme());
             String note = restNotification.takeNote();
             if (note != null) log(note);
             // The Live Update's rest bar is static between posts; the countdown itself is system-driven.
@@ -269,7 +282,7 @@ final class Training implements XiaomiLink.Listener {
         if (!link.hasNode()) return;
         long now = System.currentTimeMillis();
         String frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
-                "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId).toString();
+                "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId, "theme", currentTheme().id).toString();
         link.send(Wire.packets(frame, ++messageId));
     }
 
