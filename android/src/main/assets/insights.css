@@ -151,3 +151,8 @@
 
 .note-input { width: 100%; resize: none; font: inherit; font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--surface-deep); border: 1px solid var(--border-strong); border-radius: 12px; padding: 10px 12px; }
 .note-input:focus { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Sync to ChatGPT status line */
+.sync-status { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.sync-status.on { color: var(--success); }
+.sync-status.warn { color: var(--danger); }

@@ -1,5 +1,9 @@
 package com.strengthvela.training;
 
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -18,6 +22,22 @@ final class Backup {
     static final int MAX_BYTES = 64 << 20;
 
     private Backup() {}
+
+    /** The app block of a backup: which build wrote it, on which Android. */
+    @SuppressWarnings("deprecation")
+    static JSONObject appInfo(Context context) {
+        String version = "";
+        long code = 0;
+        try {
+            var info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            version = info.versionName;
+            code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // our own package is always installed
+        }
+        return Wire.object("version", version, "code", code, "package", context.getPackageName(),
+                "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
+    }
 
     record Restore(List<Workout> history, List<JSONObject> templates, JSONObject personal, int skipped) {}
 
