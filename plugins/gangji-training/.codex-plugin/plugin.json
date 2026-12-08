@@ -1,0 +1,19 @@
+{
+  "name": "gangji-training",
+  "version": "0.1.0",
+  "description": "通过本地只读 MCP 工具查询杠迹训练备份。",
+  "repository": "https://github.com/fengx1e/gangji",
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "杠迹训练",
+    "shortDescription": "读取本地杠迹备份与训练统计",
+    "longDescription": "在 Codex 本地会话中查询杠迹备份里的训练记录、动作纪录、周期统计和身体记录。",
+    "category": "Data & Analytics",
+    "capabilities": [],
+    "defaultPrompt": [
+      "我最近一个月卧推进步了吗？",
+      "这周练了哪些部位？"
+    ]
+  }
+}

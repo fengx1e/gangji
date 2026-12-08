@@ -1,0 +1,217 @@
+{
+  "format": "gangji-backup",
+  "version": 1,
+  "exportedAt": 1767326400000,
+  "app": {
+    "name": "杠迹",
+    "version": "0.3.0"
+  },
+  "templates": [],
+  "history": [
+    {
+      "epoch": "synthetic-fixture",
+      "session": "dec-sun",
+      "name": "模拟训练 dec-sun",
+      "startedAt": 1766937300000,
+      "endedAt": 1766939100000,
+      "moves": [
+        {
+          "key": "ex_0025",
+          "name": "杠铃卧推",
+          "sets": [
+            [
+              1,
+              300,
+              5,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "epoch": "synthetic-fixture",
+      "session": "jan-thu",
+      "name": "模拟训练 jan-thu",
+      "startedAt": 1767196860000,
+      "endedAt": 1767198660000,
+      "moves": [
+        {
+          "key": "ex_0025",
+          "name": "杠铃卧推",
+          "sets": [
+            [
+              1,
+              950,
+              8,
+              1
+            ],
+            [
+              2,
+              401,
+              8,
+              1
+            ],
+            [
+              3,
+              305,
+              10,
+              1
+            ],
+            [
+              4,
+              200,
+              13,
+              1
+            ],
+            [
+              5,
+              990,
+              12,
+              0
+            ]
+          ]
+        }
+      ],
+      "kept": [
+        {
+          "key": "ex_0043",
+          "name": "杠铃深蹲",
+          "sets": [
+            [
+              6,
+              500,
+              5,
+              1
+            ]
+          ]
+        }
+      ],
+      "marks": {
+        "1": {
+          "t": "warmup"
+        },
+        "3": {
+          "t": "drop",
+          "rpe": 8.5
+        },
+        "4": {
+          "t": "failure",
+          "rpe": 10
+        }
+      },
+      "notes": {
+        "ex_0025": "虚构的当次备注"
+      }
+    },
+    {
+      "epoch": "synthetic-fixture",
+      "session": "prev-week",
+      "name": "模拟训练 prev-week",
+      "startedAt": 1766440800000,
+      "endedAt": 1766442600000,
+      "moves": [
+        {
+          "key": "row",
+          "name": "划船",
+          "sets": [
+            [
+              1,
+              200,
+              4,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "epoch": "synthetic-fixture",
+      "session": "dec-mon",
+      "name": "模拟训练 dec-mon",
+      "startedAt": 1766937600000,
+      "endedAt": 1766939400000,
+      "moves": [
+        {
+          "key": "ex_0025",
+          "name": "杠铃卧推",
+          "sets": [
+            [
+              1,
+              350,
+              5,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "epoch": "synthetic-fixture",
+      "session": "prev-year",
+      "name": "模拟训练 prev-year",
+      "startedAt": 1735660860000,
+      "endedAt": 1735662660000,
+      "moves": [
+        {
+          "key": "ex_0025",
+          "name": "杠铃卧推",
+          "sets": [
+            [
+              1,
+              275,
+              5,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "epoch": "synthetic-fixture",
+      "session": "dec-wed",
+      "name": "模拟训练 dec-wed",
+      "startedAt": 1767196740000,
+      "endedAt": 1767198540000,
+      "moves": [
+        {
+          "key": "ex_0025",
+          "name": "杠铃卧推",
+          "sets": [
+            [
+              1,
+              375,
+              5,
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "personal": {
+    "name": "虚构姓名",
+    "notes": {
+      "ex_0025": "模拟置顶备注"
+    },
+    "bodySex": "female",
+    "fields": [
+      "bodyFat",
+      "skeletalMuscle"
+    ],
+    "measurements": [
+      {
+        "day": "2025-12-28",
+        "height": 175.2,
+        "weight": 70.5
+      },
+      {
+        "day": "2026-01-01",
+        "weight": 71.2,
+        "bodyFat": 19.5,
+        "skeletalMuscle": 35.8,
+        "unrecognized": 123
+      }
+    ]
+  }
+}

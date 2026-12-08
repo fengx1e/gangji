@@ -1,0 +1,18 @@
+# 杠迹训练 · 私有 Sites 版
+
+手机经私有 Sites 网关上传 gzip 备份。插件通过 ChatGPT 身份鉴权从 Sites 的原生 D1 读取最新快照。上传接口和 MCP 查询分别授权，MCP 工具均为只读。日期和周期使用上海时区。
+
+## 配置同步
+
+1. 用自己的 ChatGPT 账号打开私有站点，选择「管理上传密钥」，或访问站点的 `/manage/sync`。
+2. 选择「生成上传密钥」。明文只在本次页面中显示，服务器仅保存 SHA-256 哈希。选「更换上传密钥」会生成新密钥，旧密钥立即失效。选「作废上传密钥」会停止上传和远端删除，保留现有快照供查询。
+3. 从站点所有者的 Sites 设置获取或生成 Sign in with ChatGPT bypass token。它用于 `OAI-Sites-Authorization`，和上传密钥分别保管。更换 bypass token 会替换 Sites 的旧 token，客户端需要更新。
+4. 在支持双凭证的杠迹 Android 版本中填写私有站点的 HTTPS 基地址、上传密钥和 Sites bypass token，然后测试连接。两份凭证应保存在手机的加密存储中。
+
+关闭手机同步会保留服务器上的数据。需要删除快照时，使用带两层凭证的 `DELETE /gangji/v1/backup`。删除后六个工具均返回「暂无数据」。
+
+## 源码和部署
+
+接口约定见仓库 `docs/cloud-sync.md`。从本目录用 Node.js 24 运行 `node scripts/build.mjs` 和 `node --test test/site.test.mjs`。测试用构造数据和内存 SQLite 模拟 D1 的原子批处理。
+
+通过 Sites 的 source helper 打开现有 Site 后，从本目录运行 `node scripts/stage.mjs <Sites 工作副本的绝对路径>`，再从该副本构建和打包。脚本只同步授权范围内的源码、动作数据和 D1 迁移，保留原 Site 项目 ID。构建从同仓库的本地插件复用 stats.js、动作目录和六个工具实现。仅在部署确认站点访问范围为所有者本人后启用同步。D1 只保留当前快照的分块和元数据。分块和快照指针在同一批事务中提交。

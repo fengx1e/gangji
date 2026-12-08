@@ -1,0 +1,32 @@
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const project = fileURLToPath(new URL('..', import.meta.url));
+const checkout = process.argv[2];
+if (!checkout || !path.isAbsolute(checkout)) throw new Error('Pass the absolute path of the opened Sites checkout.');
+const manifestFile = path.join(checkout, '.openai/hosting.json');
+const deployed = JSON.parse(readFileSync(manifestFile, 'utf8'));
+if (typeof deployed.project_id !== 'string' || !deployed.project_id.startsWith('appgprj_')) {
+  throw new Error('Open the existing Sites project before staging its update.');
+}
+
+function copy(source, dest) {
+  const target = path.join(checkout, dest);
+  mkdirSync(path.dirname(target), { recursive: true });
+  copyFileSync(path.join(project, source), target);
+}
+
+// Ship only source and schema migrations. Local state and credentials are never staged.
+for (const file of [
+  '.gitignore', 'README.md', 'package.json', 'scripts/build.mjs', 'drizzle/0000_sync.sql', 'test/site.test.mjs',
+  'worker/admin.js', 'worker/data-source.js', 'worker/index.js', 'worker/shanghai-date.js',
+  'worker/storage.js', 'worker/sync.js',
+]) copy(file, file);
+copy('../gangji-training/server/tools.cjs', 'upstream/tools.cjs');
+for (const file of ['stats.js', 'catalog.json', 'exercises-dataset.txt']) {
+  copy('../gangji-training/server/vendor/' + file, 'upstream/' + file);
+}
+
+const manifest = JSON.parse(readFileSync(path.join(project, '.openai/hosting.json'), 'utf8'));
+writeFileSync(manifestFile, JSON.stringify({ ...deployed, ...manifest }, null, 2) + '\n');

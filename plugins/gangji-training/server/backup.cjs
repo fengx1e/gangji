@@ -1,0 +1,141 @@
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+
+const MAX_BYTES = 64 * 1024 * 1024; // Backup.MAX_BYTES
+const FORMAT = 'gangji-backup';
+
+class ToolError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function object(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function localPath(value) {
+  if (typeof value !== 'string' || !path.isAbsolute(value) || /^[\\/]{2}/.test(value)) {
+    throw new ToolError('INVALID_PATH', '请配置本机文件或文件夹的绝对路径。');
+  }
+  return value;
+}
+
+async function inspect(file) {
+  try {
+    return await fs.lstat(file);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      throw new ToolError('BACKUP_NOT_FOUND', '找不到配置的杠迹备份文件或文件夹。');
+    }
+    throw new ToolError('BACKUP_UNREADABLE', '无法读取配置的杠迹备份，请检查文件权限。');
+  }
+}
+
+async function readJson(file, stat, maxBytes = MAX_BYTES) {
+  if (!stat.isFile() || stat.size > maxBytes) {
+    throw new ToolError('INVALID_FILE', '请选择大小不超过 64 MiB 的普通 JSON 备份文件。');
+  }
+  let raw;
+  try {
+    raw = await fs.readFile(file, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new ToolError('BACKUP_NOT_FOUND', '找不到配置的杠迹备份文件。');
+    }
+    throw new ToolError('BACKUP_UNREADABLE', '无法读取配置的杠迹备份，请检查文件权限。');
+  }
+  try {
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new ToolError('INVALID_JSON', '备份 JSON 无法解析，请在杠迹中重新导出。');
+  }
+}
+
+async function configuredPath(env, configFile) {
+  if (env.GANGJI_BACKUP) return localPath(env.GANGJI_BACKUP);
+  try {
+    const config = await readJson(configFile, await inspect(configFile), 64 * 1024);
+    return localPath(config?.backupPath);
+  } catch (error) {
+    if (error.code === 'BACKUP_NOT_FOUND') {
+      throw new ToolError('BACKUP_NOT_CONFIGURED', '请设置 GANGJI_BACKUP 或在用户目录的 .gangji-training.json 中配置 backupPath。');
+    }
+    throw new ToolError('INVALID_CONFIG', '请检查用户目录的 .gangji-training.json，其中 backupPath 应为本机绝对路径。');
+  }
+}
+
+function validateWorkout(workout) {
+  if (!object(workout) || typeof workout.session !== 'string' || !workout.session ||
+      typeof workout.name !== 'string' || !Number.isSafeInteger(workout.startedAt) ||
+      !Number.isSafeInteger(workout.endedAt) || workout.startedAt <= 0 ||
+      workout.endedAt < workout.startedAt || workout.endedAt > 8.64e15 ||
+      !Array.isArray(workout.moves) || (workout.kept !== undefined && !Array.isArray(workout.kept)) ||
+      (workout.marks !== undefined && !object(workout.marks))) return false;
+
+  return (workout.kept || []).concat(workout.moves).every(move =>
+    object(move) && typeof move.key === 'string' && typeof move.name === 'string' &&
+    Array.isArray(move.sets) && move.sets.every(row =>
+      Array.isArray(row) && row.length >= 4 &&
+      row.slice(0, 4).every(Number.isSafeInteger) && row[0] > 0 &&
+      row[1] >= 0 && row[1] <= 5000 && row[2] >= 0 && row[2] <= 999 &&
+      (row[3] === 0 || row[3] === 1)));
+}
+
+function validateBackup(backup) {
+  if (backup?.format !== FORMAT) {
+    throw new ToolError('INVALID_FORMAT', '文件格式不符，请使用杠迹「数据备份 → 导出备份」生成的 JSON。');
+  }
+  if (backup.version !== 1) {
+    throw new ToolError('UNSUPPORTED_VERSION', '备份版本不受支持，插件支持版本 1。');
+  }
+  if (!Number.isSafeInteger(backup.exportedAt) || !Array.isArray(backup.history) ||
+      !backup.history.every(validateWorkout) || !object(backup.personal)) {
+    throw new ToolError('INVALID_BACKUP', '备份缺少有效的导出时间、训练历史或个人数据，请重新导出。');
+  }
+  return backup;
+}
+
+async function newestBackup(directory) {
+  let entries;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch {
+    throw new ToolError('BACKUP_UNREADABLE', '无法读取配置的备份文件夹。');
+  }
+  let newest;
+  let modified = -Infinity;
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
+    const file = path.join(directory, entry.name);
+    let stat, backup;
+    try {
+      stat = await inspect(file);
+      if (!stat.isFile() || stat.size > MAX_BYTES) continue;
+      backup = await readJson(file, stat);
+    } catch (error) {
+      if (error.code === 'INVALID_JSON' || error.code === 'BACKUP_NOT_FOUND') continue;
+      throw error;
+    }
+    if (backup?.format !== FORMAT || !Number.isSafeInteger(backup.exportedAt)) continue;
+    if (!newest || backup.exportedAt > newest.exportedAt ||
+        (backup.exportedAt === newest.exportedAt && stat.mtimeMs > modified)) {
+      newest = backup;
+      modified = stat.mtimeMs;
+    }
+  }
+  if (!newest) {
+    throw new ToolError('BACKUP_NOT_FOUND', '文件夹中找不到杠迹导出的 JSON 备份。');
+  }
+  return newest;
+}
+
+async function loadBackup({ env = process.env, configFile = path.join(os.homedir(), '.gangji-training.json') } = {}) {
+  const file = await configuredPath(env, configFile);
+  const stat = await inspect(file);
+  return validateBackup(stat.isDirectory() ? await newestBackup(file) : await readJson(file, stat));
+}
+
+module.exports = { loadBackup, ToolError, object };

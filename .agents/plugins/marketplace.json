@@ -1,0 +1,20 @@
+{
+  "name": "gangji",
+  "interface": {
+    "displayName": "杠迹"
+  },
+  "plugins": [
+    {
+      "name": "gangji-training",
+      "source": {
+        "source": "local",
+        "path": "./plugins/gangji-training"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Data & Analytics"
+    }
+  ]
+}
