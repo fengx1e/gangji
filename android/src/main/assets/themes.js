@@ -62,8 +62,8 @@
       bg: '#F4F5F7',
       card: '#FFFFFF',
       ink: '#111827',
-      accent: '#0A66FF',
-      rest: '#FF6B00'
+      accent: '#0958D9',
+      rest: '#C2410C'
     }
   ];
 

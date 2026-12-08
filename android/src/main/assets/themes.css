@@ -15,10 +15,10 @@
   --ink: #F5F7FA;
   --ink-strong: #FFFFFF;
   --ink-soft: #DCE3EE;
-  --muted: #939DAC;
-  --dim: #6C7686;
+  --muted: #9BA5B5;
+  --dim: #7C8798;
   --accent: #FF5E1A;
-  --accent-ink: #FFFFFF;
+  --accent-ink: #0F0804;
   --accent-soft: rgba(255, 94, 26, 0.13);
   --accent-border: rgba(255, 94, 26, 0.42);
   --accent-glow: rgba(255, 94, 26, 0.65);
@@ -41,7 +41,7 @@
   --key-active-bg: #29303C;
   --card-gradient: linear-gradient(135deg, #211612, #13171F);
   --mini-gradient: linear-gradient(135deg, #241610, #13171F);
-  --cal-selected-sub: rgba(255, 255, 255, 0.86);
+  --cal-selected-sub: #2B1408;
 }
 
 :root[data-theme="cobalt"] {
@@ -59,8 +59,8 @@
   --ink: #F1F5FF;
   --ink-strong: #FFFFFF;
   --ink-soft: #D6E1F7;
-  --muted: #8E9FBE;
-  --dim: #657696;
+  --muted: #96A8C8;
+  --dim: #788BAD;
   --accent: #4F9CFF;
   --accent-ink: #041022;
   --accent-soft: rgba(79, 156, 255, 0.14);
@@ -103,8 +103,8 @@
   --ink: #EFFBF5;
   --ink-strong: #FFFFFF;
   --ink-soft: #D1EAE0;
-  --muted: #84A396;
-  --dim: #5E7C70;
+  --muted: #92B2A5;
+  --dim: #749487;
   --accent: #34D399;
   --accent-ink: #031A12;
   --accent-soft: rgba(52, 211, 153, 0.14);
@@ -147,10 +147,10 @@
   --ink: #FAF4F5;
   --ink-strong: #FFFFFF;
   --ink-soft: #E8D9DC;
-  --muted: #A38F94;
-  --dim: #78656A;
+  --muted: #B29FA4;
+  --dim: #8F7C81;
   --accent: #FF3B5C;
-  --accent-ink: #FFFFFF;
+  --accent-ink: #120407;
   --accent-soft: rgba(255, 59, 92, 0.14);
   --accent-border: rgba(255, 59, 92, 0.42);
   --accent-glow: rgba(255, 59, 92, 0.65);
@@ -173,7 +173,7 @@
   --key-active-bg: #2E2328;
   --card-gradient: linear-gradient(135deg, #271217, #161114);
   --mini-gradient: linear-gradient(135deg, #2B1319, #171114);
-  --cal-selected-sub: rgba(255, 255, 255, 0.86);
+  --cal-selected-sub: #300A13;
 }
 
 :root[data-theme="ceramic"] {
@@ -191,24 +191,24 @@
   --ink: #111827;
   --ink-strong: #030712;
   --ink-soft: #334155;
-  --muted: #64748B;
-  --dim: #94A3B8;
-  --accent: #0A66FF;
+  --muted: #475569;
+  --dim: #5B6B82;
+  --accent: #0958D9;
   --accent-ink: #FFFFFF;
-  --accent-soft: rgba(10, 102, 255, 0.10);
-  --accent-border: rgba(10, 102, 255, 0.34);
-  --accent-glow: rgba(10, 102, 255, 0.45);
-  --rest: #FF6B00;
+  --accent-soft: rgba(9, 88, 217, 0.10);
+  --accent-border: rgba(9, 88, 217, 0.34);
+  --accent-glow: rgba(9, 88, 217, 0.45);
+  --rest: #C2410C;
   --rest-ink: #FFFFFF;
-  --rest-soft: rgba(255, 107, 0, 0.12);
-  --rest-border: rgba(255, 107, 0, 0.40);
-  --success: #16A34A;
+  --rest-soft: rgba(194, 65, 12, 0.11);
+  --rest-border: rgba(194, 65, 12, 0.38);
+  --success: #15803D;
   --success-ink: #FFFFFF;
-  --success-soft: rgba(22, 163, 74, 0.11);
-  --success-border: rgba(22, 163, 74, 0.30);
-  --danger: #DC2626;
-  --danger-soft: rgba(220, 38, 38, 0.10);
-  --danger-border: rgba(220, 38, 38, 0.26);
+  --success-soft: rgba(21, 128, 61, 0.11);
+  --success-border: rgba(21, 128, 61, 0.32);
+  --danger: #C81E1E;
+  --danger-soft: rgba(200, 30, 30, 0.10);
+  --danger-border: rgba(200, 30, 30, 0.28);
   --gif-bg: #FFFFFF;
   --val-bg: #FFFFFF;
   --val-done-bg: rgba(255, 255, 255, 0.72);

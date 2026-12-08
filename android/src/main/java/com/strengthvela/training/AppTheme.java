@@ -26,7 +26,7 @@ final class AppTheme {
             "cobalt", new AppTheme("cobalt", 0xff060912, 0xff4f9cff, 0xfff59e0b, false),
             "emerald", new AppTheme("emerald", 0xff050a08, 0xff34d399, 0xfffb923c, false),
             "crimson", new AppTheme("crimson", 0xff080607, 0xffff3b5c, 0xffffb020, false),
-            "ceramic", new AppTheme("ceramic", 0xfff4f5f7, 0xff0a66ff, 0xffff6b00, true)
+            "ceramic", new AppTheme("ceramic", 0xfff4f5f7, 0xff0958d9, 0xffc2410c, true)
     );
 
     static boolean isValid(String id) {
