@@ -35,7 +35,7 @@
   3. 地基合并后，Claude 再做统计页和小结页的界面，新界面和分享图只用颜色变量，不写死颜色。核心语义变量定义在 `android/src/main/assets/phone.css` 的 `:root`（由 `themes.css` 通过 `[data-theme="..."]` 覆写）：`--bg`、`--surface`、`--surface-2`、`--surface-deep`、`--header-bg`、`--sheet-bg`、`--border`、`--border-strong`、`--ink`、`--ink-strong`、`--ink-soft`、`--muted`、`--dim`、`--accent`、`--accent-ink`、`--accent-soft`、`--accent-border`、`--rest`、`--rest-ink`、`--rest-soft`、`--rest-border`、`--success`、`--success-ink`、`--success-soft`、`--danger`、`--danger-soft`、`--danger-border`、`--card-gradient`、`--shadow-card`（旧变量 `--lime`、`--lime-ink`、`--green`、`--amber`、`--red` 作为兼容别名保留）。分享图 Canvas 绘制可通过 `getComputedStyle(document.documentElement)` 读取上述变量。
 - 文件边界：
   - 新功能放新文件（如 `stats.js`、`summary.js`、`body-map.js` 及对应 CSS），`phone.js` 只加入口。主题相关改动集中在 `phone.css` 的 `:root` 和独立的主题文件。
-  - 双方都会改的位置是「我的 → 设置」、`PersonalData.java`、`MainActivity.java` 的命令分发。设置里主题和「人体图：男 / 女」各占一行，后合并的一方在相邻位置补上。偏好各用独立的键名。
+  - 双方都会改的位置是「我的 → 设置」、`PersonalData.java`、`MainActivity.java` 的命令分发。设置里主题和「性别（人体图男 / 女）」各占一行，后合并的一方在相邻位置补上。偏好各用独立的键名。
   - Claude 这次基本不改 `vela/`。手表端如要做主题，由主题这边负责。
 - 小步合并：每完成一块就开 PR 合进 `main`，另一方在对方合并后立即同步 `main` 再继续。
 - 统计与练后小结的文件：计算在 `stats.js`（无 DOM，`node --test` 覆盖），页面与分享图在 `insights.js` / `insights.css`，人体图在 `body-map.js` 与 `body-paths.js`。组类型、RPE、动作备注只存手机（`Workout.json()` 的 `marks` / `notes`），`Workout.wire()` 与手表协议不变。
