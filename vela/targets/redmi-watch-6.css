@@ -248,7 +248,8 @@
 
 .editVal {
   width: 204px;
-  height: 70px;
+  height: 80px;
+  border-radius: 20px;
   text-align: center;
   color: #C8FF2E;
   font-size: 60px;
@@ -354,4 +355,57 @@
   height: 90px;
   justify-content: center;
   align-items: center;
+}
+
+/* Keypad View: value 56 + 4 rows x 78 + actions 76 = 444 <= 468 between the paddings */
+.padPanel {
+  width: 384px;
+  height: 444px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.padValue {
+  width: 340px;
+  height: 56px;
+  text-align: center;
+  font-size: 46px;
+  font-weight: bold;
+  lines: 1;
+}
+
+.padRow {
+  width: 384px;
+  height: 78px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.padKey {
+  width: 122px;
+  height: 70px;
+  border-radius: 20px;
+  text-align: center;
+  color: #FFFFFF;
+  font-size: 36px;
+  font-weight: bold;
+}
+
+.padActions {
+  width: 384px;
+  height: 76px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.padBtn {
+  width: 186px;
+  height: 68px;
+  border-radius: 30px;
+  text-align: center;
+  color: #E2E8F0;
+  font-size: 30px;
+  font-weight: bold;
 }

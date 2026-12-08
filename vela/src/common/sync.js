@@ -50,7 +50,10 @@ class Sync {
     }
     const now = Date.now()
     if (!this.channel && now >= this.nextConnectAt) this.connect()
-    if (this.channel && now - this.lastHello >= HEARTBEAT_MS) {
+    // Queued taps ask for the phone more often, so they land soon after it comes back.
+    const offline = now - this.lastMessage >= ONLINE_MS
+    const every = offline && this.cache.pending.length ? ACK_RETRY_MS : HEARTBEAT_MS
+    if (this.channel && now - this.lastHello >= every) {
       this.lastHello = now
       this.hello(false)
     }
@@ -110,7 +113,7 @@ class Sync {
   hello(receipt, request = 0) {
     const state = this.cache.state
     this.transmit({ v: VERSION, type: 'hello', epoch: state ? state.epoch : '',
-      seen: state ? state.rev : -1, receipt, request })
+      seen: state ? state.rev : -1, receipt, request, pending: this.cache.pending.length })
   }
 
   transmit(frame) {

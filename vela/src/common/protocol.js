@@ -47,6 +47,11 @@ export function preview(base, pending) {
   const entries = rows(view)
   for (const op of pending) {
     if (!active(view) || op.v !== VERSION || op.epoch !== view.epoch || op.session !== view.session) continue
+    if (op.op === 'select') {
+      const target = entries.find(entry => entry.row[0] === op.i)
+      if (target && !target.row[3]) view.selected = op.i
+      continue
+    }
     if (op.op === 'rest') {
       if (op.token !== view.restToken || view.restUntil <= op.at) continue
       const until = op.value === 0 ? 0 : view.restUntil + op.value * 1000
@@ -85,6 +90,14 @@ export function eventFor(state, client, seq, op, value, now, rowId) {
   if (op === 'rest') {
     if (state.restUntil <= now || ![-10, 0, 10].includes(value)) return null
     frame.token = state.restToken
+    return frame
+  }
+  if (op === 'select') {
+    const target = rows(state).find(item => item.row[0] === rowId)
+    if (!target || target.row[3] || (current(state) || {}).row === target.row) return null
+    frame.i = rowId
+    frame.expected = state.selected
+    frame.value = 1
     return frame
   }
   const entry = rowId ? rows(state).find(item => item.row[0] === rowId) : current(state)

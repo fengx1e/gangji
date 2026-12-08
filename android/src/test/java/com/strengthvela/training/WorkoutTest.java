@@ -61,6 +61,32 @@ public class WorkoutTest {
         assertEquals(0, state.restUntil);
     }
 
+    @Test public void lateWatchCompletionKeepsTheRestAlreadyElapsed() {
+        Workout state = started();
+        int firstId = state.selected;
+        // Ticked on the watch at +2 s, delivered at +40 s after a reconnect: 52 s of rest remain, not 90.
+        assertEquals("ok", state.apply(edit(state, "done", firstId, 0, 1, START + 2_000), START + 40_000));
+        assertEquals(START + 92_000, state.restUntil);
+        assertEquals(START + 2_000, state.restStarted);
+    }
+
+    @Test public void watchCanJumpToAnotherExerciseWithoutStoppingRest() {
+        Workout state = started();
+        int firstId = state.selected;
+        assertEquals("ok", state.apply(edit(state, "done", firstId, 0, 1, START + 1_000), START + 1_000));
+        long rest = state.restUntil;
+        int other = state.moves.optJSONObject(1).optJSONArray("sets").optJSONArray(0).optInt(0);
+        long rev = state.rev;
+        assertEquals("ok", state.apply(edit(state, "select", other, state.selected, 1, START + 2_000), START + 2_000));
+        assertEquals(other, state.selected);
+        assertEquals(rest, state.restUntil);
+        assertEquals(rev + 1, state.rev);
+        assertEquals("ok", state.apply(edit(state, "select", other, other, 1, START + 3_000), START + 3_000));
+        assertEquals(rev + 1, state.rev);
+        assertEquals("conflict", state.apply(edit(state, "select", firstId, other, 1, START + 3_000), START + 3_000));
+        assertEquals("closed", state.apply(edit(state, "select", 9999, other, 1, START + 3_000), START + 3_000));
+    }
+
     @Test public void eventsForPreviousSessionCannotModifyNextWorkout() {
         Workout state = started();
         int firstId = state.selected;

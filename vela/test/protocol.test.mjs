@@ -70,3 +70,16 @@ test('PartReceiver reassembles chunked v2 state frames', () => {
   assert.deepEqual(decoded, frame)
   assert.deepEqual(readState(raw), frame)
 })
+
+test('select jumps to another unfinished exercise and keeps a running rest', () => {
+  const base = state()
+  const done = eventFor(base, 'watch-test', 1, 'done', 1, now)
+  const pick = eventFor(preview(base, [done]), 'watch-test', 2, 'select', 1, now + 1000, 5)
+  assert.equal(pick.i, 5)
+  assert.equal(pick.expected, 2)
+  const view = preview(base, [done, pick])
+  assert.equal(current(view).row[0], 5)
+  assert.equal(view.restUntil, now + 90_000)
+  assert.equal(eventFor(view, 'watch-test', 3, 'select', 1, now, 5), null)
+  assert.equal(eventFor(view, 'watch-test', 3, 'select', 1, now, 1), null)
+})

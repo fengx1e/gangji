@@ -2,7 +2,7 @@
   <div class="screen">
     <progress if="{{ view === 'rest' }}" class="restRing" style="color: {{ tRest }}; layer-color: {{ tRestTrack }};" type="arc" percent="{{ restPercent }}"></progress>
     <!-- Top safe-arc header: current clock + total workout duration -->
-    <div class="topMeta">
+    <div if="{{ view !== 'pad' }}" class="topMeta">
       <text class="clockText">{{ metaText }}</text>
     </div>
 
@@ -47,12 +47,41 @@
       <text class="headingSmall">{{ title }}</text>
       <div class="stepper">
         <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="decrement">−</text>
-        <text class="editVal" style="color: {{ tAccent }};">{{ editValue }}</text>
+        <text class="editVal" style="color: {{ tAccent }}; background-color: {{ tCard }};" onclick="openPad">{{ editValue }}</text>
         <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="increment">+</text>
       </div>
       <div class="actions">
         <text class="btn" style="background-color: {{ tBtn }};" onclick="cancelEdit">返回</text>
         <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmEdit">确定</text>
+      </div>
+    </div>
+
+    <!-- KEYPAD VIEW: type the value; weight takes one decimal -->
+    <div elif="{{ view === 'pad' }}" class="padPanel">
+      <text class="padValue" style="color: {{ tAccent }};">{{ padShown }}</text>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('1')">1</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('2')">2</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('3')">3</text>
+      </div>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('4')">4</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('5')">5</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('6')">6</text>
+      </div>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('7')">7</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('8')">8</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('9')">9</text>
+      </div>
+      <div class="padRow">
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('.')">{{ editing === 'weight' ? '.' : 'C' }}</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('0')">0</text>
+        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('back')">⌫</text>
+      </div>
+      <div class="padActions">
+        <text class="padBtn" style="background-color: {{ tBtn }};" onclick="closePad">返回</text>
+        <text class="padBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmPad">确定</text>
       </div>
     </div>
 
@@ -64,7 +93,7 @@
           <text class="resumeBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="resume">继续本组</text>
         </list-item>
         <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
-          <div class="planCard" style="background-color: {{ tCard }};">
+          <div class="planCard" style="background-color: {{ tCard }};" onclick="pick($item.first)">
             <text class="planName">{{ $item.name }}</text>
             <text if="{{ $item.state === 'done' }}" class="planCount planDone">{{ $item.count }}</text>
             <text elif="{{ $item.state === 'started' }}" class="planCount" style="color: {{ tAccent }};">{{ $item.count }}</text>
@@ -107,7 +136,7 @@
     </div>
 
     <!-- Bottom safe-arc status -->
-    <text class="status" onclick="refresh">{{ status }}</text>
+    <text if="{{ view !== 'pad' }}" class="status" onclick="refresh">{{ status }}</text>
   </div>
 </template>
 
@@ -117,6 +146,9 @@ import vibrator from '@system.vibrator'
 import sync from '../../common/sync.js'
 import { active, current } from '../../common/protocol.js'
 import { normalizeWatchTheme, resolveWatchTheme } from '../../common/theme.js'
+
+const BUZZ_FROM = 4
+const FINAL_BUZZ_GAP_MS = 450
 
 function pad2(n) {
   return (n < 10 ? '0' : '') + String(n)
@@ -166,6 +198,9 @@ export default {
     editTitle: '',
     editUnit: '',
     editValue: '',
+    padText: '',
+    padShown: '',
+    padFresh: true,
     buzzToken: 0,
     buzzLastSec: 9999,
     buzzZeroDone: true,
@@ -211,36 +246,35 @@ export default {
     }
   },
 
+  // Last four seconds: one long buzz each; at zero a longer one (two back to back), so the end is unmistakable.
   handleCountdownHaptics(state, seconds) {
     if (!this.shown || !active(state) || !state.restToken || !state.restUntil) {
-      if (this.buzzToken && !this.buzzZeroDone && this.buzzLastSec > 0 && this.buzzLastSec <= 5 &&
-          active(state) && !state.restUntil) {
-        // Rest cleared remotely or skipped: do not trigger false zero-buzz
-      }
       this.resetBuzz()
       return
     }
     if (this.buzzToken !== state.restToken) {
       this.buzzToken = state.restToken
-      this.buzzLastSec = seconds > 5 ? seconds : Math.max(seconds + 1, 6)
+      this.buzzLastSec = seconds > BUZZ_FROM ? seconds : Math.max(seconds + 1, BUZZ_FROM + 1)
       this.buzzZeroDone = false
     }
-    if (seconds > 5) {
+    if (seconds > BUZZ_FROM) {
       this.buzzLastSec = seconds
       this.buzzZeroDone = false
       return
     }
-    if (seconds >= 1 && seconds <= 5) {
+    if (seconds >= 1) {
       if (seconds < this.buzzLastSec) {
         this.buzzLastSec = seconds
-        this.vibrate('short')
+        this.vibrate('long')
       }
       return
     }
-    if (seconds === 0 && !this.buzzZeroDone && this.buzzLastSec > 0 && this.buzzLastSec <= 5) {
+    if (!this.buzzZeroDone && this.buzzLastSec > 0 && this.buzzLastSec <= BUZZ_FROM) {
       this.buzzZeroDone = true
       this.buzzLastSec = 0
       this.vibrate('long')
+      // Watch S4 only offers vibrate({ mode }); a second long buzz right after stretches the final one.
+      setTimeout(() => { if (this.shown) this.vibrate('long') }, FINAL_BUZZ_GAP_MS)
     }
   },
 
@@ -303,8 +337,8 @@ export default {
       this.screen = 'group'
       this.resetBuzz()
     }
-    if (!entry && (this.screen === 'group' || this.screen === 'edit')) this.screen = 'overview'
-    if (this.screen === 'edit' && this.editRow !== entry.row[0]) this.screen = 'group'
+    if (!entry && (this.screen === 'group' || this.screen === 'edit' || this.screen === 'pad')) this.screen = 'overview'
+    if ((this.screen === 'edit' || this.screen === 'pad') && this.editRow !== entry.row[0]) this.screen = 'group'
 
     const pending = sync.finishPending()
     if (pending) this.screen = 'ending'
@@ -336,7 +370,8 @@ export default {
       this.overviewRows = state.moves.map(group => {
         const done = group.sets.filter(row => row[3]).length
         const total = group.sets.length
-        return { name: group.name, count: done + '/' + total,
+        const open = group.sets.find(row => !row[3])
+        return { name: group.name, count: done + '/' + total, first: open ? open[0] : 0,
           state: total && done === total ? 'done' : done ? 'started' : 'todo' }
       })
     }
@@ -347,6 +382,13 @@ export default {
   refresh() { sync.lastHello = 0; sync.pulse() },
   overview() { this.screen = 'overview'; sync.update() },
   resume() { this.screen = 'group'; sync.update() },
+  // Machines are not always free: tap any unfinished exercise to do it next.
+  pick(rowId) {
+    if (this.view !== 'overview' || !rowId) return
+    sync.mutate('select', 1, rowId)
+    this.screen = 'group'
+    sync.update()
+  },
   askDiscard() { this.askEnd(false) },
   askFinish() { this.askEnd(true) },
   askEnd(save) {
@@ -388,6 +430,49 @@ export default {
   },
 
   cancelEdit() { this.screen = 'group'; sync.update() },
+
+  openPad() {
+    if (this.screen !== 'edit') return
+    this.padText = this.editValue
+    this.padFresh = true
+    this.showPad()
+    this.screen = 'pad'
+    sync.update()
+  },
+
+  showPad() {
+    this.padShown = (this.padText || '0') + (this.editing === 'weight' ? ' kg' : ' 次')
+  },
+
+  key(k) {
+    const isWeight = this.editing === 'weight'
+    let text = this.padFresh ? '' : this.padText
+    this.padFresh = false
+    if (k === 'back') text = text.slice(0, -1)
+    else if (k === '.') {
+      if (!isWeight) text = ''
+      else if (text.indexOf('.') === -1) text = (text || '0') + '.'
+    } else {
+      const next = text === '0' ? k : text + k
+      const dot = next.indexOf('.')
+      const tooFine = dot !== -1 && next.length - dot > 2
+      if (!tooFine && parseFloat(next) <= (isWeight ? 500 : 999)) text = next
+    }
+    this.padText = text
+    this.showPad()
+  },
+
+  closePad() { this.screen = 'edit'; sync.update() },
+
+  confirmPad() {
+    if (this.screen !== 'pad') return
+    const value = parseFloat(this.padText)
+    if (!(value >= 0)) { this.closePad(); return }
+    const isWeight = this.editing === 'weight'
+    this.draft = isWeight ? Math.min(5000, Math.round(value * 10)) : Math.min(999, Math.round(value))
+    this.screen = 'edit'
+    this.confirmEdit()
+  },
 
   confirmEdit() {
     if (this.screen !== 'edit') return
@@ -508,11 +593,11 @@ export default {
 }
 
 .value {
-  width: 128px;
+  width: 150px;
   height: 52px;
   text-align: center;
   color: #FFFFFF;
-  font-size: 43px;
+  font-size: 40px;
   font-weight: bold;
 }
 
@@ -661,11 +746,65 @@ export default {
 }
 
 .editVal {
-  width: 140px;
-  height: 58px;
+  width: 164px;
+  height: 70px;
+  border-radius: 18px;
   text-align: center;
   color: #C8FF2E;
-  font-size: 51px;
+  font-size: 44px;
+  font-weight: bold;
+}
+
+/* Keypad View: value 48 + 4 rows x 62 + actions 64 = 360, inside the 386px between the safe arcs */
+.padPanel {
+  width: 300px;
+  height: 360px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.padValue {
+  width: 240px;
+  height: 48px;
+  text-align: center;
+  font-size: 40px;
+  font-weight: bold;
+  lines: 1;
+}
+
+.padRow {
+  width: 288px;
+  height: 62px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.padKey {
+  width: 90px;
+  height: 56px;
+  border-radius: 18px;
+  text-align: center;
+  color: #FFFFFF;
+  font-size: 32px;
+  font-weight: bold;
+}
+
+.padActions {
+  width: 252px;
+  height: 64px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.padBtn {
+  width: 120px;
+  height: 56px;
+  border-radius: 26px;
+  text-align: center;
+  color: #E2E8F0;
+  font-size: 26px;
   font-weight: bold;
 }
 

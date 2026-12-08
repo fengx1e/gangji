@@ -65,13 +65,19 @@ final class XiaomiLink {
         refresh();
     }
 
+    /**
+     * Pauses node polling only. The node and the XMS listener stay as they are, so a watch event that
+     * arrives while the phone UI is in the background is still delivered and acknowledged; tearing the
+     * listener down here and re-registering it on resume used to drop watch events in between.
+     */
     void stop() {
         running = false;
         main.removeCallbacks(poll);
         query++;
         queryingSince = 0;
-        changeNode(null);
     }
+
+    boolean running() { return running; }
 
     void refresh() {
         if (!running) return;
@@ -192,7 +198,7 @@ final class XiaomiLink {
             if (bytes == null || bytes.length > Wire.MAX_BYTES) return;
             String json = new String(bytes, StandardCharsets.UTF_8);
             main.post(() -> {
-                if (running && node != null && node.id.equals(target) && target.equals(sender)) {
+                if (node != null && node.id.equals(target) && target.equals(sender)) {
                     listener.receive(json);
                 }
             });
@@ -235,7 +241,7 @@ final class XiaomiLink {
     boolean hasSilentListener() { return hasListener() && !watchResponding(); }
 
     String status() {
-        if (!running) return "同步已暂停";
+        if (!running && !hasListener()) return "同步已暂停";
         if (!companionInstalled) return "未检测到小米运动健康";
         if (node == null) return "等待已配对手表";
         if (watchResponding()) return "手表应用在线 · " + node.name;
@@ -244,12 +250,12 @@ final class XiaomiLink {
     }
 
     void send(List<String> packets) {
-        if (!running || !hasListener()) return;
+        if (!hasListener()) return;
         sendPacket(packets, 0, node.id, topology);
     }
 
     private void sendPacket(List<String> packets, int index, String target, long generation) {
-        if (index >= packets.size() || !running || generation != topology || !hasListener()) return;
+        if (index >= packets.size() || generation != topology || !hasListener()) return;
         byte[] bytes = packets.get(index).getBytes(StandardCharsets.UTF_8);
         if (bytes.length > Wire.MAX_BYTES) {
             listener.log("发送已取消 · 消息超过 1024 字节");
