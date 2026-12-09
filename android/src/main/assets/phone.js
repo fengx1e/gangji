@@ -42,7 +42,6 @@
     model: { workout: null, templates: [], history: [], status: '等待连接', online: false, hasNode: false, logs: [], personal: {} },
     tab: 'train',
     mode: 'tabs', // tabs | active | editor
-    sortTpl: false,
     fold: loadFold(),
     libPart: '胸部',
     libQuery: '',
@@ -333,8 +332,7 @@
   function renderTrainTab() {
     const templates = ui.model.templates || [];
     const active = isActive();
-    const sorting = ui.sortTpl && templates.length > 1;
-    const cardsHtml = templates.map((tpl, ti) => {
+    const cardsHtml = templates.map(tpl => {
       const totalSets = (tpl.moves || []).reduce((n, m) => n + m.sets.length, 0);
       const grid = (tpl.moves || []).map(m =>
         '<div class="tpl-chip">' +
@@ -346,17 +344,15 @@
         '</div>'
       ).join('');
       return (
-        '<section class="card tpl-card" data-act="previewTpl" data-id="' + tpl.id + '">' +
+        '<section class="card tpl-card drag-item" data-drag-handle data-act="previewTpl" data-id="' + tpl.id + '">' +
           '<div class="tpl-top">' +
             '<div style="min-width:0;flex:1;">' +
               '<div class="tpl-title">' + esc(tpl.name) + '</div>' +
               '<div class="tpl-meta tabular">' + tpl.moves.length + ' 个动作 · 共 ' + totalSets + ' 组 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') + '</div>' +
             '</div>' +
-            '<div class="tpl-actions">' + (sorting
-              ? '<button type="button" class="btn btn-sm" aria-label="上移" data-act="tplMove" data-dir="-1" data-id="' + tpl.id + '"' + (ti === 0 ? ' disabled' : '') + '>↑</button>' +
-                '<button type="button" class="btn btn-sm" aria-label="下移" data-act="tplMove" data-dir="1" data-id="' + tpl.id + '"' + (ti === templates.length - 1 ? ' disabled' : '') + '>↓</button>'
-              : '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
-                (active ? '' : '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="startTpl" data-id="' + tpl.id + '">开始</button>')) +
+            '<div class="tpl-actions">' +
+              '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
+              (active ? '' : '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="startTpl" data-id="' + tpl.id + '">开始</button>') +
             '</div>' +
           '</div>' +
           '<div class="tpl-grid">' + grid + '</div>' +
@@ -372,10 +368,11 @@
         '</div>' +
         (INS ? INS.homeReports() : '') +
         (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
-        '<div class="section-bar"><span>我的训练计划</span><span class="section-tools"><span class="tabular">' + templates.length + ' 套计划</span>' +
-          (templates.length > 1 ? '<button type="button" class="tool-chip" data-act="sortTpl">' + (sorting ? '完成' : '排序') + '</button>' : '') +
-        '</span></div>' +
-        (cardsHtml || '<div class="card" style="text-align:center;color:var(--muted);">暂无训练模板，点击右上角新建</div>') +
+        '<div class="section-bar"><span>我的训练计划</span><span class="section-tools">' +
+          (templates.length > 1 ? '<span class="drag-hint">长按拖动排序</span>' : '') +
+          '<span class="tabular">' + templates.length + ' 套计划</span></span></div>' +
+        (cardsHtml ? '<div class="drag-list" data-list="tpl">' + cardsHtml + '</div>'
+          : '<div class="card" style="text-align:center;color:var(--muted);">暂无训练模板，点击右上角新建</div>') +
       '</div></div>';
   }
 
@@ -506,15 +503,13 @@
         '</div>'
       ).join('');
       return (
-        '<section class="ex-card">' +
-          '<div class="ex-head">' +
+        '<section class="ex-card drag-item">' +
+          '<div class="ex-head" data-drag-handle>' +
             '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
               gifHtml(g.key, 'gif-sm') +
               '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
             '</div>' +
             '<div class="ex-tools">' +
-              '<button type="button" class="tool-chip" aria-label="上移" data-act="draftMoveUp" data-gi="' + gi + '"' + (gi === 0 ? ' disabled' : '') + '>↑</button>' +
-              '<button type="button" class="tool-chip" aria-label="下移" data-act="draftMoveDown" data-gi="' + gi + '"' + (gi === d.moves.length - 1 ? ' disabled' : '') + '>↓</button>' +
               '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
               '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
             '</div>' +
@@ -544,7 +539,9 @@
             '<button type="button" class="btn btn-sm tabular" data-act="openDraftRest">' + (d.restSeconds ? d.restSeconds + ' 秒' : '关闭') + '</button>' +
           '</div>' +
         '</div>' +
-        (movesHtml || '<div class="card" style="text-align:center;color:var(--muted);">请点击下方添加至少一个动作</div>') +
+        (d.moves.length > 1 ? '<div class="drag-hint editor-hint">长按动作名称可拖动调整顺序</div>' : '') +
+        (movesHtml ? '<div class="drag-list" data-list="draft">' + movesHtml + '</div>'
+          : '<div class="card" style="text-align:center;color:var(--muted);">请点击下方添加至少一个动作</div>') +
         '<button type="button" class="btn btn-accent-soft btn-wide" data-act="openPicker" data-mode="draftAdd">＋ 添加动作</button>' +
         (d.id ? '<button type="button" class="btn btn-danger btn-wide" data-act="deleteDraft">删除该模板</button>' : '') +
       '</div></div>';
@@ -1411,7 +1408,117 @@
   }
 
   // ==================== EVENT DELEGATION ====================
+  // ---- Long-press drag to reorder: the plan list, and exercises in the plan editor ----
+  const drag = { timer: 0, pending: null, state: null, until: 0 };
+
+  function dragDrop(list, from, to) {
+    if (list === 'tpl') {
+      const plans = ui.model.templates.slice();
+      plans.splice(to, 0, plans.splice(from, 1)[0]);
+      ui.model.templates = plans;
+      render();
+      bridgeSend('orderTemplates', { ids: plans.map(t => t.id) });
+    } else if (list === 'draft' && ui.draft) {
+      ui.draft.moves.splice(to, 0, ui.draft.moves.splice(from, 1)[0]);
+      render();
+    }
+  }
+
+  function dragCancel() {
+    clearTimeout(drag.timer);
+    drag.timer = 0;
+    drag.pending = null;
+  }
+
+  function dragStart() {
+    const p = drag.pending;
+    drag.timer = 0;
+    drag.pending = null;
+    if (!p || !p.item.isConnected) return;
+    const item = p.item, list = item.parentElement, pane = item.closest('.scroll-pane');
+    const before = item.getBoundingClientRect().top;
+    list.classList.add('dragging-list'); // cards fold to their headers while dragging
+    if (pane) pane.scrollTop += item.getBoundingClientRect().top - before; // keep the card under the finger
+    const items = Array.from(list.children).filter(e => e.classList.contains('drag-item'));
+    const scroll = pane ? pane.scrollTop : 0;
+    const rects = items.map(e => { const r = e.getBoundingClientRect(); return { top: r.top + scroll, h: r.height }; });
+    const from = items.indexOf(item);
+    const gap = items.length > 1 ? Math.max(0, rects[1].top - rects[0].top - rects[0].h) : 0;
+    drag.state = { item, items, list, pane, rects, from, to: from, gap, startY: p.y + scroll, y: p.y, frame: 0 };
+    item.classList.add('drag-lift');
+    try { item.setPointerCapture(p.pointerId); } catch (e) { /* the pointer may already be gone */ }
+    if (navigator.vibrate) navigator.vibrate(12);
+    dragTick();
+  }
+
+  function dragLayout() {
+    const st = drag.state;
+    const scroll = st.pane ? st.pane.scrollTop : 0;
+    const dy = st.y + scroll - st.startY;
+    st.item.style.transform = 'translateY(' + dy + 'px)';
+    const center = st.rects[st.from].top + st.rects[st.from].h / 2 + dy;
+    let to = st.from;
+    for (let i = 0; i < st.from; i++) if (center < st.rects[i].top + st.rects[i].h / 2) { to = i; break; }
+    for (let i = st.rects.length - 1; i > st.from; i--) if (center > st.rects[i].top + st.rects[i].h / 2) { to = i; break; }
+    const size = st.rects[st.from].h + st.gap;
+    st.items.forEach((e, i) => {
+      if (i === st.from) return;
+      const shift = st.from < to && i > st.from && i <= to ? -size : to < st.from && i >= to && i < st.from ? size : 0;
+      e.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+    });
+    st.to = to;
+  }
+
+  function dragTick() {
+    const st = drag.state;
+    if (!st) return;
+    if (st.pane) {
+      const box = st.pane.getBoundingClientRect(), edge = 64;
+      const speed = st.y < box.top + edge ? -Math.ceil((box.top + edge - st.y) / 6)
+        : st.y > box.bottom - edge ? Math.ceil((st.y - box.bottom + edge) / 6) : 0;
+      if (speed) st.pane.scrollTop += speed;
+    }
+    dragLayout();
+    st.frame = requestAnimationFrame(dragTick);
+  }
+
+  function dragEnd(commit) {
+    const st = drag.state;
+    if (!st) return;
+    cancelAnimationFrame(st.frame);
+    dragLayout();
+    drag.state = null;
+    drag.until = Date.now() + 450; // the click that follows the drop is not a tap
+    st.items.forEach(e => { e.style.transform = ''; });
+    st.item.classList.remove('drag-lift');
+    st.list.classList.remove('dragging-list');
+    if (commit && st.to !== st.from) dragDrop(st.list.dataset.list, st.from, st.to);
+  }
+
+  bodyEl.addEventListener('pointerdown', ev => {
+    if (ev.button > 0 || drag.state) return;
+    const handle = ev.target.closest('[data-drag-handle]');
+    if (!handle || ev.target.closest('button, input, textarea, select')) return;
+    const item = handle.closest('.drag-item');
+    if (!item || !item.parentElement || !item.parentElement.classList.contains('drag-list')) return;
+    if (item.parentElement.querySelectorAll(':scope > .drag-item').length < 2) return;
+    dragCancel();
+    drag.pending = { item, pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    drag.timer = setTimeout(dragStart, 380);
+  });
+  document.addEventListener('pointermove', ev => {
+    if (drag.state) { drag.state.y = ev.clientY; dragLayout(); return; }
+    const p = drag.pending;
+    if (p && Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > 8) dragCancel(); // a scroll, not a long press
+  });
+  document.addEventListener('pointerup', () => { if (drag.state) dragEnd(true); else dragCancel(); });
+  document.addEventListener('pointercancel', () => { if (drag.state) dragEnd(false); else dragCancel(); });
+  // While dragging the page must not scroll under the finger.
+  document.addEventListener('touchmove', ev => { if (drag.state) ev.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', ev => { if (drag.pending || drag.state) ev.preventDefault(); });
+
   document.addEventListener('click', function (ev) {
+    if (Date.now() < drag.until) { ev.preventDefault(); ev.stopPropagation(); return; }
     const tabBtn = ev.target.closest('.tab-btn');
     if (tabBtn && tabBtn.dataset.tab) {
       ui.tab = tabBtn.dataset.tab;
@@ -1535,17 +1642,6 @@
       return;
     }
 
-    if (act === 'sortTpl') { ui.sortTpl = !ui.sortTpl; render(); return; }
-    if (act === 'tplMove') {
-      const list = ui.model.templates.slice();
-      const from = list.findIndex(t => t.id === Number(btn.dataset.id)), to = from + Number(btn.dataset.dir);
-      if (from < 0 || to < 0 || to >= list.length) return;
-      list.splice(to, 0, list.splice(from, 1)[0]);
-      ui.model.templates = list;
-      render();
-      bridgeSend('orderTemplates', { ids: list.map(t => t.id) });
-      return;
-    }
     if (act === 'previewTpl') {
       ui.overlay = { type: 'previewTpl', id: Number(btn.dataset.id) };
       renderOverlay();
@@ -1620,13 +1716,6 @@
     if (act === 'draftRemoveSet') {
       const g = ui.draft.moves[Number(btn.dataset.gi)];
       if (g && g.sets.length > 1) { g.sets.splice(Number(btn.dataset.si), 1); render(); }
-      return;
-    }
-    if (act === 'draftMoveUp' || act === 'draftMoveDown') {
-      const from = Number(btn.dataset.gi), to = from + (act === 'draftMoveUp' ? -1 : 1);
-      if (to < 0 || to >= ui.draft.moves.length) return;
-      ui.draft.moves.splice(to, 0, ui.draft.moves.splice(from, 1)[0]);
-      render();
       return;
     }
     if (act === 'draftRemoveMove') {
