@@ -79,7 +79,7 @@
 | `deleteTemplate` | `name` | 按名称删除 |
 | `pinNote` | `key`、`name`、`text` | 空文本清除置顶备注 |
 
-重量以 0.1 kg 为单位的整数表示，与备份相同。手机端按备份恢复的规则再次校验每条改动，不认识的类型记为失败。
+重量以 0.1 kg 为单位的整数表示，与备份相同。动作键通常是动作库的 `ex_` 键；动作库里没有的动作由服务器按名称生成 `cx_` 加 8 位十六进制的自定义键，同名动作的键始终相同。手机端按名称显示自定义动作，部位统计归入「其他」。手机端按备份恢复的规则再次校验每条改动，不认识的类型记为失败。
 
 ### `POST /gangji/v1/changes`：回报改动结果
 
@@ -125,4 +125,4 @@
 - 插件查询工具读取最新快照；`get_overview` 返回快照的 `exportedAt` 和服务器接收时间，便于判断数据新旧。
 - 无 Sites 网关凭证的请求由网关拦截。只通过网关、上传密钥缺失或错误的请求在三个接口上均返回 JSON 401。
 - 部署后验证两层鉴权、拒绝无所有者身份的 MCP 请求、上传后工具读取、409 防回退及删除后的「暂无数据」。
-- 写入工具（`add_workout`、`update_workout`、`delete_workout`、`save_body_record`、`delete_body_record`、`save_template`、`delete_template`、`set_exercise_note`）要求所有者身份，只校验参数、解析动作名称并把手机格式的改动写入队列，不改快照。动作名称有歧义或不在动作库时返回候选，不猜测。等待中的改动最多 200 条。`list_changes` 只读，显示最近改动的状态；`get_overview` 附带 `pendingChanges`。
+- 写入工具（`add_workout`、`update_workout`、`delete_workout`、`save_body_record`、`delete_body_record`、`save_template`、`delete_template`、`set_exercise_note`）要求所有者身份，只校验参数、解析动作名称并把手机格式的改动写入队列，不改快照。动作名称有歧义或不在动作库时返回相近动作及其 key，不猜测；只有去掉括号、分隔符后与动作库名称相同时才直接采用。`exercises[].custom: true` 用于动作库里确实没有的动作。`add_workout`、`update_workout`、`save_template` 支持 `dryRun: true`，只校验并返回动作对应结果，不入队。只读的 `search_exercises` 在动作库和用户练过的动作里按名称模糊搜索（含常见别称，如「面拉」「蝴蝶机」），供从其他 App 迁移时对应动作。等待中的改动最多 200 条。`list_changes` 只读，显示最近改动的状态；`get_overview` 附带 `pendingChanges`。

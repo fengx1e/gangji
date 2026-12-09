@@ -158,10 +158,10 @@ test('only the pinned owner signs into MCP and key management; bypass-only reque
   const page = await request(env, '/manage/sync', { headers: { 'oai-authenticated-user-id': siteOwner } });
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const { result } = await (await rpc(env, 'tools/list')).json();
-  assert.equal(result.tools.length, 15);
+  assert.equal(result.tools.length, 16);
   const readOnly = result.tools.filter(tool => tool.annotations.readOnlyHint).map(tool => tool.name);
   assert.deepEqual(readOnly, ['get_overview', 'list_workouts', 'get_workout', 'get_exercise_history', 'get_period_stats',
-    'get_body_records', 'list_changes']);
+    'get_body_records', 'search_exercises', 'list_changes']);
   assert.equal((await rpc(env, 'tools/call', { name: 'add_workout', arguments: {} }, 'synthetic-other-user')).status, 401);
 });
 
@@ -329,4 +329,54 @@ test('multi-chunk D1 replacement is atomic and a failed write leaves the prior s
   await expectError(await sync(env, 'PUT', key, { ...sample, exportedAt: sample.exportedAt + 1 }), 500, 'internal_error');
   assert.equal((await tool(env, overview)).exportedAt, sample.exportedAt);
   assert.equal(env.sqlite.prepare('SELECT count(*) AS n FROM gangji_chunks').get().n, chunks);
+});
+
+test('exercise search maps other apps\' names, custom exercises get a stable key and dryRun queues nothing', async t => {
+  const env = database(t);
+  t.mock.method(Date, 'now', () => now);
+  const key = await issue(env);
+  assert.equal((await sync(env, 'PUT', key, sample)).status, 200);
+
+  const top = async query => (await tool(env, 'search_exercises', { query, limit: 5 })).results.map(item => item.key);
+  for (const [query, expected] of [
+    ['面拉', 'ex_0203'], ['绳索单边侧拉_手扶', 'ex_0192'], ['器械坐姿推举', 'ex_0603'], ['蝴蝶机反向飞鸟', 'ex_0602'],
+    ['仰卧抱臂卷腹', 'ex_0274'], ['负重俄罗斯转体_腿部上抬版', 'ex_0845'], ['奥蒂斯起身', 'ex_0641'], ['抬腿', 'ex_0138'],
+  ]) assert.equal((await top(query))[0], expected, query);
+  const exact = await tool(env, 'search_exercises', { query: '杠铃卧推', limit: 3 });
+  assert.deepEqual(exact.results[0], { key: 'ex_0025', name: '杠铃卧推', english: 'barbell bench press', part: '胸部', timesTrained: 1, match: 'exact' });
+  assert.ok((await tool(env, 'search_exercises', { query: '卷腹', part: '胸部' })).results.every(item => item.part === '胸部'));
+
+  // Not found: the error names close catalog exercises with their keys.
+  const missing = await toolError(env, 'add_workout', { date: '2025-12-07', exercises: [{ name: '面拉', sets: [{ weightKg: 15, reps: 12 }] }] });
+  assert.equal(missing.code, 'EXERCISE_NOT_FOUND');
+  assert.match(missing.message, /绳索后三角肌划船（绳把）（ex_0203）/);
+  assert.match(missing.message, /custom: true/);
+  // Brackets and separators do not matter when the name is otherwise the catalog's.
+  const loose = await tool(env, 'add_workout', { date: '2025-12-07', dryRun: true,
+    exercises: [{ name: '负重俄罗斯转体(举腿)', sets: [{ weightKg: 5, reps: 15 }] }] });
+  assert.equal(loose.exercises[0].key, 'ex_0845');
+
+  // dryRun checks everything and shows the mapping without queueing.
+  const checked = await tool(env, 'add_workout', { date: '2025-12-07', start: '19:30', dryRun: true, exercises: [
+    { key: 'ex_0203', sets: [{ weightKg: 15, reps: 12 }] },
+    { name: '绳索单边侧拉_手扶', custom: true, sets: [{ weightKg: 5, reps: 15 }, { weightKg: 5, reps: 15 }] },
+  ] });
+  assert.equal(checked.dryRun, true);
+  assert.equal(checked.session, undefined);
+  assert.match(checked.summary, /2025-12-07 19:30「补录训练」 · 2 个动作 3 组/);
+  assert.deepEqual(checked.exercises.map(item => [item.input, item.name, item.custom ?? false]),
+    [['ex_0203', '绳索后三角肌划船（绳把）', false], ['绳索单边侧拉_手扶', '绳索单边侧拉_手扶', true]]);
+  assert.match(checked.exercises[1].key, /^cx_[0-9a-f]{8}$/);
+  assert.equal((await tool(env, overview)).pendingChanges, 0);
+
+  // A custom exercise keeps one key, including in plans, whose keys the phone limits to 24 characters.
+  const added = await tool(env, 'add_workout', { date: '2025-12-07', exercises: [
+    { name: '绳索单边侧拉_手扶', custom: true, sets: [{ weightKg: 5, reps: 15 }] }] });
+  assert.equal(added.exercises[0].key, checked.exercises[1].key);
+  const again = await tool(env, 'save_template', { name: '肩日', exercises: [{ name: '绳索单边侧拉_手扶', sets: [{ weightKg: 5, reps: 15 }] }] });
+  assert.equal(again.exercises[0].key, checked.exercises[1].key);
+  assert.ok((await tool(env, 'search_exercises', { query: '绳索单边侧拉' })).results.some(item => item.custom && item.key === checked.exercises[1].key));
+  assert.equal((await tool(env, overview)).pendingChanges, 2);
+  assert.equal((await toolError(env, 'add_workout', { date: '2025-12-07', dryRun: 'yes',
+    exercises: [{ key: 'ex_0203', sets: [{ weightKg: 1, reps: 1 }] }] })).code, 'INVALID_ARGUMENTS');
 });

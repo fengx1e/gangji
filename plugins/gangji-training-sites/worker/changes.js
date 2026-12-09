@@ -34,12 +34,18 @@ const changeSets = {
   },
 };
 const changeExercises = {
-  type: 'array', minItems: 1, maxItems: 24, description: '按训练顺序列出动作，每个动作给 name 或 key。',
+  type: 'array', minItems: 1, maxItems: 24,
+  description: '按训练顺序列出动作，每个动作给 name 或 key。名称拿不准时先用 search_exercises 查 key；动作库里确实没有的动作设 custom: true。',
   items: {
     type: 'object', additionalProperties: false, required: ['sets'],
-    properties: { name: changeExerciseName, key: changeExerciseKey, sets: changeSets },
+    properties: {
+      name: changeExerciseName, key: changeExerciseKey,
+      custom: { type: 'boolean', description: '动作库里没有这个动作时设为 true，按 name 记为自定义动作（部位统计归入「其他」）。先确认 search_exercises 找不到合适的动作，并告诉用户。' },
+      sets: changeSets,
+    },
   },
 };
+const changeDryRun = { type: 'boolean', description: '为 true 时只校验并返回动作匹配结果，不提交。批量补录前建议先用它核对。' };
 const changeBodyProperties = Object.fromEntries(Object.entries(CHANGE_BODY).map(([field, [, min, max, label, unit]]) =>
   [field, { type: 'number', minimum: 0, maximum: max, description: label + '（' + unit.trim() + '），' + min + '–' + max + '；填 0 清除该项。' }]));
 
@@ -51,16 +57,27 @@ function changeTool(name, description, properties, required, destructive) {
 }
 
 const writeTools = [
+  {
+    name: 'search_exercises',
+    description: '在杠迹动作库（约 1300 个动作）和用户练过的动作里按名称搜索，返回动作 key、标准名称、部位，以及用户练过几次。' +
+      '从其他 App 迁移记录时，先用它把对方的动作名对应到杠迹的 key，并把对应关系给用户确认。',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['query'], properties: {
+      query: { type: 'string', minLength: 1, maxLength: 64, description: '动作名称，中文或英文，如「面拉」「器械坐姿推举」「face pull」。' },
+      part: { type: 'string', enum: ['胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧', '其他'], description: '可选，只看某个部位。' },
+      limit: { type: 'integer', minimum: 1, maximum: 30, default: 10 },
+    } },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
   changeTool('add_workout', '补录一次已经完成的训练（例如以前没用杠迹记的训练）。写入前先和用户确认日期、动作和每组重量次数。', {
     date: changeDate, start: { ...changeStart, description: '开始时间 HH:MM，默认 19:00。' },
     minutes: { type: 'integer', minimum: 1, maximum: 600, description: '训练时长（分钟），默认 60。' },
     name: { type: 'string', minLength: 1, maxLength: 64, description: '训练名称，如「推日」，默认「补录训练」。' },
-    exercises: changeExercises,
+    exercises: changeExercises, dryRun: changeDryRun,
   }, ['date', 'exercises'], false),
   changeTool('update_workout', '修改一次训练的日期、时间、时长、名称或动作。给 exercises 时会整体替换这次训练的全部动作和组。', {
     session: changeSession, date: changeDate, start: changeStart,
     minutes: { type: 'integer', minimum: 1, maximum: 600, description: '训练时长（分钟）。' },
-    name: { type: 'string', minLength: 1, maxLength: 64 }, exercises: changeExercises,
+    name: { type: 'string', minLength: 1, maxLength: 64 }, exercises: changeExercises, dryRun: changeDryRun,
   }, ['session'], true),
   changeTool('delete_workout', '删除一次训练。调用前必须得到用户明确同意。', { session: changeSession }, ['session'], true),
   changeTool('save_body_record', '新增或修改某一天的身体记录（体重、体脂率、围度等），同一天已有记录时只改给出的项。', {
@@ -70,7 +87,7 @@ const writeTools = [
   changeTool('save_template', '新建训练计划；已有同名计划时整体替换它的动作和组。', {
     name: { type: 'string', minLength: 1, maxLength: 30, description: '计划名称，同名即替换。' },
     restSeconds: { type: 'integer', minimum: 0, maximum: 900, description: '默认组间休息秒数。新计划默认 90，替换时不给则保持原值。' },
-    exercises: changeExercises,
+    exercises: changeExercises, dryRun: changeDryRun,
   }, ['name', 'exercises'], true),
   changeTool('delete_template', '按名称删除训练计划。调用前必须得到用户明确同意。', {
     name: { type: 'string', minLength: 1, maxLength: 30 },
@@ -104,6 +121,8 @@ function changeCheck(value, schema, path) {
       changeBad(path, '数量应为 ' + (schema.minItems ?? 0) + '–' + schema.maxItems + ' 个。');
     }
     value.forEach((item, i) => changeCheck(item, schema.items, path + '[' + i + ']'));
+  } else if (schema.type === 'boolean') {
+    if (typeof value !== 'boolean') changeBad(path, '应为 true 或 false。');
   } else if (schema.type === 'string') {
     if (typeof value !== 'string' || value.length < (schema.minLength ?? 0) || value.length > (schema.maxLength ?? 128) ||
         (schema.pattern && !new RegExp(schema.pattern).test(value)) || (schema.enum && !schema.enum.includes(value))) {
@@ -133,47 +152,161 @@ function changeNormalized(name) {
   return String(name).trim().normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 }
 
-/** Catalog exercises plus the names this user's history uses for them. */
-function changeExerciseIndex(backup) {
-  const index = new Map();
-  for (const entry of catalog.exercises) index.set(entry.k, { key: entry.k, name: entry.n, aliases: [entry.n, entry.en] });
-  for (const workout of backup?.history ?? []) {
-    for (const move of (workout.kept ?? []).concat(workout.moves ?? [])) {
-      const item = index.get(move.key) ?? { key: move.key, name: move.name, aliases: [] };
-      item.aliases.push(move.name);
-      index.set(move.key, item);
+/** Looser form for matching names across apps: no brackets, separators or version marks. */
+function changeLoose(name) {
+  return changeNormalized(name).replace(/v\.?\d+$/, '').replace(/[()（）\[\]【】{}<>《》_\-－—·・,，.。、/\\|:：;；'"“”‘’!！?？+＋*×]/g, '');
+}
+
+// Words other apps use for the same thing. Each pair rewrites part of a name into the catalog's wording.
+const CHANGE_SYNONYMS = [
+  ['面拉', '后三角肌划船（绳把）'], ['facepull', 'rear delt row'], ['蝴蝶机', '固定器械'], ['器械', '固定器械'], ['固定固定器械', '固定器械'],
+  ['反向飞鸟', '反向飞鸟'], ['夹胸', '飞鸟'], ['推举', '肩推'], ['肩上推举', '肩推'], ['抬腿', '举腿'], ['腿部上抬', '举腿'], ['腿上抬', '举腿'],
+  ['单边', '单臂'], ['单侧', '单臂'], ['侧拉', '侧平举'], ['侧平拉', '侧平举'], ['起身', '卷腹'], ['抱臂', ''], ['手扶', ''], ['版', ''],
+  ['高位下拉', '下拉'], ['史密斯', '史密斯机'], ['史密斯机机', '史密斯机'], ['龙门架', '绳索'], ['拉力器', '绳索'], ['坐姿划船', '坐姿划船'],
+  ['腿举', '腿举'], ['倒蹬', '腿举'], ['硬拉', '硬拉'], ['罗马尼亚', '罗马尼亚'], ['二头', '二头'], ['弯举', '弯举'], ['臂屈伸', '臂屈伸'],
+];
+
+/** The name as given, without its "_variant" tail, and with other apps' words swapped for the catalog's. */
+function changeVariants(name) {
+  const base = changeNormalized(name);
+  const out = new Map([[changeLoose(base), 1]]);
+  const head = base.split(/[_＿]/)[0];
+  if (head && head !== base) out.set(changeLoose(head), 0.9);
+  for (const [source, weight] of [[base, 0.95], [head, 0.85]]) {
+    let swapped = source;
+    for (const [from, to] of CHANGE_SYNONYMS) if (from !== to) swapped = swapped.split(from).join(to);
+    const loose = changeLoose(swapped);
+    if (loose && !out.has(loose)) out.set(loose, weight);
+    // Posture words that one app names and another leaves out.
+    const bare = changeLoose(swapped.replace(/坐姿|站姿|站立|仰卧|俯卧|俯身|跪姿/g, ''));
+    if (bare.length >= 2 && !out.has(bare)) out.set(bare, weight * 0.88);
+  }
+  return out;
+}
+
+function changeBigrams(text) {
+  const out = new Map();
+  for (let i = 0; i < text.length - 1; i++) out.set(text.slice(i, i + 2), (out.get(text.slice(i, i + 2)) ?? 0) + 1);
+  return out;
+}
+
+function changeDice(a, b) {
+  if (a.length < 2 || b.length < 2) return 0;
+  const x = changeBigrams(a), y = changeBigrams(b);
+  let shared = 0;
+  for (const [gram, n] of x) shared += Math.min(n, y.get(gram) ?? 0);
+  return 2 * shared / (a.length - 1 + b.length - 1);
+}
+
+/** 0–100: how well a catalog or history exercise matches a name from the user or another app. */
+function changeScore(variants, item) {
+  let best = 0;
+  for (const alias of item.loose) {
+    for (const [query, weight] of variants) {
+      if (!query || !alias) continue;
+      let score;
+      if (alias === query) score = 100;
+      else if (alias.includes(query)) score = 62 + 26 * query.length / alias.length;
+      else if (query.includes(alias) && alias.length >= 2) score = 48 + 26 * alias.length / query.length;
+      else score = 70 * changeDice(query, alias);
+      best = Math.max(best, score * weight);
     }
   }
+  return Math.min(100, best + Math.min(6, item.uses * 2));
+}
+
+function changeSuggest(name, index, limit = 8, part) {
+  const variants = changeVariants(name);
+  return Array.from(index.values())
+    .filter(item => !part || item.part === part)
+    .map(item => ({ item, score: changeScore(variants, item) }))
+    .filter(entry => entry.score >= 28)
+    .sort((a, b) => b.score - a.score || b.item.uses - a.item.uses || a.item.name.length - b.item.name.length)
+    .slice(0, limit);
+}
+
+function changeSearch(args, backup, pending) {
+  const index = changeExerciseIndex(backup, pending);
+  const found = changeSuggest(args.query, index, args.limit ?? 10, args.part);
+  return {
+    query: args.query,
+    results: found.map(({ item, score }) => ({
+      key: item.key, name: item.name, ...(item.english ? { english: item.english } : {}), part: item.part,
+      timesTrained: item.uses, ...(item.custom ? { custom: true } : {}), match: score >= 99 ? 'exact' : score >= 60 ? 'close' : 'similar',
+    })),
+    note: found.length ? '请把对应关系给用户确认后，再用 key 写入。' : '没有相近的动作。确认动作库里没有后，可以在写入时设 custom: true 记为自定义动作。',
+  };
+}
+
+/** Catalog exercises plus the names this user's history, plans and queued changes use for them. */
+function changeExerciseIndex(backup, pending = []) {
+  const index = new Map();
+  for (const entry of catalog.exercises) {
+    index.set(entry.k, { key: entry.k, name: entry.n, english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en], uses: 0 });
+  }
+  const add = (move, used) => {
+    if (!move?.key || !move.name) return;
+    const item = index.get(move.key) ?? { key: move.key, name: move.name, part: '其他', aliases: [], uses: 0, custom: true };
+    item.aliases.push(move.name);
+    if (used) item.uses++;
+    index.set(move.key, item);
+  };
+  for (const workout of backup?.history ?? []) {
+    const keys = new Set();
+    for (const move of (workout.kept ?? []).concat(workout.moves ?? [])) { add(move, !keys.has(move.key)); keys.add(move.key); }
+  }
+  for (const plan of backup?.templates ?? []) for (const move of plan.moves ?? []) add(move, false);
+  for (const op of pending) {
+    for (const move of op.workout?.moves ?? op.moves ?? []) add(move, false);
+  }
+  for (const item of index.values()) item.loose = Array.from(new Set(item.aliases.filter(Boolean).map(changeLoose)));
   return index;
+}
+
+/** A stable key for an exercise the catalog lacks: cx_ and eight hex digits of the name. */
+function changeCustomKey(name) {
+  let hash = 0x811c9dc5;
+  for (const ch of changeLoose(name)) { hash ^= ch.codePointAt(0); hash = Math.imul(hash, 0x01000193) >>> 0; }
+  return 'cx_' + hash.toString(16).padStart(8, '0');
 }
 
 function changeResolve(spec, index, path) {
   if (spec.key) {
     const item = index.get(catalog.legacy[spec.key] ?? spec.key);
-    if (!item) throw new ToolError('EXERCISE_NOT_FOUND', path + ' 的动作键 ' + spec.key + ' 不存在。');
+    if (!item) throw new ToolError('EXERCISE_NOT_FOUND', path + ' 的动作键 ' + spec.key + ' 不存在。请用 search_exercises 查找。');
     return item;
   }
   if (!spec.name) changeBad(path, '需要动作名称 name 或动作键 key。');
-  const query = changeNormalized(spec.name);
-  const exact = [], partial = [];
+  const query = changeNormalized(spec.name), loose = changeLoose(spec.name);
+  const exact = [], same = [];
   for (const item of index.values()) {
-    const names = item.aliases.filter(Boolean).map(changeNormalized);
-    if (names.includes(query)) exact.push(item);
-    else if (names.some(name => name.includes(query))) partial.push(item);
+    if (item.aliases.filter(Boolean).map(changeNormalized).includes(query)) exact.push(item);
+    else if (loose && item.loose.includes(loose)) same.push(item);
   }
   const primary = exact.filter(item => changeNormalized(item.name) === query);
   if (exact.length === 1) return exact[0];
   if (primary.length === 1) return primary[0];
-  const options = (exact.length ? exact : partial).slice(0, 8).map(item => item.name + '（' + item.key + '）');
-  throw new ToolError(exact.length ? 'EXERCISE_AMBIGUOUS' : 'EXERCISE_NOT_FOUND',
-    '「' + spec.name + '」' + (exact.length ? '对应多个动作' : '不在动作库里') +
-    (options.length ? '。可选：' + options.join('、') + '。请确认后用 key 指定。' : '。请换个常见叫法，或先用 get_exercise_history 查找。'));
+  if (!exact.length && same.length === 1) return same[0];
+  if (spec.custom && !exact.length && !same.length) {
+    const name = spec.name.trim();
+    const key = changeCustomKey(name);
+    return index.get(key) ?? { key, name, part: '其他', aliases: [name], loose: [loose], uses: 0, custom: true };
+  }
+  const ambiguous = exact.length > 1 || same.length > 1;
+  const options = ambiguous
+    ? (exact.length > 1 ? exact : same).slice(0, 8).map(item => ({ item }))
+    : changeSuggest(spec.name, index, 6);
+  const text = options.map(({ item }) => item.name + '（' + item.key + '）').join('、');
+  throw new ToolError(ambiguous ? 'EXERCISE_AMBIGUOUS' : 'EXERCISE_NOT_FOUND',
+    path + '「' + spec.name + '」' + (ambiguous ? '对应多个动作' : '在动作库里没有同名动作') +
+    (text ? '。相近的有：' + text + '。请和用户确认后用 key 指定' : '') +
+    (ambiguous ? '。' : '；如果确实是动作库里没有的动作，设 custom: true 记为自定义动作。'));
 }
 
 /** Exercises in the phone's format: rows are [id, weight×10, reps, done(, type)]. Workouts keep types and RPE in marks. */
 function changeMoves(exercises, index, forTemplate) {
   let id = 1;
-  const moves = [], marks = {};
+  const moves = [], marks = {}, resolved = [];
   exercises.forEach((exercise, i) => {
     const item = changeResolve(exercise, index, 'exercises[' + i + ']');
     const sets = exercise.sets.map((set, j) => {
@@ -188,8 +321,9 @@ function changeMoves(exercises, index, forTemplate) {
       return [id++, weight, set.reps, 1];
     });
     moves.push({ key: item.key, name: item.name, sets });
+    resolved.push({ input: exercise.name ?? exercise.key, key: item.key, name: item.name, part: item.part, ...(item.custom ? { custom: true } : {}) });
   });
-  return { moves, marks, sets: moves.reduce((sum, move) => sum + move.sets.length, 0) };
+  return { moves, marks, resolved, sets: moves.reduce((sum, move) => sum + move.sets.length, 0) };
 }
 
 async function changePending(db) {
@@ -215,12 +349,12 @@ function changeLabel(at, name) {
 }
 
 async function changeBuild(name, args, backup, pending, now) {
-  const index = changeExerciseIndex(backup);
+  const index = changeExerciseIndex(backup, pending);
   switch (name) {
     case 'add_workout': {
       const startedAt = changeTime(args.date, args.start, 'date');
       changeNotFuture(startedAt, now, 'date');
-      const { moves, marks, sets } = changeMoves(args.exercises, index, false);
+      const { moves, marks, sets, resolved } = changeMoves(args.exercises, index, false);
       const title = (args.name ?? '补录训练').trim() || '补录训练';
       const workout = {
         epoch: crypto.randomUUID(), rev: 1, session: 'gpt-' + crypto.randomUUID(), name: title,
@@ -228,7 +362,7 @@ async function changeBuild(name, args, backup, pending, now) {
         moves, kept: [], marks, notes: {}, nextId: sets + 1,
       };
       return [{ type: 'addWorkout', workout }, '补录训练 · ' + changeLabel(startedAt, title) + ' · ' + moves.length + ' 个动作 ' + sets + ' 组',
-        { session: workout.session }];
+        { session: workout.session, exercises: resolved }];
     }
     case 'update_workout': {
       const base = changeWorkout(backup, pending, args.session);
@@ -245,12 +379,14 @@ async function changeBuild(name, args, backup, pending, now) {
         parts.push('时间改为 ' + stats.dayKey(startedAt) + ' ' + changeClock(startedAt) + '，' + duration + ' 分钟');
       }
       if (args.name) { op.name = args.name.trim(); parts.push('名称改为「' + op.name + '」'); }
+      let resolved;
       if (args.exercises) {
-        const { moves, marks, sets } = changeMoves(args.exercises, index, false);
-        Object.assign(op, { moves, marks });
-        parts.push('动作改为 ' + moves.length + ' 个 ' + sets + ' 组');
+        const built = changeMoves(args.exercises, index, false);
+        Object.assign(op, { moves: built.moves, marks: built.marks });
+        resolved = built.resolved;
+        parts.push('动作改为 ' + built.moves.length + ' 个 ' + built.sets + ' 组');
       }
-      return [op, '修改训练 · ' + changeLabel(base.startedAt, base.name) + ' · ' + parts.join('，')];
+      return [op, '修改训练 · ' + changeLabel(base.startedAt, base.name) + ' · ' + parts.join('，'), resolved ? { exercises: resolved } : {}];
     }
     case 'delete_workout': {
       const base = changeWorkout(backup, pending, args.session);
@@ -277,10 +413,10 @@ async function changeBuild(name, args, backup, pending, now) {
     case 'save_template': {
       const title = args.name.trim();
       if (!title) changeBad('name', '不能为空。');
-      const { moves } = changeMoves(args.exercises, index, true);
+      const { moves, resolved } = changeMoves(args.exercises, index, true);
       const exists = (backup?.templates ?? []).some(plan => plan.name === title);
       return [{ type: 'saveTemplate', name: title, restSeconds: args.restSeconds ?? null, moves },
-        (exists ? '替换计划' : '新建计划') + ' ·「' + title + '」· ' + moves.length + ' 个动作'];
+        (exists ? '替换计划' : '新建计划') + ' ·「' + title + '」· ' + moves.length + ' 个动作', { exercises: resolved }];
     }
     case 'delete_template': {
       const title = args.name.trim();
@@ -318,12 +454,18 @@ async function callWriteTool(db, name, args, backup, now = Date.now()) {
   const spec = writeTools.find(tool => tool.name === name);
   changeCheck(args, spec.inputSchema, '');
   if (name === 'list_changes') return changeList(db, args.limit ?? 20);
+  if (name === 'search_exercises') return changeSearch(args, backup, await changePending(db));
   if (name === 'set_exercise_note' && Boolean(args.key) === Boolean(args.name)) changeBad('', '请提供一个动作名称 name 或动作键 key。');
   const pending = await changePending(db);
   if (pending.length >= CHANGE_PENDING_LIMIT) {
     throw new ToolError('QUEUE_FULL', '已有 ' + pending.length + ' 条改动等待手机同步，请先打开杠迹完成同步。');
   }
-  const [op, summary, extra = {}] = await changeBuild(name, args, backup, pending, now);
+  const { dryRun, ...rest } = args;
+  const [op, summary, extra = {}] = await changeBuild(name, rest, backup, pending, now);
+  if (dryRun) {
+    const { session, ...checked } = extra;
+    return { dryRun: true, summary, ...checked, note: '校验通过，尚未提交。确认动作对应无误后，去掉 dryRun 再调用一次。' };
+  }
   const id = crypto.randomUUID();
   await db.prepare('INSERT INTO gangji_changes (id, created_at, op, summary) VALUES (?, ?, ?, ?)')
     .bind(id, now, JSON.stringify({ id, createdAt: now, ...op }), summary).run();
