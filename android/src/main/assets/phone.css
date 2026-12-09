@@ -1,5 +1,5 @@
 :root {
-  /* Core semantic palette (shared contract for themes, stats, and summary pages) */
+  /* Core semantic palette (synced from themes/themes.json; shared contract for all pages) */
   --bg: #050608;
   --surface: #12151B;
   --surface-2: #1A1F27;
@@ -15,7 +15,7 @@
   --ink-strong: #FFFFFF;
   --ink-soft: #DCE3EE;
   --muted: #94A0B2;
-  --dim: #798597;
+  --dim: #7C889A;
   --accent: #C8FF2E;
   --accent-ink: #080B08;
   --accent-soft: rgba(200, 255, 46, 0.11);

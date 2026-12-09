@@ -308,8 +308,10 @@ final class Training implements XiaomiLink.Listener {
     void publish(JSONObject ack) {
         if (!link.hasNode()) return;
         long now = System.currentTimeMillis();
+        AppTheme theme = currentTheme();
         String frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
-                "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId, "theme", currentTheme().id).toString();
+                "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId,
+                "theme", theme.id, "watchTheme", theme.watchPalette()).toString();
         link.send(Wire.packets(frame, ++messageId));
     }
 

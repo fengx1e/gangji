@@ -100,7 +100,7 @@
         <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
           <div class="planCard" style="background-color: {{ tCard }};" onclick="pick($item.first)">
             <text class="planName">{{ $item.name }}</text>
-            <text if="{{ $item.state === 'done' }}" class="planCount planDone">{{ $item.count }}</text>
+            <text if="{{ $item.state === 'done' }}" class="planCount planDone" style="color: {{ tSuccess }};">{{ $item.count }}</text>
             <text elif="{{ $item.state === 'started' }}" class="planCount" style="color: {{ tAccent }};">{{ $item.count }}</text>
             <text else class="planCount">{{ $item.count }}</text>
           </div>

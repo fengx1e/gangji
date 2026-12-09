@@ -95,7 +95,7 @@
         <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
           <div class="planCard" style="background-color: {{ tCard }};" onclick="pick($item.first)">
             <text class="planName">{{ $item.name }}</text>
-            <text if="{{ $item.state === 'done' }}" class="planCount planDone">{{ $item.count }}</text>
+            <text if="{{ $item.state === 'done' }}" class="planCount planDone" style="color: {{ tSuccess }};">{{ $item.count }}</text>
             <text elif="{{ $item.state === 'started' }}" class="planCount" style="color: {{ tAccent }};">{{ $item.count }}</text>
             <text else class="planCount">{{ $item.count }}</text>
           </div>
@@ -145,7 +145,7 @@ import brightness from '@system.brightness'
 import vibrator from '@system.vibrator'
 import sync from '../../common/sync.js'
 import { active, current } from '../../common/protocol.js'
-import { normalizeWatchTheme, resolveWatchTheme } from '../../common/theme.js'
+import { paletteSignature, resolveWatchTheme } from '../../common/theme.js'
 
 const BUZZ_FROM = 4
 const FINAL_BUZZ_GAP_MS = 450
@@ -214,6 +214,7 @@ export default {
     tRestInk: '#0A0C0E',
     tRestBg: '#2B1F0B',
     tRestTrack: '#30220D',
+    tSuccess: '#30D158',
     tDanger: '#FF9F9D'
   },
 
@@ -290,11 +291,11 @@ export default {
     })
   },
 
-  applyTheme(id) {
-    const key = normalizeWatchTheme(id)
-    if (this.activeTheme === key) return
-    const p = resolveWatchTheme(key)
-    this.activeTheme = key
+  applyTheme(id, remotePalette) {
+    const sig = paletteSignature(id, remotePalette)
+    if (this.activeTheme === sig) return
+    const p = resolveWatchTheme(id, remotePalette)
+    this.activeTheme = sig
     this.tCard = p.card
     this.tCardBorder = p.cardBorder
     this.tBtn = p.btn
@@ -304,11 +305,12 @@ export default {
     this.tRestInk = p.restInk
     this.tRestBg = p.restBg
     this.tRestTrack = p.restTrack
+    this.tSuccess = p.success
     this.tDanger = p.danger
   },
 
   paint(state, link, issues) {
-    this.applyTheme(sync.theme())
+    this.applyTheme(sync.theme(), sync.watchTheme())
     const nowLocal = Date.now()
     const nowPhone = sync.phoneNow()
     const clockStr = formatClock(nowLocal)
