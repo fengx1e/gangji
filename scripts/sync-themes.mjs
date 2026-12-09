@@ -142,6 +142,10 @@ ${blocks.join('\n\n')}
   box-shadow: 0 0 0 1px var(--accent-border);
 }
 
+.theme-card.is-full {
+  grid-column: 1 / -1;
+}
+
 .theme-preview {
   height: 58px;
   border-radius: 11px;
@@ -243,6 +247,7 @@ function buildThemesJs(spec, base) {
       `      name: ${JSON.stringify(t.name)},\n` +
       `      sub: ${JSON.stringify(t.sub)},\n` +
       `      bg: ${JSON.stringify(p.bg)},\n` +
+      `      ambient: ${JSON.stringify(p['bg-ambient'] || 'none')},\n` +
       `      card: ${JSON.stringify(p.surface)},\n` +
       `      ink: ${JSON.stringify(p.ink)},\n` +
       `      accent: ${JSON.stringify(p.accent)},\n` +
@@ -297,11 +302,13 @@ ${listEntries}
 
   function sheetHtml(currentId) {
     const activeId = normalize(currentId);
-    const cards = LIST.map(t => {
+    const cards = LIST.map((t, idx) => {
       const isCur = t.id === activeId;
+      const isFull = LIST.length % 2 === 1 && idx === 0;
+      const previewBg = t.ambient && t.ambient !== 'none' ? t.ambient + ', ' + t.bg : t.bg;
       return (
-        '<button type="button" class="theme-card' + (isCur ? ' active' : '') + '" data-act="chooseTheme" data-theme="' + t.id + '" aria-pressed="' + isCur + '">' +
-          '<div class="theme-preview" style="background:' + t.bg + ';">' +
+        '<button type="button" class="theme-card' + (isCur ? ' active' : '') + (isFull ? ' is-full' : '') + '" data-act="chooseTheme" data-theme="' + t.id + '" aria-pressed="' + isCur + '">' +
+          '<div class="theme-preview" style="background:' + previewBg + ';">' +
             '<div class="theme-preview-top">' +
               '<span class="theme-preview-bar" style="background:' + t.ink + ';"></span>' +
               '<span style="width:14px;height:7px;border-radius:999px;background:' + t.card + ';border:1px solid rgba(127,127,127,0.3);"></span>' +

@@ -1,6 +1,7 @@
 :root {
   /* Core semantic palette (synced from themes/themes.json; shared contract for all pages) */
   --bg: #050608;
+  --bg-ambient: none;
   --surface: #12151B;
   --surface-2: #1A1F27;
   --surface-deep: #0B0D12;
@@ -79,7 +80,8 @@ html, body {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: var(--bg-ambient, none);
   position: relative;
   overflow: hidden;
 }

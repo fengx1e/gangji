@@ -34,8 +34,15 @@ public class AppThemeTest {
         assertEquals(AppTheme.DEFAULT_ID, AppTheme.of("unknown-theme").id);
     }
 
-    @Test public void ceramicUsesLightSystemBarsAndVoltUsesDarkSystemBars() {
-        assertTrue(AppTheme.of("ceramic").lightBars);
+    @Test public void lightAndDarkThemesSetMatchingSystemBarFlags() {
+        assertTrue(AppTheme.of("warm-latte").lightBars);
+        assertTrue(AppTheme.of("celadon-rain").lightBars);
+        assertTrue(AppTheme.of("classic-navy").lightBars);
+        assertTrue(AppTheme.of("cloud-lilac").lightBars);
         assertFalse(AppTheme.of(AppTheme.DEFAULT_ID).lightBars);
+        assertFalse(AppTheme.of("darkroom").lightBars);
+        assertFalse(AppTheme.of("deep-lagoon").lightBars);
+        assertFalse(AppTheme.of("sunset-glow").lightBars);
+        assertFalse(AppTheme.of("cashmere").lightBars);
     }
 }
