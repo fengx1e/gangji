@@ -41,7 +41,7 @@
 .pv-card {
   position: absolute; inset: 0 14% 6px; display: flex; flex-direction: column;
   border-radius: 22px; overflow: hidden; background: var(--surface); border: 1px solid var(--border-strong);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  box-shadow: var(--shadow-card);
   transform-origin: 50% 50%;
   transition: transform .36s cubic-bezier(.2, .8, .2, 1), opacity .32s ease, filter .32s ease;
   will-change: transform, opacity;
@@ -76,6 +76,6 @@
 
 .pv-confirm { position: absolute; left: 14px; right: 14px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); z-index: 80;
   display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 16px;
-  background: var(--sheet-bg); border: 1px solid var(--border-strong); box-shadow: 0 12px 30px rgba(0, 0, 0, .35); }
+  background: var(--sheet-bg); border: 1px solid var(--border-strong); box-shadow: var(--shadow-card); }
 .pv-confirm[hidden] { display: none; }
 .pv-confirm span { flex: 1; font-size: 13px; color: var(--ink); }

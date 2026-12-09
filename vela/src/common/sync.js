@@ -1,4 +1,5 @@
 import { eventFor, LIMIT, PartReceiver, preview, VERSION } from './protocol.js'
+import { paletteSignature, sanitizeWatchPalette } from './theme.js'
 import * as disk from './cache.js'
 import { open, send } from './interconnect.js'
 
@@ -8,7 +9,7 @@ const ONLINE_MS = 16000
 
 function emptyCache() {
   return { client: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 13),
-    seq: 0, state: null, pending: [], rejected: [], retired: [], offset: 0, theme: 'volt' }
+    seq: 0, state: null, pending: [], rejected: [], retired: [], offset: 0, theme: 'volt', watchTheme: null }
 }
 
 class Sync {
@@ -150,8 +151,15 @@ class Sync {
       this.cache.state = frame.state
       changed = true
     }
-    if (typeof frame.theme === 'string' && frame.theme && this.cache.theme !== frame.theme) {
-      this.cache.theme = frame.theme
+    const prevTheme = this.cache.theme || 'volt'
+    const prevPalette = this.cache.watchTheme || null
+    const nextTheme = typeof frame.theme === 'string' && frame.theme ? frame.theme : prevTheme
+    const hasRemotePalette = Object.prototype.hasOwnProperty.call(frame, 'watchTheme')
+    const nextPalette = hasRemotePalette ? sanitizeWatchPalette(frame.watchTheme)
+      : (nextTheme !== prevTheme ? null : prevPalette)
+    if (nextTheme !== prevTheme || paletteSignature(prevTheme, prevPalette) !== paletteSignature(nextTheme, nextPalette)) {
+      this.cache.theme = nextTheme
+      this.cache.watchTheme = nextPalette
       changed = true
     }
     const now = Date.now()
@@ -240,6 +248,8 @@ class Sync {
   state() { return preview(this.cache.state, this.cache.pending) }
 
   theme() { return this.cache.theme || 'volt' }
+
+  watchTheme() { return this.cache.watchTheme || null }
 
   finishPending() {
     const state = this.cache.state

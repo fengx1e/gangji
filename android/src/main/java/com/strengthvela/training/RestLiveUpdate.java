@@ -21,7 +21,6 @@ final class RestLiveUpdate {
     static final String EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing";
     static final String EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText";
     static final int PROGRESS_MAX = 1000;
-    private static final int AMBER = 0xffff9f0a;
 
     private RestLiveUpdate() {}
 

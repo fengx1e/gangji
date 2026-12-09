@@ -1,4 +1,4 @@
-/* Six curated themes for Gangji. Default "volt" values live in phone.css :root. */
+/* Generated from themes/themes.json via scripts/sync-themes.mjs. Default "volt" values live in phone.css :root. */
 
 :root[data-theme="titanium"] {
   --bg: #090B0E;
@@ -16,7 +16,7 @@
   --ink-strong: #FFFFFF;
   --ink-soft: #DCE3EE;
   --muted: #9BA5B5;
-  --dim: #7C8798;
+  --dim: #808B9C;
   --accent: #FF5E1A;
   --accent-ink: #0F0804;
   --accent-soft: rgba(255, 94, 26, 0.13);
@@ -148,7 +148,7 @@
   --ink-strong: #FFFFFF;
   --ink-soft: #E8D9DC;
   --muted: #B29FA4;
-  --dim: #8F7C81;
+  --dim: #948186;
   --accent: #FF3B5C;
   --accent-ink: #120407;
   --accent-soft: rgba(255, 59, 92, 0.14);

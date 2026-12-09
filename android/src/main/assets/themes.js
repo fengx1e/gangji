@@ -1,69 +1,70 @@
 'use strict';
+// Generated from themes/themes.json via scripts/sync-themes.mjs.
 
 (function () {
   const STORAGE_KEY = 'gangji.theme';
-  const DEFAULT_ID = 'volt';
+  const DEFAULT_ID = "volt";
 
   const LIST = [
     {
-      id: 'volt',
-      name: '暗夜电光',
-      sub: '经典纯黑 · 荧光绿',
-      bg: '#050608',
-      card: '#12151B',
-      ink: '#F5F7FA',
-      accent: '#C8FF2E',
-      rest: '#FF9F0A'
+      id: "volt",
+      name: "暗夜电光",
+      sub: "经典纯黑 · 荧光绿",
+      bg: "#050608",
+      card: "#12151B",
+      ink: "#F5F7FA",
+      accent: "#C8FF2E",
+      rest: "#FF9F0A"
     },
     {
-      id: 'titanium',
-      name: '钛金极光',
-      sub: '钛灰黑 · 国际橙',
-      bg: '#090B0E',
-      card: '#14171D',
-      ink: '#F5F7FA',
-      accent: '#FF5E1A',
-      rest: '#38BDF8'
+      id: "titanium",
+      name: "钛金极光",
+      sub: "钛灰黑 · 国际橙",
+      bg: "#090B0E",
+      card: "#14171D",
+      ink: "#F5F7FA",
+      accent: "#FF5E1A",
+      rest: "#38BDF8"
     },
     {
-      id: 'cobalt',
-      name: '深海钴蓝',
-      sub: '午夜蓝 · 电光钴',
-      bg: '#060912',
-      card: '#101626',
-      ink: '#F1F5FF',
-      accent: '#4F9CFF',
-      rest: '#F59E0B'
+      id: "cobalt",
+      name: "深海钴蓝",
+      sub: "午夜蓝 · 电光钴",
+      bg: "#060912",
+      card: "#101626",
+      ink: "#F1F5FF",
+      accent: "#4F9CFF",
+      rest: "#F59E0B"
     },
     {
-      id: 'emerald',
-      name: '墨玉松绿',
-      sub: '深松墨 · 冷翡翠',
-      bg: '#050A08',
-      card: '#0F1915',
-      ink: '#EFFBF5',
-      accent: '#34D399',
-      rest: '#FB923C'
+      id: "emerald",
+      name: "墨玉松绿",
+      sub: "深松墨 · 冷翡翠",
+      bg: "#050A08",
+      card: "#0F1915",
+      ink: "#EFFBF5",
+      accent: "#34D399",
+      rest: "#FB923C"
     },
     {
-      id: 'crimson',
-      name: '熔岩绯红',
-      sub: '碳黑 · 竞技绯红',
-      bg: '#080607',
-      card: '#161113',
-      ink: '#FAF4F5',
-      accent: '#FF3B5C',
-      rest: '#FFB020'
+      id: "crimson",
+      name: "熔岩绯红",
+      sub: "碳黑 · 竞技绯红",
+      bg: "#080607",
+      card: "#161113",
+      ink: "#FAF4F5",
+      accent: "#FF3B5C",
+      rest: "#FFB020"
     },
     {
-      id: 'ceramic',
-      name: '陶瓷晨白',
-      sub: '浅色瓷白 · 宝石蓝',
-      bg: '#F4F5F7',
-      card: '#FFFFFF',
-      ink: '#111827',
-      accent: '#0958D9',
-      rest: '#C2410C'
+      id: "ceramic",
+      name: "陶瓷晨白",
+      sub: "浅色瓷白 · 宝石蓝",
+      bg: "#F4F5F7",
+      card: "#FFFFFF",
+      ink: "#111827",
+      accent: "#0958D9",
+      rest: "#C2410C"
     }
   ];
 
@@ -129,7 +130,7 @@
       '<div class="sheet">' +
         '<div class="sheet-handle"></div>' +
         '<div class="sheet-head">' +
-          '<div><h3 class="sheet-title">界面主题</h3><div class="page-sub">手机界面、通知栏休息条与手表强调色同步生效</div></div>' +
+          '<div><h3 class="sheet-title">界面主题</h3><div class="page-sub">手机界面、通知栏休息条与手表配色同步生效</div></div>' +
           '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
         '</div>' +
         '<div class="sheet-body"><div class="theme-grid">' + cards + '</div></div>' +

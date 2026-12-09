@@ -1,39 +1,33 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { DEFAULT_THEME, normalizeWatchTheme, resolveWatchTheme } from '../src/common/theme.js'
+import { fileURLToPath } from 'node:url'
+import {
+  DEFAULT_THEME,
+  PALETTE_KEYS,
+  normalizeWatchTheme,
+  paletteSignature,
+  resolveWatchTheme,
+  sanitizeWatchPalette
+} from '../src/common/theme.js'
 import { readState, VERSION } from '../src/common/protocol.js'
 import { targets } from '../targets/compose.mjs'
 
-const IDS = ['volt', 'titanium', 'cobalt', 'emerald', 'crimson', 'ceramic']
-const KEYS = ['card', 'cardBorder', 'btn', 'accent', 'accentInk', 'rest', 'restInk', 'restBg', 'restTrack', 'danger']
+const spec = JSON.parse(readFileSync(new URL('../../themes/themes.json', import.meta.url), 'utf8'))
+const IDS = spec.themes.map(t => t.id)
 
-function luminance(hex) {
-  const n = parseInt(hex.slice(1), 16)
-  const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
-    const s = v / 255
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
-  })
-  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-}
+test('generated phone/native/watch theme files stay in sync with themes/themes.json and pass WCAG AA', () => {
+  const script = fileURLToPath(new URL('../../scripts/sync-themes.mjs', import.meta.url))
+  const out = execFileSync(process.execPath, [script, '--check'], { encoding: 'utf8' })
+  assert.match(out, /Themes OK/)
+})
 
-function contrast(a, b) {
-  const l1 = luminance(a)
-  const l2 = luminance(b)
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
-}
-
-function parseHexVars(css) {
-  const vars = {}
-  for (const [, name, value] of css.matchAll(/--([\w-]+)\s*:\s*(#[0-9a-fA-F]{6})\b/g)) vars[name] = value
-  return vars
-}
-
-test('every theme resolves to a complete hex OLED palette and unknown ids fall back to volt', () => {
+test('every theme resolves to a complete hex OLED palette and unknown ids fall back to default', () => {
   for (const id of IDS) {
     assert.equal(normalizeWatchTheme(id), id)
     const palette = resolveWatchTheme(id)
-    for (const key of KEYS) {
+    for (const key of PALETTE_KEYS) {
       assert.match(palette[key], /^#[0-9A-F]{6}$/i, id + '.' + key)
     }
   }
@@ -43,51 +37,43 @@ test('every theme resolves to a complete hex OLED palette and unknown ids fall b
   assert.deepEqual(resolveWatchTheme('nonexistent'), resolveWatchTheme(DEFAULT_THEME))
 })
 
-test('every phone and watch theme meets WCAG AA (>= 4.5:1) contrast on core text and buttons', () => {
-  for (const id of IDS) {
-    const w = resolveWatchTheme(id)
-    assert.ok(contrast(w.accentInk, w.accent) >= 4.5, 'watch ' + id + ' accentInk/accent')
-    assert.ok(contrast(w.restInk, w.rest) >= 4.5, 'watch ' + id + ' restInk/rest')
-    assert.ok(contrast(w.accent, w.card) >= 4.5, 'watch ' + id + ' accent/card')
-    assert.ok(contrast(w.rest, w.restBg) >= 4.5, 'watch ' + id + ' rest/restBg')
+test('phone-pushed watchTheme applies brand-new themes without RPK update and ignores invalid values', () => {
+  const custom = {
+    card: '#161324',
+    cardBorder: '#342B52',
+    btn: '#201B33',
+    accent: '#C084FC',
+    accentInk: '#12081F',
+    rest: '#38BDF8',
+    restInk: '#05131C',
+    restBg: '#0B2433',
+    restTrack: '#113042',
+    success: '#4ADE80',
+    danger: '#FB7185'
   }
+  const resolved = resolveWatchTheme('future-violet', custom)
+  assert.deepEqual(resolved, custom)
+  assert.notEqual(paletteSignature('future-violet', custom), paletteSignature('volt', null))
 
-  const phoneCss = readFileSync(new URL('../../android/src/main/assets/phone.css', import.meta.url), 'utf8')
-  const themesCss = readFileSync(new URL('../../android/src/main/assets/themes.css', import.meta.url), 'utf8')
-  const base = parseHexVars(phoneCss.slice(0, phoneCss.indexOf('}')))
-  const blocks = { volt: base }
-  for (const [, id, body] of themesCss.matchAll(/:root\[data-theme="(\w+)"\]\s*\{([^}]+)\}/g)) {
-    blocks[id] = { ...base, ...parseHexVars(body) }
-  }
-  const pairs = [
-    ['ink', 'bg'], ['ink', 'surface'],
-    ['muted', 'bg'], ['muted', 'surface'],
-    ['dim', 'bg'], ['dim', 'surface'],
-    ['accent', 'bg'], ['accent', 'surface'], ['accent-ink', 'accent'],
-    ['rest', 'bg'], ['rest', 'surface'], ['rest-ink', 'rest'],
-    ['success', 'bg'], ['success', 'surface'], ['success-ink', 'success'],
-    ['danger', 'bg'], ['danger', 'surface']
-  ]
-  for (const id of IDS) {
-    const v = blocks[id]
-    assert.ok(v, 'missing phone CSS block for ' + id)
-    for (const [fg, bg] of pairs) {
-      const ratio = contrast(v[fg], v[bg])
-      assert.ok(ratio >= 4.5, `phone ${id} ${fg}/${bg} contrast ${ratio.toFixed(2)} < 4.5`)
-    }
-  }
+  // Malformed entries are ignored while valid entries still override the fallback.
+  assert.equal(sanitizeWatchPalette({ accent: 'javascript:alert(1)', card: '#123' }), null)
+  const partial = resolveWatchTheme('future-violet', { accent: '#c084fc', bad: 'red', rest: 'not-hex' })
+  assert.equal(partial.accent, '#C084FC')
+  assert.equal(partial.rest, resolveWatchTheme(DEFAULT_THEME).rest)
 })
 
-test('readState preserves optional top-level theme field on v2 state frames', () => {
+test('readState preserves optional theme and watchTheme fields on v2 state frames', () => {
   const frame = readState({
     v: VERSION,
     type: 'state',
     at: 1800000000000,
-    theme: 'cobalt',
+    theme: 'future-violet',
+    watchTheme: { accent: '#C084FC', accentInk: '#12081F' },
     state: { epoch: 'e1', rev: 1, moves: [] }
   })
   assert.ok(frame)
-  assert.equal(frame.theme, 'cobalt')
+  assert.equal(frame.theme, 'future-violet')
+  assert.equal(frame.watchTheme.accent, '#C084FC')
 })
 
 test('active watch targets exclude paused band-9-pro and retain s4 and redmi-watch-6', () => {
