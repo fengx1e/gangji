@@ -111,6 +111,7 @@ async function handleSync(request, db, endpoint) {
     const status = keyHash && await uploadStatus(db, keyHash);
     if (!status) return syncFailure('unauthorized');
     if (endpoint === 'status' && request.method === 'GET') return json({ ok: true, ...status });
+    if (endpoint === 'changes') return await handleChanges(request, db);
     if (endpoint === 'backup' && request.method === 'DELETE') {
       return await deleteSnapshot(db, keyHash) ? json({ ok: true }) : syncFailure('unauthorized');
     }

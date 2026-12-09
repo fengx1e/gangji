@@ -69,17 +69,18 @@ final class WorkoutStore extends SQLiteOpenHelper {
         return result;
     }
 
-    void saveTemplate(JSONObject template) { saveTemplate(getWritableDatabase(), template); }
+    /** Saves a plan (replacing the one with the same id) and returns its id. */
+    long saveTemplate(JSONObject template) { return saveTemplate(getWritableDatabase(), template); }
 
     void deleteTemplate(long id) {
         if (id > 0) getWritableDatabase().delete("templates", "id = ?", new String[]{String.valueOf(id)});
     }
 
-    private static void saveTemplate(SQLiteDatabase db, JSONObject template) {
+    private static long saveTemplate(SQLiteDatabase db, JSONObject template) {
         ContentValues row = new ContentValues();
         if (template.optLong("id") > 0) row.put("id", template.optLong("id"));
         row.put("value", template.toString());
-        db.replaceOrThrow("templates", null, row);
+        return db.replaceOrThrow("templates", null, row);
     }
 
     Workout load() {
@@ -156,8 +157,18 @@ final class WorkoutStore extends SQLiteOpenHelper {
 
     boolean replaceHistory(Workout record) {
         ContentValues row = new ContentValues();
+        row.put("ended", record.endedAt);
         row.put("value", record.json().toString());
         return getWritableDatabase().update("history", row, "session = ?", new String[]{record.session}) > 0;
+    }
+
+    /** Adds a finished workout, or replaces the one with the same session. */
+    void putHistory(Workout record) {
+        ContentValues row = new ContentValues();
+        row.put("session", record.session);
+        row.put("ended", record.endedAt);
+        row.put("value", record.json().toString());
+        getWritableDatabase().replaceOrThrow("history", null, row);
     }
 
     java.util.Set<String> sessions() {

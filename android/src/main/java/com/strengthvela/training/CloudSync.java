@@ -37,11 +37,16 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 final class CloudSync {
     static final int JOB_ID = 7301;
+    /** Every 15 minutes: pick up changes ChatGPT queued while the app was closed. */
+    static final int PULL_JOB_ID = 7302;
+    static final long PULL_INTERVAL_MS = 15 * 60_000L;
     static final long DEBOUNCE_MS = 15_000;
     static final int MAX_COMPRESSED = 8 << 20;
     static final int MAX_UNCOMPRESSED = 32 << 20;
     static final String BACKUP_PATH = "/gangji/v1/backup";
     static final String STATUS_PATH = "/gangji/v1/status";
+    static final String CHANGES_PATH = "/gangji/v1/changes";
+    private static final int MAX_CHANGES_RESPONSE = 4 << 20;
     private static final int MAX_URL = 200;
     private static final int MAX_RESPONSE = 16 * 1024;
     private static final String PREFS = "cloud-sync";
@@ -180,6 +185,8 @@ final class CloudSync {
             // the preferences holding the ciphertext are already gone
         }
         jobs(context).cancel(JOB_ID);
+        jobs(context).cancel(PULL_JOB_ID);
+        new GptChanges(context).clear();
     }
 
     Credentials credentials() throws GeneralSecurityException {
@@ -240,10 +247,20 @@ final class CloudSync {
         schedule(context, DEBOUNCE_MS);
     }
 
-    /** Re-queues an upload that did not finish before the process ended. */
+    /** Re-queues an upload that did not finish before the process ended, and keeps the periodic pull. */
     static void resume(Context context) {
         CloudSync sync = new CloudSync(context);
-        if (sync.enabled() && sync.pending() && jobs(context).getPendingJob(JOB_ID) == null) schedule(context, 0);
+        if (!sync.enabled()) return;
+        if (sync.pending() && jobs(context).getPendingJob(JOB_ID) == null) schedule(context, 0);
+        if (jobs(context).getPendingJob(PULL_JOB_ID) == null) {
+            jobs(context).schedule(new JobInfo.Builder(PULL_JOB_ID, new ComponentName(context, SyncJobService.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PULL_INTERVAL_MS).build());
+        }
+    }
+
+    /** Checks for ChatGPT changes now (app opened), unless a sync is already queued. */
+    static void pullSoon(Context context) {
+        if (new CloudSync(context).enabled() && jobs(context).getPendingJob(JOB_ID) == null) schedule(context, 0);
     }
 
     /** Replaces any queued upload, so bursts of changes collapse into one. */
@@ -256,7 +273,10 @@ final class CloudSync {
         jobs(context).schedule(job);
     }
 
-    static void cancel(Context context) { jobs(context).cancel(JOB_ID); }
+    static void cancel(Context context) {
+        jobs(context).cancel(JOB_ID);
+        jobs(context).cancel(PULL_JOB_ID);
+    }
 
     private static JobScheduler jobs(Context context) {
         return context.getSystemService(JobScheduler.class);
@@ -272,6 +292,18 @@ final class CloudSync {
         return request("GET", STATUS_PATH, auth, null, 0);
     }
 
+    /** The changes ChatGPT queued. A 404 means the plugin predates ChatGPT writes. */
+    Result changes(Credentials auth) {
+        return request("GET", CHANGES_PATH, auth, null, 0);
+    }
+
+    /** Tells the server what happened to changes: [{id, status: applied|failed|undone, message?}]. */
+    Result report(org.json.JSONArray results, Credentials auth) {
+        byte[] body = Wire.object("results", results).toString().getBytes(StandardCharsets.UTF_8);
+        return request("POST", CHANGES_PATH, auth, body, -1);
+    }
+
+    /** exportedAt < 0 sends {@code body} as plain JSON; otherwise as a gzipped snapshot. */
     private Result request(String method, String path, Credentials auth, byte[] body, long exportedAt) {
         HttpURLConnection connection = null;
         try {
@@ -288,12 +320,15 @@ final class CloudSync {
                 connection.setDoOutput(true);
                 connection.setFixedLengthStreamingMode(body.length);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                connection.setRequestProperty("Content-Encoding", "gzip");
-                connection.setRequestProperty("X-Gangji-Exported-At", Long.toString(exportedAt));
+                if (exportedAt >= 0) {
+                    connection.setRequestProperty("Content-Encoding", "gzip");
+                    connection.setRequestProperty("X-Gangji-Exported-At", Long.toString(exportedAt));
+                }
                 try (OutputStream out = connection.getOutputStream()) { out.write(body); }
             }
             int code = connection.getResponseCode();
-            return classify(code, read(code >= 400 ? connection.getErrorStream() : connection.getInputStream()));
+            int limit = CHANGES_PATH.equals(path) && "GET".equals(method) ? MAX_CHANGES_RESPONSE : MAX_RESPONSE;
+            return classify(code, read(code >= 400 ? connection.getErrorStream() : connection.getInputStream(), limit));
         } catch (IOException | RuntimeException offline) {
             return new Result(Outcome.RETRY, "网络不可用或服务器无响应，稍后自动重试", 0, new JSONObject());
         } finally {
@@ -301,12 +336,12 @@ final class CloudSync {
         }
     }
 
-    private static String read(InputStream stream) throws IOException {
+    private static String read(InputStream stream, int limit) throws IOException {
         if (stream == null) return "";
         try (InputStream in = stream) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buffer = new byte[4096];
-            for (int n; (n = in.read(buffer)) != -1 && bytes.size() < MAX_RESPONSE; ) bytes.write(buffer, 0, n);
+            for (int n; (n = in.read(buffer)) != -1 && bytes.size() < limit; ) bytes.write(buffer, 0, n);
             return bytes.toString(StandardCharsets.UTF_8.name());
         }
     }
