@@ -10,6 +10,7 @@ const CHANGE_BODY = {
   bodyFatPercent: ['bodyFat', 0.1, 100, '体脂率', '%'],
   skeletalMuscleKg: ['skeletalMuscle', 0.1, 300, '骨骼肌', ' kg'],
   chestCm: ['chest', 20, 300, '胸围', ' cm'],
+  waistCm: ['waist', 20, 300, '腰围', ' cm'],
   hipCm: ['hip', 20, 300, '臀围', ' cm'],
   armCm: ['arm', 5, 150, '臂围', ' cm'],
   thighCm: ['thigh', 10, 200, '大腿围', ' cm'],
@@ -259,11 +260,16 @@ function changeSearch(args, backup, pending) {
   return { searches: args.queries.map(query => one(query, args.limit ?? 5)), note };
 }
 
-/** Catalog exercises plus the names this user's history, plans and queued changes use for them. */
+/** Catalog exercises, the user's own exercises, and the names their history, plans and queued changes use. */
 function changeExerciseIndex(backup, pending = []) {
   const index = new Map();
   for (const entry of catalog.exercises) {
     index.set(entry.k, { key: entry.k, name: entry.n, english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en], uses: 0 });
+  }
+  // Added on the phone (Android 0.4.0+) with a body part and equipment; keys follow changeCustomKey.
+  for (const entry of Array.isArray(backup?.personal?.customExercises) ? backup.personal.customExercises : []) {
+    if (typeof entry?.k !== 'string' || !/^cx_[0-9a-f]{8}$/.test(entry.k) || typeof entry.n !== 'string' || index.has(entry.k)) continue;
+    index.set(entry.k, { key: entry.k, name: entry.n, part: typeof entry.p === 'string' ? entry.p : '其他', aliases: [entry.n], uses: 0, custom: true });
   }
   const add = (move, used) => {
     if (!move?.key || !move.name) return;

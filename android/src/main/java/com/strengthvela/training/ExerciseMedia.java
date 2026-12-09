@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 
 final class ExerciseMedia {
     private static final String HOST = "appassets.androidplatform.net";
@@ -31,6 +32,8 @@ final class ExerciseMedia {
     private static final int MAX_ARCHIVE = 256 * 1024 * 1024;
     private static final int MAX_GIFS = 2000;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    /** Present only in the APK built with the media pack (see android/build.gradle). */
+    static final String BUNDLED = "exercise-media.zip";
 
     private final Context app;
     private final File directory;
@@ -47,6 +50,45 @@ final class ExerciseMedia {
             catch (IOException | RuntimeException failure) { error = failure; }
             finished.accept(error);
         });
+    }
+
+    /**
+     * Copies the GIFs of an APK that carries the media pack into the app's own folder, so they stay after the
+     * APK without the pack is installed over it. Runs once per install; files already saved are skipped.
+     * Reports how many GIFs were added.
+     */
+    void installBundled(java.util.function.IntConsumer finished) {
+        IO.execute(() -> {
+            int added = 0;
+            try {
+                String[] assets = app.getAssets().list("");
+                if (assets == null || !Arrays.asList(assets).contains(BUNDLED)) return;
+                long installed = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
+                android.content.SharedPreferences done = app.getSharedPreferences("exercise-media", Context.MODE_PRIVATE);
+                if (done.getLong("bundled", 0) == installed) return;
+                try (ZipInputStream zip = new ZipInputStream(new java.io.BufferedInputStream(app.getAssets().open(BUNDLED)))) {
+                    added = readStream(zip, directory);
+                }
+                done.edit().putLong("bundled", installed).apply();
+            } catch (IOException | RuntimeException | android.content.pm.PackageManager.NameNotFoundException ignored) {
+                // Left unmarked: the next start tries again, keeping the GIFs already saved.
+            }
+            finished.accept(added);
+        });
+    }
+
+    /** Saves the GIFs of a ZIP read front to back that {@code directory} lacks. Returns how many were added. */
+    static int readStream(ZipInputStream zip, File directory) throws IOException {
+        int added = 0, count = 0;
+        for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
+            String name = archiveGifName(entry.getName());
+            if (entry.isDirectory() || name == null) continue;
+            if (++count > MAX_GIFS) throw new IOException("素材包超过允许数量");
+            if (new File(directory, name).isFile()) continue;
+            saveGif(directory, name, zip);
+            added++;
+        }
+        return added;
     }
 
     List<String> files() {
@@ -85,7 +127,7 @@ final class ExerciseMedia {
                 }
                 bytes += (int) size;
                 if (new File(directory, name).isFile()) continue;
-                try (InputStream in = zip.getInputStream(entry)) { saveGif(name, in); }
+                try (InputStream in = zip.getInputStream(entry)) { saveGif(directory, name, in); }
             }
         }
         if (count == 0) throw new IOException("未找到以动作编号命名的 GIF");
@@ -96,7 +138,7 @@ final class ExerciseMedia {
         return FILE_NAME.matcher(name).matches() ? name : null;
     }
 
-    private void saveGif(String name, InputStream in) throws IOException {
+    private static void saveGif(File directory, String name, InputStream in) throws IOException {
         Files.createDirectories(directory.toPath());
         File temp = File.createTempFile("gif-", ".partial", directory);
         try {

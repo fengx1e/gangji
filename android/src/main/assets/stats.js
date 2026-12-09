@@ -17,6 +17,12 @@
   // ---- catalog ---------------------------------------------------------------
 
   let catalogCache = null;
+  let customEntries = [];
+  /** The user's own exercises ({k, p}), counted under their chosen body part. */
+  function setCustom(list) {
+    customEntries = Array.isArray(list) ? list.filter(item => item && item.k) : [];
+    catalogCache = null;
+  }
   /** Map key -> {p: part, m: {slug: weight}} from an array (EXERCISE_LIST), a map, or the page's catalog. */
   function catalogMap(catalog) {
     if (catalog && !Array.isArray(catalog)) return catalog;
@@ -26,6 +32,7 @@
     for (const item of list) map[item.k] = item;
     const legacy = !catalog && root.LEGACY_EXERCISE_KEYS ? root.LEGACY_EXERCISE_KEYS : {};
     for (const old in legacy) if (map[legacy[old]]) map[old] = map[legacy[old]];
+    if (!catalog) for (const item of customEntries) if (!map[item.k]) map[item.k] = { k: item.k, n: item.n, p: item.p, m: {} };
     if (!catalog) catalogCache = map;
     return map;
   }
@@ -615,7 +622,7 @@
   const api = {
     sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
-    anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek,
+    anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX,
   };
   root.GangjiStats = api;

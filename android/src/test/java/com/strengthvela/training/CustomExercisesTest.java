@@ -1,0 +1,56 @@
+package com.strengthvela.training;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+public class CustomExercisesTest {
+    private static JSONObject item(String key, String name, String part, String equip) {
+        return Wire.object("k", key, "n", name, "p", part, "e", equip);
+    }
+
+    @Test public void entriesAreCheckedAndTrimmed() throws Exception {
+        JSONObject clean = CustomExercises.entry(item("cx_43f35b62", "  绳索单臂反向飞鸟 ", "肩部", "绳索").put("extra", 1));
+        assertEquals("绳索单臂反向飞鸟", clean.getString("n"));
+        assertEquals(4, clean.length());
+        assertThrows(IllegalArgumentException.class, () -> CustomExercises.entry(item("ex_0025", "卧推", "胸部", "杠铃")));
+        assertThrows(IllegalArgumentException.class, () -> CustomExercises.entry(item("cx_43f35b62", " ", "肩部", "绳索")));
+        assertThrows(IllegalArgumentException.class, () -> CustomExercises.entry(item("cx_43f35b62", "飞鸟", "脖子", "绳索")));
+        assertThrows(IllegalArgumentException.class, () -> CustomExercises.entry(item("cx_43f35b62", "飞鸟", "肩部", "弹力带")));
+    }
+
+    @Test public void putReplacesBySameKeyAndRemoveDrops() throws Exception {
+        JSONArray list = CustomExercises.put(new JSONArray(), CustomExercises.entry(item("cx_00000001", "A", "胸部", "哑铃")));
+        list = CustomExercises.put(list, CustomExercises.entry(item("cx_00000002", "B", "背部", "绳索")));
+        list = CustomExercises.put(list, CustomExercises.entry(item("cx_00000001", "A2", "胸部", "杠铃")));
+        assertEquals(2, list.length());
+        assertEquals("A2", list.getJSONObject(0).getString("n"));
+        list = CustomExercises.remove(list, "cx_00000001");
+        assertEquals(1, list.length());
+        assertEquals("cx_00000002", list.getJSONObject(0).getString("k"));
+    }
+
+    @Test public void mergeAddsOnlyValidMissingEntries() throws Exception {
+        JSONArray mine = new JSONArray().put(item("cx_00000001", "我的名字", "胸部", "哑铃"));
+        JSONArray incoming = new JSONArray()
+                .put(item("cx_00000001", "别人的名字", "背部", "杠铃"))
+                .put(item("cx_00000002", "新动作", "核心", "自重"))
+                .put(item("bad", "坏的", "核心", "自重"))
+                .put("not an object");
+        assertEquals(1, CustomExercises.merge(mine, incoming));
+        assertEquals("我的名字", mine.getJSONObject(0).getString("n"));
+        assertEquals("新动作", mine.getJSONObject(1).getString("n"));
+    }
+
+    @Test public void listIsCapped() throws Exception {
+        JSONArray list = new JSONArray();
+        for (int i = 0; i < CustomExercises.MAX; i++) list.put(item(String.format("cx_%08x", i), "动作" + i, "胸部", "其他"));
+        JSONArray full = list;
+        assertThrows(IllegalArgumentException.class,
+                () -> CustomExercises.put(full, CustomExercises.entry(item("cx_ffffffff", "再一个", "胸部", "其他"))));
+        assertEquals(0, CustomExercises.merge(list, new JSONArray().put(item("cx_ffffffff", "再一个", "胸部", "其他"))));
+    }
+}

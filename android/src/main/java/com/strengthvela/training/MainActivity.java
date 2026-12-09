@@ -4,6 +4,9 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -53,7 +56,11 @@ public final class MainActivity extends Activity {
     private static final int MAX_IMAGE_CHARS = 24 << 20;
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
-            "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo");
+            "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
+            "importPlan", "saveCustomExercise", "deleteCustomExercise");
+    /** Shared plans carry this mark; see share.js. */
+    private static final String PLAN_MARK = "GANGJI-PLAN-1:";
+    private static final int MAX_CLIP_CHARS = 60_000;
     private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
@@ -79,6 +86,11 @@ public final class MainActivity extends Activity {
         app = Backup.appInfo(this);
         exerciseMedia = new ExerciseMedia(this);
         mediaFiles = exerciseMedia.files();
+        exerciseMedia.installBundled(installed -> runOnUiThread(() -> {
+            if (isDestroyed() || installed == 0) return;
+            mediaFiles = exerciseMedia.files();
+            sendState();
+        }));
         photos = new ProgressPhotos(this);
         photoList = photos.list();
         web = new WebView(this);
@@ -132,6 +144,54 @@ public final class MainActivity extends Activity {
         super.onResume();
         training.refreshNotification();
         updateIslandStatus();
+    }
+
+    /** Android lets only the focused app read the clipboard, so a copied plan is looked for here. */
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) checkClipboard(false);
+    }
+
+    /**
+     * Offers to import a plan someone shared as text. Each copied text is read once: the description's timestamp
+     * tells a new copy apart without reading the text, and the plan's hash keeps one share from being offered twice.
+     */
+    private void checkClipboard(boolean asked) {
+        if (!ready) return;
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        ClipDescription description = clipboard == null ? null : clipboard.getPrimaryClipDescription();
+        SharedPreferences seen = getSharedPreferences("clipboard", MODE_PRIVATE);
+        if (description == null || !(description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
+                || description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML))) {
+            if (asked) toast("剪贴板里没有杠迹计划");
+            return;
+        }
+        long stamp = description.getTimestamp();
+        if (!asked && stamp == seen.getLong("stamp", -1)) return;
+        seen.edit().putLong("stamp", stamp).apply();
+        ClipData clip = clipboard.getPrimaryClip();
+        CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(this);
+        String text = raw == null ? "" : raw.toString();
+        if (text.length() > MAX_CLIP_CHARS || !text.contains(PLAN_MARK)) {
+            if (asked) toast("剪贴板里没有杠迹计划");
+            return;
+        }
+        int hash = text.substring(text.indexOf(PLAN_MARK)).trim().hashCode();
+        if (!asked && seen.getInt("plan", 0) == hash) return;
+        seen.edit().putInt("plan", hash).apply();
+        web.evaluateJavascript("window.strengthClipboard(" + JSONObject.quote(text) + "," + asked + ")", null);
+    }
+
+    private void copyText(String text) {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        if (clipboard == null || text.isEmpty() || text.length() > MAX_CLIP_CHARS) return;
+        clipboard.setPrimaryClip(ClipData.newPlainText("杠迹训练计划", text));
+        // Coming back to the app should not offer the user their own plan.
+        int at = text.indexOf(PLAN_MARK);
+        if (at >= 0) getSharedPreferences("clipboard", MODE_PRIVATE).edit()
+                .putInt("plan", text.substring(at).trim().hashCode()).apply();
+        // Android 13+ confirms copies itself.
+        if (Build.VERSION.SDK_INT < 33) toast("已复制，粘贴发给好友即可");
     }
 
     /** HyperOS freezes background apps under battery optimisation; the watch then looks offline. */
@@ -191,6 +251,7 @@ public final class MainActivity extends Activity {
                 lastFrame = "";
                 sendState();
                 openWorkoutFromNotification();
+                if (hasWindowFocus()) checkClipboard(false);
             });
         }
         /** A PNG data URL drawn by the page: "share" opens the system share sheet, "save" stores it in Pictures. */
@@ -215,7 +276,10 @@ public final class MainActivity extends Activity {
                 catch (RuntimeException | JSONException error) {
                     training.log("手机操作错误 · " + error.getClass().getSimpleName()
                             + (error.getMessage() == null ? "" : " · " + error.getMessage()));
-                    toast("操作失败，请检查输入或查看日志");
+                    // Validation messages are written for the user; anything else points to the log.
+                    boolean shown = error instanceof IllegalArgumentException && error.getMessage() != null
+                            && !(error instanceof NumberFormatException);
+                    toast(shown ? error.getMessage() : "操作失败，请检查输入或查看日志");
                 }
             });
         }
@@ -283,6 +347,19 @@ public final class MainActivity extends Activity {
                 training.store.orderTemplates(order);
                 sendState();
             }
+            case "copyText" -> copyText(command.optString("text"));
+            case "readClipboard" -> checkClipboard(true);
+            case "importPlan" -> {
+                JSONObject plan = Templates.parse(command.getJSONObject("template"), false);
+                JSONArray custom = command.optJSONArray("custom");
+                if (custom != null) personal.addCustomExercises(custom);
+                plan.remove("position");
+                training.store.saveTemplate(plan.put("id", 0));
+                sendState();
+                toast("已导入计划「" + plan.getString("name") + "」");
+            }
+            case "saveCustomExercise" -> { personal.saveCustomExercise(command.getJSONObject("exercise")); sendState(); }
+            case "deleteCustomExercise" -> { personal.deleteCustomExercise(command.getString("key")); sendState(); toast("自定义动作已删除"); }
             case "openWatch" -> training.link.openWatch();
             case "reconnect" -> connectWatch();
             case "authorize" -> {

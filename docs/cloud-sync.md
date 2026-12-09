@@ -34,7 +34,7 @@
 | `Content-Encoding` | `gzip` |
 | `X-Gangji-Exported-At` | 快照生成时间，毫秒时间戳，与正文 `exportedAt` 相同 |
 
-正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 1`、`exportedAt`、`app`、`templates`、`history`、`personal`），唯一区别是上传时去掉 `personal.name`（昵称不上传）。字段含义见 `Backup.java`、`Workout.java`；统计口径以 `android/src/main/assets/stats.js` 为准。
+正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 1`、`exportedAt`、`app`、`templates`、`history`、`personal`），唯一区别是上传时去掉 `personal.name`（昵称不上传）。Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e}]`（`k` 为 `cx_` 加 8 位十六进制，与插件按名称算出的自定义动作键相同；`p` 为部位，`e` 为器械分组），插件把它们并入动作搜索。字段含义见 `Backup.java`、`Workout.java`；统计口径以 `android/src/main/assets/stats.js` 为准。
 
 大小上限：压缩后 8 MiB，解压后 32 MiB。
 
@@ -73,7 +73,7 @@
 | `addWorkout` | `workout`：完整的已结束训练，格式同备份中的 `history` 项，`session` 以 `gpt-` 开头 | 同一 session 已存在时视为已写入 |
 | `editWorkout` | `session`，可选 `name`、`startedAt` + `endedAt`、`moves` + `marks` | 给 `moves` 时整体替换动作和组 |
 | `deleteWorkout` | `session` | 已不存在时视为已写入 |
-| `saveBody` | `day`（`YYYY-MM-DD`），`values`：`height`、`weight`、`bodyFat`、`skeletalMuscle`、`chest`、`hip`、`arm`、`thigh` 中的若干项 | 合并到当天记录，值为 0 表示清除该项 |
+| `saveBody` | `day`（`YYYY-MM-DD`），`values`：`height`、`weight`、`bodyFat`、`skeletalMuscle`、`chest`、`waist`（Android 0.4.0 起）、`hip`、`arm`、`thigh` 中的若干项；旧版手机忽略不认识的项 | 合并到当天记录，值为 0 表示清除该项 |
 | `deleteBody` | `day` | 删除当天整条记录 |
 | `saveTemplate` | `name`，`restSeconds`（`null` 表示新计划用 90、已有计划保持原值），`moves`（模板格式，组的第 5 列可为组类型；`null` 表示保持原动作），可选 `newName` | 按名称匹配，同名则替换并保留 id 和列表位置；`newName` 改名，与其他计划重名时失败；`moves` 为 `null` 或给 `newName` 时计划必须已存在 |
 | `orderTemplates` | `names`：计划名称，按新顺序 | 列出的计划按此顺序排在最前，其余保持原先后；手机上已没有的名称跳过 |

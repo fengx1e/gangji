@@ -10,8 +10,8 @@ android {
         applicationId = 'com.strengthvela.training'
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = '0.3.6'
+        versionCode = 19
+        versionName = '0.4.0'
     }
 
     signingConfigs {
@@ -35,7 +35,35 @@ android {
     }
 
     androidResources {
-        noCompress += ['gif']
+        noCompress += ['gif', 'zip']
+    }
+}
+
+// The APK with the exercise GIFs: pass a local media ZIP (media/0025.gif …) with
+//   ./gradlew :android:assembleRelease -PexerciseMediaZip=/path/to/pack.zip
+// It goes into the APK as assets/exercise-media.zip; ExerciseMedia copies it into app storage on first start, so the
+// APK without the pack can be installed over it later. The ZIP stays outside Git; check its licence before sharing.
+abstract class BundleExerciseMedia extends DefaultTask {
+    @InputFile abstract RegularFileProperty getArchive()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+
+    @TaskAction void copy() {
+        def target = outputDir.get().file('exercise-media.zip').asFile
+        target.parentFile.mkdirs()
+        java.nio.file.Files.copy(archive.get().asFile.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+def exerciseMediaZip = providers.gradleProperty('exerciseMediaZip')
+if (exerciseMediaZip.present) {
+    def bundleMedia = tasks.register('bundleExerciseMedia', BundleExerciseMedia) {
+        archive.set(file(exerciseMediaZip.get()))
+        outputDir.set(layout.buildDirectory.dir('generated/exercise-media'))
+    }
+    androidComponents {
+        onVariants(selector().all()) { variant ->
+            variant.sources.assets?.addGeneratedSourceDirectory(bundleMedia, { it.outputDir })
+        }
     }
 }
 
