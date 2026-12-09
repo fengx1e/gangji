@@ -35,12 +35,12 @@ const changeSets = {
 };
 const changeExercises = {
   type: 'array', minItems: 1, maxItems: 24,
-  description: '按训练顺序列出动作，每个动作给 name 或 key。名称拿不准时先用 search_exercises 查 key；动作库里确实没有的动作设 custom: true。',
+  description: '按训练顺序列出动作，每个动作给 name 或 key。名称和动作库不完全一样时，先用 search_exercises 查到最贴近的动作，直接用它的 key；动作库里没有相近动作时设 custom: true。',
   items: {
     type: 'object', additionalProperties: false, required: ['sets'],
     properties: {
       name: changeExerciseName, key: changeExerciseKey,
-      custom: { type: 'boolean', description: '动作库里没有这个动作时设为 true，按 name 记为自定义动作（部位统计归入「其他」）。先确认 search_exercises 找不到合适的动作，并告诉用户。' },
+      custom: { type: 'boolean', description: '动作库里没有相近动作时设为 true，按 name 记为自定义动作（部位统计归入「其他」）。只在 search_exercises 的结果里确实没有同一个动作时使用。' },
       sets: changeSets,
     },
   },
@@ -60,9 +60,13 @@ const writeTools = [
   {
     name: 'search_exercises',
     description: '在杠迹动作库（约 1300 个动作）和用户练过的动作里按名称搜索，返回动作 key、标准名称、部位，以及用户练过几次。' +
-      '从其他 App 迁移记录时，先用它把对方的动作名对应到杠迹的 key，并把对应关系给用户确认。',
-    inputSchema: { type: 'object', additionalProperties: false, required: ['query'], properties: {
-      query: { type: 'string', minLength: 1, maxLength: 64, description: '动作名称，中文或英文，如「面拉」「器械坐姿推举」「face pull」。' },
+      '其他 App 常用简称或不同叫法（如「面拉」「器械坐姿推举」「奥蒂斯起身」），请根据动作本身从结果里自己选最贴近的一个，用它的 key 写入，不必逐个询问用户；' +
+      '用户练过的动作优先。写入后在回复里列出「原名 → 杠迹动作」的对应关系。只有几个候选是明显不同的动作、无法判断时才问用户。' +
+      '迁移整份记录时用 queries 一次查完所有动作名。',
+    inputSchema: { type: 'object', additionalProperties: false, required: [], properties: {
+      query: { type: 'string', minLength: 1, maxLength: 64, description: '一个动作名称，中文或英文，如「面拉」「器械坐姿推举」「face pull」。' },
+      queries: { type: 'array', minItems: 1, maxItems: 60, items: { type: 'string', minLength: 1, maxLength: 64 },
+        description: '一次搜索多个动作名称（与 query 二选一），每个返回前几个候选。' },
       part: { type: 'string', enum: ['胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧', '其他'], description: '可选，只看某个部位。' },
       limit: { type: 'integer', minimum: 1, maximum: 30, default: 10 },
     } },
@@ -226,16 +230,18 @@ function changeSuggest(name, index, limit = 8, part) {
 }
 
 function changeSearch(args, backup, pending) {
+  if (Boolean(args.query) === Boolean(args.queries)) changeBad('', '请提供 query 或 queries 其中之一。');
   const index = changeExerciseIndex(backup, pending);
-  const found = changeSuggest(args.query, index, args.limit ?? 10, args.part);
-  return {
-    query: args.query,
-    results: found.map(({ item, score }) => ({
+  const one = (query, limit) => ({
+    query,
+    results: changeSuggest(query, index, limit, args.part).map(({ item, score }) => ({
       key: item.key, name: item.name, ...(item.english ? { english: item.english } : {}), part: item.part,
       timesTrained: item.uses, ...(item.custom ? { custom: true } : {}), match: score >= 99 ? 'exact' : score >= 60 ? 'close' : 'similar',
     })),
-    note: found.length ? '请把对应关系给用户确认后，再用 key 写入。' : '没有相近的动作。确认动作库里没有后，可以在写入时设 custom: true 记为自定义动作。',
-  };
+  });
+  const note = '从候选里选和原动作最贴近的一个直接用它的 key 写入，写入后告诉用户对应关系；没有相近的动作时写入时设 custom: true。';
+  if (args.query) return { ...one(args.query, args.limit ?? 10), note };
+  return { searches: args.queries.map(query => one(query, args.limit ?? 5)), note };
 }
 
 /** Catalog exercises plus the names this user's history, plans and queued changes use for them. */
@@ -299,8 +305,8 @@ function changeResolve(spec, index, path) {
   const text = options.map(({ item }) => item.name + '（' + item.key + '）').join('、');
   throw new ToolError(ambiguous ? 'EXERCISE_AMBIGUOUS' : 'EXERCISE_NOT_FOUND',
     path + '「' + spec.name + '」' + (ambiguous ? '对应多个动作' : '在动作库里没有同名动作') +
-    (text ? '。相近的有：' + text + '。请和用户确认后用 key 指定' : '') +
-    (ambiguous ? '。' : '；如果确实是动作库里没有的动作，设 custom: true 记为自定义动作。'));
+    (text ? '。相近的有：' + text + '。请选最贴近原动作的一个，用它的 key 重试，并在回复里告诉用户对应关系' : '') +
+    (ambiguous ? '。' : '；如果动作库里没有相近动作，设 custom: true 记为自定义动作。'));
 }
 
 /** Exercises in the phone's format: rows are [id, weight×10, reps, done(, type)]. Workouts keep types and RPE in marks. */

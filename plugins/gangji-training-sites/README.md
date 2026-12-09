@@ -2,7 +2,7 @@
 
 手机经私有 Sites 网关上传 gzip 备份。插件通过 ChatGPT 身份鉴权从 Sites 的原生 D1 读取最新快照。上传接口和 MCP 工具分别授权。日期和周期使用上海时区。
 
-除了 6 个查询工具，插件还提供 8 个写入工具，以及只读的 `search_exercises`（按名称搜索动作库，用于从其他 App 迁移时对应动作）和 `list_changes`。补录训练、修改训练和保存计划支持 `dryRun` 先校验，动作库里没有的动作可以用 `custom: true` 记为自定义动作。写入工具只把改动排进 D1 的改动队列，杠迹手机端拉取后写入本机、回报结果，并可撤销。约定见 `docs/cloud-sync.md`。部署需要新的迁移 `drizzle/0001_changes.sql`。
+除了 6 个查询工具，插件还提供 8 个写入工具，以及只读的 `search_exercises`（按名称搜索动作库，可一次查多个，用于从其他 App 迁移时由 ChatGPT 自己对应动作）和 `list_changes`。补录训练、修改训练和保存计划支持 `dryRun` 先校验，动作库里没有的动作可以用 `custom: true` 记为自定义动作。写入工具只把改动排进 D1 的改动队列，杠迹手机端拉取后写入本机、回报结果，并可撤销。约定见 `docs/cloud-sync.md`。部署需要新的迁移 `drizzle/0001_changes.sql`。
 
 ## 配置同步
 

@@ -345,6 +345,11 @@ test('exercise search maps other apps\' names, custom exercises get a stable key
   const exact = await tool(env, 'search_exercises', { query: '杠铃卧推', limit: 3 });
   assert.deepEqual(exact.results[0], { key: 'ex_0025', name: '杠铃卧推', english: 'barbell bench press', part: '胸部', timesTrained: 1, match: 'exact' });
   assert.ok((await tool(env, 'search_exercises', { query: '卷腹', part: '胸部' })).results.every(item => item.part === '胸部'));
+  const batch = await tool(env, 'search_exercises', { queries: ['面拉', '奥蒂斯起身', '抬腿'], limit: 3 });
+  assert.deepEqual(batch.searches.map(entry => [entry.query, entry.results[0].key]), [['面拉', 'ex_0203'], ['奥蒂斯起身', 'ex_0641'], ['抬腿', 'ex_0138']]);
+  assert.ok(batch.searches.every(entry => entry.results.length <= 3));
+  assert.equal((await toolError(env, 'search_exercises', {})).code, 'INVALID_ARGUMENTS');
+  assert.equal((await toolError(env, 'search_exercises', { query: '面拉', queries: ['面拉'] })).code, 'INVALID_ARGUMENTS');
 
   // Not found: the error names close catalog exercises with their keys.
   const missing = await toolError(env, 'add_workout', { date: '2025-12-07', exercises: [{ name: '面拉', sets: [{ weightKg: 15, reps: 12 }] }] });
