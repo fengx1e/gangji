@@ -181,6 +181,21 @@ public class GptChangesTest {
         assertTrue(phone.plans.isEmpty());
     }
 
+    @Test public void exercisesOutsideTheCatalogKeepTheirKeyAndName() throws JSONException {
+        Phone phone = new Phone();
+        JSONObject custom = added();
+        custom.getJSONObject("workout").getJSONArray("moves").put(new JSONObject(
+                "{\"key\":\"cx_1a2b3c4d\",\"name\":\"绳索单边侧拉_手扶\",\"sets\":[[3,50,15,1]]}"));
+        GptChanges.apply(phone, custom, NOW);
+        JSONObject move = phone.workout("gpt-1").moves.getJSONObject(1);
+        assertEquals("cx_1a2b3c4d", move.getString("key"));
+        assertEquals("绳索单边侧拉_手扶", move.getString("name"));
+
+        GptChanges.apply(phone, op("{\"type\":\"saveTemplate\",\"name\":\"肩日\",\"restSeconds\":null,"
+                + "\"moves\":[{\"key\":\"cx_1a2b3c4d\",\"name\":\"绳索单边侧拉_手扶\",\"sets\":[[0,50,15,0]]}]}"), NOW);
+        assertEquals("cx_1a2b3c4d", phone.plans.get(1L).getJSONArray("moves").getJSONObject(0).getString("key"));
+    }
+
     @Test public void pinnedNotesUndoToThePreviousText() throws JSONException {
         Phone phone = new Phone();
         phone.notes.put("ex_0025", "旧备注");
