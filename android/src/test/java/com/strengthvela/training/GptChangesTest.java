@@ -50,7 +50,7 @@ public class GptChangesTest {
                 Wire.put(copy, "id", plan.getKey());
                 list.put(copy);
             }
-            return list;
+            return new JSONArray(Templates.sorted(list));
         }
         @Override public long saveTemplate(JSONObject template) {
             long id = template.optLong("id") > 0 ? template.optLong("id") : nextPlan++;
@@ -58,6 +58,15 @@ public class GptChangesTest {
             return id;
         }
         @Override public void deleteTemplate(long id) { plans.remove(id); }
+        @Override public void orderTemplates(java.util.List<Long> ids) {
+            for (JSONObject plan : Templates.reorder(templates(), ids)) saveTemplate(plan);
+        }
+        java.util.List<String> order() {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            JSONArray list = templates();
+            for (int i = 0; i < list.length(); i++) names.add(list.optJSONObject(i).optString("name"));
+            return names;
+        }
         @Override public String note(String key) { return notes.getOrDefault(key, ""); }
         @Override public void pinNote(String key, String text) { if (text.isEmpty()) notes.remove(key); else notes.put(key, text); }
     }
@@ -194,6 +203,44 @@ public class GptChangesTest {
         GptChanges.apply(phone, op("{\"type\":\"saveTemplate\",\"name\":\"肩日\",\"restSeconds\":null,"
                 + "\"moves\":[{\"key\":\"cx_1a2b3c4d\",\"name\":\"绳索单边侧拉_手扶\",\"sets\":[[0,50,15,0]]}]}"), NOW);
         assertEquals("cx_1a2b3c4d", phone.plans.get(1L).getJSONArray("moves").getJSONObject(0).getString("key"));
+    }
+
+    private static String plan(String name, String key, String label) {
+        return "{\"type\":\"saveTemplate\",\"name\":\"" + name + "\",\"restSeconds\":null,\"moves\":[{\"key\":\"" + key
+                + "\",\"name\":\"" + label + "\",\"sets\":[[0,600,8,0]]}]}";
+    }
+
+    @Test public void plansAreRenamedAndReorderedWithUndo() throws JSONException {
+        Phone phone = new Phone();
+        GptChanges.apply(phone, op(plan("推日", "ex_0025", "杠铃卧推")), NOW);
+        GptChanges.apply(phone, op(plan("拉日", "ex_0026", "杠铃划船")), NOW);
+        GptChanges.apply(phone, op(plan("腿日", "ex_0027", "杠铃深蹲")), NOW);
+        assertEquals(java.util.List.of("推日", "拉日", "腿日"), phone.order());
+
+        GptChanges.Applied ordered = GptChanges.apply(phone, op("{\"type\":\"orderTemplates\",\"names\":[\"腿日\",\"不存在\",\"推日\"]}"), NOW);
+        assertEquals("named plans first, the rest after", java.util.List.of("腿日", "推日", "拉日"), phone.order());
+
+        // Renaming or changing rest without moves keeps the exercises and the plan's place.
+        GptChanges.Applied renamed = GptChanges.apply(phone, op("{\"type\":\"saveTemplate\",\"name\":\"推日\",\"newName\":\"胸日\",\"restSeconds\":120,\"moves\":null}"), NOW);
+        assertEquals("修改计划 · 推日 → 胸日", renamed.summary());
+        assertEquals(java.util.List.of("腿日", "胸日", "拉日"), phone.order());
+        JSONObject chest = phone.plans.get(1L);
+        assertEquals(120, chest.getInt("restSeconds"));
+        assertEquals("ex_0025", chest.getJSONArray("moves").getJSONObject(0).getString("key"));
+        // Replacing the exercises (for example in a new order) also keeps the place.
+        GptChanges.apply(phone, op(plan("胸日", "ex_0314", "哑铃上斜卧推")), NOW);
+        assertEquals(java.util.List.of("腿日", "胸日", "拉日"), phone.order());
+
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone,
+                op("{\"type\":\"saveTemplate\",\"name\":\"胸日\",\"newName\":\"拉日\",\"restSeconds\":null,\"moves\":null}"), NOW));
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone,
+                op("{\"type\":\"saveTemplate\",\"name\":\"肩日\",\"restSeconds\":null,\"moves\":null}"), NOW));
+
+        GptChanges.apply(phone, renamed.undo(), NOW);
+        assertEquals(java.util.List.of("腿日", "推日", "拉日"), phone.order());
+        assertEquals(90, phone.plans.get(1L).getInt("restSeconds"));
+        GptChanges.apply(phone, ordered.undo(), NOW);
+        assertEquals(java.util.List.of("推日", "拉日", "腿日"), phone.order());
     }
 
     @Test public void pinnedNotesUndoToThePreviousText() throws JSONException {

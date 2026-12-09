@@ -4,6 +4,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 /** Checks plans and exercises coming from the page or a backup file before they are stored. */
 final class Templates {
     private Templates() {}
@@ -35,7 +39,31 @@ final class Templates {
             }
             result.put(Workout.exercise(entry.getString("key"), entry.getString("name"), rows));
         }
-        return Wire.object("id", input.optLong("id"), "name", name, "restSeconds", seconds, "moves", result);
+        JSONObject plan = Wire.object("id", input.optLong("id"), "name", name, "restSeconds", seconds, "moves", result);
+        if (input.has("position")) Wire.put(plan, "position", Math.max(0, Math.min(MAX_POSITION, input.optInt("position"))));
+        return plan;
+    }
+
+    static final int MAX_POSITION = 9999;
+
+    /** Plans in the order the user chose; plans never placed come after, oldest first. */
+    static List<JSONObject> sorted(JSONArray plans) {
+        List<JSONObject> list = new ArrayList<>();
+        for (int i = 0; i < plans.length(); i++) if (plans.optJSONObject(i) != null) list.add(plans.optJSONObject(i));
+        list.sort(Comparator.comparingInt((JSONObject plan) -> plan.has("position") ? plan.optInt("position") : MAX_POSITION + 1)
+                .thenComparingLong(plan -> plan.optLong("id")));
+        return list;
+    }
+
+    /** The plans with new positions: the ids given first, in that order, then the rest as they were. */
+    static List<JSONObject> reorder(JSONArray plans, List<Long> ids) {
+        List<JSONObject> current = sorted(plans), result = new ArrayList<>();
+        for (long id : ids) {
+            for (JSONObject plan : current) if (plan.optLong("id") == id && !result.contains(plan)) result.add(plan);
+        }
+        for (JSONObject plan : current) if (!result.contains(plan)) result.add(plan);
+        for (int i = 0; i < result.size(); i++) Wire.put(result.get(i), "position", i);
+        return result;
     }
 
     /** Same name, rest and exercises: the id does not matter. */

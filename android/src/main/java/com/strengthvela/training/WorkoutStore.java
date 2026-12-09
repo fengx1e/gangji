@@ -57,16 +57,31 @@ final class WorkoutStore extends SQLiteOpenHelper {
         return Wire.object("name", name, "restSeconds", rest, "moves", moves);
     }
 
-    JSONArray templates() {
+    /** Plans in the user's order (see Templates.sorted). */
+    JSONArray templates() { return templates(getReadableDatabase()); }
+
+    private static JSONArray templates(SQLiteDatabase db) {
         JSONArray result = new JSONArray();
-        try (Cursor rows = getReadableDatabase().rawQuery("SELECT id,value FROM templates ORDER BY id", null)) {
+        try (Cursor rows = db.rawQuery("SELECT id,value FROM templates ORDER BY id", null)) {
             while (rows.moveToNext()) {
                 JSONObject entry = new JSONObject(rows.getString(1));
                 Wire.put(entry, "id", rows.getLong(0));
                 result.put(entry);
             }
         } catch (JSONException e) { throw new IllegalStateException(e); }
-        return result;
+        return new JSONArray(Templates.sorted(result));
+    }
+
+    /** Puts the given plans first, in that order; the others follow as they were. */
+    void orderTemplates(List<Long> ids) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (JSONObject plan : Templates.reorder(templates(db), ids)) saveTemplate(db, plan);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     /** Saves a plan (replacing the one with the same id) and returns its id. */
@@ -78,7 +93,20 @@ final class WorkoutStore extends SQLiteOpenHelper {
 
     private static long saveTemplate(SQLiteDatabase db, JSONObject template) {
         ContentValues row = new ContentValues();
-        if (template.optLong("id") > 0) row.put("id", template.optLong("id"));
+        long id = template.optLong("id");
+        if (id > 0 && !template.has("position")) {
+            // Saving a plan from a finished workout or an older page keeps its place in the list.
+            try (Cursor rows = db.rawQuery("SELECT value FROM templates WHERE id = ?", new String[]{String.valueOf(id)})) {
+                if (rows.moveToFirst()) {
+                    JSONObject old = new JSONObject(rows.getString(0));
+                    if (old.has("position")) {
+                        template = new JSONObject(template.toString());
+                        Wire.put(template, "position", old.optInt("position"));
+                    }
+                }
+            } catch (JSONException e) { throw new IllegalStateException(e); }
+        }
+        if (id > 0) row.put("id", id);
         row.put("value", template.toString());
         return db.replaceOrThrow("templates", null, row);
     }

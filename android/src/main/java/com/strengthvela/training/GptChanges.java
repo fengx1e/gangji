@@ -10,6 +10,8 @@ import org.json.JSONObject;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Changes ChatGPT queued on the plugin server (docs/cloud-sync.md, "ChatGPT 写入"). Each one is applied here as it
@@ -31,6 +33,7 @@ final class GptChanges {
         JSONArray templates();
         long saveTemplate(JSONObject template);
         void deleteTemplate(long id);
+        void orderTemplates(List<Long> ids);
         String note(String key);
         void pinNote(String key, String text) throws JSONException;
     }
@@ -117,12 +120,34 @@ final class GptChanges {
             case "saveTemplate": {
                 String name = cleanName(op.optString("name"), 30);
                 JSONObject before = template(target, name);
+                // Without moves or with a new name the plan must exist: only its name, rest or order changes.
+                String rename = op.isNull("newName") ? "" : cleanName(op.optString("newName"), 30);
+                if (before == null && (op.isNull("moves") || !rename.isEmpty())) throw new IllegalArgumentException("找不到计划「" + name + "」");
+                String title = rename.isEmpty() ? name : rename;
+                if (!title.equals(name) && template(target, title) != null) throw new IllegalArgumentException("已有名为「" + title + "」的计划");
                 int rest = op.isNull("restSeconds") ? (before == null ? 90 : before.optInt("restSeconds", 90)) : op.getInt("restSeconds");
-                JSONObject plan = Templates.parse(Wire.object("id", before == null ? 0L : before.optLong("id"), "name", name,
-                        "restSeconds", rest, "moves", op.getJSONArray("moves")), false);
-                long id = target.saveTemplate(plan);
-                return new Applied((before == null ? "新建计划 · " : "替换计划 · ") + name, before == null
+                JSONArray moves = op.isNull("moves") ? before.getJSONArray("moves") : op.getJSONArray("moves");
+                JSONObject draft = Wire.object("id", before == null ? 0L : before.optLong("id"), "name", title, "restSeconds", rest, "moves", moves);
+                if (before != null && before.has("position")) Wire.put(draft, "position", before.optInt("position"));
+                long id = target.saveTemplate(Templates.parse(draft, false));
+                String summary = before == null ? "新建计划 · " + name
+                        : title.equals(name) ? "修改计划 · " + name : "修改计划 · " + name + " → " + title;
+                return new Applied(summary, before == null
                         ? Wire.object("type", "deleteTemplateId", "id", id) : Wire.object("type", "restoreTemplate", "template", before));
+            }
+            case "orderTemplates": {
+                JSONArray names = op.getJSONArray("names");
+                JSONArray plans = target.templates();
+                List<Long> ids = new ArrayList<>();
+                for (int i = 0; i < names.length(); i++) {
+                    JSONObject plan = template(target, names.optString(i));
+                    if (plan != null && !ids.contains(plan.optLong("id"))) ids.add(plan.optLong("id"));
+                }
+                if (ids.isEmpty()) throw new IllegalArgumentException("这些计划都已不在手机上");
+                JSONArray previous = new JSONArray();
+                for (JSONObject plan : Templates.sorted(plans)) previous.put(plan.optString("name"));
+                target.orderTemplates(ids);
+                return new Applied("调整计划顺序", Wire.object("type", "orderTemplates", "names", previous));
             }
             case "deleteTemplate": {
                 String name = cleanName(op.optString("name"), 30);
@@ -303,6 +328,7 @@ final class GptChanges {
             case "deleteBody" -> "删除身体记录 · " + op.optString("day");
             case "saveTemplate" -> "保存计划 · " + op.optString("name");
             case "deleteTemplate" -> "删除计划 · " + op.optString("name");
+            case "orderTemplates" -> "调整计划顺序";
             case "pinNote" -> "置顶备注 · " + op.optString("name");
             default -> "未知改动";
         };
@@ -321,6 +347,7 @@ final class GptChanges {
             @Override public JSONArray templates() { return store.templates(); }
             @Override public long saveTemplate(JSONObject template) { return store.saveTemplate(template); }
             @Override public void deleteTemplate(long id) { store.deleteTemplate(id); }
+            @Override public void orderTemplates(List<Long> ids) { store.orderTemplates(ids); }
             @Override public String note(String key) { return personal.note(key); }
             @Override public void pinNote(String key, String text) throws JSONException { personal.pinNote(key, text); }
         };
