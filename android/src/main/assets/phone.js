@@ -42,6 +42,7 @@
     model: { workout: null, templates: [], history: [], status: '等待连接', online: false, hasNode: false, logs: [], personal: {} },
     tab: 'train',
     mode: 'tabs', // tabs | active | editor
+    sortTpl: false,
     fold: loadFold(),
     libPart: '胸部',
     libQuery: '',
@@ -332,7 +333,8 @@
   function renderTrainTab() {
     const templates = ui.model.templates || [];
     const active = isActive();
-    const cardsHtml = templates.map(tpl => {
+    const sorting = ui.sortTpl && templates.length > 1;
+    const cardsHtml = templates.map((tpl, ti) => {
       const totalSets = (tpl.moves || []).reduce((n, m) => n + m.sets.length, 0);
       const grid = (tpl.moves || []).map(m =>
         '<div class="tpl-chip">' +
@@ -350,9 +352,11 @@
               '<div class="tpl-title">' + esc(tpl.name) + '</div>' +
               '<div class="tpl-meta tabular">' + tpl.moves.length + ' 个动作 · 共 ' + totalSets + ' 组 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') + '</div>' +
             '</div>' +
-            '<div class="tpl-actions">' +
-              '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
-              (active ? '' : '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="startTpl" data-id="' + tpl.id + '">开始</button>') +
+            '<div class="tpl-actions">' + (sorting
+              ? '<button type="button" class="btn btn-sm" aria-label="上移" data-act="tplMove" data-dir="-1" data-id="' + tpl.id + '"' + (ti === 0 ? ' disabled' : '') + '>↑</button>' +
+                '<button type="button" class="btn btn-sm" aria-label="下移" data-act="tplMove" data-dir="1" data-id="' + tpl.id + '"' + (ti === templates.length - 1 ? ' disabled' : '') + '>↓</button>'
+              : '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
+                (active ? '' : '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="startTpl" data-id="' + tpl.id + '">开始</button>')) +
             '</div>' +
           '</div>' +
           '<div class="tpl-grid">' + grid + '</div>' +
@@ -368,7 +372,9 @@
         '</div>' +
         (INS ? INS.homeReports() : '') +
         (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
-        '<div class="section-bar"><span>我的训练计划</span><span class="tabular">' + templates.length + ' 套计划</span></div>' +
+        '<div class="section-bar"><span>我的训练计划</span><span class="section-tools"><span class="tabular">' + templates.length + ' 套计划</span>' +
+          (templates.length > 1 ? '<button type="button" class="tool-chip" data-act="sortTpl">' + (sorting ? '完成' : '排序') + '</button>' : '') +
+        '</span></div>' +
         (cardsHtml || '<div class="card" style="text-align:center;color:var(--muted);">暂无训练模板，点击右上角新建</div>') +
       '</div></div>';
   }
@@ -507,6 +513,8 @@
               '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
             '</div>' +
             '<div class="ex-tools">' +
+              '<button type="button" class="tool-chip" aria-label="上移" data-act="draftMoveUp" data-gi="' + gi + '"' + (gi === 0 ? ' disabled' : '') + '>↑</button>' +
+              '<button type="button" class="tool-chip" aria-label="下移" data-act="draftMoveDown" data-gi="' + gi + '"' + (gi === d.moves.length - 1 ? ' disabled' : '') + '>↓</button>' +
               '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
               '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
             '</div>' +
@@ -1527,6 +1535,17 @@
       return;
     }
 
+    if (act === 'sortTpl') { ui.sortTpl = !ui.sortTpl; render(); return; }
+    if (act === 'tplMove') {
+      const list = ui.model.templates.slice();
+      const from = list.findIndex(t => t.id === Number(btn.dataset.id)), to = from + Number(btn.dataset.dir);
+      if (from < 0 || to < 0 || to >= list.length) return;
+      list.splice(to, 0, list.splice(from, 1)[0]);
+      ui.model.templates = list;
+      render();
+      bridgeSend('orderTemplates', { ids: list.map(t => t.id) });
+      return;
+    }
     if (act === 'previewTpl') {
       ui.overlay = { type: 'previewTpl', id: Number(btn.dataset.id) };
       renderOverlay();
@@ -1601,6 +1620,13 @@
     if (act === 'draftRemoveSet') {
       const g = ui.draft.moves[Number(btn.dataset.gi)];
       if (g && g.sets.length > 1) { g.sets.splice(Number(btn.dataset.si), 1); render(); }
+      return;
+    }
+    if (act === 'draftMoveUp' || act === 'draftMoveDown') {
+      const from = Number(btn.dataset.gi), to = from + (act === 'draftMoveUp' ? -1 : 1);
+      if (to < 0 || to >= ui.draft.moves.length) return;
+      ui.draft.moves.splice(to, 0, ui.draft.moves.splice(from, 1)[0]);
+      render();
       return;
     }
     if (act === 'draftRemoveMove') {

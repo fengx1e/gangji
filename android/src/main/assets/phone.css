@@ -458,6 +458,8 @@ button {
 }
 
 .tool-chip.danger { color: var(--danger); }
+.tool-chip:disabled, .tpl-actions .btn:disabled { opacity: 0.35; }
+.section-tools { display: inline-flex; align-items: center; gap: 8px; }
 
 .set-head, .set-row {
   display: grid;

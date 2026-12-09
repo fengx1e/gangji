@@ -158,10 +158,10 @@ test('only the pinned owner signs into MCP and key management; bypass-only reque
   const page = await request(env, '/manage/sync', { headers: { 'oai-authenticated-user-id': siteOwner } });
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const { result } = await (await rpc(env, 'tools/list')).json();
-  assert.equal(result.tools.length, 16);
+  assert.equal(result.tools.length, 18);
   const readOnly = result.tools.filter(tool => tool.annotations.readOnlyHint).map(tool => tool.name);
   assert.deepEqual(readOnly, ['get_overview', 'list_workouts', 'get_workout', 'get_exercise_history', 'get_period_stats',
-    'get_body_records', 'search_exercises', 'list_changes']);
+    'get_body_records', 'search_exercises', 'list_templates', 'list_changes']);
   assert.equal((await rpc(env, 'tools/call', { name: 'add_workout', arguments: {} }, 'synthetic-other-user')).status, 401);
 });
 
@@ -384,4 +384,54 @@ test('exercise search maps other apps\' names, custom exercises get a stable key
   assert.equal((await tool(env, overview)).pendingChanges, 2);
   assert.equal((await toolError(env, 'add_workout', { date: '2025-12-07', dryRun: 'yes',
     exercises: [{ key: 'ex_0203', sets: [{ weightKg: 1, reps: 1 }] }] })).code, 'INVALID_ARGUMENTS');
+});
+
+test('ChatGPT reads plans in the phone\'s order, renames them, reorders them and rewrites their exercises', async t => {
+  const env = database(t);
+  t.mock.method(Date, 'now', () => now);
+  const key = await issue(env);
+  const plans = [
+    { id: 3, name: '腿日', restSeconds: 120, position: 0, moves: [{ key: 'ex_0025', name: '杠铃卧推', sets: [[0, 600, 5, 0, 'warmup'], [0, 1000, 5, 0]] }] },
+    { id: 1, name: '推日', restSeconds: 90, position: 1, moves: [
+      { key: 'ex_0025', name: '杠铃卧推', sets: [[0, 800, 8, 0]] }, { key: 'ex_0203', name: '绳索后三角肌划船（绳把）', sets: [[0, 150, 12, 0]] }] },
+  ];
+  const old = { ...sample, app: { code: 17 }, templates: plans };
+  assert.equal((await sync(env, 'PUT', key, old)).status, 200);
+
+  const read = await tool(env, 'list_templates', {});
+  assert.deepEqual(read.templates.map(plan => [plan.order, plan.name]), [[1, '腿日'], [2, '推日']]);
+  assert.deepEqual(read.templates[0].exercises[0], { key: 'ex_0025', name: '杠铃卧推', part: '胸部',
+    sets: [{ weightKg: 60, reps: 5, type: 'warmup' }, { weightKg: 100, reps: 5 }] });
+  assert.deepEqual((await tool(env, 'list_templates', { name: '推日' })).templates.map(plan => plan.name), ['推日']);
+  assert.match((await toolError(env, 'list_templates', { name: '肩日' })).message, /现有计划：「腿日」「推日」/);
+
+  // An older phone cannot keep exercises it was not sent, so those changes wait for an update.
+  assert.equal((await toolError(env, 'order_templates', { names: ['推日'] })).code, 'PHONE_UPDATE_REQUIRED');
+  assert.equal((await toolError(env, 'save_template', { name: '推日', newName: '胸日' })).code, 'PHONE_UPDATE_REQUIRED');
+
+  assert.equal((await sync(env, 'PUT', key, { ...old, exportedAt: now - 60_000, app: { code: 18 } })).status, 200);
+  const order = await tool(env, 'order_templates', { names: ['推日', '腿日'] });
+  assert.equal(order.summary, '调整计划顺序 · 推日 → 腿日');
+  const renamed = await tool(env, 'save_template', { name: '推日', newName: '胸日', restSeconds: 100 });
+  assert.match(renamed.summary, /修改计划 ·「推日」· 改名为「胸日」，休息 100 秒/);
+  // Exercises in a new order replace the plan's list.
+  const moved = await tool(env, 'save_template', { name: '腿日', exercises: [
+    { key: 'ex_0203', sets: [{ weightKg: 15, reps: 12 }] }, { key: 'ex_0025', sets: [{ weightKg: 100, reps: 5 }] }] });
+  assert.deepEqual(moved.exercises.map(item => item.key), ['ex_0203', 'ex_0025']);
+
+  assert.equal((await toolError(env, 'save_template', { name: '腿日' })).code, 'INVALID_ARGUMENTS');
+  assert.equal((await toolError(env, 'save_template', { name: '肩日', restSeconds: 60 })).code, 'TEMPLATE_NOT_FOUND');
+  assert.equal((await toolError(env, 'save_template', { name: '腿日', newName: '胸日' })).code, 'TEMPLATE_EXISTS');
+  assert.equal((await toolError(env, 'order_templates', { names: ['推日'] })).code, 'TEMPLATE_NOT_FOUND');
+  assert.equal((await toolError(env, 'order_templates', { names: ['腿日', '腿日'] })).code, 'INVALID_ARGUMENTS');
+  assert.equal((await tool(env, 'list_templates', {})).pendingChanges, 3);
+
+  // The phone receives exactly these operations.
+  const pulled = await (await changes(env, key)).json();
+  assert.deepEqual(pulled.changes.map(({ id, createdAt, ...op }) => op), [
+    { type: 'orderTemplates', names: ['推日', '腿日'] },
+    { type: 'saveTemplate', name: '推日', newName: '胸日', restSeconds: 100, moves: null },
+    { type: 'saveTemplate', name: '腿日', restSeconds: null, moves: [
+      { key: 'ex_0203', name: '绳索后三角肌划船（绳把）', sets: [[0, 150, 12, 0]] }, { key: 'ex_0025', name: '杠铃卧推', sets: [[0, 1000, 5, 0]] }] },
+  ]);
 });

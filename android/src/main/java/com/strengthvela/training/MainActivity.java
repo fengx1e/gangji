@@ -34,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -52,7 +53,7 @@ public final class MainActivity extends Activity {
     private static final int MAX_IMAGE_CHARS = 24 << 20;
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
-            "deleteTemplate", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo");
+            "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo");
     private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
@@ -275,6 +276,13 @@ public final class MainActivity extends Activity {
             case "importData" -> selectBackup();
             case "saveTemplate" -> { training.store.saveTemplate(Templates.parse(command.getJSONObject("template"), false)); sendState(); }
             case "deleteTemplate" -> { training.store.deleteTemplate(command.optLong("id")); sendState(); }
+            case "orderTemplates" -> {
+                JSONArray ids = command.getJSONArray("ids");
+                List<Long> order = new ArrayList<>();
+                for (int i = 0; i < ids.length() && i < 200; i++) order.add(ids.getLong(i));
+                training.store.orderTemplates(order);
+                sendState();
+            }
             case "openWatch" -> training.link.openWatch();
             case "reconnect" -> connectWatch();
             case "authorize" -> {

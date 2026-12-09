@@ -88,11 +88,26 @@ const writeTools = [
     date: changeDate, ...changeBodyProperties,
   }, ['date'], false),
   changeTool('delete_body_record', '删除某一天的整条身体记录。调用前必须得到用户明确同意。', { date: changeDate }, ['date'], true),
-  changeTool('save_template', '新建训练计划；已有同名计划时整体替换它的动作和组。', {
-    name: { type: 'string', minLength: 1, maxLength: 30, description: '计划名称，同名即替换。' },
-    restSeconds: { type: 'integer', minimum: 0, maximum: 900, description: '默认组间休息秒数。新计划默认 90，替换时不给则保持原值。' },
+  {
+    name: 'list_templates',
+    description: '读取手机上的训练计划（按用户排好的顺序），含每个动作的 key、名称和每组重量、次数、组类型。' +
+      '修改计划前先读取：调整动作顺序或组数时，把读到的动作按新顺序整体传给 save_template。',
+    inputSchema: { type: 'object', additionalProperties: false, required: [], properties: {
+      name: { type: 'string', minLength: 1, maxLength: 30, description: '可选，只看这个计划。' },
+    } },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  changeTool('save_template', '新建或修改训练计划。给 exercises 时按给出的顺序整体替换动作和组（调整动作顺序也用它）；' +
+    '只改名称（newName）或休息时间时可以不给 exercises，动作保持不变。计划在列表里的位置不变。', {
+    name: { type: 'string', minLength: 1, maxLength: 30, description: '计划名称。已有同名计划时修改它，否则新建。' },
+    newName: { type: 'string', minLength: 1, maxLength: 30, description: '可选，把计划改成这个名称。' },
+    restSeconds: { type: 'integer', minimum: 0, maximum: 900, description: '默认组间休息秒数。新计划默认 90，修改时不给则保持原值。' },
     exercises: changeExercises, dryRun: changeDryRun,
-  }, ['name', 'exercises'], true),
+  }, ['name'], true),
+  changeTool('order_templates', '调整训练计划在列表里的顺序。names 按新顺序列出计划名称，没列出的计划排在后面、保持原来的先后。', {
+    names: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string', minLength: 1, maxLength: 30 },
+      description: '计划名称，按希望的顺序排列。' },
+  }, ['names'], false),
   changeTool('delete_template', '按名称删除训练计划。调用前必须得到用户明确同意。', {
     name: { type: 'string', minLength: 1, maxLength: 30 },
   }, ['name'], true),
@@ -269,6 +284,52 @@ function changeExerciseIndex(backup, pending = []) {
   return index;
 }
 
+// Plans: the phone's list as last synced, and what queued changes will do to it.
+
+/** Android versionCode from which the phone renames plans, keeps their exercises and orders them. */
+const CHANGE_PHONE_TEMPLATES = 18;
+
+function changePhoneSupports(backup, what) {
+  if ((Number(backup?.app?.code) || 0) < CHANGE_PHONE_TEMPLATES) {
+    throw new ToolError('PHONE_UPDATE_REQUIRED', '手机上的杠迹版本过旧，不支持' + what + '。请先把杠迹更新到 0.3.6 或更高，' +
+      '或者改为用 save_template 给出完整的 exercises。');
+  }
+}
+
+function changeTemplateKnown(title, backup, pending) {
+  let known = (backup?.templates ?? []).some(plan => plan.name === title);
+  for (const op of pending) {
+    if (op.type === 'saveTemplate' && op.name === title) known = true;
+    if (op.type === 'saveTemplate' && op.newName && op.name === title) known = false;
+    if (op.type === 'saveTemplate' && op.newName === title) known = true;
+    if (op.type === 'deleteTemplate' && op.name === title) known = false;
+  }
+  return known;
+}
+
+function changeTemplateMissing(title, backup) {
+  const names = (backup?.templates ?? []).map(plan => '「' + plan.name + '」').join('');
+  throw new ToolError('TEMPLATE_NOT_FOUND', '找不到名为「' + title + '」的训练计划。' + (names ? '现有计划：' + names + '。' : '手机上还没有训练计划。'));
+}
+
+function changeTemplates(args, backup, pending) {
+  const index = changeExerciseIndex(backup, pending);
+  const plans = (backup?.templates ?? []).map((plan, i) => ({
+    order: i + 1, name: plan.name, restSeconds: plan.restSeconds,
+    exercises: (plan.moves ?? []).map(move => ({
+      key: move.key, name: move.name, part: index.get(move.key)?.part ?? '其他',
+      sets: (move.sets ?? []).map(row => ({ weightKg: row[1] / 10, reps: row[2], ...(row[4] ? { type: row[4] } : {}) })),
+    })),
+  }));
+  const queued = pending.filter(op => ['saveTemplate', 'deleteTemplate', 'orderTemplates'].includes(op.type));
+  const chosen = args.name ? plans.filter(plan => plan.name === args.name.trim()) : plans;
+  if (args.name && !chosen.length && !changeTemplateKnown(args.name.trim(), backup, pending)) changeTemplateMissing(args.name.trim(), backup);
+  return {
+    templates: chosen,
+    ...(queued.length ? { pendingChanges: queued.length, note: '还有 ' + queued.length + ' 条计划改动等待写入手机，上面是写入前的样子。' } : {}),
+  };
+}
+
 /** A stable key for an exercise the catalog lacks: cx_ and eight hex digits of the name. */
 function changeCustomKey(name) {
   let hash = 0x811c9dc5;
@@ -419,16 +480,38 @@ async function changeBuild(name, args, backup, pending, now) {
     case 'save_template': {
       const title = args.name.trim();
       if (!title) changeBad('name', '不能为空。');
-      const { moves, resolved } = changeMoves(args.exercises, index, true);
-      const exists = (backup?.templates ?? []).some(plan => plan.name === title);
-      return [{ type: 'saveTemplate', name: title, restSeconds: args.restSeconds ?? null, moves },
-        (exists ? '替换计划' : '新建计划') + ' ·「' + title + '」· ' + moves.length + ' 个动作', { exercises: resolved }];
+      const rename = args.newName?.trim() ?? '';
+      if (args.newName !== undefined && !rename) changeBad('newName', '不能为空。');
+      if (!args.exercises && !rename && args.restSeconds === undefined) changeBad('', '请给出 exercises、newName 或 restSeconds 中至少一项。');
+      const exists = changeTemplateKnown(title, backup, pending);
+      if (!args.exercises || rename) {
+        if (!exists) changeTemplateMissing(title, backup);
+        changePhoneSupports(backup, '修改计划名称或只改休息时间');
+      }
+      if (rename && rename !== title && changeTemplateKnown(rename, backup, pending)) {
+        throw new ToolError('TEMPLATE_EXISTS', '已有名为「' + rename + '」的训练计划，请换一个名称。');
+      }
+      const built = args.exercises ? changeMoves(args.exercises, index, true) : null;
+      const parts = [];
+      if (rename && rename !== title) parts.push('改名为「' + rename + '」');
+      if (args.restSeconds !== undefined) parts.push('休息 ' + args.restSeconds + ' 秒');
+      if (built) parts.push(built.moves.length + ' 个动作');
+      const op = { type: 'saveTemplate', name: title, restSeconds: args.restSeconds ?? null, moves: built?.moves ?? null };
+      if (rename && rename !== title) op.newName = rename;
+      return [op, (exists ? '修改计划' : '新建计划') + ' ·「' + title + '」· ' + parts.join('，'),
+        built ? { exercises: built.resolved } : {}];
+    }
+    case 'order_templates': {
+      const names = args.names.map(item => item.trim());
+      if (names.some(item => !item)) changeBad('names', '名称不能为空。');
+      if (new Set(names).size !== names.length) changeBad('names', '名称不能重复。');
+      for (const title of names) if (!changeTemplateKnown(title, backup, pending)) changeTemplateMissing(title, backup);
+      changePhoneSupports(backup, '调整计划顺序');
+      return [{ type: 'orderTemplates', names }, '调整计划顺序 · ' + names.join(' → ')];
     }
     case 'delete_template': {
       const title = args.name.trim();
-      const known = (backup?.templates ?? []).some(plan => plan.name === title) ||
-        pending.some(op => op.type === 'saveTemplate' && op.name === title);
-      if (!known) throw new ToolError('TEMPLATE_NOT_FOUND', '找不到名为「' + title + '」的训练计划。');
+      if (!changeTemplateKnown(title, backup, pending)) changeTemplateMissing(title, backup);
       return [{ type: 'deleteTemplate', name: title }, '删除计划 ·「' + title + '」'];
     }
     case 'set_exercise_note': {
@@ -461,6 +544,7 @@ async function callWriteTool(db, name, args, backup, now = Date.now()) {
   changeCheck(args, spec.inputSchema, '');
   if (name === 'list_changes') return changeList(db, args.limit ?? 20);
   if (name === 'search_exercises') return changeSearch(args, backup, await changePending(db));
+  if (name === 'list_templates') return changeTemplates(args, backup, await changePending(db));
   if (name === 'set_exercise_note' && Boolean(args.key) === Boolean(args.name)) changeBad('', '请提供一个动作名称 name 或动作键 key。');
   const pending = await changePending(db);
   if (pending.length >= CHANGE_PENDING_LIMIT) {

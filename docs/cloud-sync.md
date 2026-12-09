@@ -75,11 +75,14 @@
 | `deleteWorkout` | `session` | 已不存在时视为已写入 |
 | `saveBody` | `day`（`YYYY-MM-DD`），`values`：`height`、`weight`、`bodyFat`、`skeletalMuscle`、`chest`、`hip`、`arm`、`thigh` 中的若干项 | 合并到当天记录，值为 0 表示清除该项 |
 | `deleteBody` | `day` | 删除当天整条记录 |
-| `saveTemplate` | `name`，`restSeconds`（`null` 表示新计划用 90、已有计划保持原值），`moves`（模板格式，组的第 5 列可为组类型） | 按名称匹配，同名则整体替换并保留 id |
+| `saveTemplate` | `name`，`restSeconds`（`null` 表示新计划用 90、已有计划保持原值），`moves`（模板格式，组的第 5 列可为组类型；`null` 表示保持原动作），可选 `newName` | 按名称匹配，同名则替换并保留 id 和列表位置；`newName` 改名，与其他计划重名时失败；`moves` 为 `null` 或给 `newName` 时计划必须已存在 |
+| `orderTemplates` | `names`：计划名称，按新顺序 | 列出的计划按此顺序排在最前，其余保持原先后；手机上已没有的名称跳过 |
 | `deleteTemplate` | `name` | 按名称删除 |
 | `pinNote` | `key`、`name`、`text` | 空文本清除置顶备注 |
 
-重量以 0.1 kg 为单位的整数表示，与备份相同。动作键通常是动作库的 `ex_` 键；动作库里没有的动作由服务器按名称生成 `cx_` 加 8 位十六进制的自定义键，同名动作的键始终相同。手机端按名称显示自定义动作，部位统计归入「其他」。手机端按备份恢复的规则再次校验每条改动，不认识的类型记为失败。
+重量以 0.1 kg 为单位的整数表示，与备份相同。动作键通常是动作库的 `ex_` 键；动作库里没有的动作由服务器按名称生成 `cx_` 加 8 位十六进制的自定义键，同名动作的键始终相同。手机端按名称显示自定义动作，部位统计归入「其他」。手机端按备份恢复的规则再次校验每条改动，不认识的类型记为失败。`moves` 为 `null`、`newName` 和 `orderTemplates` 需要 Android versionCode 18（0.3.6）及以上，服务器按备份里的 `app.code` 判断，旧版本时这些工具返回 `PHONE_UPDATE_REQUIRED`。
+
+备份里的计划按用户排好的顺序排列，每个计划可带 `position`（从 0 开始，越小越靠前；没有的排在最后、按创建先后）。只读工具 `list_templates` 按这个顺序返回计划和每组的重量、次数、组类型。
 
 ### `POST /gangji/v1/changes`：回报改动结果
 
