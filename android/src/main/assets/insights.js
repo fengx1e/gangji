@@ -603,8 +603,9 @@
   }
 
   function playButton(page, c) {
-    return c.workouts ? '<button type="button" class="btn btn-accent-soft btn-sm ins-play" data-act="insStory" data-kind="' + page.kind + '" data-year="' + page.year +
-      '" data-month="' + (page.month || '') + '" data-half="' + (page.half || '') + '">▶ 播放回顾</button>' : '';
+    return c.workouts ? '<div class="ins-play-row"><button type="button" class="btn btn-accent-soft btn-sm" data-act="insStory" data-kind="' + page.kind + '" data-year="' + page.year +
+      '" data-month="' + (page.month || '') + '" data-half="' + (page.half || '') + '">▶ 播放回顾</button>' +
+      '<button type="button" class="btn btn-sm" data-act="insReviewPoster">生成分享图</button></div>' : '';
   }
 
   function stripStat(label, value) { return '<div><b class="tabular">' + value + '</b><span>' + label + '</span></div>'; }
@@ -789,7 +790,8 @@
           ['新纪录', r.prs.length + ' 项'], ['最常练', parts[0] || '—']].map(([k, v]) => '<div><span>' + k + '</span><b class="tabular">' + esc(v) + '</b></div>').join('') + '</div>' +
         (fav ? '<div class="st-card-foot">最常练的动作 · ' + esc(nameOf(fav.key, fav.name)) + '</div>' : '') + '</div>', 150, 'st-pop') +
       ani('<p class="st-lead">' + (month ? '下个月' : '新的一年') + '，继续加油。</p>', 500) +
-      ani('<div class="st-actions"><button type="button" class="btn btn-primary" data-act="insStoryDetail">查看完整报告</button>' +
+      ani('<button type="button" class="btn btn-primary st-share" data-act="insReviewPoster">生成分享图 · 保存或分享</button>' +
+        '<div class="st-actions"><button type="button" class="btn" data-act="insStoryDetail">查看完整报告</button>' +
         '<button type="button" class="btn btn-ghost" data-act="insBack">完成</button></div>', 650)));
 
     return '<div class="st" role="dialog" aria-label="' + esc(reportTitle(win)) + '回顾"><div class="st-progress">' +
@@ -1101,11 +1103,153 @@
     return canvas.toDataURL('image/png');
   }
 
+  /**
+   * The review's closing card as a 1080 × 1920 PNG (9:16, for chats and stories) in the current theme:
+   * the period, a one-line headline, six numbers, the training days, the monthly rhythm (years) and the
+   * most-trained exercises.
+   */
+  function reviewPoster(page) {
+    const list = history();
+    const win = { kind: page.kind, year: page.year, month: page.month, half: page.half || 1 };
+    const now = Date.now();
+    const r = S.report(list, win, undefined, now);
+    const cur = r.current, base = r.partial ? r.sameSpan : r.previous;
+    const head = headline(r, cur, base, page);
+    const month = page.kind === 'month';
+    const days = new Set(list.filter(w => when(w) >= r.start && when(w) < r.end).map(w => {
+      const d = new Date(when(w)); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    }));
+    const c = colors(), font = getComputedStyle(document.body).fontFamily;
+    const U = 2, W = 540, H = 960, P = 28;
+    const canvas = document.createElement('canvas');
+    canvas.width = W * U; canvas.height = H * U;
+    const g = canvas.getContext('2d');
+    g.scale(U, U);
+    const text = (str, x, y, size, color, weight, align) => {
+      g.font = (weight || 400) + ' ' + size + 'px ' + font;
+      g.fillStyle = color; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
+      g.fillText(str, x, y);
+    };
+    const glow = (x, y, rad, alpha) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, c.accent); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.save(); g.globalAlpha = alpha; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();
+    };
+    g.fillStyle = c.bg; g.fillRect(0, 0, W, H);
+    glow(W * 0.85, 120, 360, 0.16);
+    glow(0, H * 0.78, 300, 0.07);
+
+    // header
+    drawIcon(g, P, P, 30);
+    text('杠迹', P + 40, P + 21, 16, c.strong, 800);
+    text(month ? '月度回顾' : page.kind === 'half' ? '半年回顾' : '年度回顾', W - P, P + 20, 13, c.accent, 800, 'right');
+
+    // the period, big
+    let y = 210;
+    if (month) {
+      g.font = '900 150px ' + font;
+      const nw = g.measureText(String(page.month)).width;
+      text(String(page.month), P - 6, y, 150, c.accent, 900);
+      text('月', P + nw, y, 48, c.strong, 900);
+    } else text(String(page.year), P - 6, y, 150, c.accent, 900);
+    y += 36;
+    text(reportTitle(win) + ' · 训练回顾' + (r.partial ? ' · 截至 ' + shortDay(now) : ''), P, y, 15, c.muted, 600);
+    y += 42;
+    g.font = '900 26px ' + font;
+    text(fit(g, head.lines.join('，'), W - 2 * P), P, y, 26, c.strong, 900);
+
+    // six numbers
+    y += 24;
+    const st = r.streakDays && r.streakDays.days > 1 ? [r.streakDays.days + ' 天', '最长连续'] : [r.longestStreakWeeks + ' 周', '最长连续'];
+    const tiles = [[cur.workouts + ' 次', '训练'], [cur.days + ' 天', '打卡'], [volume(cur.volume), '训练容量'],
+      [hours(cur.duration), '训练时长'], [r.prs.length + ' 项', '新纪录'], st];
+    const gap = 8, tw = (W - 2 * P - 2 * gap) / 3, th = 74;
+    tiles.forEach(([v, l], i) => {
+      const x = P + (i % 3) * (tw + gap), ty = y + Math.floor(i / 3) * (th + gap);
+      roundRect(g, x, ty, tw, th, 16); g.fillStyle = c.surface; g.fill(); g.strokeStyle = c.border; g.lineWidth = 1; g.stroke();
+      text(l, x + 14, ty + 26, 12, c.muted, 600);
+      g.font = '900 24px ' + font;
+      text(fit(g, v, tw - 24), x + 14, ty + 58, 24, i === 4 && r.prs.length ? c.accent : c.strong, 900);
+    });
+    y += 2 * th + gap + 40;
+
+    // training days
+    text(month ? '训练日历' : '全年打卡', P, y, 14, c.strong, 800);
+    text(days.size + ' 天', W - P, y, 12, c.muted, 600, 'right');
+    y += 14;
+    const todayKey = (d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate())(new Date(now));
+    if (month) {
+      const lead = (new Date(page.year, page.month - 1, 1).getDay() + 6) % 7, count = new Date(page.year, page.month, 0).getDate();
+      const cw = (W - 2 * P - 6 * 6) / 7, ch = 26;
+      for (let d = 1; d <= count; d++) {
+        const i = lead + d - 1, x = P + (i % 7) * (cw + 6), cy = y + Math.floor(i / 7) * (ch + 6);
+        const k = page.year * 10000 + page.month * 100 + d, on = days.has(k);
+        roundRect(g, x, cy, cw, ch, 7); g.fillStyle = on ? c.accent : c.surface; g.fill();
+        g.save(); if (k > todayKey) g.globalAlpha = 0.35;
+        text(String(d), x + cw / 2, cy + 17.5, 11, on ? c.accentInk : c.dim, on ? 900 : 600, 'center');
+        g.restore();
+      }
+      y += Math.ceil((lead + count) / 7) * (ch + 6) + 26;
+    } else {
+      const start = new Date(r.start), end = new Date(r.end);
+      const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate() - (start.getDay() + 6) % 7);
+      const weeks = Math.ceil((end - cursor) / (7 * 86400000));
+      const cs = (W - 2 * P - (weeks - 1) * 2) / weeks;
+      let col = 0;
+      while (cursor < end) {
+        const row = (cursor.getDay() + 6) % 7;
+        if (cursor >= start) {
+          const k = cursor.getFullYear() * 10000 + (cursor.getMonth() + 1) * 100 + cursor.getDate();
+          roundRect(g, P + col * (cs + 2), y + row * (cs + 2), cs, cs, 1.5);
+          g.fillStyle = days.has(k) ? c.accent : c.surface; g.fill();
+        }
+        cursor.setDate(cursor.getDate() + 1);
+        if (cursor.getDay() === 1) col++;
+      }
+      y += 7 * (cs + 2) + 34;
+      // monthly rhythm
+      const series = S.reportSeries(list, win), max = Math.max(1, ...series.map(m => m.workouts));
+      const peak = series.reduce((a2, m) => m.workouts > a2.workouts ? m : a2, series[0]);
+      text('每月训练次数', P, y, 14, c.strong, 800);
+      y += 12;
+      const bw = (W - 2 * P - (series.length - 1) * 6) / series.length, bh = 84;
+      series.forEach((m, i) => {
+        const x = P + i * (bw + 6), h = m.workouts ? Math.max(3, m.workouts / max * bh) : 0;
+        if (h) { roundRect(g, x, y + bh - h, bw, h, Math.min(5, h / 2)); g.fillStyle = m === peak ? c.accent : c.surface2; g.fill(); }
+        text(String(m.month), x + bw / 2, y + bh + 15, 10, m === peak ? c.strong : c.dim, m === peak ? 800 : 500, 'center');
+      });
+      y += bh + 44;
+    }
+
+    // most-trained exercises
+    const top = cur.topExercises.slice(0, month ? 3 : 3);
+    if (top.length && y < H - 150) {
+      text('最常练的动作', P, y, 14, c.strong, 800);
+      y += 10;
+      top.forEach((ex, i) => {
+        if (y + 34 > H - 70) return;
+        roundRect(g, P, y, W - 2 * P, 30, 10); g.fillStyle = c.surface; g.fill();
+        text(String(i + 1), P + 14, y + 20, 13, c.accent, 900);
+        g.font = '700 14px ' + font;
+        text(fit(g, nameOf(ex.key, ex.name), W - 2 * P - 150), P + 34, y + 20, 14, c.ink, 700);
+        text(ex.sets + ' 组 · ' + volume(ex.volume), W - P - 14, y + 20, 12, c.muted, 600, 'right');
+        y += 36;
+      });
+    }
+
+    // footer
+    const slot = r.slots && Math.max(...r.slots) ? SLOTS[r.slots.indexOf(Math.max(...r.slots))] : null;
+    g.beginPath(); g.moveTo(P, H - 56); g.lineTo(W - P, H - 56); g.strokeStyle = c.border; g.lineWidth = 1; g.stroke();
+    text(slot ? slot[2] + ' · 最常在' + slot[0] + '训练' : '', P, H - 30, 12, c.muted, 600);
+    text('杠迹 · 力量训练记录', W - P, H - 30, 12, c.dim, 500, 'right');
+    return canvas.toDataURL('image/png');
+  }
+
   function previewHtml() {
     if (!state.preview) return '';
     return '<div class="ins-preview"><div class="ins-preview-bar"><button type="button" class="icon-btn" data-act="insClosePreview" aria-label="关闭">✕</button>' +
       '<span>分享图预览</span><span class="icon-spacer"></span></div>' +
-      '<div class="ins-preview-img"><img alt="训练小结分享图" src="' + state.preview + '"></div>' +
+      '<div class="ins-preview-img"><img alt="分享图" src="' + state.preview + '"></div>' +
       '<div class="ins-preview-actions"><button type="button" class="btn" data-act="insSaveImage">保存到相册</button>' +
       '<button type="button" class="btn btn-primary" data-act="insShareImage">分享到微信 / QQ…</button></div></div>';
   }
@@ -1129,7 +1273,12 @@
     const pane = el.querySelector('.scroll-pane');
     const id = pageId(state.stack[state.stack.length - 1]);
     // A running story keeps its place and animations through unrelated re-renders.
-    if (id.startsWith('story:') && id === lastPage && el.querySelector('.st')) return;
+    if (id.startsWith('story:') && id === lastPage && el.querySelector('.st')) {
+      const old = el.querySelector('.ins-preview');
+      if (old) old.remove();
+      if (state.preview) el.insertAdjacentHTML('beforeend', previewHtml());
+      return;
+    }
     const keep = pane && id === lastPage ? pane.scrollTop : 0;
     el.innerHTML = renderPage() + previewHtml();
     const next = el.querySelector('.scroll-pane');
@@ -1174,6 +1323,18 @@
         setTimeout(() => {
           try { state.preview = poster(rec, history()); }
           finally { state.busy = false; ctx.render(); }
+        }, 30);
+        return;
+      }
+      case 'insReviewPoster': {
+        const pg = state.stack[state.stack.length - 1];
+        if (!pg || state.busy) return;
+        state.busy = true;
+        const label = btn.textContent;
+        btn.textContent = '正在生成…';
+        setTimeout(() => {
+          try { state.preview = reviewPoster(pg); }
+          finally { state.busy = false; btn.textContent = label; ctx.render(); }
         }, 30);
         return;
       }
