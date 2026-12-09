@@ -1,6 +1,8 @@
 # 杠迹训练 · 私有 Sites 版
 
-手机经私有 Sites 网关上传 gzip 备份。插件通过 ChatGPT 身份鉴权从 Sites 的原生 D1 读取最新快照。上传接口和 MCP 查询分别授权，MCP 工具均为只读。日期和周期使用上海时区。
+手机经私有 Sites 网关上传 gzip 备份。插件通过 ChatGPT 身份鉴权从 Sites 的原生 D1 读取最新快照。上传接口和 MCP 工具分别授权。日期和周期使用上海时区。
+
+除了 6 个查询工具，插件还提供 8 个写入工具和只读的 `list_changes`。写入工具只把改动排进 D1 的改动队列，杠迹手机端拉取后写入本机、回报结果，并可撤销。约定见 `docs/cloud-sync.md`。部署需要新的迁移 `drizzle/0001_changes.sql`。
 
 ## 配置同步
 
@@ -9,7 +11,7 @@
 3. 从站点所有者的 Sites 设置获取或生成 Sign in with ChatGPT bypass token。它用于 `OAI-Sites-Authorization`，和上传密钥分别保管。更换 bypass token 会替换 Sites 的旧 token，客户端需要更新。
 4. 在支持双凭证的杠迹 Android 版本中填写私有站点的 HTTPS 基地址、上传密钥和 Sites bypass token，然后测试连接。两份凭证应保存在手机的加密存储中。
 
-关闭手机同步会保留服务器上的数据。需要删除快照时，使用带两层凭证的 `DELETE /gangji/v1/backup`。删除后六个工具均返回「暂无数据」。
+关闭手机同步会保留服务器上的数据。需要删除快照时，使用带两层凭证的 `DELETE /gangji/v1/backup`。删除后六个查询工具均返回「暂无数据」。
 
 ## 源码和部署
 

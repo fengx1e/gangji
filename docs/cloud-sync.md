@@ -1,11 +1,12 @@
-# 同步到 ChatGPT 插件：上传约定（版本 1）
+# 同步到 ChatGPT 插件：上传与写入约定（版本 1）
 
 杠迹手机端在数据变化后，把与「导出备份」相同格式的 JSON 自动上传到用户自己部署的「杠迹训练」插件服务器（ChatGPT Sites 托管的 MCP Server）。插件的查询工具读取服务器上最新的一份数据。手机端由 Claude（`claude/workspace`）实现，服务器端由 Codex（`codex/workspace`）实现，双方都以本文为准；改动本文需要两端同时更新。
 
 ## 角色与边界
 
-- 手机是数据的唯一来源。服务器只保存手机最近一次上传的完整快照，不合并、不修改，也不向手机回写。
-- 插件提供给 ChatGPT 的工具保持只读。上传接口只供杠迹 App 使用，与 ChatGPT 调用插件的鉴权分开。
+- 手机是数据的唯一来源。服务器只保存手机最近一次上传的完整快照，不合并、不修改快照。
+- ChatGPT 的写入工具只把改动排进服务器的改动队列。手机拉取队列、在本机写入并回报结果，再上传新快照；查询工具因此要等手机同步后才看到改动。
+- 上传、拉取和回报接口只供杠迹 App 使用，与 ChatGPT 调用插件的鉴权分开。照片墙不参与同步。
 - 上传为可选功能，默认关闭。用户在「我的 → 同步到 ChatGPT」填写服务器地址、Sites 网关凭证和上传密钥并开启后才会联网。
 
 ## 鉴权
@@ -57,6 +58,39 @@
 
 删除已保存的快照，返回 `{ "ok": true }`。之后插件工具返回「暂无数据」，直到下一次上传。
 
+### `GET /gangji/v1/changes`：拉取 ChatGPT 的改动
+
+鉴权与上传相同。返回最多 100 条等待写入的改动，按提交顺序：
+
+```json
+{ "ok": true, "changes": [ { "id": "<uuid>", "createdAt": 1767240000000, "type": "addWorkout", "workout": { ... } } ] }
+```
+
+每条改动都有 `id`、`createdAt` 和 `type`，其余字段按类型：
+
+| `type` | 字段 | 手机端处理 |
+| --- | --- | --- |
+| `addWorkout` | `workout`：完整的已结束训练，格式同备份中的 `history` 项，`session` 以 `gpt-` 开头 | 同一 session 已存在时视为已写入 |
+| `editWorkout` | `session`，可选 `name`、`startedAt` + `endedAt`、`moves` + `marks` | 给 `moves` 时整体替换动作和组 |
+| `deleteWorkout` | `session` | 已不存在时视为已写入 |
+| `saveBody` | `day`（`YYYY-MM-DD`），`values`：`height`、`weight`、`bodyFat`、`skeletalMuscle`、`chest`、`hip`、`arm`、`thigh` 中的若干项 | 合并到当天记录，值为 0 表示清除该项 |
+| `deleteBody` | `day` | 删除当天整条记录 |
+| `saveTemplate` | `name`，`restSeconds`（`null` 表示新计划用 90、已有计划保持原值），`moves`（模板格式，组的第 5 列可为组类型） | 按名称匹配，同名则整体替换并保留 id |
+| `deleteTemplate` | `name` | 按名称删除 |
+| `pinNote` | `key`、`name`、`text` | 空文本清除置顶备注 |
+
+重量以 0.1 kg 为单位的整数表示，与备份相同。手机端按备份恢复的规则再次校验每条改动，不认识的类型记为失败。
+
+### `POST /gangji/v1/changes`：回报改动结果
+
+请求头同上，另加 `Content-Type: application/json; charset=utf-8`（不压缩）。正文：
+
+```json
+{ "results": [ { "id": "<uuid>", "status": "applied" }, { "id": "<uuid>", "status": "failed", "message": "找不到这次训练，可能已在手机上删除" } ] }
+```
+
+`status` 为 `applied`（已写入）、`failed`（未写入，`message` 是手机端固定的中文说明）或 `undone`（用户在手机上撤销了一条已写入的改动）。一次最多 200 条。服务器只把等待中的改动改为 `applied`/`failed`，把等待中或已写入的改动改为 `undone`；已结束的改动保留最近 200 条，供 `list_changes` 查看。
+
 ## 响应
 
 通过 Sites 网关后的接口响应为 JSON：成功时 `{ "ok": true, ... }`，失败时 `{ "ok": false, "error": "<代码>", "message": "<给人看的中文说明>" }`。`message` 不得包含训练内容。
@@ -81,6 +115,9 @@
 - 通过系统 JobScheduler 在有网络时执行，失败按上表退避重试。App 再次启动时补上未完成的上传。
 - 「我的 → 同步到 ChatGPT」显示上次成功时间、上传的训练次数和最近一次失败原因，提供「立即同步」「测试连接」和「关闭并清除密钥」。关闭只清除手机上的设置和两份凭证；删除服务器上的数据由插件侧提供的方式完成。
 - 诊断日志只记录时间、状态码和训练次数，不记录密钥、地址路径或训练内容。
+- ChatGPT 的改动：每次同步先拉取改动并在主线程依次写入，再回报结果，最后在有变化时上传快照。打开 App 时立即同步一次，后台每 15 分钟检查一次。
+- 每条写入的改动都保存改动前的数据（最近 80 条），「同步到 ChatGPT」里列出这些改动，已写入的可以撤销；撤销会恢复改动前的数据，并回报 `undone`。撤销较早的改动会覆盖之后对同一条记录的修改。
+- 服务器返回 404 表示插件版本不支持写入，手机端静默跳过拉取。
 
 ## 服务器端要求
 
@@ -88,3 +125,4 @@
 - 插件查询工具读取最新快照；`get_overview` 返回快照的 `exportedAt` 和服务器接收时间，便于判断数据新旧。
 - 无 Sites 网关凭证的请求由网关拦截。只通过网关、上传密钥缺失或错误的请求在三个接口上均返回 JSON 401。
 - 部署后验证两层鉴权、拒绝无所有者身份的 MCP 请求、上传后工具读取、409 防回退及删除后的「暂无数据」。
+- 写入工具（`add_workout`、`update_workout`、`delete_workout`、`save_body_record`、`delete_body_record`、`save_template`、`delete_template`、`set_exercise_note`）要求所有者身份，只校验参数、解析动作名称并把手机格式的改动写入队列，不改快照。动作名称有歧义或不在动作库时返回候选，不猜测。等待中的改动最多 200 条。`list_changes` 只读，显示最近改动的状态；`get_overview` 附带 `pendingChanges`。

@@ -87,6 +87,34 @@ final class PersonalData {
         preferences.edit().putString("bodySex", sex).apply();
     }
 
+    /** The record for one day, or null. */
+    JSONObject measurement(String day) throws JSONException {
+        JSONArray history = measurements();
+        int index = BodyRecords.find(history, day);
+        return index < 0 ? null : new JSONObject(history.getJSONObject(index).toString());
+    }
+
+    /** Sets the given values on a day, creating the record if needed; 0 clears a value. */
+    void upsertMeasurement(String day, JSONObject values) throws JSONException {
+        keepLatest(BodyRecords.upsert(measurements(), day, values));
+    }
+
+    /** Puts a day's record back exactly as it was, or removes the day when {@code entry} is null. */
+    void restoreMeasurement(String day, JSONObject entry) throws JSONException {
+        JSONArray history = measurements();
+        int index = BodyRecords.find(history, day);
+        if (index >= 0) history = BodyRecords.remove(history, day);
+        if (entry != null) {
+            JSONObject clean = Wire.object("day", day);
+            BodyRecords.apply(clean, entry);
+            if (!BodyRecords.empty(clean)) history.put(clean);
+        }
+        keepLatest(history);
+    }
+
+    /** The note pinned to an exercise, or "". */
+    String note(String key) { return notes().optString(key); }
+
     private static boolean isSex(String sex) { return "male".equals(sex) || "female".equals(sex); }
 
     private static boolean validNoteKey(String key) { return key.matches("[a-z][a-z0-9_-]{0,23}"); }

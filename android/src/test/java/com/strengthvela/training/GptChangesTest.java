@@ -1,0 +1,193 @@
+package com.strengthvela.training;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.Test;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Applying and undoing ChatGPT changes against an in-memory phone, with synthetic data only. */
+public class GptChangesTest {
+    private static final long NOW = 1_767_240_000_000L; // 2026-01-01 12:00 +08:00
+
+    /** Stores in memory, mirroring WorkoutStore and PersonalData. */
+    static final class Phone implements GptChanges.Target {
+        final Map<String, String> workouts = new LinkedHashMap<>();
+        final Map<String, JSONObject> body = new LinkedHashMap<>();
+        final Map<Long, JSONObject> plans = new LinkedHashMap<>();
+        final Map<String, String> notes = new LinkedHashMap<>();
+        long nextPlan = 1;
+
+        @Override public Workout workout(String session) {
+            try { return workouts.containsKey(session) ? Workout.read(new JSONObject(workouts.get(session))) : null; }
+            catch (JSONException e) { throw new IllegalStateException(e); }
+        }
+        @Override public void putWorkout(Workout record) { workouts.put(record.session, record.json().toString()); }
+        @Override public boolean deleteWorkout(String session) { return workouts.remove(session) != null; }
+        @Override public JSONObject body(String day) throws JSONException {
+            return body.containsKey(day) ? new JSONObject(body.get(day).toString()) : null;
+        }
+        @Override public void saveBody(String day, JSONObject values) throws JSONException {
+            JSONObject entry = body.containsKey(day) ? body.get(day) : Wire.object("day", day);
+            BodyRecords.apply(entry, values);
+            if (BodyRecords.empty(entry)) body.remove(day); else body.put(day, entry);
+        }
+        @Override public void restoreBody(String day, JSONObject entry) { if (entry == null) body.remove(day); else body.put(day, entry); }
+        @Override public JSONArray templates() {
+            JSONArray list = new JSONArray();
+            for (Map.Entry<Long, JSONObject> plan : plans.entrySet()) {
+                JSONObject copy;
+                try { copy = new JSONObject(plan.getValue().toString()); } catch (JSONException e) { throw new IllegalStateException(e); }
+                Wire.put(copy, "id", plan.getKey());
+                list.put(copy);
+            }
+            return list;
+        }
+        @Override public long saveTemplate(JSONObject template) {
+            long id = template.optLong("id") > 0 ? template.optLong("id") : nextPlan++;
+            plans.put(id, template);
+            return id;
+        }
+        @Override public void deleteTemplate(long id) { plans.remove(id); }
+        @Override public String note(String key) { return notes.getOrDefault(key, ""); }
+        @Override public void pinNote(String key, String text) { if (text.isEmpty()) notes.remove(key); else notes.put(key, text); }
+    }
+
+    private static JSONObject op(String json) throws JSONException { return new JSONObject(json); }
+
+    private static JSONObject added() throws JSONException {
+        return op("{\"id\":\"c1\",\"type\":\"addWorkout\",\"workout\":{\"epoch\":\"e\",\"rev\":1,\"session\":\"gpt-1\",\"name\":\"推日\","
+                + "\"startedAt\":1766226600000,\"endedAt\":1766229600000,\"restSeconds\":90,\"moves\":["
+                + "{\"key\":\"ex_0025\",\"name\":\"杠铃卧推\",\"sets\":[[1,400,10,1],[2,625,5,1]]}],\"kept\":[],"
+                + "\"marks\":{\"1\":{\"t\":\"warmup\"},\"2\":{\"rpe\":8.5},\"9\":{\"t\":\"drop\"}},\"notes\":{},\"nextId\":3}}");
+    }
+
+    @Test public void addsAWorkoutOnceAndUndoesIt() throws JSONException {
+        Phone phone = new Phone();
+        GptChanges.Applied first = GptChanges.apply(phone, added(), NOW);
+        Workout record = phone.workout("gpt-1");
+        assertNotNull(record);
+        assertEquals("推日", record.name);
+        assertEquals(2, record.moves.getJSONObject(0).getJSONArray("sets").length());
+        assertEquals("warmup", record.typeOf(1));
+        assertFalse("marks for missing rows are dropped", record.marks.has("9"));
+        assertTrue(first.summary().startsWith("补录训练 · "));
+
+        GptChanges.Applied again = GptChanges.apply(phone, added(), NOW);
+        assertNull("a repeated change does nothing", again.undo());
+
+        GptChanges.apply(phone, first.undo(), NOW);
+        assertNull(phone.workout("gpt-1"));
+    }
+
+    @Test public void rejectsInvalidWorkouts() throws JSONException {
+        Phone phone = new Phone();
+        JSONObject future = added();
+        future.getJSONObject("workout").put("startedAt", NOW + 3_600_000L).put("endedAt", NOW + 7_200_000L);
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone, future, NOW));
+        JSONObject heavy = added();
+        heavy.getJSONObject("workout").getJSONArray("moves").getJSONObject(0).getJSONArray("sets").put(new JSONArray("[3,9000,1,1]"));
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone, heavy, NOW));
+        JSONObject foreign = added();
+        foreign.getJSONObject("workout").put("session", "phone-session");
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone, foreign, NOW));
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone, op("{\"type\":\"wipeEverything\"}"), NOW));
+        assertTrue(phone.workouts.isEmpty());
+    }
+
+    @Test public void editsAndDeletesWithUndo() throws JSONException {
+        Phone phone = new Phone();
+        GptChanges.apply(phone, added(), NOW);
+        String before = phone.workouts.get("gpt-1");
+        GptChanges.Applied edit = GptChanges.apply(phone, op("{\"type\":\"editWorkout\",\"session\":\"gpt-1\",\"name\":\"推日 A\","
+                + "\"startedAt\":1766200000000,\"endedAt\":1766203600000,"
+                + "\"moves\":[{\"key\":\"ex_0314\",\"name\":\"哑铃上斜卧推\",\"sets\":[[1,200,12,1]]}],\"marks\":{}}"), NOW);
+        Workout edited = phone.workout("gpt-1");
+        assertEquals("推日 A", edited.name);
+        assertEquals(1_766_200_000_000L, edited.startedAt);
+        assertEquals("ex_0314", edited.moves.getJSONObject(0).getString("key"));
+        assertEquals("", edited.typeOf(1));
+
+        GptChanges.apply(phone, edit.undo(), NOW);
+        assertEquals(new JSONObject(before).toString(), new JSONObject(phone.workouts.get("gpt-1")).toString());
+
+        GptChanges.Applied delete = GptChanges.apply(phone, op("{\"type\":\"deleteWorkout\",\"session\":\"gpt-1\"}"), NOW);
+        assertNull(phone.workout("gpt-1"));
+        GptChanges.apply(phone, delete.undo(), NOW);
+        assertNotNull(phone.workout("gpt-1"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> GptChanges.apply(phone, op("{\"type\":\"editWorkout\",\"session\":\"missing\",\"name\":\"x\"}"), NOW));
+        assertNull(GptChanges.apply(phone, op("{\"type\":\"deleteWorkout\",\"session\":\"missing\"}"), NOW).undo());
+    }
+
+    @Test public void bodyRecordsMergeAndRestoreExactly() throws JSONException {
+        Phone phone = new Phone();
+        phone.body.put("2025-12-20", op("{\"day\":\"2025-12-20\",\"height\":178,\"bodyFat\":18}"));
+        GptChanges.Applied save = GptChanges.apply(phone,
+                op("{\"type\":\"saveBody\",\"day\":\"2025-12-20\",\"values\":{\"weight\":72.46,\"bodyFat\":0}}"), NOW);
+        JSONObject entry = phone.body.get("2025-12-20");
+        assertEquals(72.5, entry.getDouble("weight"), 1e-6);
+        assertEquals(178, entry.getDouble("height"), 1e-6);
+        assertFalse(entry.has("bodyFat"));
+        GptChanges.apply(phone, save.undo(), NOW);
+        assertEquals(18, phone.body.get("2025-12-20").getDouble("bodyFat"), 1e-6);
+        assertFalse(phone.body.get("2025-12-20").has("weight"));
+
+        GptChanges.Applied fresh = GptChanges.apply(phone, op("{\"type\":\"saveBody\",\"day\":\"2025-12-21\",\"values\":{\"weight\":72}}"), NOW);
+        GptChanges.apply(phone, fresh.undo(), NOW);
+        assertFalse(phone.body.containsKey("2025-12-21"));
+
+        GptChanges.Applied delete = GptChanges.apply(phone, op("{\"type\":\"deleteBody\",\"day\":\"2025-12-20\"}"), NOW);
+        assertFalse(phone.body.containsKey("2025-12-20"));
+        GptChanges.apply(phone, delete.undo(), NOW);
+        assertTrue(phone.body.containsKey("2025-12-20"));
+
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone,
+                op("{\"type\":\"saveBody\",\"day\":\"2025-12-22\",\"values\":{\"weight\":3}}"), NOW));
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.apply(phone,
+                op("{\"type\":\"saveBody\",\"day\":\"昨天\",\"values\":{\"weight\":70}}"), NOW));
+    }
+
+    @Test public void plansAreMatchedByNameAndKeepTheirId() throws JSONException {
+        Phone phone = new Phone();
+        String moves = "[{\"key\":\"ex_0025\",\"name\":\"杠铃卧推\",\"sets\":[[0,600,5,0,\"warmup\"],[0,800,5,0]]}]";
+        GptChanges.Applied created = GptChanges.apply(phone, op("{\"type\":\"saveTemplate\",\"name\":\"推日\",\"restSeconds\":null,\"moves\":" + moves + "}"), NOW);
+        assertEquals(1, phone.plans.size());
+        assertEquals(90, phone.plans.get(1L).getInt("restSeconds"));
+        assertEquals("warmup", phone.plans.get(1L).getJSONArray("moves").getJSONObject(0).getJSONArray("sets").getJSONArray(0).getString(4));
+
+        GptChanges.Applied replaced = GptChanges.apply(phone, op("{\"type\":\"saveTemplate\",\"name\":\"推日\",\"restSeconds\":120,"
+                + "\"moves\":[{\"key\":\"ex_0314\",\"name\":\"哑铃上斜卧推\",\"sets\":[[0,200,12,0]]}]}"), NOW);
+        assertEquals(1, phone.plans.size());
+        assertEquals(120, phone.plans.get(1L).getInt("restSeconds"));
+        GptChanges.apply(phone, replaced.undo(), NOW);
+        assertEquals(90, phone.plans.get(1L).getInt("restSeconds"));
+
+        GptChanges.Applied deleted = GptChanges.apply(phone, op("{\"type\":\"deleteTemplate\",\"name\":\"推日\"}"), NOW);
+        assertTrue(phone.plans.isEmpty());
+        GptChanges.apply(phone, deleted.undo(), NOW);
+        assertTrue(phone.plans.containsKey(1L));
+        GptChanges.apply(phone, created.undo(), NOW);
+        assertTrue(phone.plans.isEmpty());
+    }
+
+    @Test public void pinnedNotesUndoToThePreviousText() throws JSONException {
+        Phone phone = new Phone();
+        phone.notes.put("ex_0025", "旧备注");
+        GptChanges.Applied pin = GptChanges.apply(phone, op("{\"type\":\"pinNote\",\"key\":\"ex_0025\",\"name\":\"杠铃卧推\",\"text\":\"收紧肩胛\"}"), NOW);
+        assertEquals("收紧肩胛", phone.notes.get("ex_0025"));
+        assertEquals("置顶备注 · 杠铃卧推", pin.summary());
+        GptChanges.apply(phone, pin.undo(), NOW);
+        assertEquals("旧备注", phone.notes.get("ex_0025"));
+    }
+}

@@ -268,6 +268,25 @@ public class WorkoutTest {
         return state;
     }
 
+    @Test public void warmupsGoFirstAtHalfTheWorkingWeight() {
+        Workout state = started();
+        JSONArray sets = state.moves.optJSONObject(0).optJSONArray("sets");
+        int working = sets.optJSONArray(0).optInt(1), count = sets.length();
+        assertEquals("ok", state.structure(Wire.object("action", "addWarmup", "index", 0)));
+        assertEquals("ok", state.structure(Wire.object("action", "addWarmup", "index", 0)));
+        sets = state.moves.optJSONObject(0).optJSONArray("sets");
+        assertEquals(count + 2, sets.length());
+        int first = sets.optJSONArray(0).optInt(0), second = sets.optJSONArray(1).optInt(0);
+        assertEquals("warmup", state.typeOf(first));
+        assertEquals("warmup", state.typeOf(second));
+        assertTrue("the second warm-up follows the first", second > first);
+        assertEquals(Workout.warmupWeight(working), sets.optJSONArray(0).optInt(1));
+        assertEquals(10, sets.optJSONArray(0).optInt(2));
+        assertEquals("", state.typeOf(sets.optJSONArray(2).optInt(0)));
+        assertEquals(225, Workout.warmupWeight(450));
+        assertEquals(0, Workout.warmupWeight(0));
+    }
+
     private static JSONObject edit(Workout state, String op, int id, int expected, int value, long at) {
         return Wire.object("epoch", state.epoch, "session", state.session, "op", op, "i", id,
                 "expected", expected, "value", value, "at", at);

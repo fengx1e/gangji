@@ -400,11 +400,17 @@
     });
   }
 
-  /** A month, half-year or year review: totals, comparison, favourites and the records set in it. */
-  function report(history, win, catalog) {
-    const anchor = win.kind === 'month' ? new Date(win.year, win.month - 1, 15).getTime()
+  /**
+   * A month, half-year or year review: totals, comparison, favourites and the records set in it. When `now`
+   * falls inside the period the review runs up to now (`partial`) and compares with the same span last time.
+   */
+  function report(history, win, catalog, now) {
+    let anchor = win.kind === 'month' ? new Date(win.year, win.month - 1, 15).getTime()
       : win.kind === 'half' ? new Date(win.year, win.half === 2 ? 9 : 3, 15).getTime()
       : new Date(win.year, 6, 1).getTime();
+    const span = range(win.kind, anchor);
+    const partial = now !== undefined && now >= span.start && now < span.end;
+    if (partial) anchor = now;
     const p = period(history, win.kind, anchor, catalog);
     const list = chronological(between(history, p.start, p.end));
     const weekdays = [0, 0, 0, 0, 0, 0, 0];
@@ -423,14 +429,108 @@
       }
       for (const pr of bySession[w.session] || []) prs.push(Object.assign({ date: when(w), session: w.session }, pr));
     }
+    // When in the day training happens, longest run of consecutive days, top lifts against last period and all before.
+    const slots = [0, 0, 0, 0, 0, 0];
+    for (const w of list) {
+      const h = new Date(when(w)).getHours();
+      slots[h >= 5 && h < 9 ? 0 : h >= 9 && h < 12 ? 1 : h >= 12 && h < 14 ? 2 : h >= 14 && h < 18 ? 3 : h >= 18 && h < 22 ? 4 : 5]++;
+    }
+    const prevList = between(history, span.prevStart, span.prevEnd);
+    const before = Object.create(null);
+    for (const w of history) {
+      if (when(w) >= p.start) continue;
+      for (const s of working(w)) if (s.weight > (before[s.key] || 0)) before[s.key] = s.weight;
+    }
+    const cur = bestSets(list), prev = bestSets(prevList);
+    const progress = (p.current.topExercises || []).slice(0, 5).map(ex => ({
+      key: ex.key, name: ex.name, sets: ex.sets, best: cur[ex.key] || null, previous: prev[ex.key] || null, before: before[ex.key] || 0,
+    }));
     const favourite = weekdays.indexOf(Math.max.apply(null, weekdays));
     const streak = streakWeeks(list, p.end - 1);
     const firstEver = history.length ? Math.min.apply(null, history.map(when)) : 0;
     return Object.assign(p, {
+      partial, change: partial ? p.changeSameSpan : p.change,
       win, prs, prExercises: new Set(prs.map(pr => pr.key)).size, longest, heaviest, earliest, latest,
-      weekdays, favouriteWeekday: list.length ? WEEKDAYS[favourite] : '', longestStreakWeeks: streak.longest,
+      weekdays, slots, streakDays: dayStreak(list), previousStreakDays: dayStreak(prevList), progress, favouriteWeekday: list.length ? WEEKDAYS[favourite] : '', longestStreakWeeks: streak.longest,
       firstWorkoutEver: firstEver, firstTimeInPeriod: firstEver >= p.start && firstEver < p.end,
     });
+  }
+
+  /** Heaviest working set per exercise (more reps break a tie). */
+  function bestSets(list) {
+    const out = Object.create(null);
+    for (const w of list) for (const s of working(w)) {
+      const b = out[s.key];
+      if (!b || s.weight > b.weight || (s.weight === b.weight && s.reps > b.reps)) out[s.key] = { weight: s.weight, reps: s.reps, date: when(w) };
+    }
+    return out;
+  }
+
+  /** The longest run of consecutive training days: { days, from, to } at local midnight, or null. */
+  function dayStreak(list) {
+    const days = Array.from(new Set(list.map(w => { const d = new Date(when(w)); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); })))
+      .sort((x, y) => x - y);
+    let best = null, run = null;
+    for (const t of days) {
+      const next = run && new Date(run.to);
+      if (next) next.setDate(next.getDate() + 1);
+      run = next && next.getTime() === t ? { from: run.from, to: t, days: run.days + 1 } : { from: t, to: t, days: 1 };
+      if (!best || run.days > best.days) best = run;
+    }
+    return best;
+  }
+
+  /** Month-by-month totals around a review: the six months up to a month, the months of a half-year or year. */
+  function reportSeries(history, win, catalog) {
+    const first = win.kind === 'month' ? new Date(win.year, win.month - 6, 1)
+      : win.kind === 'half' ? new Date(win.year, win.half === 2 ? 6 : 0, 1) : new Date(win.year, 0, 1);
+    const count = win.kind === 'year' ? 12 : 6;
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const start = new Date(first.getFullYear(), first.getMonth() + i, 1);
+      const end = new Date(first.getFullYear(), first.getMonth() + i + 1, 1);
+      const t = totals(between(history, start.getTime(), end.getTime()), catalog);
+      out.push({
+        year: start.getFullYear(), month: start.getMonth() + 1, start: start.getTime(), end: end.getTime(),
+        workouts: t.workouts, volume: t.volume, sets: t.sets, duration: t.duration,
+        current: win.kind === 'month' && start.getFullYear() === win.year && start.getMonth() + 1 === win.month,
+      });
+    }
+    return out;
+  }
+
+  /** Every month and year with a workout, newest first; the ones still running are marked `current`. */
+  function reportList(history, now) {
+    const months = new Map(), years = new Map();
+    for (const w of history) {
+      const d = new Date(when(w)), y = d.getFullYear(), m = d.getMonth() + 1;
+      months.set(y * 100 + m, (months.get(y * 100 + m) || 0) + 1);
+      years.set(y, (years.get(y) || 0) + 1);
+    }
+    const today = new Date(now), ty = today.getFullYear(), tm = today.getMonth() + 1;
+    return {
+      months: Array.from(months.keys()).sort((a, b) => b - a).map(k => ({
+        year: Math.floor(k / 100), month: k % 100, workouts: months.get(k), current: k === ty * 100 + tm,
+      })),
+      years: Array.from(years.keys()).sort((a, b) => b - a).map(y => ({ year: y, workouts: years.get(y), current: y === ty })),
+    };
+  }
+
+  /** Reviews for the home page: last month's in the first week of a month, last year's in the first week of January. */
+  function homeReports(history, now) {
+    const d = new Date(now);
+    if (d.getDate() > 7) return [];
+    const out = [];
+    const count = (start, end) => between(history, start, end).length;
+    if (d.getMonth() === 0) {
+      const y = d.getFullYear() - 1;
+      if (count(new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime())) out.push({ kind: 'year', year: y });
+    }
+    const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+    if (count(prev.getTime(), new Date(d.getFullYear(), d.getMonth(), 1).getTime())) {
+      out.push({ kind: 'month', year: prev.getFullYear(), month: prev.getMonth() + 1 });
+    }
+    return out;
   }
 
   // ---- milestones ------------------------------------------------------------
@@ -514,7 +614,7 @@
 
   const api = {
     sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
-    range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report,
+    range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX,
   };

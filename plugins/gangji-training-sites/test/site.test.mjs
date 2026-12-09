@@ -9,7 +9,8 @@ import worker from '../dist/server/index.js';
 const origin = 'https://gangji.example';
 const siteOwner = 'synthetic-owner';
 const now = Date.parse('2026-01-01T12:00:00+08:00');
-const migration = readFileSync(new URL('../drizzle/0000_sync.sql', import.meta.url), 'utf8');
+const migration = ['0000_sync.sql', '0001_changes.sql']
+  .map(name => readFileSync(new URL('../drizzle/' + name, import.meta.url), 'utf8')).join('\n');
 const overview = 'get_overview';
 
 function database(t) {
@@ -157,8 +158,95 @@ test('only the pinned owner signs into MCP and key management; bypass-only reque
   const page = await request(env, '/manage/sync', { headers: { 'oai-authenticated-user-id': siteOwner } });
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const { result } = await (await rpc(env, 'tools/list')).json();
-  assert.equal(result.tools.length, 6);
-  assert.ok(result.tools.every(tool => tool.annotations.readOnlyHint));
+  assert.equal(result.tools.length, 15);
+  const readOnly = result.tools.filter(tool => tool.annotations.readOnlyHint).map(tool => tool.name);
+  assert.deepEqual(readOnly, ['get_overview', 'list_workouts', 'get_workout', 'get_exercise_history', 'get_period_stats',
+    'get_body_records', 'list_changes']);
+  assert.equal((await rpc(env, 'tools/call', { name: 'add_workout', arguments: {} }, 'synthetic-other-user')).status, 401);
+});
+
+function changes(env, key, method = 'GET', body) {
+  const headers = { Authorization: 'Bearer ' + key };
+  if (body) headers['Content-Type'] = 'application/json; charset=utf-8';
+  return request(env, '/gangji/v1/changes', { method, headers, body: body && JSON.stringify(body) });
+}
+
+async function toolError(env, name, arguments_) {
+  const { result } = await (await rpc(env, 'tools/call', { name, arguments: arguments_ })).json();
+  assert.equal(result.isError, true);
+  return result.structuredContent.error;
+}
+
+test('write tools queue phone-format changes that the phone pulls and settles', async t => {
+  const env = database(t);
+  t.mock.method(Date, 'now', () => now);
+  const key = await issue(env);
+  assert.equal((await sync(env, 'PUT', key, sample)).status, 200);
+
+  const added = await tool(env, 'add_workout', {
+    date: '2025-12-20', start: '18:30', minutes: 50, name: '推日',
+    exercises: [
+      { name: '杠铃卧推', sets: [{ weightKg: 40, reps: 10, type: 'warmup' }, { weightKg: 62.5, reps: 5, rpe: 8.5 }] },
+      { key: 'ex_0314', sets: [{ weightKg: 20, reps: 12 }] },
+    ],
+  });
+  assert.equal(added.status, 'pending');
+  assert.match(added.summary, /^补录训练 · 2025-12-20 18:30「推日」 · 2 个动作 3 组$/);
+  assert.match(added.session, /^gpt-/);
+
+  assert.match((await tool(env, 'update_workout', { session: 'synthetic-sync', start: '07:00' })).summary, /时间改为 2026-01-01 07:00，30 分钟/);
+  assert.match((await tool(env, 'update_workout', { session: added.session, name: '推日 A' })).summary, /名称改为「推日 A」/);
+  await tool(env, 'delete_workout', { session: 'synthetic-sync' });
+  assert.equal((await tool(env, 'save_body_record', { date: '2025-12-20', weightKg: 72.46, bodyFatPercent: 0 })).summary,
+    '身体记录 · 2025-12-20 · 体重 72.5 kg、清除体脂率');
+  await tool(env, 'delete_body_record', { date: '2026-01-01' });
+  await tool(env, 'save_template', { name: '推日', exercises: [{ name: '杠铃卧推', sets: [{ weightKg: 60, reps: 5, type: 'warmup' }] }] });
+  await tool(env, 'delete_template', { name: '推日' });
+  await tool(env, 'set_exercise_note', { key: 'ex_0025', text: ' 收紧肩胛 ' });
+  assert.equal((await tool(env, overview)).pendingChanges, 9);
+
+  assert.equal((await toolError(env, 'add_workout', { date: '2026-01-05', exercises: [{ name: '杠铃卧推', sets: [{ weightKg: 1, reps: 1 }] }] })).code,
+    'INVALID_ARGUMENTS');
+  assert.equal((await toolError(env, 'add_workout', { date: '2026-02-30', exercises: [{ name: '杠铃卧推', sets: [{ weightKg: 1, reps: 1 }] }] })).code,
+    'INVALID_ARGUMENTS');
+  assert.equal((await toolError(env, 'add_workout', { date: '2025-12-01', exercises: [{ name: '不存在的动作', sets: [{ weightKg: 1, reps: 1 }] }] })).code,
+    'EXERCISE_NOT_FOUND');
+  assert.equal((await toolError(env, 'add_workout', { date: '2025-12-01', exercises: [{ name: '卧推', sets: [{ weightKg: 1, reps: 1, rpe: 7.3 }] }] })).code,
+    'EXERCISE_NOT_FOUND');
+  assert.equal((await toolError(env, 'update_workout', { session: 'missing', name: 'x' })).code, 'WORKOUT_NOT_FOUND');
+  assert.equal((await toolError(env, 'delete_template', { name: '没有这个计划' })).code, 'TEMPLATE_NOT_FOUND');
+  assert.equal((await toolError(env, 'save_body_record', { date: '2025-12-20', weightKg: 3 })).code, 'INVALID_ARGUMENTS');
+
+  await expectError(await changes(env, 'x'.repeat(43)), 401, 'unauthorized');
+  const pulled = await (await changes(env, key)).json();
+  assert.equal(pulled.changes.length, 9);
+  const [add, edit, , , , , template, , note] = pulled.changes;
+  assert.equal(add.type, 'addWorkout');
+  assert.equal(add.workout.startedAt, Date.parse('2025-12-20T18:30:00+08:00'));
+  assert.equal(add.workout.endedAt - add.workout.startedAt, 50 * 60_000);
+  assert.deepEqual(add.workout.moves, [
+    { key: 'ex_0025', name: '杠铃卧推', sets: [[1, 400, 10, 1], [2, 625, 5, 1]] },
+    { key: 'ex_0314', name: '哑铃上斜卧推', sets: [[3, 200, 12, 1]] },
+  ]);
+  assert.deepEqual(add.workout.marks, { 1: { t: 'warmup' }, 2: { rpe: 8.5 } });
+  assert.deepEqual(edit, { id: edit.id, createdAt: now, type: 'editWorkout', session: 'synthetic-sync',
+    startedAt: Date.parse('2026-01-01T07:00:00+08:00'), endedAt: Date.parse('2026-01-01T07:30:00+08:00') });
+  assert.deepEqual(template.moves, [{ key: 'ex_0025', name: '杠铃卧推', sets: [[0, 600, 5, 0, 'warmup']] }]);
+  assert.equal(template.restSeconds, null);
+  assert.deepEqual([note.type, note.key, note.text], ['pinNote', 'ex_0025', '收紧肩胛']);
+
+  const settle = [{ id: add.id, status: 'applied' }, { id: edit.id, status: 'failed', message: '找不到这次训练' },
+    { id: note.id, status: 'applied' }];
+  assert.equal((await changes(env, key, 'POST', { results: settle })).status, 200);
+  assert.equal((await changes(env, key, 'POST', { results: [{ id: note.id, status: 'undone' }] })).status, 200);
+  assert.equal((await changes(env, key, 'POST', { results: [{ id: 1 }] })).status, 400);
+  assert.equal((await (await changes(env, key)).json()).changes.length, 6);
+  const listed = (await tool(env, 'list_changes', { limit: 3 })).changes;
+  assert.deepEqual(listed.map(change => change.status), ['undone', 'pending', 'pending']);
+  const all = (await tool(env, 'list_changes', { limit: 50 })).changes;
+  assert.deepEqual(all.at(-1).status, 'applied');
+  assert.deepEqual(all.at(-2), { ...all.at(-2), status: 'failed', message: '找不到这次训练' });
+  assert.equal((await tool(env, overview)).pendingChanges, 6);
 });
 
 test('invalid keys receive JSON 401 and signed-in browsers cannot bypass the upload boundary', async t => {

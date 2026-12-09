@@ -19,8 +19,8 @@ function copy(source, dest) {
 
 // Ship only source and schema migrations. Local state and credentials are never staged.
 for (const file of [
-  '.gitignore', 'README.md', 'package.json', 'scripts/build.mjs', 'drizzle/0000_sync.sql', 'test/site.test.mjs',
-  'worker/admin.js', 'worker/data-source.js', 'worker/index.js', 'worker/shanghai-date.js',
+  '.gitignore', 'README.md', 'package.json', 'scripts/build.mjs', 'drizzle/0000_sync.sql', 'drizzle/0001_changes.sql',
+  'test/site.test.mjs', 'worker/admin.js', 'worker/changes.js', 'worker/data-source.js', 'worker/index.js', 'worker/shanghai-date.js',
   'worker/storage.js', 'worker/sync.js',
 ]) copy(file, file);
 copy('../gangji-training/server/tools.cjs', 'upstream/tools.cjs');

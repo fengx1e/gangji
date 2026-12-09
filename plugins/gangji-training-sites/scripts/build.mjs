@@ -22,7 +22,7 @@ function upstream(name) {
 const stats = commonJS(upstream('stats.js'), ['Date', 'globalThis'], ['ShanghaiDate', '{}']);
 const catalog = JSON.parse(upstream('catalog.json'));
 const tools = commonJS(upstream('tools.cjs'), ['require', 'Date'], ['importGangji', 'ShanghaiDate']);
-const parts = ['storage', 'sync', 'admin', 'index'];
+const parts = ['storage', 'sync', 'changes', 'admin', 'index'];
 const output = [
   read('../worker/shanghai-date.js'),
   'const stats = ' + stats + ';',

@@ -366,6 +366,7 @@
           '<div><div class="page-sub">杠迹</div><h1 class="page-title">训练</h1></div>' +
           '<button type="button" class="btn btn-sm btn-pill" data-act="newTpl">＋ 新建模板</button>' +
         '</div>' +
+        (INS ? INS.homeReports() : '') +
         (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
         '<div class="section-bar"><span>我的训练计划</span><span class="tabular">' + templates.length + ' 套计划</span></div>' +
         (cardsHtml || '<div class="card" style="text-align:center;color:var(--muted);">暂无训练模板，点击右上角新建</div>') +
@@ -408,14 +409,15 @@
             );
           }
 
+          const labels = setLabels(g.sets, s => ((w.marks || {})[s[0]] || {}).t);
           const rows = g.sets.map((s, si) => {
             const done = s[3] === 1;
             const isFoc = !!(focus && focus.row[0] === s[0]);
-            const cls = 'set-row' + (done ? ' done' : isFoc ? ' focused' : '');
+            const cls = 'set-row' + (done ? ' done' : isFoc ? ' focused' : '') + (labels[si] === '热' ? ' warmup' : '');
             return (
               '<div class="' + cls + '">' +
                 '<button type="button" class="set-idx tabular" data-act="focusSet" data-id="' + s[0] + '">' +
-                  '<span>' + (si + 1) + '</span>' +
+                  '<span>' + labels[si] + '</span>' +
                   (isFoc ? '<span style="width:5px;height:5px;border-radius:50%;background:var(--accent);"></span>' : '') +
                 '</button>' +
                 '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + kg(s[1]) + '</button>' +
@@ -446,7 +448,8 @@
               '</div>' +
               '<div class="set-head"><span>组</span><span>重量 (kg)</span><span>次数</span><span>完成</span></div>' +
               rows +
-              '<button type="button" class="add-set-btn" data-act="addSet" data-gi="' + gi + '">＋ 添加一组</button>' +
+              '<div class="add-set-row"><button type="button" class="add-set-btn" data-act="addWarmup" data-gi="' + gi + '">＋ 热身组</button>' +
+              '<button type="button" class="add-set-btn" data-act="addSet" data-gi="' + gi + '">＋ 添加一组</button></div>' +
             '</section>'
           );
         }).join('');
@@ -487,9 +490,10 @@
     const previous = bodyEl.querySelector('.editor-pane');
     const savedTop = previous ? previous.scrollTop : 0;
     const movesHtml = d.moves.map((g, gi) => {
+      const labels = setLabels(g.sets, s => s[4]);
       const rows = g.sets.map((s, si) =>
-        '<div class="set-row" style="grid-template-columns:40px 1fr 1fr 38px;">' +
-          '<div class="set-idx tabular">' + (si + 1) + '</div>' +
+        '<div class="set-row' + (labels[si] === '热' ? ' warmup' : '') + '" style="grid-template-columns:40px 1fr 1fr 38px;">' +
+          '<div class="set-idx tabular">' + labels[si] + '</div>' +
           '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="weight">' + kg(s[1]) + '</button>' +
           '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="reps">' + s[2] + '</button>' +
           '<button type="button" class="del-set-btn" data-act="draftRemoveSet" data-gi="' + gi + '" data-si="' + si + '" ' + (g.sets.length <= 1 ? 'disabled style="opacity:0.35;"' : '') + '>×</button>' +
@@ -509,7 +513,8 @@
           '</div>' +
           '<div class="set-head" style="grid-template-columns:40px 1fr 1fr 38px;"><span>组</span><span>重量 (kg)</span><span>次数</span><span></span></div>' +
           rows +
-          '<button type="button" class="add-set-btn" data-act="draftAddSet" data-gi="' + gi + '">＋ 添加一组</button>' +
+          '<div class="add-set-row"><button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' +
+          '<button type="button" class="add-set-btn" data-act="draftAddSet" data-gi="' + gi + '">＋ 添加一组</button></div>' +
         '</section>'
       );
     }).join('');
@@ -543,7 +548,7 @@
   }
 
   // ==================== SPLIT-RAIL EXERCISE LIBRARY (Left Vertical Body Parts + Right Equipment Groups) ====================
-  function buildGroupedListHtml(part, query, limit, itemAct) {
+  function groupedMatches(part, query) {
     const q = (query || '').trim().toLowerCase();
     const matched = [];
     for (let i = 0; i < LIST.length; i++) {
@@ -552,14 +557,19 @@
       if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q))) continue;
       matched.push(ex);
     }
-    if (!matched.length) {
-      return '<div style="padding:40px 12px;text-align:center;color:var(--dim);font-size:13px;">未找到匹配的动作</div>';
-    }
     const groups = Object.create(null);
     for (let i = 0; i < EQUIPS.length; i++) groups[EQUIPS[i]] = [];
     for (let i = 0; i < matched.length; i++) {
       const g = groups[matched[i].e] || groups['其他'];
       g.push(matched[i]);
+    }
+    return { matched, groups };
+  }
+
+  function buildGroupedListHtml(part, query, limit, itemAct) {
+    const { matched, groups } = groupedMatches(part, query);
+    if (!matched.length) {
+      return '<div style="padding:40px 12px;text-align:center;color:var(--dim);font-size:13px;">未找到匹配的动作</div>';
     }
 
     let rendered = 0;
@@ -571,7 +581,7 @@
       if (rendered >= limit) break;
       const slice = items.slice(0, limit - rendered);
       rendered += slice.length;
-      html += '<section class="equip-group"><div class="equip-head"><span>' + eq +
+      html += '<section class="equip-group" data-equip="' + eq + '"><div class="equip-head"><span>' + eq +
         '</span><span class="equip-count tabular">' + items.length + '</span></div>';
       html += '<div class="lib-grid">';
       for (let j = 0; j < slice.length; j++) {
@@ -588,6 +598,111 @@
       html += '<button type="button" class="btn btn-sm lib-more" data-act="loadMoreLib">加载更多（剩余 ' + (matched.length - rendered) + ' 个）</button>';
     }
     return html;
+  }
+
+  // Right-edge index of the equipment groups: slide a finger along it to jump between groups.
+  const EQUIP_MARK = { 杠铃: '杠', 哑铃: '哑', 绳索: '绳', 固定器械: '器', 自重: '自', 其他: '其' };
+
+  function equipIndexHtml(target, part, query) {
+    const { groups } = groupedMatches(part, query);
+    const present = EQUIPS.filter(eq => groups[eq].length);
+    return '<nav class="equip-index' + (present.length < 2 ? ' hidden' : '') + '" data-target="' + target + '" aria-label="器械快速定位">' +
+      present.map(eq => '<button type="button" class="equip-mark" data-equip="' + eq + '" aria-label="' + eq + '">' + EQUIP_MARK[eq] + '</button>').join('') +
+      '<span class="equip-bubble hidden" aria-hidden="true"></span></nav>';
+  }
+
+  /** The list state behind a grouped list: the library tab or the exercise picker. */
+  function groupedState(target) {
+    if (target === 'pick-right') return ui.overlay && ui.overlay.type === 'picker' ? { s: ui.overlay, part: 'part', query: 'query', limit: 'limit', act: 'chooseEx' } : null;
+    return { s: ui, part: 'libPart', query: 'libQuery', limit: 'libLimit', act: 'exDetail' };
+  }
+
+  /** Redraws a grouped list and its index; `top` scrolls back to the first group. */
+  function fillGrouped(target, top) {
+    const box = document.getElementById(target), st = groupedState(target);
+    if (!box || !st) return;
+    box.innerHTML = buildGroupedListHtml(st.s[st.part], st.s[st.query], st.s[st.limit], st.act);
+    const index = box.parentElement && box.parentElement.querySelector('.equip-index');
+    if (index) index.outerHTML = equipIndexHtml(target, st.s[st.part], st.s[st.query]);
+    if (top) box.scrollTop = 0;
+    markEquip(box);
+  }
+
+  function jumpToEquip(index, eq) {
+    const target = index.dataset.target, box = document.getElementById(target), st = groupedState(target);
+    if (!box || !st) return;
+    let section = box.querySelector('.equip-group[data-equip="' + eq + '"]');
+    if (!section) { // not drawn yet: draw everything up to and including that group
+      const { groups } = groupedMatches(st.s[st.part], st.s[st.query]);
+      let need = 0;
+      for (const name of EQUIPS) { need += groups[name].length; if (name === eq) break; }
+      st.s[st.limit] = Math.max(st.s[st.limit], need);
+      box.innerHTML = buildGroupedListHtml(st.s[st.part], st.s[st.query], st.s[st.limit], st.act);
+      section = box.querySelector('.equip-group[data-equip="' + eq + '"]');
+    }
+    if (section) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    const bubble = index.querySelector('.equip-bubble');
+    if (bubble) { bubble.textContent = eq; bubble.classList.remove('hidden'); }
+    markEquip(box, eq);
+  }
+
+  /** Highlights the group at the top of the list. */
+  function markEquip(box, forced) {
+    const index = box.parentElement && box.parentElement.querySelector('.equip-index');
+    if (!index) return;
+    let current = forced;
+    if (!current) {
+      const top = box.getBoundingClientRect().top + 4;
+      for (const section of box.querySelectorAll('.equip-group')) {
+        if (section.getBoundingClientRect().top <= top || !current) current = section.dataset.equip;
+        if (section.getBoundingClientRect().top > top) break;
+      }
+    }
+    index.querySelectorAll('.equip-mark').forEach(mark => mark.classList.toggle('on', mark.dataset.equip === current));
+  }
+
+  let equipDrag = null;
+  function equipAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el && el.closest ? el.closest('.equip-mark') : null;
+  }
+  document.addEventListener('pointerdown', e => {
+    const index = e.target.closest && e.target.closest('.equip-index');
+    if (!index) return;
+    e.preventDefault();
+    equipDrag = { index, last: '' };
+    try { index.setPointerCapture(e.pointerId); } catch (ignored) { /* synthetic events have no active pointer */ }
+    const mark = equipAt(e.clientX, e.clientY);
+    if (mark) { equipDrag.last = mark.dataset.equip; jumpToEquip(index, mark.dataset.equip); }
+  });
+  document.addEventListener('pointermove', e => {
+    if (!equipDrag) return;
+    const rect = equipDrag.index.getBoundingClientRect();
+    // Keep tracking when the finger drifts sideways off the narrow strip.
+    const mark = equipAt(rect.left + rect.width / 2, Math.min(rect.bottom - 2, Math.max(rect.top + 2, e.clientY)));
+    if (mark && mark.dataset.equip !== equipDrag.last) {
+      equipDrag.last = mark.dataset.equip;
+      jumpToEquip(equipDrag.index, mark.dataset.equip);
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch (ignored) { /* optional */ }
+    }
+  });
+  function endEquipDrag() {
+    if (!equipDrag) return;
+    const bubble = equipDrag.index.querySelector('.equip-bubble');
+    if (bubble) bubble.classList.add('hidden');
+    equipDrag = null;
+  }
+  document.addEventListener('pointerup', endEquipDrag);
+  document.addEventListener('pointercancel', endEquipDrag);
+  document.addEventListener('scroll', e => {
+    const box = e.target;
+    if (box && (box.id === 'lib-right' || box.id === 'pick-right') && !equipDrag) markEquip(box);
+  }, true);
+
+  /** Set numbers for a list of sets: warm-ups read 热, the rest count 1, 2, 3… */
+  function setLabels(sets, typeOf) {
+    let n = 0;
+    return sets.map(s => typeOf(s) === 'warmup' ? '热' : String(++n));
   }
 
   function profileLogs() {
@@ -733,7 +848,25 @@
       '<p class="sync-status' + (c.enabled && c.lastError ? ' warn' : c.enabled ? ' on' : '') + '">' + esc(cloudSyncStatus(c)) + '</p>' +
       (c.enabled ? '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncNow">立即同步</button>' +
         '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncTest">测试连接</button></div>' : '') +
-      '</section>';
+      gptChangesHtml() + '</section>';
+  }
+
+  const GPT_STATUS = { applied: '已写入', failed: '未写入', undone: '已撤销' };
+
+  /** What ChatGPT wrote through the plugin, newest first; an applied change can be undone with a second tap. */
+  function gptChangesHtml() {
+    const list = ui.model.gptChanges || [];
+    if (!list.length) return '';
+    const shown = ui.gptAll ? list : list.slice(0, 5);
+    return '<div class="gpt-changes"><div class="card-head"><span class="profile-note">ChatGPT 的改动</span>' +
+      '<span class="profile-note">手机打开或后台每 15 分钟拉取</span></div>' +
+      shown.map(c => '<div class="gpt-row"><div class="gpt-main"><span class="gpt-summary">' + esc(c.summary) + '</span>' +
+        '<span class="gpt-meta"><b class="gpt-state ' + esc(c.status) + '">' + (GPT_STATUS[c.status] || '') + '</b> ' + syncWhen(c.at) +
+        (c.message ? ' · ' + esc(c.message) : '') + '</span></div>' +
+        (c.canUndo ? '<button type="button" class="btn btn-sm' + (ui.gptUndoArm === c.id ? ' btn-danger' : '') + '" data-act="gptUndo" data-id="' +
+          esc(c.id) + '">' + (ui.gptUndoArm === c.id ? '确认撤销' : '撤销') + '</button>' : '') + '</div>').join('') +
+      (list.length > 5 ? '<button type="button" class="btn btn-ghost btn-sm" data-act="gptAll">' +
+        (ui.gptAll ? '收起' : '显示全部 ' + list.length + ' 条') + '</button>' : '') + '</div>';
   }
 
   function hasHistory(key) {
@@ -815,6 +948,7 @@
         '<div class="lib-split">' +
           '<aside class="muscle-rail">' + rails + '</aside>' +
           '<div id="lib-right" class="lib-right">' + buildGroupedListHtml(ui.libPart, ui.libQuery, ui.libLimit, 'exDetail') + '</div>' +
+          equipIndexHtml('lib-right', ui.libPart, ui.libQuery) +
         '</div>' +
       '</div>';
 
@@ -823,11 +957,7 @@
       input.addEventListener('input', e => {
         ui.libQuery = e.target.value;
         ui.libLimit = PAGE_SIZE;
-        const right = document.getElementById('lib-right');
-        if (right) {
-          right.innerHTML = buildGroupedListHtml(ui.libPart, ui.libQuery, ui.libLimit, 'exDetail');
-          right.scrollTop = 0;
-        }
+        fillGrouped('lib-right', true);
       });
     }
   }
@@ -923,6 +1053,7 @@
         '</div>' +
         '<div class="section-bar"><span>当日记录</span></div>' +
         summaryHtml +
+        (INS ? INS.historyReports() : '') +
       '</div></div>';
   }
 
@@ -1120,6 +1251,7 @@
           '<div class="lib-split">' +
             '<aside class="muscle-rail">' + rails + '</aside>' +
             '<div id="pick-right" class="lib-right">' + buildGroupedListHtml(ov.part, ov.query, ov.limit, 'chooseEx') + '</div>' +
+            equipIndexHtml('pick-right', ov.part, ov.query) +
           '</div>' +
         '</div>';
       const pi = document.getElementById('pick-search');
@@ -1127,8 +1259,7 @@
         pi.addEventListener('input', e => {
           ov.query = e.target.value;
           ov.limit = PAGE_SIZE;
-          const r = document.getElementById('pick-right');
-          if (r) { r.innerHTML = buildGroupedListHtml(ov.part, ov.query, ov.limit, 'chooseEx'); r.scrollTop = 0; }
+          fillGrouped('pick-right', true);
         });
       }
       return;
@@ -1317,6 +1448,21 @@
     if (act === 'profileBack') { profileBack(); return; }
     if (act === 'liveUpdateSettings') { bridgeSend('liveUpdateSettings'); return; }
     if (act === 'toggleMeasurements') { ui.allMeasurements = !ui.allMeasurements; render(); return; }
+    if (act === 'gptUndo') {
+      if (ui.gptUndoArm === btn.dataset.id) {
+        ui.gptUndoArm = null;
+        bridgeSend('gptUndo', { id: btn.dataset.id });
+      } else ui.gptUndoArm = btn.dataset.id;
+      const card = document.getElementById('cloud-sync-card');
+      if (card) card.outerHTML = cloudSyncCard();
+      return;
+    }
+    if (act === 'gptAll') {
+      ui.gptAll = !ui.gptAll;
+      const card = document.getElementById('cloud-sync-card');
+      if (card) card.outerHTML = cloudSyncCard();
+      return;
+    }
     if (act === 'openCloudSync') { ui.overlay = { type: 'cloudSync' }; renderOverlay(); return; }
     if (act === 'syncEnabled') {
       const form = btn.closest('form');
@@ -1441,6 +1587,17 @@
       }
       return;
     }
+    if (act === 'draftAddWarmup') {
+      const g = ui.draft.moves[Number(btn.dataset.gi)];
+      if (g && g.sets.length < 30) {
+        let at = 0;
+        while (at < g.sets.length && g.sets[at][4] === 'warmup') at++;
+        const weight = at < g.sets.length ? Math.round(g.sets[at][1] / 2 / 25) * 25 : g.sets[at - 1][1];
+        g.sets.splice(at, 0, [0, weight, 10, 0, 'warmup']);
+        render();
+      }
+      return;
+    }
     if (act === 'draftRemoveSet') {
       const g = ui.draft.moves[Number(btn.dataset.gi)];
       if (g && g.sets.length > 1) { g.sets.splice(Number(btn.dataset.si), 1); render(); }
@@ -1484,6 +1641,10 @@
         saveFold();
       }
       bridgeSend('edit', { session: w.session, id: rowId, op: 'done', expected: prev, value: next, token: 0 });
+      return;
+    }
+    if (act === 'addWarmup') {
+      bridgeSend('addWarmup', { session: ui.model.workout.session, index: Number(btn.dataset.gi) });
       return;
     }
     if (act === 'addSet') {
@@ -1609,12 +1770,10 @@
     if (act === 'loadMoreLib') {
       if (ui.overlay && ui.overlay.type === 'picker') {
         ui.overlay.limit += PAGE_SIZE;
-        const r = document.getElementById('pick-right');
-        if (r) r.innerHTML = buildGroupedListHtml(ui.overlay.part, ui.overlay.query, ui.overlay.limit, 'chooseEx');
+        fillGrouped('pick-right', false);
       } else {
         ui.libLimit += PAGE_SIZE;
-        const r = document.getElementById('lib-right');
-        if (r) r.innerHTML = buildGroupedListHtml(ui.libPart, ui.libQuery, ui.libLimit, 'exDetail');
+        fillGrouped('lib-right', false);
       }
       return;
     }

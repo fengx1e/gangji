@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
     private static final int MAX_IMAGE_CHARS = 24 << 20;
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
-            "deleteTemplate", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields");
+            "deleteTemplate", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo");
     private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
@@ -117,6 +117,7 @@ public final class MainActivity extends Activity {
         training.visibility(true);
         changeService(false);
         sendState();
+        CloudSync.pullSoon(this);
     }
 
     @Override public void onStop() {
@@ -175,7 +176,7 @@ public final class MainActivity extends Activity {
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
                 "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
-                "cloudSync", new CloudSync(this).snapshot());
+                "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
         lastFrame = json;
@@ -257,6 +258,18 @@ public final class MainActivity extends Activity {
                 toast("已开始同步，联网后完成");
             }
             case "cloudSyncTest" -> testCloudSync();
+            case "gptUndo" -> {
+                try {
+                    String summary = new GptChanges(this).undo(GptChanges.local(training.store, personal),
+                            command.getString("id"), System.currentTimeMillis());
+                    toast("已撤销：" + summary);
+                } catch (IllegalArgumentException refused) {
+                    toast(refused.getMessage() == null ? "无法撤销" : refused.getMessage());
+                    sendState();
+                    return;
+                }
+                sendState();
+            }
             case "cloudSyncClear" -> { new CloudSync(this).clear(this); sendState(); toast("已关闭同步并清除本机凭证"); }
             case "exportData" -> createDocument("application/json", "杠迹-备份-" + stamp() + ".json", EXPORT_DATA);
             case "importData" -> selectBackup();
@@ -320,7 +333,7 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
-            case "setRest", "addSet", "removeSet", "removeMove", "select", "markSet", "moveNote" -> training.structure(command);
+            case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote" -> training.structure(command);
             case "addMove", "replace" -> {
                 Templates.validateMove(command);
                 if (command.optInt("weight", -1) < 0 || command.optInt("weight") > 5000

@@ -1,0 +1,328 @@
+package com.strengthvela.training;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * Changes ChatGPT queued on the plugin server (docs/cloud-sync.md, "ChatGPT 写入"). Each one is applied here as it
+ * arrives, kept with what it replaced so it can be undone, and reported back to the server.
+ */
+final class GptChanges {
+    static final int MAX_LOG = 80;
+    private static final String PREFS = "gpt-changes";
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M/d");
+
+    /** What the applier needs from the phone's stores; tests use an in-memory one. */
+    interface Target {
+        Workout workout(String session);
+        void putWorkout(Workout record);
+        boolean deleteWorkout(String session);
+        JSONObject body(String day) throws JSONException;
+        void saveBody(String day, JSONObject values) throws JSONException;
+        void restoreBody(String day, JSONObject entry) throws JSONException;
+        JSONArray templates();
+        long saveTemplate(JSONObject template);
+        void deleteTemplate(long id);
+        String note(String key);
+        void pinNote(String key, String text) throws JSONException;
+    }
+
+    /** A change that went through: its summary and the operation that undoes it (null when nothing changed). */
+    record Applied(String summary, JSONObject undo) {}
+
+    private final SharedPreferences prefs;
+
+    GptChanges(Context context) {
+        prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    // ---- Applying (pure apart from the target) ----
+
+    static Applied apply(Target target, JSONObject op, long now) throws JSONException {
+        String type = op.optString("type");
+        switch (type) {
+            case "addWorkout": {
+                Workout record = Backup.finished(op.optJSONObject("workout"));
+                if (record == null || !record.session.startsWith("gpt-")) throw new IllegalArgumentException("训练数据无效");
+                record.endedAt = Math.max(record.endedAt, record.startedAt);
+                if (record.startedAt > now + 10 * 60_000L) throw new IllegalArgumentException("不能补录未来的训练");
+                record.name = cleanName(record.name, 64);
+                String summary = "补录训练 · " + label(record);
+                if (target.workout(record.session) != null) return new Applied(summary, null);
+                record.editFinished(new JSONArray(record.moves.toString()), record.marks, record.notes);
+                target.putWorkout(record);
+                return new Applied(summary, Wire.object("type", "deleteWorkout", "session", record.session));
+            }
+            case "editWorkout": {
+                Workout record = existing(target, op.optString("session"));
+                JSONObject undo = Wire.object("type", "restoreWorkout", "workout", record.json());
+                String summary = "修改训练 · " + label(record);
+                if (op.has("name")) record.name = cleanName(op.optString("name"), 64);
+                if (op.has("startedAt") || op.has("endedAt")) {
+                    long start = op.optLong("startedAt", record.startedAt), end = op.optLong("endedAt", record.endedAt);
+                    if (start <= 0 || end < start || start > now + 10 * 60_000L) throw new IllegalArgumentException("训练时间无效");
+                    record.startedAt = start;
+                    record.endedAt = end;
+                }
+                if (op.has("moves")) {
+                    JSONArray moves = op.getJSONArray("moves");
+                    for (int i = 0; i < moves.length(); i++) Templates.validateMove(moves.getJSONObject(i));
+                    JSONObject marks = op.optJSONObject("marks");
+                    record.editFinished(moves, marks == null ? new JSONObject() : marks, record.notes);
+                }
+                target.putWorkout(record);
+                return new Applied(summary, undo);
+            }
+            case "deleteWorkout": {
+                Workout record = target.workout(op.optString("session"));
+                if (record == null) {
+                    if (op.optBoolean("undo")) return new Applied("撤销补录训练", null);
+                    return new Applied("删除训练（手机上已没有这次训练）", null);
+                }
+                target.deleteWorkout(record.session);
+                return new Applied("删除训练 · " + label(record), Wire.object("type", "restoreWorkout", "workout", record.json()));
+            }
+            case "restoreWorkout": {
+                Workout record = Workout.read(op.getJSONObject("workout"));
+                target.putWorkout(record);
+                return new Applied("恢复训练 · " + label(record), null);
+            }
+            case "saveBody": {
+                String day = day(op);
+                JSONObject values = op.getJSONObject("values");
+                JSONObject before = target.body(day);
+                target.saveBody(day, values);
+                return new Applied("身体记录 · " + day, restoreBody(day, before));
+            }
+            case "deleteBody": {
+                String day = day(op);
+                JSONObject before = target.body(day);
+                if (before == null) return new Applied("删除身体记录 · " + day + "（手机上已没有）", null);
+                target.restoreBody(day, null);
+                return new Applied("删除身体记录 · " + day, restoreBody(day, before));
+            }
+            case "restoreBody": {
+                String day = day(op);
+                target.restoreBody(day, op.optJSONObject("entry"));
+                return new Applied("恢复身体记录 · " + day, null);
+            }
+            case "saveTemplate": {
+                String name = cleanName(op.optString("name"), 30);
+                JSONObject before = template(target, name);
+                int rest = op.isNull("restSeconds") ? (before == null ? 90 : before.optInt("restSeconds", 90)) : op.getInt("restSeconds");
+                JSONObject plan = Templates.parse(Wire.object("id", before == null ? 0L : before.optLong("id"), "name", name,
+                        "restSeconds", rest, "moves", op.getJSONArray("moves")), false);
+                long id = target.saveTemplate(plan);
+                return new Applied((before == null ? "新建计划 · " : "替换计划 · ") + name, before == null
+                        ? Wire.object("type", "deleteTemplateId", "id", id) : Wire.object("type", "restoreTemplate", "template", before));
+            }
+            case "deleteTemplate": {
+                String name = cleanName(op.optString("name"), 30);
+                JSONObject before = template(target, name);
+                if (before == null) return new Applied("删除计划 · " + name + "（手机上已没有）", null);
+                target.deleteTemplate(before.optLong("id"));
+                return new Applied("删除计划 · " + name, Wire.object("type", "restoreTemplate", "template", before));
+            }
+            case "restoreTemplate": {
+                JSONObject plan = Templates.parse(op.getJSONObject("template"), false);
+                target.saveTemplate(plan);
+                return new Applied("恢复计划 · " + plan.optString("name"), null);
+            }
+            case "deleteTemplateId": {
+                target.deleteTemplate(op.optLong("id"));
+                return new Applied("撤销新建计划", null);
+            }
+            case "pinNote": {
+                String key = op.optString("key"), name = op.optString("name", key), text = op.optString("text").trim();
+                String before = target.note(key);
+                target.pinNote(key, text);
+                return new Applied((text.isEmpty() ? "清除置顶备注 · " : "置顶备注 · ") + name,
+                        Wire.object("type", "pinNote", "key", key, "name", name, "text", before));
+            }
+            default:
+                throw new IllegalArgumentException("杠迹版本过旧，不认识这种改动，请更新");
+        }
+    }
+
+    private static Workout existing(Target target, String session) {
+        Workout record = target.workout(session);
+        if (record == null) throw new IllegalArgumentException("找不到这次训练，可能已在手机上删除");
+        return record;
+    }
+
+    private static JSONObject template(Target target, String name) {
+        JSONArray plans = target.templates();
+        for (int i = 0; i < plans.length(); i++) {
+            JSONObject plan = plans.optJSONObject(i);
+            if (plan != null && name.equals(plan.optString("name"))) return plan;
+        }
+        return null;
+    }
+
+    private static JSONObject restoreBody(String day, JSONObject before) {
+        return Wire.object("type", "restoreBody", "day", day, "entry", before == null ? JSONObject.NULL : before);
+    }
+
+    private static String day(JSONObject op) {
+        String day = op.optString("day");
+        if (!day.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) throw new IllegalArgumentException("日期无效");
+        return day;
+    }
+
+    private static String cleanName(String name, int max) {
+        String clean = name == null ? "" : name.trim();
+        if (clean.isEmpty() || clean.length() > max) throw new IllegalArgumentException("名称无效");
+        return clean;
+    }
+
+    private static String label(Workout record) {
+        return DAY.format(Instant.ofEpochMilli(record.startedAt).atZone(ZoneId.systemDefault())) + "「" + record.name + "」";
+    }
+
+    // ---- Log, undo and reports ----
+
+    private JSONArray read(String name) {
+        try { return new JSONArray(prefs.getString(name, "[]")); }
+        catch (JSONException broken) { return new JSONArray(); }
+    }
+
+    /** Applies the pulled changes in order and returns how many changed something. Call on the main thread. */
+    int applyAll(Target target, JSONArray changes, long now) {
+        JSONArray log = read("log"), reports = read("reports");
+        int changed = 0;
+        for (int i = 0; changes != null && i < changes.length(); i++) {
+            JSONObject op = changes.optJSONObject(i);
+            String id = op == null ? "" : op.optString("id");
+            if (id.isEmpty() || id.length() > 64) continue;
+            JSONObject known = find(log, id);
+            if (known != null) { // applied before, but the report did not reach the server
+                reports.put(report(id, known.optString("status"), known.optString("message", null)));
+                continue;
+            }
+            JSONObject entry = Wire.object("id", id, "at", now, "createdAt", op.optLong("createdAt", now));
+            try {
+                Applied applied = apply(target, op, now);
+                Wire.put(entry, "summary", applied.summary());
+                Wire.put(entry, "status", "applied");
+                if (applied.undo() != null) { Wire.put(entry, "undo", applied.undo()); changed++; }
+                reports.put(report(id, "applied", null));
+            } catch (JSONException | RuntimeException failed) {
+                String message = failed instanceof IllegalArgumentException && failed.getMessage() != null
+                        && failed.getMessage().length() <= 100 ? failed.getMessage() : "数据无效";
+                Wire.put(entry, "summary", describe(op));
+                Wire.put(entry, "status", "failed");
+                Wire.put(entry, "message", message);
+                reports.put(report(id, "failed", message));
+            }
+            log = prepend(log, entry);
+        }
+        prefs.edit().putString("log", log.toString()).putString("reports", reports.toString()).apply();
+        return changed;
+    }
+
+    /** Undoes one applied change. Returns its summary, or throws when it cannot be undone. */
+    String undo(Target target, String id, long now) throws JSONException {
+        JSONArray log = read("log"), reports = read("reports");
+        JSONObject entry = find(log, id);
+        if (entry == null || !"applied".equals(entry.optString("status")) || entry.optJSONObject("undo") == null) {
+            throw new IllegalArgumentException("这条改动不能撤销");
+        }
+        apply(target, entry.getJSONObject("undo"), now);
+        entry.remove("undo");
+        Wire.put(entry, "status", "undone");
+        Wire.put(entry, "undoneAt", now);
+        reports.put(report(id, "undone", null));
+        prefs.edit().putString("log", log.toString()).putString("reports", reports.toString()).apply();
+        return entry.optString("summary");
+    }
+
+    JSONArray reports() { return read("reports"); }
+
+    /** Drops the reports the server accepted; any added meanwhile stay. */
+    void reported(JSONArray sent) {
+        JSONArray reports = read("reports"), kept = new JSONArray();
+        java.util.Set<String> done = new java.util.HashSet<>();
+        for (int i = 0; i < sent.length(); i++) done.add(sent.optJSONObject(i).optString("id") + "/" + sent.optJSONObject(i).optString("status"));
+        for (int i = 0; i < reports.length(); i++) {
+            JSONObject item = reports.optJSONObject(i);
+            if (item != null && !done.contains(item.optString("id") + "/" + item.optString("status"))) kept.put(item);
+        }
+        prefs.edit().putString("reports", kept.toString()).apply();
+    }
+
+    /** What the page shows: newest first, without the stored undo data. */
+    JSONArray snapshot() {
+        JSONArray log = read("log"), out = new JSONArray();
+        for (int i = 0; i < log.length(); i++) {
+            JSONObject entry = log.optJSONObject(i);
+            if (entry == null) continue;
+            out.put(Wire.object("id", entry.optString("id"), "at", entry.optLong("at"), "summary", entry.optString("summary"),
+                    "status", entry.optString("status"), "message", entry.optString("message"),
+                    "canUndo", "applied".equals(entry.optString("status")) && entry.optJSONObject("undo") != null));
+        }
+        return out;
+    }
+
+    void clear() { prefs.edit().clear().apply(); }
+
+    private static JSONObject report(String id, String status, String message) {
+        JSONObject item = Wire.object("id", id, "status", status);
+        if (message != null && !message.isEmpty()) Wire.put(item, "message", message);
+        return item;
+    }
+
+    private static JSONObject find(JSONArray log, String id) {
+        for (int i = 0; i < log.length(); i++) {
+            JSONObject entry = log.optJSONObject(i);
+            if (entry != null && id.equals(entry.optString("id"))) return entry;
+        }
+        return null;
+    }
+
+    private static JSONArray prepend(JSONArray log, JSONObject entry) {
+        JSONArray next = new JSONArray().put(entry);
+        for (int i = 0; i < log.length() && next.length() < MAX_LOG; i++) next.put(log.opt(i));
+        return next;
+    }
+
+    /** A summary for a change that could not be applied. */
+    static String describe(JSONObject op) {
+        return switch (op.optString("type")) {
+            case "addWorkout" -> "补录训练";
+            case "editWorkout" -> "修改训练";
+            case "deleteWorkout" -> "删除训练";
+            case "saveBody" -> "身体记录 · " + op.optString("day");
+            case "deleteBody" -> "删除身体记录 · " + op.optString("day");
+            case "saveTemplate" -> "保存计划 · " + op.optString("name");
+            case "deleteTemplate" -> "删除计划 · " + op.optString("name");
+            case "pinNote" -> "置顶备注 · " + op.optString("name");
+            default -> "未知改动";
+        };
+    }
+
+    // ---- The phone's stores ----
+
+    static Target local(WorkoutStore store, PersonalData personal) {
+        return new Target() {
+            @Override public Workout workout(String session) { return session.isEmpty() ? null : store.historyEntry(session); }
+            @Override public void putWorkout(Workout record) { store.putHistory(record); }
+            @Override public boolean deleteWorkout(String session) { return store.deleteHistory(session); }
+            @Override public JSONObject body(String day) throws JSONException { return personal.measurement(day); }
+            @Override public void saveBody(String day, JSONObject values) throws JSONException { personal.upsertMeasurement(day, values); }
+            @Override public void restoreBody(String day, JSONObject entry) throws JSONException { personal.restoreMeasurement(day, entry); }
+            @Override public JSONArray templates() { return store.templates(); }
+            @Override public long saveTemplate(JSONObject template) { return store.saveTemplate(template); }
+            @Override public void deleteTemplate(long id) { store.deleteTemplate(id); }
+            @Override public String note(String key) { return personal.note(key); }
+            @Override public void pinNote(String key, String text) throws JSONException { personal.pinNote(key, text); }
+        };
+    }
+}

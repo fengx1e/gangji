@@ -223,6 +223,23 @@ final class Workout {
                 JSONArray last = rows.optJSONArray(rows.length()-1);
                 rows.put(set(nextId++, last.optInt(1), last.optInt(2), 0));
             }
+            case "addWarmup" -> {
+                // A warm-up goes after the warm-ups already there, ahead of every other set.
+                if (rows == null || rows.length() >= MAX_SETS) return INVALID;
+                int at = 0;
+                while (at < rows.length() && "warmup".equals(typeOf(rows.optJSONArray(at).optInt(0)))) at++;
+                // Half the first working set; with only warm-ups so far, repeat the last one.
+                int weight = at < rows.length() ? warmupWeight(rows.optJSONArray(at).optInt(1)) : rows.optJSONArray(at - 1).optInt(1);
+                int id = nextId++;
+                JSONArray next = new JSONArray();
+                for (int i = 0; i < rows.length(); i++) {
+                    if (i == at) next.put(set(id, weight, 10, 0));
+                    next.put(rows.optJSONArray(i));
+                }
+                if (at == rows.length()) next.put(set(id, weight, 10, 0));
+                Wire.put(group, "sets", next);
+                Wire.put(marks, String.valueOf(id), Wire.object("t", "warmup"));
+            }
             case "removeSet" -> {
                 if (rows == null || rows.length() <= 1) return INVALID;
                 int row = command.optInt("row", -1);
@@ -337,6 +354,11 @@ final class Workout {
         int max = 0;
         for (int id : ids) max = Math.max(max, id);
         return max;
+    }
+
+    /** About half the working weight, rounded to 2.5 kg (weights are in tenths of a kilogram). */
+    static int warmupWeight(int working) {
+        return Math.round(working / 2f / 25f) * 25;
     }
 
     static boolean isSetType(String type) {

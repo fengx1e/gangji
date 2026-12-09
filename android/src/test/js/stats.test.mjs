@@ -206,3 +206,60 @@ test('the week of a workout spans Monday to Sunday and shades by weekly working 
   assert.equal(week.levels.triceps, 2); // 6 × 0.5 + 4 × 0.5 = 5 sets
   assert.equal(week.levels.quadriceps, 1);
 });
+
+test('history lists every trained month and year; running ones report up to now against the same span', () => {
+  const history = [
+    workout(at(2025, 11, 3), [['ex_0025', [[60, 5]]]]),
+    workout(at(2025, 12, 2), [['ex_0025', [[60, 5]]]]),
+    workout(at(2025, 12, 20), [['ex_0025', [[60, 5]]]]),
+    workout(at(2026, 1, 2), [['ex_0025', [[62.5, 5]]]]),
+    workout(at(2026, 1, 3), [['ex_0025', [[62.5, 5]]]]),
+  ];
+  const now = at(2026, 1, 4, 12).getTime();
+  const list = S.reportList(history, now);
+  assert.deepEqual(list.months.map(m => m.year + '-' + m.month + (m.current ? '*' : '') + ':' + m.workouts),
+    ['2026-1*:2', '2025-12:2', '2025-11:1']);
+  assert.deepEqual(list.years.map(y => y.year + (y.current ? '*' : '') + ':' + y.workouts), ['2026*:2', '2025:3']);
+
+  const running = S.report(history, { kind: 'month', year: 2026, month: 1 }, CATALOG, now);
+  assert.equal(running.partial, true);
+  assert.equal(running.current.workouts, 2);
+  assert.equal(running.sameSpan.workouts, 1); // 1–4 December
+  assert.deepEqual(running.change, running.changeSameSpan);
+  const closed = S.report(history, { kind: 'month', year: 2025, month: 12 }, CATALOG, now);
+  assert.equal(closed.partial, false);
+  assert.equal(closed.previous.workouts, 1);
+
+  assert.deepEqual(S.homeReports(history, now).map(r => r.kind + ':' + r.year + (r.month ? '-' + r.month : '')), ['year:2025', 'month:2025-12']);
+  assert.deepEqual(S.homeReports(history, at(2026, 1, 8).getTime()), []);
+  assert.deepEqual(S.homeReports(history, at(2026, 3, 1).getTime()), []); // nothing trained in February
+});
+
+test('review series cover six months up to a month report and the twelve months of a year', () => {
+  const history = [workout(at(2025, 9, 3), [['ex_0025', [[60, 5]]]]), workout(at(2026, 1, 2), [['ex_0025', [[60, 5], [60, 5]]]])];
+  const months = S.reportSeries(history, { kind: 'month', year: 2026, month: 1 }, CATALOG);
+  assert.deepEqual(months.map(m => m.month), [8, 9, 10, 11, 12, 1]);
+  assert.deepEqual(months.map(m => m.workouts), [0, 1, 0, 0, 0, 1]);
+  assert.equal(months[5].current, true);
+  assert.equal(months[5].sets, 2);
+  const year = S.reportSeries(history, { kind: 'year', year: 2025 }, CATALOG);
+  assert.equal(year.length, 12);
+  assert.equal(year[8].workouts, 1);
+});
+
+test('a review knows when training happens, the longest run of days and progress on the main lifts', () => {
+  const history = [
+    workout(at(2025, 12, 1, 19), [['ex_0025', [[60, 5]]]]),
+    workout(at(2026, 1, 5, 7), [['ex_0025', [[62.5, 5]]]]),
+    workout(at(2026, 1, 6, 19), [['ex_0025', [[65, 3]]]]),
+    workout(at(2026, 1, 7, 20), [['ex_0025', [[65, 5]]]]),
+    workout(at(2026, 1, 20, 19), [['ex_0025', [[50, 10]]]]),
+  ];
+  const r = S.report(history, { kind: 'month', year: 2026, month: 1 }, CATALOG, at(2026, 2, 3).getTime());
+  assert.deepEqual(r.slots, [1, 0, 0, 0, 3, 0]);
+  assert.equal(r.streakDays.days, 3);
+  assert.equal(r.streakDays.from, at(2026, 1, 5, 0).getTime());
+  assert.equal(r.progress[0].key, 'ex_0025');
+  assert.deepEqual([r.progress[0].best.weight, r.progress[0].best.reps, r.progress[0].before], [65, 5, 60]);
+  assert.deepEqual([r.progress[0].previous.weight, r.previousStreakDays.days], [60, 1]);
+});
