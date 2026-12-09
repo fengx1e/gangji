@@ -9,62 +9,101 @@
     {
       id: "volt",
       name: "暗夜电光",
-      sub: "经典纯黑 · 荧光绿",
+      sub: "经典默认 · 纯黑荧光绿",
       bg: "#050608",
+      ambient: "none",
       card: "#12151B",
       ink: "#F5F7FA",
       accent: "#C8FF2E",
       rest: "#FF9F0A"
     },
     {
-      id: "titanium",
-      name: "钛金极光",
-      sub: "钛灰黑 · 国际橙",
-      bg: "#090B0E",
-      card: "#14171D",
-      ink: "#F5F7FA",
-      accent: "#FF5E1A",
-      rest: "#38BDF8"
+      id: "warm-latte",
+      name: "暖木拿铁",
+      sub: "奶霜燕麦 · 焦糖棕",
+      bg: "#F3EEE6",
+      ambient: "radial-gradient(circle at 86% 0%, rgba(140, 94, 42, 0.09), transparent 56%)",
+      card: "#FBF9F5",
+      ink: "#2C241E",
+      accent: "#6B442A",
+      rest: "#8C5E2A"
     },
     {
-      id: "cobalt",
-      name: "深海钴蓝",
-      sub: "午夜蓝 · 电光钴",
-      bg: "#060912",
-      card: "#101626",
-      ink: "#F1F5FF",
-      accent: "#4F9CFF",
-      rest: "#F59E0B"
+      id: "celadon-rain",
+      name: "青瓷微雨",
+      sub: "淡青瓷 · 黛绿青蓝",
+      bg: "#EBF1EF",
+      ambient: "radial-gradient(circle at 86% 0%, rgba(38, 92, 82, 0.08), transparent 56%)",
+      card: "#F9FCFB",
+      ink: "#1C2B28",
+      accent: "#265C52",
+      rest: "#2F5D73"
     },
     {
-      id: "emerald",
-      name: "墨玉松绿",
-      sub: "深松墨 · 冷翡翠",
-      bg: "#050A08",
-      card: "#0F1915",
-      ink: "#EFFBF5",
-      accent: "#34D399",
-      rest: "#FB923C"
-    },
-    {
-      id: "crimson",
-      name: "熔岩绯红",
-      sub: "碳黑 · 竞技绯红",
-      bg: "#080607",
-      card: "#161113",
-      ink: "#FAF4F5",
-      accent: "#FF3B5C",
-      rest: "#FFB020"
-    },
-    {
-      id: "ceramic",
-      name: "陶瓷晨白",
-      sub: "浅色瓷白 · 宝石蓝",
-      bg: "#F4F5F7",
+      id: "classic-navy",
+      name: "学院墨蓝",
+      sub: "象牙纸白 · 海军蓝金",
+      bg: "#F6F4EE",
+      ambient: "radial-gradient(circle at 88% 0%, rgba(29, 59, 99, 0.07), transparent 56%)",
       card: "#FFFFFF",
-      ink: "#111827",
-      accent: "#0958D9",
-      rest: "#C2410C"
+      ink: "#1B2432",
+      accent: "#1D3B63",
+      rest: "#8F5D1E"
+    },
+    {
+      id: "cloud-lilac",
+      name: "雾霭紫丁",
+      sub: "柔雾淡紫 · 深鸢尾",
+      bg: "#F1EFF6",
+      ambient: "radial-gradient(circle at 86% 0%, rgba(79, 61, 138, 0.08), transparent 56%)",
+      card: "#FAF9FD",
+      ink: "#221E2E",
+      accent: "#4F3D8A",
+      rest: "#8A4B6C"
+    },
+    {
+      id: "darkroom",
+      name: "徕卡暗房",
+      sub: "极简黑白灰 · 朱砂红",
+      bg: "#101012",
+      ambient: "none",
+      card: "#1A1A1D",
+      ink: "#F4F4F6",
+      accent: "#F2F2F4",
+      rest: "#FF6257"
+    },
+    {
+      id: "deep-lagoon",
+      name: "深海极光",
+      sub: "深海蓝绿 · 湖水青",
+      bg: "#0D1B22",
+      ambient: "radial-gradient(circle at 82% 0%, rgba(105, 203, 203, 0.14), transparent 56%)",
+      card: "#152831",
+      ink: "#EDF6F8",
+      accent: "#69CBCB",
+      rest: "#8AC0F0"
+    },
+    {
+      id: "sunset-glow",
+      name: "晚霞微醺",
+      sub: "暮紫暖灰 · 珊瑚杏",
+      bg: "#1C161D",
+      ambient: "radial-gradient(circle at 84% 0%, rgba(242, 162, 133, 0.16), transparent 56%)",
+      card: "#28202A",
+      ink: "#F8F2F4",
+      accent: "#F2A285",
+      rest: "#F0C47A"
+    },
+    {
+      id: "cashmere",
+      name: "羊绒灰金",
+      sub: "暖羊绒褐 · 香槟金",
+      bg: "#1B1917",
+      ambient: "radial-gradient(circle at 84% 0%, rgba(216, 188, 142, 0.12), transparent 56%)",
+      card: "#262320",
+      ink: "#F5F1EC",
+      accent: "#D8BC8E",
+      rest: "#DC9B78"
     }
   ];
 
@@ -104,11 +143,13 @@
 
   function sheetHtml(currentId) {
     const activeId = normalize(currentId);
-    const cards = LIST.map(t => {
+    const cards = LIST.map((t, idx) => {
       const isCur = t.id === activeId;
+      const isFull = LIST.length % 2 === 1 && idx === 0;
+      const previewBg = t.ambient && t.ambient !== 'none' ? t.ambient + ', ' + t.bg : t.bg;
       return (
-        '<button type="button" class="theme-card' + (isCur ? ' active' : '') + '" data-act="chooseTheme" data-theme="' + t.id + '" aria-pressed="' + isCur + '">' +
-          '<div class="theme-preview" style="background:' + t.bg + ';">' +
+        '<button type="button" class="theme-card' + (isCur ? ' active' : '') + (isFull ? ' is-full' : '') + '" data-act="chooseTheme" data-theme="' + t.id + '" aria-pressed="' + isCur + '">' +
+          '<div class="theme-preview" style="background:' + previewBg + ';">' +
             '<div class="theme-preview-top">' +
               '<span class="theme-preview-bar" style="background:' + t.ink + ';"></span>' +
               '<span style="width:14px;height:7px;border-radius:999px;background:' + t.card + ';border:1px solid rgba(127,127,127,0.3);"></span>' +
