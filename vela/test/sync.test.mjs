@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as protocol from '../src/common/protocol.js'
+import * as theme from '../src/common/theme.js'
 
 // Replace only the device adapters. The watch coordinator and wire format run unchanged.
 const functionBody = readFileSync(new URL('../src/common/sync.js', import.meta.url), 'utf8')
@@ -18,9 +19,10 @@ function fixture() {
     return {}
   }
   const disk = { save: (_cache, done) => done() }
-  const sync = new Function('eventFor', 'LIMIT', 'PartReceiver', 'preview', 'VERSION', 'open', 'send', 'disk', functionBody)(
+  const sync = new Function('eventFor', 'LIMIT', 'PartReceiver', 'preview', 'VERSION', 'paletteSignature', 'sanitizeWatchPalette',
+    'open', 'send', 'disk', functionBody)(
     protocol.eventFor, protocol.LIMIT, protocol.PartReceiver, protocol.preview, protocol.VERSION,
-    open, (_channel, frame) => sent.push(frame), disk)
+    theme.paletteSignature, theme.sanitizeWatchPalette, open, (_channel, frame) => sent.push(frame), disk)
   sync.loaded = true
   sync.connect()
   return { sync, sent, receive: (frame) => incoming(frame), close: () => closed(1006), opens: () => opens }
