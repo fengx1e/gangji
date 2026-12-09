@@ -66,7 +66,7 @@ public class BackupTest {
         JSONArray mine = new JSONArray().put(Wire.object("day", "2026-01-01", "height", 175, "weight", 70));
         JSONArray incoming = new JSONArray()
                 .put(Wire.object("day", "2026-01-01", "height", 180, "weight", 90))
-                .put(Wire.object("day", "2026-02-01", "weight", 71.26, "bodyFat", 15, "waist", 80))
+                .put(Wire.object("day", "2026-02-01", "weight", 71.26, "bodyFat", 15, "waist", 80, "neck", 38))
                 .put(Wire.object("day", "2026-03-01", "weight", 9999))
                 .put(Wire.object("day", "bad", "weight", 70))
                 .put(Wire.object("day", "2026-04-01"));
@@ -75,7 +75,8 @@ public class BackupTest {
         assertEquals(70, mine.getJSONObject(0).getDouble("weight"), 0);
         JSONObject added = mine.getJSONObject(1);
         assertEquals(71.3, added.getDouble("weight"), 0.001);
-        assertFalse(added.has("waist"));
+        assertEquals(80, added.getDouble("waist"), 0);
+        assertFalse(added.has("neck"));
     }
 
     @Test public void templatesCompareByContentNotId() throws Exception {

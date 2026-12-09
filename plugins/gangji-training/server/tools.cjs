@@ -234,7 +234,7 @@ function periodStats(history, kind, now) {
 
 const measurementFields = {
   height: 'heightCm', weight: 'weightKg', bodyFat: 'bodyFatPercent', skeletalMuscle: 'skeletalMuscleKg',
-  chest: 'chestCm', hip: 'hipCm', arm: 'armCm', thigh: 'thighCm',
+  chest: 'chestCm', waist: 'waistCm', hip: 'hipCm', arm: 'armCm', thigh: 'thighCm',
 };
 
 function bodyRecords(personal, args) {

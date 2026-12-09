@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const S = require('../../main/assets/share.js');
+
+const PLAN = {
+  id: 7, name: '推日 · 胸肩', restSeconds: 120, position: 2,
+  moves: [
+    { key: 'ex_0025', name: '杠铃卧推', sets: [[11, 300, 10, 1, 'warmup'], [12, 600, 8, 1], [13, 600, 8, 0], [14, 600, 8, 0]] },
+    { key: 'cx_43f35b62', name: '绳索单臂反向飞鸟', sets: [[15, 75, 15, 0], [16, 75, 12, 0, 'drop']] },
+  ],
+};
+const MINE = { cx_43f35b62: { k: 'cx_43f35b62', n: '绳索单臂反向飞鸟', p: '肩部', e: '绳索' } };
+
+test('custom keys match the ChatGPT plugin for the same name', () => {
+  // Values from plugins/gangji-training-sites/worker/changes.js changeCustomKey.
+  assert.equal(S.customKey('绳索单臂反向飞鸟'), 'cx_43f35b62');
+  assert.equal(S.customKey('面拉 (绳)'), 'cx_2412eb15');
+  assert.equal(S.customKey('Face Pull'), 'cx_9d73bca3');
+  assert.equal(S.customKey(' face  pull '), S.customKey('Face Pull'));
+});
+
+test('a shared plan reads back as the same plan, with fresh rows and the custom exercise', () => {
+  const text = S.encode(PLAN, key => MINE[key] || null);
+  assert.match(text, /^【杠迹训练计划】推日 · 胸肩\n2 个动作 · 共 6 组 · 组间休息 120 秒\n/);
+  assert.match(text, /· 杠铃卧推 {2}3×8 60kg（另 1 组热身）/);
+  assert.match(text, /· 绳索单臂反向飞鸟 {2}7\.5kg×15 \/ 7\.5kg×12/);
+  assert.ok(S.has(text));
+  const plan = S.decode('朋友发来：\n' + text + '\n（来自微信）');
+  assert.deepEqual(plan, {
+    name: '推日 · 胸肩', restSeconds: 120,
+    moves: [
+      { key: 'ex_0025', name: '杠铃卧推', sets: [[0, 300, 10, 0, 'warmup'], [0, 600, 8, 0], [0, 600, 8, 0], [0, 600, 8, 0]] },
+      { key: 'cx_43f35b62', name: '绳索单臂反向飞鸟', sets: [[0, 75, 15, 0], [0, 75, 12, 0, 'drop']] },
+    ],
+    custom: [{ k: 'cx_43f35b62', n: '绳索单臂反向飞鸟', p: '肩部', e: '绳索' }],
+  });
+});
+
+test('damaged or out-of-range shares are refused', () => {
+  const payload = data => S.MARK + Buffer.from(JSON.stringify(data)).toString('base64url');
+  const good = { n: 'A', r: 90, m: [['ex_0025', '卧推', [[600, 8]]]] };
+  assert.ok(S.decode(payload(good)));
+  assert.equal(S.decode('没有计划的文字'), null);
+  assert.equal(S.decode(S.MARK + 'not-base64-json!'), null);
+  assert.equal(S.decode(payload({ ...good, r: 901 })), null);
+  assert.equal(S.decode(payload({ ...good, n: '' })), null);
+  assert.equal(S.decode(payload({ ...good, m: [] })), null);
+  assert.equal(S.decode(payload({ ...good, m: [['BAD KEY', '卧推', [[600, 8]]]] })), null);
+  assert.equal(S.decode(payload({ ...good, m: [['ex_0025', '卧推', [[5001, 8]]]] })), null);
+  assert.equal(S.decode(payload({ ...good, m: [['ex_0025', '卧推', Array(31).fill([600, 8])]] })), null);
+  // A custom exercise with an unknown part is dropped, the plan still imports.
+  const plan = S.decode(payload({ ...good, c: [['cx_00000000', '自创', '脖子', '其他']] }));
+  assert.deepEqual(plan.custom, []);
+});
+
+test('an imported plan gets a free name', () => {
+  assert.equal(S.freeName('推日', ['拉日']), '推日');
+  assert.equal(S.freeName('推日', ['推日', '推日 2']), '推日 3');
+  assert.equal(S.freeName('一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十', ['一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十']).length, 30);
+});

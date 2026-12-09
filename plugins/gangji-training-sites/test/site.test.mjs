@@ -50,7 +50,10 @@ function database(t) {
 
 const sample = {
   format: 'gangji-backup', version: 1, exportedAt: now - 5 * 60_000,
-  app: {}, templates: [], personal: { notes: { ex_0025: '模拟备注' }, measurements: [{ day: '2026-01-01', weight: 71.2 }] },
+  app: {}, templates: [], personal: {
+    notes: { ex_0025: '模拟备注' }, measurements: [{ day: '2026-01-01', weight: 71.2, waist: 80.5 }],
+    customExercises: [{ k: 'cx_59e590f3', n: '弹力带肩外旋', p: '肩部', e: '其他' }],
+  },
   history: [{
     session: 'synthetic-sync', name: '模拟训练', startedAt: now - 45 * 60_000, endedAt: now - 15 * 60_000,
     moves: [{ key: 'ex_0025', name: '杠铃卧推', sets: [[1, 200, 8, 1], [2, 401, 8, 1], [3, 990, 8, 0]] }],
@@ -282,7 +285,8 @@ test('upload, query all six tools, stale update, replacement, and deletion', asy
   assert.equal((await tool(env, 'get_workout', { session: 'synthetic-sync' })).rows[1].rpe, 8.5);
   assert.equal((await tool(env, 'get_exercise_history', { key: 'ex_0025' })).estimated1RM.value, 50.8);
   assert.deepEqual((await tool(env, 'get_period_stats', { period: 'all' })).current.parts, { 胸部: 1 });
-  assert.equal((await tool(env, 'get_body_records')).items[0].weightKg, 71.2);
+  const body = (await tool(env, 'get_body_records')).items[0];
+  assert.deepEqual([body.weightKg, body.waistCm], [71.2, 80.5]);
 
   const older = { ...sample, exportedAt: sample.exportedAt - 1, history: [] };
   await expectError(await sync(env, 'PUT', key, older), 409, 'stale');
@@ -342,6 +346,9 @@ test('exercise search maps other apps\' names, custom exercises get a stable key
     ['面拉', 'ex_0203'], ['绳索单边侧拉_手扶', 'ex_0192'], ['器械坐姿推举', 'ex_0603'], ['蝴蝶机反向飞鸟', 'ex_0602'],
     ['仰卧抱臂卷腹', 'ex_0274'], ['负重俄罗斯转体_腿部上抬版', 'ex_0845'], ['奥蒂斯起身', 'ex_0641'], ['抬腿', 'ex_0138'],
   ]) assert.equal((await top(query))[0], expected, query);
+  // Exercises the user added on the phone are found under their own part.
+  const own = (await tool(env, 'search_exercises', { query: '弹力带肩外旋' })).results[0];
+  assert.deepEqual([own.key, own.part, own.custom, own.match], ['cx_59e590f3', '肩部', true, 'exact']);
   const exact = await tool(env, 'search_exercises', { query: '杠铃卧推', limit: 3 });
   assert.deepEqual(exact.results[0], { key: 'ex_0025', name: '杠铃卧推', english: 'barbell bench press', part: '胸部', timesTrained: 1, match: 'exact' });
   assert.ok((await tool(env, 'search_exercises', { query: '卷腹', part: '胸部' })).results.every(item => item.part === '胸部'));

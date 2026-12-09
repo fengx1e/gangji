@@ -23,7 +23,8 @@ final class PersonalData {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
-                "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"));
+                "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
+                "customExercises", customExercises());
     }
 
     /** What a backup carries: no derived values, only what the user entered. */
@@ -31,7 +32,8 @@ final class PersonalData {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "fields", fields(history),
                 "defaultRest", preferences.getInt("defaultRest", 90), "measurements", history,
-                "notes", notes(), "bodySex", preferences.getString("bodySex", "male"), "theme", theme());
+                "notes", notes(), "bodySex", preferences.getString("bodySex", "male"), "theme", theme(),
+                "customExercises", customExercises());
     }
 
     /** Fills in from a backup without replacing anything set on this phone. Returns the body records added. */
@@ -65,6 +67,11 @@ final class PersonalData {
             }
             editor.putString("exerciseNotes", notes.toString());
         }
+        JSONArray custom = incoming.optJSONArray("customExercises");
+        if (custom != null) {
+            JSONArray mine = customExercises();
+            if (CustomExercises.merge(mine, custom) > 0) editor.putString("customExercises", mine.toString());
+        }
         editor.apply();
         if (added > 0) keepLatest(history);
         return added;
@@ -79,6 +86,30 @@ final class PersonalData {
         if (clean.isEmpty()) notes.remove(key);
         else notes.put(key, clean);
         preferences.edit().putString("exerciseNotes", notes.toString()).apply();
+    }
+
+    /** Adds or renames one of the user's own exercises. */
+    void saveCustomExercise(JSONObject input) throws JSONException {
+        JSONArray list = CustomExercises.put(customExercises(), CustomExercises.entry(input));
+        preferences.edit().putString("customExercises", list.toString()).apply();
+    }
+
+    /** Past workouts and plans keep the exercise under its saved name. */
+    void deleteCustomExercise(String key) {
+        preferences.edit().putString("customExercises", CustomExercises.remove(customExercises(), key).toString()).apply();
+    }
+
+    /** Adds several at once (a shared plan's exercises); existing keys stay as they are. */
+    int addCustomExercises(JSONArray incoming) throws JSONException {
+        JSONArray mine = customExercises();
+        int added = CustomExercises.merge(mine, incoming);
+        if (added > 0) preferences.edit().putString("customExercises", mine.toString()).apply();
+        return added;
+    }
+
+    JSONArray customExercises() {
+        try { return new JSONArray(preferences.getString("customExercises", "[]")); }
+        catch (JSONException error) { return new JSONArray(); }
     }
 
     /** Which body the muscle map draws. */
