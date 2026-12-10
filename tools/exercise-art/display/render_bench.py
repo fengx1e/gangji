@@ -16,24 +16,40 @@ from render import MUSCLES, catalog_weights, encode_gif
 
 
 PALETTE = {
-    0.5: (0.55, 0.135, 0.062, 1),
-    0.75: (0.45, 0.052, 0.020, 1),
-    1: (0.36, 0.016, 0.007, 1),
+    0.5: (0.55, 0.135, 0.062, 1),   # Secondary highlight (warm coral)
+    0.75: (0.36, 0.016, 0.007, 1),  # Maps to primary (2-tier rule: P3)
+    1: (0.36, 0.016, 0.007, 1),     # Primary highlight (anatomical red)
 }
 
 
-def apply_weights(material, weights):
-    brushes = {node.label: node for node in material.node_tree.nodes
+def apply_weights(material, weights, side="both"):
+    """Apply catalog or custom muscle weights with optional P3 side gating ('both', 'L', 'R')."""
+    nt = material.node_tree
+    brushes = {node.label: node for node in nt.nodes
                if node.type == "MIX_RGB" and node.label in MUSCLES}
     missing = set(MUSCLES).difference(brushes)
     if missing:
         raise ValueError(f"Missing muscle regions: {', '.join(sorted(missing))}")
+
+    # Set P3 side gating weights (L / R / both)
+    side_norm = (side or "both").upper()
+    l_val = 1.0 if side_norm in ("BOTH", "L", "LEFT") else 0.0
+    r_val = 1.0 if side_norm in ("BOTH", "R", "RIGHT") else 0.0
+    for node in nt.nodes:
+        if node.label == "P3 Side L weight":
+            node.outputs[0].default_value = l_val
+        elif node.label == "P3 Side R weight":
+            node.outputs[0].default_value = r_val
+
     for name, brush in brushes.items():
         weight = weights.get(name, 0)
-        mask = brush.inputs[0].links[0].from_node
+        src = brush.inputs[0].links[0].from_node
+        # Unwrap P3 side-gate MULTIPLY node to reach the `<muscle> exercise strength` Map Range
+        mask = src.inputs[0].links[0].from_node if src.type == "MATH" else src
         mask.inputs["To Max"].default_value = float(bool(weight))
         if weight:
-            brush.inputs[2].default_value = PALETTE[weight]
+            tier = 1 if weight >= 0.75 else 0.5
+            brush.inputs[2].default_value = PALETTE[tier]
 
 
 def make_frames(output, scratch):

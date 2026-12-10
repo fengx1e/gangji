@@ -91,8 +91,8 @@ def solve_two_bone_ik(root, target, len1, len2, pole_hint):
     return root + axis * along + bend * perp_len
 
 
-def load_clean_character(exercise_key, total_frames=24):
-    """Open finalized V6 character blend, strip bench props & old bench animation,
+def load_clean_character(exercise_key, total_frames=36, side="both", weights_override=None):
+    """Open finalized V6+P0/P3 character blend, strip bench props & old bench animation,
     reset rig to clean standing upright pose (facing -Y, feet on Z=0), and apply catalog muscle weights.
     """
     bpy.ops.wm.open_mainfile(filepath=str(BASE_BLEND))
@@ -104,7 +104,14 @@ def load_clean_character(exercise_key, total_frames=24):
         if sc != scene:
             bpy.data.scenes.remove(sc)
 
-    keep_prefixes = (BODY_OBJ, RIG_OBJ, "Seamless studio floor")
+    keep_prefixes = (
+        BODY_OBJ,
+        RIG_OBJ,
+        "Head · eyes",
+        "Head · eyebrows",
+        "Head · short hair",
+        "Seamless studio floor",
+    )
     for obj in list(bpy.data.objects):
         if obj.name in keep_prefixes:
             continue
@@ -147,10 +154,10 @@ def load_clean_character(exercise_key, total_frames=24):
         if mod.type == "ARMATURE":
             mod.use_deform_preserve_volume = True
 
-    # Apply catalog muscle weights for this exercise
+    # Apply catalog (or exercise-specific refined) muscle weights with P3 side gating
     mat = bpy.data.materials[SKIN_MAT]
-    weights = catalog_weights(exercise_key)
-    apply_weights(mat, weights)
+    weights = dict(weights_override) if weights_override is not None else catalog_weights(exercise_key)
+    apply_weights(mat, weights, side=side)
 
     # Configure studio floor & pure white world background
     floor = bpy.data.objects["Seamless studio floor"]
@@ -161,7 +168,9 @@ def load_clean_character(exercise_key, total_frames=24):
     scene["exercise_key"] = exercise_key
     scene.frame_start = 1
     scene.frame_end = total_frames
-    scene.render.fps = 12
+    scene.render.fps = 20
+    scene.cycles.use_animated_seed = False
+    scene.cycles.seed = 42
     scene.camera = bpy.data.objects["Three-quarter · bench"]
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
