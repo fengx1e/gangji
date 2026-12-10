@@ -12,7 +12,7 @@ Usage:
 
 import argparse
 from collections import defaultdict
-from math import exp
+from math import acos, atan2, cos, exp, radians, sin, sqrt
 from pathlib import Path
 import sys
 
@@ -24,24 +24,28 @@ from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+from build_bench import BODY_TO_WORLD, WORLD_TO_BODY, hand_rotation, place_bone, place_segment, solve_joint  # noqa: E402
 from render import MUSCLES, catalog_weights  # noqa: E402
 
 
 BODY_OBJ = "C • Continuous skin with sculpted muscle definition"
 BASE_OBJ = "B • skin envelope over Diego"
 RIG_OBJ = "Mannequin · rig"
+BAR_OBJ = "Barbell · motion control"
 SHORTS_OBJ = "Athletic wear · compression shorts"
 ATLAS_OBJ = "Whole-body model · neutral stance"
 ATLAS_SHORTS_OBJ = "Whole-body model · compression shorts"
 SKIN_MAT = "Matte gray skin / catalog muscle weights"
 ATLAS_MAT = "Whole-body material · charcoal gray"
-SHORTS_MAT = "Athletic wear · matte charcoal compression"
 
-# Rich Hevy / anatomical illustration palette (linear RGB tuned for AgX Medium High Contrast)
+WORLD_ROT = BODY_TO_WORLD.to_3x3()
+BODY_ROT = WORLD_TO_BODY.to_3x3()
+
+# Deep, rich anatomical red/coral palette aligned with original asset pack & Hevy under AgX
 PALETTE = {
-    0.5: (0.62, 0.175, 0.090, 1.0),
-    0.75: (0.52, 0.078, 0.032, 1.0),
-    1: (0.42, 0.028, 0.012, 1.0),
+    0.5: (0.55, 0.135, 0.062, 1.0),
+    0.75: (0.45, 0.052, 0.020, 1.0),
+    1: (0.36, 0.016, 0.007, 1.0),
 }
 
 ATLAS_HEX = (
@@ -311,146 +315,269 @@ def shape_athletic_body(skin, base, rig, joints):
     # Store smooth Detail mask and Arm gate attributes for shader (prevents arm-to-ribcage bleed)
     attr = mesh.attributes.get("Detail mask") or mesh.attributes.new("Detail mask", "FLOAT", "POINT")
     attr.data.foreach_set("value", detail_mask)
-    arm_gate_vals = np.asarray([smooth(0.155, 0.185, abs(float(p[0]))) for p in new_pts], dtype=np.float32)
+    arm_gate_vals = np.asarray([smooth(0.172, 0.205, abs(float(p[0]))) for p in new_pts], dtype=np.float32)
     ag_attr = mesh.attributes.get("Arm gate") or mesh.attributes.new("Arm gate", "FLOAT", "POINT")
     ag_attr.data.foreach_set("value", arm_gate_vals)
 
 
-def build_shorts_material():
-    mat = bpy.data.materials.get(SHORTS_MAT) or bpy.data.materials.new(SHORTS_MAT)
+def remove_separate_shorts():
+    """Remove any legacy separate 3D shorts objects; shorts are now painted directly onto the body via 2K UV mask."""
+    for name in (SHORTS_OBJ, ATLAS_SHORTS_OBJ):
+        old = bpy.data.objects.get(name)
+        if old is not None:
+            bpy.data.objects.remove(old, do_unlink=True)
+
+
+# --- Tight Closed Barbell Grip Solver (all 4 fingers + opposable thumb firmly wrapped around 31mm bar) ---
+
+TIGHT_DIGIT_RADII = {
+    2: (0.0248, 0.0222, 0.0208),
+    3: (0.0252, 0.0226, 0.0208),
+    4: (0.0248, 0.0222, 0.0205),
+    5: (0.0236, 0.0215, 0.0205),
+}
+
+
+def _local_goal(bone, matrices):
+    parent = bone.parent
+    return matrices[parent.name] @ parent.bone.matrix_local.inverted() @ bone.bone.matrix_local
+
+
+def _steer_bone(bone, start, end, matrices):
+    transform = _local_goal(bone, matrices)
+    old = transform.to_3x3() @ Vector((0.0, 1.0, 0.0))
+    new = BODY_ROT @ (end - start).normalized()
+    rotation = old.rotation_difference(new).to_matrix()
+    transform = (rotation @ transform.to_3x3()).to_4x4()
+    transform.translation = WORLD_TO_BODY @ start
+    place_bone(bone, transform, matrices)
+
+
+def _segment_clearance(a, b):
+    delta = b - a
+    t = max(0.0, min(1.0, -a.dot(delta) / max(1e-10, delta.length_squared)))
+    return (a + delta * t).length
+
+
+def _curl_tight(start, shaft, length, width_delta, desired_radius, padding):
+    cross = Vector((start.y - shaft.y, start.z - shaft.z))
+    radial = max(cross.length, 1e-5)
+    theta = atan2(cross.y, cross.x)
+    length_cross = sqrt(max(1e-8, length * length - width_delta * width_delta))
+    radius = max(abs(radial - length_cross) + 0.0003, desired_radius)
+    for _ in range(18):
+        ratio = (radial * radial + radius * radius - length_cross * length_cross) / (2.0 * radial * radius)
+        angle = theta + acos(max(-1.0, min(1.0, ratio)))
+        end = Vector((radius * cos(angle), radius * sin(angle)))
+        if _segment_clearance(cross, end) >= 0.0155 + padding:
+            break
+        radius += 0.0012
+    return Vector((start.x + width_delta, shaft.y + end.x, shaft.z + end.y))
+
+
+def _tight_thumb_chain(root, shaft, sign, lengths, index_mid, index_tip):
+    """Wrap thumb cleanly around front-bottom of barbell resting outside index/middle fingertips (zero self-clipping)."""
+    target = Vector((index_tip.x + sign * 0.002, shaft.y - 0.0305, shaft.z - 0.0135))
+    p1 = Vector((root.x - sign * 0.004, shaft.y - 0.008, shaft.z - 0.028))
+    p2 = Vector((index_mid.x - sign * 0.010, shaft.y - 0.028, shaft.z - 0.022))
+    points = [root.copy(), p1, p2, target.copy()]
+    for _ in range(16):
+        points[-1] = target.copy()
+        for i in (2, 1, 0):
+            d = points[i] - points[i + 1]
+            if d.length > 1e-6:
+                points[i] = points[i + 1] + d.normalized() * lengths[i]
+        points[0] = root.copy()
+        for i in (0, 1, 2):
+            d = points[i + 1] - points[i]
+            if d.length > 1e-6:
+                points[i + 1] = points[i] + d.normalized() * lengths[i]
+        for k in (1, 2):
+            yz = Vector((points[k].y - shaft.y, points[k].z - shaft.z))
+            if yz.length < 0.0245:
+                yz = yz.normalized() * 0.0245 if yz.length > 1e-5 else Vector((-0.0245, -0.012))
+                points[k].y = shaft.y + yz.x
+                points[k].z = shaft.z + yz.y
+    return points
+
+
+def tighten_bench_grip(bench_scene, rig):
+    """Re-solve hand/wrist/finger/thumb keyframes across all 37 frames so both hands grip the barbell
+    in a tight, natural closed full grip with healthy ~172-174 deg lockout reach.
+    """
+    bar = bpy.data.objects[BAR_OBJ]
+    grips = {"L": 1.0, "R": -1.0}
+    sh_l, el_l, wr_l = [rig.data.bones[f"{name}.L"].head_local.copy() for name in ("upperarm01", "lowerarm01", "wrist")]
+    upper_len = (el_l - sh_l).length
+    lower_len = (wr_l - el_l).length
+    max_reach = (upper_len + lower_len) * 0.994  # ~171-174 deg natural lockout
+
+    for frame in range(bench_scene.frame_start, bench_scene.frame_end + 2):
+        bench_scene.frame_set(frame)
+        shaft = bar.location.copy()
+        # Ensure wrist seated tightly under bar stays within comfortable lockout arm reach (idempotent!)
+        sh_w = BODY_TO_WORLD @ sh_l
+        test_wrist = shaft + Vector((0.420, 0.011, -0.068))
+        if (test_wrist - sh_w).length > max_reach:
+            dx = test_wrist.x - sh_w.x
+            dy = test_wrist.y - sh_w.y
+            max_dz = sqrt(max(1e-6, max_reach * max_reach - dx * dx - dy * dy))
+            new_bar_z = sh_w.z + max_dz + 0.068
+            if new_bar_z < bar.location.z:
+                bar.location.z = new_bar_z
+                bar.keyframe_insert("location", frame=frame)
+                shaft = bar.location.copy()
+
+        for side, sign in grips.items():
+            shoulder, elbow, wrist = [
+                rig.data.bones[f"{name}.{side}"].head_local.copy()
+                for name in ("upperarm01", "lowerarm01", "wrist")
+            ]
+            # Seat heel of palm solidly directly beneath the 31mm grip shaft
+            wrist_world = shaft + Vector((sign * 0.420, 0.011, -0.068))
+            elbow_world = solve_joint(
+                BODY_TO_WORLD @ shoulder,
+                wrist_world,
+                (elbow - shoulder).length,
+                (wrist - elbow).length,
+                Vector((sign * 0.38, -0.30, -0.90)),
+            )
+            elbow_goal = WORLD_TO_BODY @ elbow_world
+            wrist_goal = WORLD_TO_BODY @ wrist_world
+            upper = (elbow - shoulder).rotation_difference(elbow_goal - shoulder).to_matrix()
+            pitch = Matrix.Rotation(radians(8.5), 3, "X")
+            radial = Matrix.Rotation(radians(sign * 4.5), 3, "Y")
+            hand = BODY_ROT @ radial @ pitch @ WORLD_ROT @ hand_rotation(rig, side, sign)
+            fore = (hand @ (wrist - elbow)).rotation_difference(wrist_goal - elbow_goal).to_matrix() @ hand
+
+            matrices = {}
+            for names, start, goal, rotation in (
+                (("upperarm01", "upperarm02"), shoulder, shoulder, upper),
+                (("lowerarm01", "lowerarm02"), elbow, elbow_goal, fore),
+                (("wrist",), wrist, wrist_goal, hand),
+            ):
+                place_segment(rig, [f"{name}.{side}" for name in names], start, goal, rotation, matrices)
+
+            # Place metacarpals solidly with hand
+            hand_xform = Matrix.Translation(wrist_goal - hand @ wrist) @ hand.to_4x4()
+            for mname in ("metacarpal1", "metacarpal2", "metacarpal3", "metacarpal4"):
+                bone = rig.pose.bones[f"{mname}.{side}"]
+                place_bone(bone, hand_xform @ bone.bone.matrix_local, matrices)
+
+            # Curl all 4 fingers tightly onto the knurled shaft
+            index_mid = None
+            index_tip = None
+            for digit, radii in TIGHT_DIGIT_RADII.items():
+                width = sign * (-0.0012, 0.0004, 0.0020, 0.0036)[digit - 2]
+                for section, radius in enumerate(radii, 1):
+                    bone = rig.pose.bones[f"finger{digit}-{section}.{side}"]
+                    world_joint = BODY_TO_WORLD @ _local_goal(bone, matrices).translation
+                    tip = _curl_tight(
+                        world_joint,
+                        shaft,
+                        bone.bone.length,
+                        width * (1.15 - 0.20 * section),
+                        radius,
+                        0.0046 - 0.0005 * (section - 1),
+                    )
+                    _steer_bone(bone, world_joint, tip, matrices)
+                    if digit == 2 and section == 2:
+                        index_mid = tip
+                    if digit == 2 and section == 3:
+                        index_tip = tip
+
+            # Wrap thumb tightly over front-bottom of bar locking onto index/middle finger
+            thumb = [rig.pose.bones[f"finger1-{n}.{side}"] for n in range(1, 4)]
+            root = BODY_TO_WORLD @ _local_goal(thumb[0], matrices).translation
+            anchors = _tight_thumb_chain(root, shaft, sign, [b.bone.length for b in thumb], index_mid, index_tip)
+            for bone, start_pt, end_pt in zip(thumb, anchors, anchors[1:]):
+                _steer_bone(bone, start_pt, end_pt, matrices)
+
+            for bname in matrices:
+                pb = rig.pose.bones[bname]
+                pb.keyframe_insert("rotation_quaternion", frame=frame, group=pb.name)
+                pb.keyframe_insert("location", frame=frame, group=pb.name)
+    bench_scene.frame_set(bench_scene.frame_start)
+
+
+def make_shorts_uv_bake_material():
+    """Bake a razor-sharp 2K anti-aliased shorts mask directly from rest-pose 3D object coordinates.
+    Waistband sits cleanly below navel; thigh hems follow a natural athletic compression-short cut.
+    """
+    mat = bpy.data.materials.new("__Shorts_UV_Bake_Mat__")
     mat.use_nodes = True
-    mat.diffuse_color = (0.025, 0.027, 0.032, 1.0)
     nt = mat.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = (0.015, 0.016, 0.020, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.74
-    bsdf.inputs["Specular IOR Level"].default_value = 0.14
-    if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.03
-        bsdf.inputs["Sheen Roughness"].default_value = 0.75
-
+    emit = nt.nodes.new("ShaderNodeEmission")
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 580.0
-    noise.inputs["Detail"].default_value = 6.0
-    noise.inputs["Roughness"].default_value = 0.6
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.035
-    bump.inputs["Distance"].default_value = 0.0008
-    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+
+    # Abs(X)
+    abs_x = nt.nodes.new("ShaderNodeMath")
+    abs_x.operation = "ABSOLUTE"
+    nt.links.new(sep.outputs["X"], abs_x.inputs[0])
+
+    # Waistband plane: z <= 1.000 + 0.08 * y  (clean crisp 3mm feather for smooth anti-aliasing)
+    y_tilt = nt.nodes.new("ShaderNodeMath")
+    y_tilt.operation = "MULTIPLY"
+    y_tilt.inputs[1].default_value = 0.08
+    nt.links.new(sep.outputs["Y"], y_tilt.inputs[0])
+
+    z_waist = nt.nodes.new("ShaderNodeMath")
+    z_waist.operation = "SUBTRACT"
+    nt.links.new(sep.outputs["Z"], z_waist.inputs[0])
+    nt.links.new(y_tilt.outputs["Value"], z_waist.inputs[1])
+
+    below_waist = nt.nodes.new("ShaderNodeMapRange")
+    below_waist.interpolation_type = "SMOOTHSTEP"
+    below_waist.inputs["From Min"].default_value = 0.996
+    below_waist.inputs["From Max"].default_value = 1.001
+    below_waist.inputs["To Min"].default_value = 1.0
+    below_waist.inputs["To Max"].default_value = 0.0
+    nt.links.new(z_waist.outputs["Value"], below_waist.inputs["Value"])
+
+    # Mid-thigh hem: z >= 0.722 + 0.14 * abs(x)  (crisp slightly angled athletic compression hem!)
+    x_slope = nt.nodes.new("ShaderNodeMath")
+    x_slope.operation = "MULTIPLY"
+    x_slope.inputs[1].default_value = 0.14
+    nt.links.new(abs_x.outputs["Value"], x_slope.inputs[0])
+
+    z_hem = nt.nodes.new("ShaderNodeMath")
+    z_hem.operation = "SUBTRACT"
+    nt.links.new(sep.outputs["Z"], z_hem.inputs[0])
+    nt.links.new(x_slope.outputs["Value"], z_hem.inputs[1])
+
+    above_hem = nt.nodes.new("ShaderNodeMapRange")
+    above_hem.interpolation_type = "SMOOTHSTEP"
+    above_hem.inputs["From Min"].default_value = 0.718
+    above_hem.inputs["From Max"].default_value = 0.723
+    above_hem.inputs["To Min"].default_value = 0.0
+    above_hem.inputs["To Max"].default_value = 1.0
+    nt.links.new(z_hem.outputs["Value"], above_hem.inputs["Value"])
+
+    # Exclude arms/hands (abs(x) < 0.24)
+    in_pelvis = nt.nodes.new("ShaderNodeMapRange")
+    in_pelvis.inputs["From Min"].default_value = 0.23
+    in_pelvis.inputs["From Max"].default_value = 0.26
+    in_pelvis.inputs["To Min"].default_value = 1.0
+    in_pelvis.inputs["To Max"].default_value = 0.0
+    nt.links.new(abs_x.outputs["Value"], in_pelvis.inputs["Value"])
+
+    m1 = nt.nodes.new("ShaderNodeMath")
+    m1.operation = "MULTIPLY"
+    nt.links.new(below_waist.outputs["Result"], m1.inputs[0])
+    nt.links.new(above_hem.outputs["Result"], m1.inputs[1])
+
+    m2 = nt.nodes.new("ShaderNodeMath")
+    m2.operation = "MULTIPLY"
+    nt.links.new(m1.outputs["Value"], m2.inputs[0])
+    nt.links.new(in_pelvis.outputs["Result"], m2.inputs[1])
+
+    nt.links.new(m2.outputs["Value"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     return mat
-
-
-def build_compression_shorts(scene, skin, base, rig, joints, name=SHORTS_OBJ, rigged=True):
-    """Build real 3D fitted compression shorts with razor-sharp bisected waist & thigh hems."""
-    old = bpy.data.objects.get(name)
-    if old is not None:
-        bpy.data.objects.remove(old, do_unlink=True)
-
-    # Copy from shapekey-free base mesh, then copy athletic rest coordinates to avoid orphan Key blocks
-    mesh = base.data.copy()
-    mesh.name = f"{name} • mesh"
-    coords = np.empty(len(skin.data.vertices) * 3, dtype=np.float32)
-    skin.data.vertices.foreach_get("co", coords)
-    mesh.vertices.foreach_set("co", coords)
-    mesh.update()
-
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bm.verts.ensure_lookup_table()
-    bm.edges.ensure_lookup_table()
-    bm.faces.ensure_lookup_table()
-
-    # 1. Cleanly bisect waistband plane (slightly higher in rear for natural athletic fit)
-    # Plane normal tilts slightly forward-up: z - 0.10 * y = 1.002
-    waist_co = Vector((0.0, 0.0, 1.002))
-    waist_no = Vector((0.0, -0.10, 1.0)).normalized()
-    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
-    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=waist_co, plane_no=waist_no, clear_outer=True, clear_inner=False)
-
-    # 2. Cleanly bisect left and right mid-thigh hems perpendicular to thigh bone axes
-    for side in ("L", "R"):
-        hip, knee = joints[side][3], joints[side][4]
-        axis = (knee - hip).normalized()
-        hem_pt = hip.lerp(knee, 0.300)
-        sign = 1.0 if side == "L" else -1.0
-        side_faces = [f for f in bm.faces if f.calc_center_median().x * sign > -0.005]
-        side_edges = list({e for f in side_faces for e in f.edges})
-        side_verts = list({v for f in side_faces for v in f.verts})
-        bmesh.ops.bisect_plane(
-            bm,
-            geom=side_verts + side_edges + side_faces,
-            plane_co=hem_pt,
-            plane_no=axis,
-            clear_outer=True,
-            clear_inner=False,
-        )
-
-    # Clean up any tiny disconnected fragments (e.g. stray hand vertices below waist)
-    bm.verts.ensure_lookup_table()
-    to_del = [v for v in bm.verts if abs(v.co.x) > 0.245 or v.co.z < 0.70]
-    if to_del:
-        bmesh.ops.delete(bm, geom=to_del, context="VERTS")
-
-    # Sleek compression-fit offset: 3.4 mm over pelvis/hip flex zone (zero skin poke-through in
-    # seated/bench/squat poses!), tapering smoothly down to a snug 1.4 mm at the mid-thigh hem
-    bm.normal_update()
-    for v in bm.verts:
-        pelvis_band = smooth(0.77, 0.88, v.co.z)
-        front_hip = smooth(-0.02, -0.10, v.co.y)
-        clearance = 0.0014 + 0.0018 * pelvis_band + 0.0010 * pelvis_band * front_hip
-        v.co += v.normal * clearance
-
-    for f in bm.faces:
-        f.smooth = True
-
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.update()
-
-    obj = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(obj)
-
-    mat = build_shorts_material()
-    mesh.materials.clear()
-    mesh.materials.append(mat)
-
-    if rigged:
-        # Transfer exact MPFB vertex weights from skin so shorts deform seamlessly
-        for g in skin.vertex_groups:
-            obj.vertex_groups.new(name=g.name)
-        dt = obj.modifiers.new("Transfer skin weights", "DATA_TRANSFER")
-        dt.object = skin
-        dt.use_vert_data = True
-        dt.data_types_verts = {"VGROUP_WEIGHTS"}
-        dt.vert_mapping = "POLYINTERP_NEAREST"
-
-        prev_active = bpy.context.view_layer.objects.active
-        bpy.ops.object.select_all(action="DESELECT")
-        obj.select_set(True)
-        bpy.context.view_layer.objects.active = obj
-        bpy.ops.object.modifier_apply(modifier=dt.name)
-        if prev_active:
-            bpy.context.view_layer.objects.active = prev_active
-
-        arm = obj.modifiers.new("Armature", "ARMATURE")
-        arm.object = rig
-        arm.use_deform_preserve_volume = True
-        obj.parent = rig
-        obj.matrix_parent_inverse = Matrix.Identity(4)
-
-    solid = obj.modifiers.new("Solidify", "SOLIDIFY")
-    solid.thickness = 0.0014
-    solid.offset = 1.0
-    solid.use_rim = True
-    solid.use_even_offset = True
-
-    return obj
 
 
 # --- Full Diego Ecorche Registration & 17-Muscle Classification ---
@@ -797,10 +924,14 @@ def bake_diego_anatomy(skin, base, diego_glb, joints, preview_dir):
     bake_scene.render.bake.cage_extrusion = 0.044
     bake_scene.render.bake.max_ray_distance = 0.095
     bake_scene.render.bake.margin = 20
+    if hasattr(bake_scene.render.bake, "margin_type"):
+        bake_scene.render.bake.margin_type = "EXTEND"
     bake_scene.render.bake.use_clear = True
 
     def clean_baked_maps(normal_img, detail_img, preview_dir):
-        """Sanitize armpit/navel/crotch ray-miss backface artifacts and deep-pocket black blotches."""
+        """Sanitize armpit/navel/crotch ray-miss backface artifacts, deep-pocket black blotches,
+        and single-pixel UV-seam spikes on the forearm.
+        """
         n_w, n_h = normal_img.size
         n_pix = np.empty(n_w * n_h * 4, dtype=np.float32)
         normal_img.pixels.foreach_get(n_pix)
@@ -811,20 +942,27 @@ def bake_diego_anatomy(skin, base, diego_glb, joints, preview_dir):
         detail_img.pixels.foreach_get(d_pix)
         d_arr = d_pix.reshape((d_h, d_w, 4))
 
-        # Detect backface hits or grazing ray-misses where tangent-space normal Z < 0.64
+        # 1. Detect backface hits or grazing ray-misses where tangent-space normal Z < 0.68
         nz = n_arr[:, :, 2]
-        bad_weight = np.clip((0.68 - nz) / 0.18, 0.0, 1.0)
-        # Also detect extreme pitch-black armpit/navel enclosed AO pockets (R < 0.08)
+        bad_weight = np.clip((0.70 - nz) / 0.18, 0.0, 1.0)
         deep_pocket = np.clip((0.10 - d_arr[:, :, 0]) / 0.09, 0.0, 1.0)
         fix_w = np.maximum(bad_weight, deep_pocket * 0.85)
 
-        # Blend bad normals cleanly back to flat neutral (0.5, 0.5, 1.0)
         n_arr[:, :, 0] = n_arr[:, :, 0] * (1.0 - fix_w) + 0.5 * fix_w
         n_arr[:, :, 1] = n_arr[:, :, 1] * (1.0 - fix_w) + 0.5 * fix_w
         n_arr[:, :, 2] = n_arr[:, :, 2] * (1.0 - fix_w) + 1.0 * fix_w
 
-        # Sanitize detail pack: raise armpit/backface blotches cleanly & enforce natural crease floor >= 0.24
-        d_arr[:, :, 0] = np.clip(d_arr[:, :, 0] * (1.0 - fix_w) + 0.78 * fix_w, 0.24, 1.0)
+        # 2. Suppress isolated 1-pixel normal seam spikes (like the hairline forearm UV seam)
+        pad = np.pad(n_arr[:, :, :3], ((1, 1), (1, 1), (0, 0)), mode="edge")
+        neigh_mean = (
+            pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]
+        ) * 0.25
+        diff = np.linalg.norm(n_arr[:, :, :3] - neigh_mean, axis=2)
+        spike_w = np.clip((diff - 0.14) / 0.18, 0.0, 1.0)[:, :, None]
+        n_arr[:, :, :3] = n_arr[:, :, :3] * (1.0 - spike_w) + neigh_mean * spike_w
+
+        # 3. Sanitize detail pack: raise armpit/backface blotches cleanly & enforce natural crease floor
+        d_arr[:, :, 0] = np.clip(d_arr[:, :, 0] * (1.0 - fix_w) + 0.78 * fix_w, 0.22, 1.0)
         d_arr[:, :, 1] = np.clip(d_arr[:, :, 1] * (1.0 - fix_w) + 0.52 * fix_w, 0.0, 1.0)
         d_arr[:, :, 2] = d_arr[:, :, 2] * (1.0 - bad_weight)
 
@@ -899,6 +1037,29 @@ def bake_diego_anatomy(skin, base, diego_glb, joints, preview_dir):
         bpy.data.materials.remove(pmat)
         mask_imgs.append(m_img)
 
+    # 4. Bake 2048x2048 razor-sharp UV shorts mask directly onto body UV (self-bake, no separate 3D shorts!)
+    shorts_img = create_bake_image("anatomy_shorts_2k", 2048, is_float=False)
+    smat = make_shorts_uv_bake_material()
+    snt = smat.node_tree
+    stex = snt.nodes.new("ShaderNodeTexImage")
+    stex.image = shorts_img
+    snt.nodes.active = stex
+    target_mesh.materials.clear()
+    target_mesh.materials.append(smat)
+    bake_scene.render.bake.use_selected_to_active = False
+    bake_scene.render.bake.use_clear = True
+    bake_scene.render.bake.margin = 16
+    bake_scene.cycles.samples = 4
+    bpy.ops.object.select_all(action="DESELECT")
+    target_obj.select_set(True)
+    bpy.context.view_layer.objects.active = target_obj
+    bpy.ops.object.bake(type="EMIT")
+    shorts_img.filepath_raw = str(preview_dir / "anatomy_shorts_2k.png")
+    shorts_img.file_format = "PNG"
+    shorts_img.save()
+    shorts_img.pack()
+    bpy.data.materials.remove(smat)
+
     # Cleanup temporary bake scene & objects
     bpy.context.window.scene = prev_scene
     bpy.data.objects.remove(src_obj, do_unlink=True)
@@ -907,12 +1068,13 @@ def bake_diego_anatomy(skin, base, diego_glb, joints, preview_dir):
     bpy.data.materials.remove(tmat)
     bpy.data.scenes.remove(bake_scene)
 
-    return normal_img, detail_img, mask_imgs
+    return normal_img, detail_img, mask_imgs, shorts_img
 
 
-def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
-    """Build crisp Hevy / low-body-fat anatomical illustration shader while preserving
-    render_bench.py's exact 17-muscle MIX_RGB + upstream Map Range API!
+def build_hevy_skin_material(normal_img, detail_img, mask_imgs, shorts_img, weights):
+    """Build crisp Hevy / original-pack anatomical illustration shader with on-body 2K UV shorts,
+    rich deep red highlights, pronounced 360px-legible creases/fibers, and subtle graphic rim contour.
+    Preserves render_bench.py's exact 17-muscle MIX_RGB + upstream Map Range API!
     """
     mat = bpy.data.materials.get(SKIN_MAT) or bpy.data.materials.new(SKIN_MAT)
     mat.use_nodes = True
@@ -920,22 +1082,48 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
     nt.nodes.clear()
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    out.location = (1800, 0)
+    out.location = (2200, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.location = (1500, 0)
-    bsdf.inputs["Specular IOR Level"].default_value = 0.38
+    bsdf.location = (1900, 0)
+    bsdf.inputs["Specular IOR Level"].default_value = 0.36
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.04
-        bsdf.inputs["Coat Roughness"].default_value = 0.42
+        bsdf.inputs["Coat Weight"].default_value = 0.03
+        bsdf.inputs["Coat Roughness"].default_value = 0.45
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
-    # Detail mask (1.0 on body muscles, 0.0 on head/face, distal wrists/hands, feet)
+    # Detail mask & Arm gate
     dmask_attr = nt.nodes.new("ShaderNodeAttribute")
     dmask_attr.attribute_name = "Detail mask"
     dmask_attr.location = (-1200, -400)
     arm_gate_attr = nt.nodes.new("ShaderNodeAttribute")
     arm_gate_attr.attribute_name = "Arm gate"
     arm_gate_attr.location = (-1200, -560)
+
+    # 2K Razor-Sharp On-Body Shorts Mask (toggleable via Shorts strength node for 17-muscle color atlas)
+    shorts_tex = nt.nodes.new("ShaderNodeTexImage")
+    shorts_tex.image = shorts_img
+    shorts_tex.location = (-1200, -760)
+    shorts_toggle = nt.nodes.new("ShaderNodeMath")
+    shorts_toggle.label = "Shorts strength"
+    shorts_toggle.operation = "MULTIPLY"
+    shorts_toggle.inputs[1].default_value = 1.0
+    shorts_toggle.location = (-900, -760)
+    nt.links.new(shorts_tex.outputs["Color"], shorts_toggle.inputs[0])
+
+    # Effective body-skin detail mask: attenuate muscle detail underneath shorts smoothly
+    not_shorts = nt.nodes.new("ShaderNodeMapRange")
+    not_shorts.location = (-680, -760)
+    not_shorts.inputs["From Min"].default_value = 0.0
+    not_shorts.inputs["From Max"].default_value = 1.0
+    not_shorts.inputs["To Min"].default_value = 1.0
+    not_shorts.inputs["To Max"].default_value = 0.22  # Keep faint 3D hip/glute contour under compression fabric
+    nt.links.new(shorts_toggle.outputs["Value"], not_shorts.inputs["Value"])
+
+    eff_detail = nt.nodes.new("ShaderNodeMath")
+    eff_detail.operation = "MULTIPLY"
+    eff_detail.location = (-460, -460)
+    nt.links.new(dmask_attr.outputs["Fac"], eff_detail.inputs[0])
+    nt.links.new(not_shorts.outputs["Result"], eff_detail.inputs[1])
 
     # Baked Detail Pack (R=Creases, G=Fibers, B=Tendon)
     detail_tex = nt.nodes.new("ShaderNodeTexImage")
@@ -945,22 +1133,20 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
     sep_det.location = (-900, 0)
     nt.links.new(detail_tex.outputs["Color"], sep_det.inputs["Color"])
 
-    # Mask Tendon by Detail mask so hands/head stay clean
     tendon_masked = nt.nodes.new("ShaderNodeMath")
     tendon_masked.operation = "MULTIPLY"
     tendon_masked.location = (-650, -160)
     nt.links.new(sep_det.outputs["Blue"], tendon_masked.inputs[0])
-    nt.links.new(dmask_attr.outputs["Fac"], tendon_masked.inputs[1])
+    nt.links.new(eff_detail.outputs["Value"], tendon_masked.inputs[1])
 
-    # Inactive Base Color: crisp athletic silver-gray + bright silvery-white tendons
+    # Inactive Base Color: richer mid-silver gray so 360px abs/chest/arms have deep 3D sculptural shading
     base_mix = nt.nodes.new("ShaderNodeMixRGB")
     base_mix.label = "Inactive skin and silvery tendons"
     base_mix.location = (-400, 300)
-    base_mix.inputs[1].default_value = (0.50, 0.52, 0.555, 1.0)   # Rich crisp athletic silver-gray
-    base_mix.inputs[2].default_value = (0.76, 0.78, 0.820, 1.0)   # Bright crisp tendon silver-white
+    base_mix.inputs[1].default_value = (0.43, 0.45, 0.485, 1.0)   # Rich sculpted silver-gray
+    base_mix.inputs[2].default_value = (0.76, 0.78, 0.815, 1.0)   # Bright crisp tendon silver-white
     nt.links.new(tendon_masked.outputs["Value"], base_mix.inputs["Fac"])
 
-    # Create 6 image texture nodes + SeparateColor for the 17 crisp baked muscle masks
     pack_seps = []
     for pack_i, m_img in enumerate(mask_imgs):
         tx = nt.nodes.new("ShaderNodeTexImage")
@@ -971,40 +1157,29 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
         nt.links.new(tx.outputs["Color"], sp.inputs["Color"])
         pack_seps.append(sp)
 
-    # Layer all 17 MUSCLES using exact render_bench.py contract:
-    #   brush = MIX_RGB with label == muscle_name
-    #   brush.inputs[0] linked from Map Range (whose inputs["To Max"] is toggled 0.0 / 1.0)
-    #   brush.inputs[2] = PALETTE[weight]
-    # To combine baked crisp Diego mask with smooth MPFB fallback (for seamless coverage everywhere)
-    # AND exclude tendons slightly, we compute combined_mask BEFORE Map Range!
     ch_names = ("Red", "Green", "Blue")
     current_col = base_mix.outputs["Color"]
 
-    # Tendon suppression factor (keep tendons slightly cleaner/lighter on active muscles)
     tendon_keep = nt.nodes.new("ShaderNodeMapRange")
     tendon_keep.location = (-400, -160)
     tendon_keep.inputs["From Min"].default_value = 0.0
     tendon_keep.inputs["From Max"].default_value = 1.0
     tendon_keep.inputs["To Min"].default_value = 1.0
-    tendon_keep.inputs["To Max"].default_value = 0.42
+    tendon_keep.inputs["To Max"].default_value = 0.40
     nt.links.new(tendon_masked.outputs["Value"], tendon_keep.inputs["Value"])
 
     for idx, name in enumerate(MUSCLES):
         pack_i, ch_i = divmod(idx, 3)
         y_off = 300 + idx * 140
 
-        # Baked 1K Diego mask channel
         baked_sock = pack_seps[pack_i].outputs[ch_names[ch_i]]
-        # Fallback smooth vertex attribute (only contributes lightly if baked mask missed a tiny edge)
         v_attr = nt.nodes.new("ShaderNodeAttribute")
         v_attr.attribute_name = name
         v_attr.location = (-650, y_off)
 
-        # Prefer crisp baked Diego mask (0.85 weight) blended with vertex fallback (0.25) clamped
         comb_m = nt.nodes.new("ShaderNodeMath")
         comb_m.operation = "MAXIMUM"
         comb_m.location = (-420, y_off)
-        # Scale vertex fallback down so Diego crisp islands dominate boundaries!
         v_scale = nt.nodes.new("ShaderNodeMath")
         v_scale.operation = "MULTIPLY"
         v_scale.location = (-530, y_off - 40)
@@ -1013,7 +1188,6 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
         nt.links.new(baked_sock, comb_m.inputs[0])
         nt.links.new(v_scale.outputs["Value"], comb_m.inputs[1])
 
-        # Gate by Detail mask (no highlight bleed onto hands/face/feet) & Arm gate (no ribcage bleed)
         gate_d = nt.nodes.new("ShaderNodeMath")
         gate_d.operation = "MULTIPLY"
         gate_d.location = (-260, y_off)
@@ -1034,7 +1208,6 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
         nt.links.new(gated_sock, gate_t.inputs[0])
         nt.links.new(tendon_keep.outputs["Result"], gate_t.inputs[1])
 
-        # Contract Map Range directly feeding brush.inputs[0]
         mr = nt.nodes.new("ShaderNodeMapRange")
         mr.label = f"{name} exercise strength"
         mr.interpolation_type = "SMOOTHSTEP"
@@ -1057,9 +1230,9 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
     crease_strength = nt.nodes.new("ShaderNodeMapRange")
     crease_strength.location = (550, 80)
     crease_strength.interpolation_type = "SMOOTHSTEP"
-    crease_strength.inputs["From Min"].default_value = 0.24
-    crease_strength.inputs["From Max"].default_value = 0.90
-    crease_strength.inputs["To Min"].default_value = 0.30   # Crisp dark anatomical muscle separation, zero black holes!
+    crease_strength.inputs["From Min"].default_value = 0.22
+    crease_strength.inputs["From Max"].default_value = 0.88
+    crease_strength.inputs["To Min"].default_value = 0.20   # Bold crisp inter-muscle boundaries legible at 360px!
     crease_strength.inputs["To Max"].default_value = 1.00
     nt.links.new(sep_det.outputs["Red"], crease_strength.inputs["Value"])
 
@@ -1067,27 +1240,26 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
     crease_masked.data_type = "FLOAT"
     crease_masked.location = (740, 80)
     crease_masked.inputs["A"].default_value = 1.0
-    nt.links.new(dmask_attr.outputs["Fac"], crease_masked.inputs["Factor"])
+    nt.links.new(eff_detail.outputs["Value"], crease_masked.inputs["Factor"])
     nt.links.new(crease_strength.outputs["Result"], crease_masked.inputs["B"])
 
     mult_crease = nt.nodes.new("ShaderNodeMixRGB")
     mult_crease.blend_type = "MULTIPLY"
     mult_crease.label = "Crisp inter-muscle boundary creases"
     mult_crease.location = (920, 220)
-    mult_crease.inputs["Fac"].default_value = 0.92
+    mult_crease.inputs["Fac"].default_value = 0.96
     nt.links.new(current_col, mult_crease.inputs[1])
     nt.links.new(crease_masked.outputs["Result"], mult_crease.inputs[2])
 
     # --- Fine Directional Muscle Fiber Striations (G channel) ---
     fiber_tone = nt.nodes.new("ShaderNodeMapRange")
     fiber_tone.location = (550, -140)
-    fiber_tone.inputs["From Min"].default_value = 0.16
-    fiber_tone.inputs["From Max"].default_value = 0.84
-    fiber_tone.inputs["To Min"].default_value = 0.66
-    fiber_tone.inputs["To Max"].default_value = 1.08
+    fiber_tone.inputs["From Min"].default_value = 0.18
+    fiber_tone.inputs["From Max"].default_value = 0.82
+    fiber_tone.inputs["To Min"].default_value = 0.56
+    fiber_tone.inputs["To Max"].default_value = 1.10
     nt.links.new(sep_det.outputs["Green"], fiber_tone.inputs["Value"])
 
-    # Suppress striations on tendons & outside Detail mask
     non_tendon = nt.nodes.new("ShaderNodeMath")
     non_tendon.operation = "SUBTRACT"
     non_tendon.location = (550, -340)
@@ -1097,7 +1269,7 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
     fiber_gate = nt.nodes.new("ShaderNodeMath")
     fiber_gate.operation = "MULTIPLY"
     fiber_gate.location = (740, -260)
-    nt.links.new(dmask_attr.outputs["Fac"], fiber_gate.inputs[0])
+    nt.links.new(eff_detail.outputs["Value"], fiber_gate.inputs[0])
     nt.links.new(non_tendon.outputs["Value"], fiber_gate.inputs[1])
 
     fiber_masked = nt.nodes.new("ShaderNodeMix")
@@ -1111,62 +1283,77 @@ def build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights):
     mult_fiber.blend_type = "MULTIPLY"
     mult_fiber.label = "Directional muscle fiber striations"
     mult_fiber.location = (1100, 220)
-    mult_fiber.inputs["Fac"].default_value = 0.78
+    mult_fiber.inputs["Fac"].default_value = 0.88
     nt.links.new(mult_crease.outputs["Color"], mult_fiber.inputs[1])
     nt.links.new(fiber_masked.outputs["Result"], mult_fiber.inputs[2])
 
-    # --- Subtle Crisp Silhouette Rim Contour (Hevy / technical illustration edge pop) ---
+    # --- Paint Razor-Sharp Dark Charcoal Shorts Directly on Body Mesh (No separate 3D shorts!) ---
+    shorts_col_mix = nt.nodes.new("ShaderNodeMixRGB")
+    shorts_col_mix.label = "On-body matte charcoal shorts"
+    shorts_col_mix.location = (1320, 220)
+    shorts_col_mix.inputs[2].default_value = (0.032, 0.035, 0.041, 1.0)
+    nt.links.new(shorts_toggle.outputs["Value"], shorts_col_mix.inputs["Fac"])
+    nt.links.new(mult_fiber.outputs["Color"], shorts_col_mix.inputs[1])
+
+    # --- Crisp Subtle Dark-Gray Silhouette Rim Contour (aligns with original pack graphic edge) ---
     lw = nt.nodes.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.30
-    lw.location = (920, -380)
+    lw.inputs["Blend"].default_value = 0.24
+    lw.location = (1100, -380)
     rim_pow = nt.nodes.new("ShaderNodeMath")
     rim_pow.operation = "POWER"
-    rim_pow.location = (1100, -380)
-    rim_pow.inputs[1].default_value = 3.2
+    rim_pow.location = (1280, -380)
+    rim_pow.inputs[1].default_value = 3.8
     nt.links.new(lw.outputs["Facing"], rim_pow.inputs[0])
 
     rim_tone = nt.nodes.new("ShaderNodeMapRange")
-    rim_tone.location = (1260, -380)
+    rim_tone.location = (1460, -380)
     rim_tone.inputs["From Min"].default_value = 0.0
     rim_tone.inputs["From Max"].default_value = 1.0
     rim_tone.inputs["To Min"].default_value = 1.0
-    rim_tone.inputs["To Max"].default_value = 0.66
+    rim_tone.inputs["To Max"].default_value = 0.42
     nt.links.new(rim_pow.outputs["Value"], rim_tone.inputs["Value"])
 
     mult_rim = nt.nodes.new("ShaderNodeMixRGB")
     mult_rim.blend_type = "MULTIPLY"
     mult_rim.label = "Crisp silhouette contour"
-    mult_rim.location = (1300, 220)
+    mult_rim.location = (1620, 220)
     mult_rim.inputs["Fac"].default_value = 1.0
-    nt.links.new(mult_fiber.outputs["Color"], mult_rim.inputs[1])
+    nt.links.new(shorts_col_mix.outputs["Color"], mult_rim.inputs[1])
     nt.links.new(rim_tone.outputs["Result"], mult_rim.inputs[2])
     nt.links.new(mult_rim.outputs["Color"], bsdf.inputs["Base Color"])
 
-    # --- Roughness modulated by Creases (matte) and Tendons (subtle satin sheen) ---
-    rough_map = nt.nodes.new("ShaderNodeMapRange")
-    rough_map.location = (1100, -60)
-    rough_map.inputs["From Min"].default_value = 0.0
-    rough_map.inputs["From Max"].default_value = 1.0
-    rough_map.inputs["To Min"].default_value = 0.64
-    rough_map.inputs["To Max"].default_value = 0.44
-    nt.links.new(crease_masked.outputs["Result"], rough_map.inputs["Value"])
-    nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+    # --- Roughness: satin-matte skin modulated by crevices, matte fabric on shorts ---
+    rough_skin = nt.nodes.new("ShaderNodeMapRange")
+    rough_skin.location = (1280, -60)
+    rough_skin.inputs["From Min"].default_value = 0.0
+    rough_skin.inputs["From Max"].default_value = 1.0
+    rough_skin.inputs["To Min"].default_value = 0.65
+    rough_skin.inputs["To Max"].default_value = 0.42
+    nt.links.new(crease_masked.outputs["Result"], rough_skin.inputs["Value"])
 
-    # --- 2K Baked Tangent-Space Normal Map masked by Detail mask ---
+    rough_final = nt.nodes.new("ShaderNodeMix")
+    rough_final.data_type = "FLOAT"
+    rough_final.location = (1540, -60)
+    rough_final.inputs["B"].default_value = 0.78  # Matte charcoal shorts fabric
+    nt.links.new(shorts_toggle.outputs["Value"], rough_final.inputs["Factor"])
+    nt.links.new(rough_skin.outputs["Result"], rough_final.inputs["A"])
+    nt.links.new(rough_final.outputs["Result"], bsdf.inputs["Roughness"])
+
+    # --- 2K Baked Tangent-Space Normal Map masked by eff_detail (clean head/wrists/hands/feet/shorts) ---
     norm_tex = nt.nodes.new("ShaderNodeTexImage")
     norm_tex.image = normal_img
-    norm_tex.location = (740, -600)
+    norm_tex.location = (1050, -600)
 
     norm_mix = nt.nodes.new("ShaderNodeMixRGB")
-    norm_mix.location = (1050, -600)
+    norm_mix.location = (1350, -600)
     norm_mix.inputs[1].default_value = (0.5, 0.5, 1.0, 1.0)
-    nt.links.new(dmask_attr.outputs["Fac"], norm_mix.inputs["Fac"])
+    nt.links.new(eff_detail.outputs["Value"], norm_mix.inputs["Fac"])
     nt.links.new(norm_tex.outputs["Color"], norm_mix.inputs[2])
 
     norm_map = nt.nodes.new("ShaderNodeNormalMap")
     norm_map.space = "TANGENT"
-    norm_map.inputs["Strength"].default_value = 0.95
-    norm_map.location = (1280, -600)
+    norm_map.inputs["Strength"].default_value = 1.12
+    norm_map.location = (1620, -600)
     nt.links.new(norm_mix.outputs["Color"], norm_map.inputs["Color"])
     nt.links.new(norm_map.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -1192,10 +1379,11 @@ def load_existing_bakes(preview_dir):
     normal_img = load_img("anatomy_normal_2k")
     detail_img = load_img("anatomy_detail_2k")
     mask_imgs = [load_img(f"anatomy_mask_pack_{i}") for i in range(6)]
-    return normal_img, detail_img, mask_imgs
+    shorts_img = load_img("anatomy_shorts_2k")
+    return normal_img, detail_img, mask_imgs, shorts_img
 
 
-def update_whole_body_scene(skin, base, rig, joints, skin_mat, normal_img, detail_img, mask_imgs):
+def update_whole_body_scene(skin, base, rig, joints, skin_mat):
     atlas_scene = bpy.data.scenes.get("Whole-body anatomy · comparison")
     if atlas_scene is None:
         return
@@ -1209,7 +1397,6 @@ def update_whole_body_scene(skin, base, rig, joints, skin_mat, normal_img, detai
     coords = np.empty(len(skin.data.vertices) * 3, dtype=np.float32)
     skin.data.vertices.foreach_get("co", coords)
     atlas_mesh.vertices.foreach_set("co", coords)
-    # Copy Detail mask and Arm gate attributes to atlas mesh
     for aname in ("Detail mask", "Arm gate"):
         vals = np.empty(len(skin.data.vertices), dtype=np.float32)
         skin.data.attributes[aname].data.foreach_get("value", vals)
@@ -1223,7 +1410,6 @@ def update_whole_body_scene(skin, base, rig, joints, skin_mat, normal_img, detai
     atlas_scene.collection.objects.link(atlas_obj)
     atlas_obj.matrix_world = Matrix.Identity(4)
 
-    # Copy skin material for neutral whole-body gray surface (all weights 0)
     old_amat = bpy.data.materials.get(ATLAS_MAT)
     if old_amat is not None:
         bpy.data.materials.remove(old_amat)
@@ -1235,9 +1421,6 @@ def update_whole_body_scene(skin, base, rig, joints, skin_mat, normal_img, detai
     atlas_mesh.materials.clear()
     atlas_mesh.materials.append(gray_mat)
 
-    # Also build an unrigged 3D compression shorts object in the neutral stance scene
-    build_compression_shorts(atlas_scene, skin, base, rig, joints, name=ATLAS_SHORTS_OBJ, rigged=False)
-
 
 def aim_camera(cam, loc, target, lens=None):
     cam.location = Vector(loc)
@@ -1247,27 +1430,28 @@ def aim_camera(cam, loc, target, lens=None):
 
 
 def tune_bench_scene_lighting_and_cameras(bench_scene, rig):
-    # Clean balanced studio lighting that preserves chest/abs 3D volume without blowing out highlights
+    # Raking directional studio lighting that carves crisp 3D shadow across 6-pack abs, chest & arms
     key = bpy.data.objects.get("Angled key · chest and arms")
     if key and key.type == "LIGHT":
-        key.data.energy = 132.0
-        key.data.size = 1.05
+        key.location = Vector((1.28, 0.58, 1.42))
+        key.rotation_euler = (Vector((0.0, 0.24, 0.62)) - key.location).to_track_quat("-Z", "Y").to_euler()
+        key.data.energy = 94.0
+        key.data.size = 0.78
     fill = bpy.data.objects.get("Soft fill · legs")
     if fill and fill.type == "LIGHT":
-        fill.data.energy = 36.0
+        fill.data.energy = 24.0
     rim = bpy.data.objects.get("Cool edge · far arm")
     if rim and rim.type == "LIGHT":
-        rim.data.energy = 110.0
+        rim.data.energy = 112.0
 
-    # Ensure Grip review camera cleanly frames the left forearm, wrist, and hand gripping the bar
     bench_scene.frame_set(1)
     bpy.context.view_layer.update()
     wrist_w = rig.matrix_world @ rig.pose.bones["wrist.L"].head
     elbow_w = rig.matrix_world @ rig.pose.bones["lowerarm01.L"].head
-    grip_target = wrist_w.lerp(elbow_w, 0.22)
+    grip_target = wrist_w.lerp(elbow_w, 0.14)
     grip_cam = bpy.data.objects.get("Grip review")
     if grip_cam and grip_cam.type == "CAMERA":
-        aim_camera(grip_cam, grip_target + Vector((0.46, -0.44, 0.14)), grip_target, lens=85.0)
+        aim_camera(grip_cam, grip_target + Vector((0.40, -0.40, 0.10)), grip_target, lens=90.0)
 
 
 def render_previews(preview_dir, skin_mat):
@@ -1279,7 +1463,6 @@ def render_previews(preview_dir, skin_mat):
     bench_scene.render.image_settings.file_format = "PNG"
     bench_scene.render.image_settings.color_mode = "RGB"
 
-    # 1. Bench press main 1080 (lockout + bottom) & grip close-up
     bench_scene.cycles.samples = 48
     bench_scene.camera = bpy.data.objects["Three-quarter · bench"]
     bench_scene.render.resolution_x = bench_scene.render.resolution_y = 1080
@@ -1291,7 +1474,6 @@ def render_previews(preview_dir, skin_mat):
     bench_scene.render.filepath = str(preview_dir / "0025-chest-1080.png")
     bpy.ops.render.render(write_still=True)
 
-    # Grip & forearm close-up
     bench_scene.frame_set(bench_scene.frame_start)
     bench_scene.camera = bpy.data.objects["Grip review"]
     bench_scene.render.resolution_x = bench_scene.render.resolution_y = 720
@@ -1299,10 +1481,8 @@ def render_previews(preview_dir, skin_mat):
     bench_scene.render.filepath = str(preview_dir / "0025-forearm-wrist-grip.png")
     bpy.ops.render.render(write_still=True)
 
-    # Restore main camera
     bench_scene.camera = bpy.data.objects["Three-quarter · bench"]
 
-    # 2. Whole-body 4-angle neutral surface & 17-muscle color atlas
     atlas_scene = bpy.data.scenes.get("Whole-body anatomy · comparison")
     if atlas_scene is not None:
         bpy.context.window.scene = atlas_scene
@@ -1328,39 +1508,33 @@ def render_previews(preview_dir, skin_mat):
             "rear-side": (2.85, 2.20, 1.02),
         }
         atlas_obj = bpy.data.objects[ATLAS_OBJ]
-        atlas_shorts = bpy.data.objects.get(ATLAS_SHORTS_OBJ)
         gray_mat = bpy.data.materials[ATLAS_MAT]
 
-        # Gray surface renders (with real 3D compression shorts visible)
-        if atlas_shorts:
-            atlas_shorts.hide_render = False
         atlas_obj.data.materials[0] = gray_mat
         for label, loc in angles.items():
             aim_camera(cam, loc, (0.0, 0.0, 0.93), lens=72.0)
             atlas_scene.render.filepath = str(preview_dir / f"body-surface-{label}.png")
             bpy.ops.render.render(write_still=True)
 
-        # 17-muscle color atlas renders (hide shorts so glutes/adductors/quads are 100% visible)
+        # 17-muscle color atlas renders: toggle on-body shorts OFF so glutes & adductors are 100% visible!
         color_mat = gray_mat.copy()
         color_mat.name = "__Temp_Atlas_Color__"
+        for n in color_mat.node_tree.nodes:
+            if n.label == "Shorts strength":
+                n.inputs[1].default_value = 0.0
         for idx, name in enumerate(MUSCLES):
             for n in color_mat.node_tree.nodes:
                 if n.type == "MIX_RGB" and n.label == name:
                     n.inputs[0].links[0].from_node.inputs["To Max"].default_value = 1.0
                     n.inputs[2].default_value = (*hex_to_linear(ATLAS_HEX[idx]), 1.0)
                     break
-        if atlas_shorts:
-            atlas_shorts.hide_render = True
         atlas_obj.data.materials[0] = color_mat
         for label, loc in angles.items():
             aim_camera(cam, loc, (0.0, 0.0, 0.93), lens=72.0)
             atlas_scene.render.filepath = str(preview_dir / f"body-map-{label}.png")
             bpy.ops.render.render(write_still=True)
 
-        # Restore gray surface & shorts for saved scene
         atlas_obj.data.materials[0] = gray_mat
-        if atlas_shorts:
-            atlas_shorts.hide_render = False
         bpy.data.materials.remove(color_mat)
 
     bpy.context.window.scene = bench_scene
@@ -1387,22 +1561,23 @@ def main():
     base = bpy.data.objects[BASE_OBJ]
     joints = rest_joints(rig)
 
-    print("1/5 Shaping clean lean athletic body (fixing forearms/wrists & proportions)...")
+    print("1/5 Shaping muscular athletic body & removing separate 3D shorts...")
     shape_athletic_body(skin, base, rig, joints)
+    remove_separate_shorts()
 
-    print("2/5 Building real 3D fitted compression shorts...")
-    build_compression_shorts(bench_scene, skin, base, rig, joints, name=SHORTS_OBJ, rigged=True)
+    print("2/5 Tightening closed barbell grip (all 4 fingers + thumb wrapped firmly around bar)...")
+    tighten_bench_grip(bench_scene, rig)
 
     if args.reuse_bakes:
         print("3/5 Loading existing 2K baked maps from preview directory...")
-        normal_img, detail_img, mask_imgs = load_existing_bakes(preview_dir)
+        normal_img, detail_img, mask_imgs, shorts_img = load_existing_bakes(preview_dir)
     else:
-        print("3/5 Baking 2K anatomical normal, crease/fiber/tendon pack & 1K 17-muscle masks from Diego...")
-        normal_img, detail_img, mask_imgs = bake_diego_anatomy(skin, base, args.diego.resolve(), joints, preview_dir)
+        print("3/5 Baking 2K normal, crease/fiber/tendon pack, 2K UV shorts mask & 1K 17-muscle masks...")
+        normal_img, detail_img, mask_imgs, shorts_img = bake_diego_anatomy(skin, base, args.diego.resolve(), joints, preview_dir)
 
-    print("4/5 Building Hevy-grade anatomical skin shader & updating scenes...")
+    print("4/5 Building high-contrast Hevy/original-pack skin shader & updating scenes...")
     weights = catalog_weights(bench_scene["exercise_key"])
-    skin_mat = build_hevy_skin_material(normal_img, detail_img, mask_imgs, weights)
+    skin_mat = build_hevy_skin_material(normal_img, detail_img, mask_imgs, shorts_img, weights)
     skin.data.materials.clear()
     skin.data.materials.append(skin_mat)
     skin.hide_render = False
@@ -1412,7 +1587,7 @@ def main():
         if ho:
             ho.hide_render = True
 
-    update_whole_body_scene(skin, base, rig, joints, skin_mat, normal_img, detail_img, mask_imgs)
+    update_whole_body_scene(skin, base, rig, joints, skin_mat)
     tune_bench_scene_lighting_and_cameras(bench_scene, rig)
 
     bpy.data.orphans_purge(do_recursive=True)
