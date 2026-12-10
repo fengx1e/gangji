@@ -360,44 +360,63 @@ def make_seated_machine_base(pf, name, stack_loc=(0.0, 0.85, 0.0), seat_loc=(0.0
     return root, mover
 
 
-def make_pec_deck_frame(pf, name="PecDeck", stack_loc=(0.0, 0.82, 0.0), seat_z=0.46, facing_pad=False):
-    """Pec-deck / reverse-fly dual-overhead-cam machine (shared by ex_0596 & ex_0602!)."""
+def make_pec_deck_frame(pf, name="PecDeck", stack_loc=(0.0, 0.84, 0.0), seat_z=0.46, facing_pad=False):
+    """P2 Pec-deck / reverse-fly dual overhead-pivot machine (shared by ex_0596 & ex_0602).
+    Two rigid swing arms rotate purely around vertical axes directly above the left & right shoulders!
+    Returns (root, mover, pivots) where pivots['L'/'R'] = (pivot_empty, handle_local_pos).
+    """
     back_y = -0.22 if facing_pad else 0.22
     back_rot = (86, 0, 0) if facing_pad else (82, 0, 0)
-    root, mover = make_seated_machine_base(
-        pf, name,
-        stack_loc=stack_loc,
-        seat_loc=(0.0, 0.0, seat_z),
-        back_loc=(0.0, back_y, seat_z + 0.42),
-        back_rot=back_rot,
-        has_back=True,
-    )
-    # Overhead boom connects cleanly from stack tower to cam bridge above shoulders (z = 1.72)
+    if facing_pad:
+        # Narrow central spine between feet (matches reference!) so feet plant cleanly on floor with 0 BVH overlaps
+        root, mover, _ = pf.weight_stack_unit(f"{name}Stack", origin=stack_loc, height=1.74, width=0.50, depth=0.38, num_plates=12)
+        pf.box(f"{name} / chassis_spine", (0.14, abs(stack_loc[1]) + 0.36, 0.045), (0, stack_loc[1] * 0.45, 0.025), mat="frame")
+        pf.box(f"{name} / chassis_rear", (0.54, 0.10, 0.045), (0, 0.18, 0.025), mat="frame")
+        pf.box(f"{name} / seat_post", (0.065, 0.065, seat_z - 0.04), (0.0, 0.0, (seat_z - 0.04) * 0.5 + 0.03), mat="frame_mid")
+        pf.pad(f"{name} / seat_pad", (0.34, 0.36, 0.070), (0.0, 0.0, seat_z))
+        pf.place_frame_bar(f"{name} / back_spine", (0.0, back_y - 0.05, 0.04), (0.0, back_y - 0.04, seat_z + 0.58), radius=0.026, mat="frame")
+        pf.pad(f"{name} / back_pad", (0.30, 0.62, 0.070), (0.0, back_y, seat_z + 0.42), rot=back_rot)
+    else:
+        root, mover = make_seated_machine_base(
+            pf, name,
+            stack_loc=stack_loc,
+            seat_loc=(0.0, 0.0, seat_z),
+            back_loc=(0.0, back_y, seat_z + 0.42),
+            back_rot=back_rot,
+            has_back=True,
+        )
+    # Overhead structural boom from weight stack tower to shoulder-aligned cam bridge (z = 1.72)
     cam_y = -0.02
     beam_mid_y = (stack_loc[1] + cam_y) * 0.5
-    beam_len = abs(stack_loc[1] - cam_y) + 0.12
-    pf.box(f"{name} / overhead_beam", (0.08, beam_len, 0.065), (0, beam_mid_y, 1.74), mat="frame")
-    pf.box(f"{name} / cam_bridge", (0.72, 0.10, 0.055), (0, cam_y, 1.72), mat="frame")
-    # Dynamic left & right vertical swing arms (each is 2 tubes: pivot->elbow_bend->handle_bottom)
-    arms = {}
+    beam_len = abs(stack_loc[1] - cam_y) + 0.14
+    pf.box(f"{name} / overhead_beam", (0.075, beam_len, 0.065), (0, beam_mid_y, 1.74), mat="frame")
+    pf.box(f"{name} / cam_bridge", (0.58, 0.10, 0.055), (0, cam_y, 1.72), mat="frame")
+
+    # Twin rigid vertical-axis overhead pivot Empties directly above left & right shoulders (±0.20, -0.02, 1.68)
+    arm_r = 0.49 if facing_pad else 0.45
+    drop_z = -0.56  # handle center at world z = 1.68 - 0.56 = 1.12 (exact mid-chest/shoulder height!)
+    pivots = {}
     for side, sx in (("L", 1.0), ("R", -1.0)):
-        pivot_pos = Vector((sx * 0.28, -0.02, 1.70))
-        pf.cyl(f"{name} / cam.{side}", 0.065, 0.04, pivot_pos, mat="frame_mid", segs=20)
-        upper_tube = pf.tube_unit(f"{name} / arm_top.{side}", radius=0.020, mat="frame", segs=16)
-        drop_tube = pf.tube_unit(f"{name} / arm_drop.{side}", radius=0.018, mat="frame", segs=16)
-        grip_tube = pf.tube_unit(f"{name} / handle.{side}", radius=0.016, mat="grip", segs=18)
-        arms[side] = (pivot_pos, upper_tube, drop_tube, grip_tube)
-    return root, mover, arms
+        piv_w = Vector((sx * 0.20, cam_y, 1.68))
+        pf.cyl(f"{name} / cam_housing.{side}", 0.068, 0.045, piv_w + Vector((0, 0, 0.015)), mat="frame_mid", segs=22)
+        piv = pf.empty(f"{name} / pivot.{side}", loc=piv_w)
+        # Rigid swing arm parented to `piv` (at rot_z = 0, boom points straight outward along sx * +X!)
+        # Rotating around Z by (-sx * ang): for L (sx=+1), -ang rotates (+R, 0) -> (+R cos(ang), -R sin(ang)) [FORWARD -Y!];
+        # for R (sx=-1), +ang rotates (-R, 0) -> (-R cos(ang), -R sin(ang)) [FORWARD -Y!]!
+        pf.cyl(f"{name} / cam_hub.{side}", 0.042, 0.06, (0, 0, -0.02), mat="steel", segs=18, parent=piv)
+        pf.box(f"{name} / upper_boom.{side}", (arm_r, 0.042, 0.042), (sx * arm_r * 0.5, 0.0, -0.04), mat="frame", parent=piv)
+        pf.cyl(f"{name} / corner_cap.{side}", 0.026, 0.05, (sx * arm_r, 0.0, -0.04), mat="frame_mid", segs=16, parent=piv)
+        pf.cyl(f"{name} / drop_arm.{side}", 0.019, abs(drop_z) - 0.10, (sx * arm_r, 0.0, -0.04 + (drop_z + 0.10) * 0.5), mat="frame", segs=16, parent=piv)
+        pf.cyl(f"{name} / handle.{side}", 0.016, 0.22, (sx * arm_r, 0.0, drop_z), mat="grip", segs=18, parent=piv)
+        pf.cyl(f"{name} / handle_cap_top.{side}", 0.022, 0.016, (sx * arm_r, 0.0, drop_z + 0.11), mat="rubber", segs=16, parent=piv)
+        pf.cyl(f"{name} / handle_cap_bot.{side}", 0.022, 0.016, (sx * arm_r, 0.0, drop_z - 0.11), mat="rubber", segs=16, parent=piv)
+        pivots[side] = (piv, Vector((sx * arm_r, 0.0, drop_z)))
+    return root, mover, pivots
 
 
 def update_pec_deck_arms(pf, arms, hand_l, hand_r, frame=None):
-    for side, hpos in (("L", Vector(hand_l)), ("R", Vector(hand_r))):
-        pivot_pos, upper_tube, drop_tube, grip_tube = arms[side]
-        # Elbow bend sits directly above handle at z = 1.66
-        bend = Vector((hpos.x, hpos.y, 1.66))
-        pf.place_tube(upper_tube, pivot_pos, bend, frame=frame)
-        pf.place_tube(drop_tube, bend, hpos + Vector((0, 0, 0.09)), frame=frame)
-        pf.place_tube(grip_tube, hpos + Vector((0, 0, -0.10)), hpos + Vector((0, 0, 0.10)), frame=frame)
+    """Legacy no-op kept for compatibility; P2 pec-deck uses rigid overhead pivots."""
+    return None
 
 
 def make_lever_press_frame(pf, name="LeverPress", stack_loc=(0.0, 0.92, 0.0), pivot_loc=(0.0, 0.42, 1.28), seat_z=0.45, back_rot=(78, 0, 0)):

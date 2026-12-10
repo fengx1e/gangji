@@ -488,65 +488,136 @@ def build_ex_0602(scene, rig):
     """ex_0602: 固定器械坐姿反向飞鸟 (Lever Seated Reverse Fly)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, arms = make_pec_deck_frame(pf, "ReverseFly", stack_loc=(0.0, -0.98, 0.0), seat_z=0.46, facing_pad=True)
+    _, mover, pivots = make_pec_deck_frame(pf, "ReverseFly", stack_loc=(0.0, -0.96, 0.0), seat_z=0.46, facing_pad=True)
 
+    # P3: Rear deltoids PRIMARY (1.0), upper-back SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"deltoids": 1.0, "upper-back": 0.5}, side="both")
+
+    hand_targets = {}
+    foot_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = arms reaching straight forward gripping vertical handles, 1 = swept wide to T-pose
+        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = hands close together in front of chest pad, 1 = wide rear-delt T-sweep!
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.04, 0.55), pitch_deg=6.0)
         poser.set_spine(flex_x_deg=2.0, head_pitch_deg=-4.0)
-        for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.18, -0.34, 0.072), (sx * 0.08, -1.0, 0.12), foot_forward_world=(sx * 0.10, -1.0, 0.0))
 
-        # Horizontal sweep around shoulders (radius 0.48m -> clean straight-forward reach at Start, full T-sweep at Peak!)
-        ang = lerp(radians(78.0), radians(-2.0), t)
-        hl = Vector((0.18 + 0.47 * cos(ang), -0.05 - 0.47 * sin(ang), 1.13))
-        hr = Vector((-0.18 - 0.47 * cos(ang), -0.05 - 0.47 * sin(ang), 1.13))
-        for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
-            pole = Vector((sx * 0.90, 0.18, -0.25))
-            poser.set_clavicle(side, lift_deg=2.0, forward_deg=lerp(10.0, -10.0, t))
+        foot_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            poser.pose_leg(side, (sx * 0.22, -0.34, 0.071), (sx * 0.10, -1.0, 0.12), foot_forward_world=(sx * 0.12, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
+
+        # Full circular arc around overhead shoulder-aligned vertical pivots:
+        # Start ang=98 deg -> hands brought CLOSE together in front of chest pad (x≈±0.14, y≈-0.47)!
+        # Peak ang=-4 deg  -> arms swept wide & slightly back (x≈±0.65, y≈+0.01)!
+        ang = lerp(radians(96.0), radians(-4.0), t)
+        hand_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            piv, h_local = pivots[side]
+            piv.rotation_mode = "XYZ"
+            piv.rotation_euler = Euler((0.0, 0.0, -sx * ang), "XYZ")
+            piv.keyframe_insert("rotation_euler", frame=fr)
+            bpy.context.view_layer.update()
+            hpos = piv.matrix_world @ h_local
+            hand_targets[fr][side] = hpos.copy()
+
+            pole = Vector((sx * 0.88, 0.25, -0.25))
+            poser.set_clavicle(side, lift_deg=2.0, forward_deg=lerp(12.0, -10.0, t))
             poser.pose_arm_grip(
                 side, hpos, Vector((0.0, 0.0, -1.0)), pole,
                 palm_face_world=Vector((-sx * sin(ang), -cos(ang), 0.0)),
                 bar_radius=0.016, wrist_extension_deg=0.0,
             )
-        update_pec_deck_arms(pf, arms, hl, hr, frame=fr)
         _move_stack(mover, t, travel=0.26, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.35, 2.15, 1.65), (0.0, -0.28, 0.96), lens=52.0, key_offset=(1.6, 1.6, 2.3), key_energy=135.0)
+    # P1 Camera (0602): Rear-3/4 elevated view — horizontal rear-delt sweep clearly visible, rear delts & upper-back
+    # face camera directly, head unobstructed, full overhead cam bridge & front weight stack cleanly in frame.
+    setup_camera_and_lights(
+        scene,
+        (2.25, 2.35, 1.65), (0.0, -0.28, 0.94), lens=46.0,
+        key_offset=(1.6, 1.6, 2.3), key_energy=135.0,
+        check_cam_loc=(0.0, 2.85, 2.35), check_cam_target=(0.0, -0.20, 0.98), check_lens=46.0,
+    )
+
+    def _sync(sc, r):
+        import math
+        piv_l = pivots["L"][0]
+        prop_deg = math.degrees(-piv_l.rotation_euler.z)
+        sh = r.matrix_world @ r.pose.bones["upperarm01.L"].head
+        wr = r.matrix_world @ r.pose.bones["wrist.L"].head
+        d = wr - sh
+        j_deg = math.degrees(math.atan2(-d.y, d.x))
+        return prop_deg, j_deg
+
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets, "sync_spec": _sync}
 
 
 def build_ex_0596(scene, rig):
     """ex_0596: 固定器械坐姿飞鸟 (Lever Seated Pec Fly)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, arms = make_pec_deck_frame(pf, "SeatedFly", stack_loc=(0.0, 0.86, 0.0), seat_z=0.46, facing_pad=False)
+    _, mover, pivots = make_pec_deck_frame(pf, "SeatedFly", stack_loc=(0.0, 0.86, 0.0), seat_z=0.46, facing_pad=False)
 
+    # P3: Chest PRIMARY (1.0), Anterior deltoids SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"chest": 1.0, "deltoids": 0.5}, side="both")
+
+    hand_targets = {}
+    foot_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = wide open, 1 = squeezed nearly together in front of chest
+        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = wide open chest stretch, 1 = hands squeezed together in front of chest!
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.02, 0.55), pitch_deg=-8.0)
         poser.set_spine(flex_x_deg=-2.0, head_pitch_deg=4.0)
-        for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.18, -0.44, 0.072), (sx * 0.06, -1.0, 0.12), foot_forward_world=(sx * 0.08, -1.0, 0.0))
 
-        ang = lerp(radians(6.0), radians(84.0), t)
-        hl = Vector((0.16 + 0.45 * cos(ang), -0.05 - 0.45 * sin(ang), 1.11))
-        hr = Vector((-0.16 - 0.45 * cos(ang), -0.05 - 0.45 * sin(ang), 1.11))
-        for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
+        foot_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            poser.pose_leg(side, (sx * 0.18, -0.44, 0.071), (sx * 0.06, -1.0, 0.12), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
+
+        # True circular arc around overhead shoulder-aligned pivots: 6 deg (wide open) -> 96 deg (handles close together in front!)
+        ang = lerp(radians(6.0), radians(96.0), t)
+        hand_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            piv, h_local = pivots[side]
+            piv.rotation_mode = "XYZ"
+            piv.rotation_euler = Euler((0.0, 0.0, -sx * ang), "XYZ")
+            piv.keyframe_insert("rotation_euler", frame=fr)
+            bpy.context.view_layer.update()
+            hpos = piv.matrix_world @ h_local
+            hand_targets[fr][side] = hpos.copy()
+
             pole = Vector((sx * 0.72, 0.58, -0.25))
-            poser.set_clavicle(side, lift_deg=0.0, forward_deg=lerp(-8.0, 10.0, t))
+            poser.set_clavicle(side, lift_deg=0.0, forward_deg=lerp(-8.0, 12.0, t))
             poser.pose_arm_grip(
                 side, hpos, Vector((0.0, 0.0, -1.0)), pole,
                 palm_face_world=Vector((-sx * sin(ang), -cos(ang), 0.0)),
                 bar_radius=0.016, wrist_extension_deg=0.0,
             )
-        update_pec_deck_arms(pf, arms, hl, hr, frame=fr)
         _move_stack(mover, t, travel=0.26, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.15, -2.55, 1.55), (0.0, 0.18, 0.96), lens=54.0, key_offset=(1.6, -1.8, 2.3), key_energy=135.0)
+    # P1 Camera (0596): Front-3/4 elevated view — horizontal pec-fly circular arc clearly visible, pectorals face camera,
+    # head unobstructed, full overhead cam bridge & rear weight stack cleanly framed.
+    setup_camera_and_lights(
+        scene,
+        (2.15, -2.55, 1.58), (0.0, 0.18, 0.94), lens=46.0,
+        key_offset=(1.6, -1.8, 2.3), key_energy=135.0,
+        check_cam_loc=(0.0, -2.85, 2.35), check_cam_target=(0.0, 0.05, 0.96), check_lens=46.0,
+    )
+
+    def _sync(sc, r):
+        import math
+        piv_l = pivots["L"][0]
+        prop_deg = math.degrees(-piv_l.rotation_euler.z)
+        sh = r.matrix_world @ r.pose.bones["upperarm01.L"].head
+        wr = r.matrix_world @ r.pose.bones["wrist.L"].head
+        d = wr - sh
+        j_deg = math.degrees(math.atan2(-d.y, d.x))
+        return prop_deg, j_deg
+
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets, "sync_spec": _sync}
 
 
 def build_ex_1301(scene, rig):
