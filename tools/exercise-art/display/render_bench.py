@@ -84,7 +84,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     gif = output / "0025.gif"
-    with TemporaryDirectory(prefix="bench-display-") as temporary:
+    with TemporaryDirectory(prefix=".bench-display-", dir=output) as temporary:
         scratch = Path(temporary)
         subprocess.run(
             [args.blender, "-b", str(SCENE), "--disable-autoexec", "--python-exit-code", "1",
