@@ -312,21 +312,23 @@ class BodyPoser:
     def bone_world_head(self, bname):
         return self.rig.matrix_world @ self.pose[bname].head
 
-    def pose_leg(self, side, ankle_world, knee_pole_world, foot_forward_world=None, foot_up_world=Vector((0.0, 0.0, 1.0))):
-        """Solve 2-bone leg IK and orient foot cleanly flat (or pointed)."""
+    def pose_leg(self, side, ankle_world, knee_pole_dir_world, foot_forward_world=None, foot_up_world=Vector((0.0, 0.0, 1.0))):
+        """Solve 2-bone leg IK and orient foot cleanly flat (or pointed).
+        `knee_pole_dir_world` MUST be a direction vector (e.g. (0, -1, 0) for knees forward), NOT a point.
+        """
         hip_w = self.bone_world_head(f"upperleg01.{side}")
         ankle_w = Vector(ankle_world)
+        pole_dir = Vector(knee_pole_dir_world).normalized()
         max_r = (self.upper_leg_len + self.lower_leg_len) * 0.996
         if (ankle_w - hip_w).length > max_r:
             ankle_w = hip_w + (ankle_w - hip_w).normalized() * max_r
-        knee_w = solve_two_bone_ik(hip_w, ankle_w, self.upper_leg_len, self.lower_leg_len, Vector(knee_pole_world))
+        knee_w = solve_two_bone_ik(hip_w, ankle_w, self.upper_leg_len, self.lower_leg_len, pole_dir)
 
-        # Construct proper SO(3) (det=+1) thigh rotation from hip->knee and knee_pole_world.
+        # Construct proper SO(3) (det=+1) thigh rotation from hip->knee and knee_pole_dir_world.
         # In rest pose: +X = character Left, +Y = Back (-front), +Z = Up (-thigh_dir).
         thigh_dir = (knee_w - hip_w).normalized()
         up_t = -thigh_dir
-        pole_n = Vector(knee_pole_world)
-        front_t = pole_n - thigh_dir * pole_n.dot(thigh_dir)
+        front_t = pole_dir - thigh_dir * pole_dir.dot(thigh_dir)
         if front_t.length < 1e-5:
             front_t = Vector((0.0, -1.0, 0.0))
         front_t.normalize()
@@ -505,8 +507,8 @@ class BodyPoser:
         self.pose[f"wrist.{side}"].matrix = wm
         bpy.context.view_layer.update()
 
-    def pose_arm_relaxed(self, side, wrist_world, elbow_pole_world):
-        """Pose a free non-gripping arm (e.g., resting at hip/side during single-arm lateral raise)."""
+    def pose_arm_relaxed(self, side, wrist_world, elbow_pole_world, palm_face_world=None):
+        """Pose a free non-gripping arm (e.g., resting naturally on hip/waist during single-arm lateral raise)."""
         sign = 1.0 if side == "L" else -1.0
         sh_w = self.bone_world_head(f"upperarm01.{side}")
         wr_w = Vector(wrist_world)
@@ -515,10 +517,15 @@ class BodyPoser:
             wr_w = sh_w + (wr_w - sh_w).normalized() * max_r
         el_w = solve_two_bone_ik(sh_w, wr_w, self.upper_arm_len, self.lower_arm_len, Vector(elbow_pole_world))
 
-        # Palm faces inward toward thigh (-sign, 0, 0), thumb points forward (-Y)
+        # Palm faces inward toward hip/thigh by default; stack wrist naturally along forearm!
         fore_dir = (wr_w - el_w).normalized()
-        palm_in = Vector((-sign, 0.0, 0.0))
-        u_out = (fore_dir.cross(palm_in) * sign).normalized()  # knuckle axis roughly forward/back
+        palm_in = Vector(palm_face_world).normalized() if palm_face_world is not None else Vector((-sign, 0.0, 0.0))
+        palm_in = (palm_in - fore_dir * palm_in.dot(fore_dir))
+        if palm_in.length < 1e-5:
+            palm_in = Vector((-sign, 0.0, 0.0))
+        palm_in.normalize()
+        # Index -> pinky axis: perpendicular to forearm and palm_in, thumb pointing forward (-Y)
+        u_out = (fore_dir.cross(palm_in) * sign).normalized()
         _, wrist_local_to_world = wrist_transform_for_handle(
             self.rig, side, wr_w, u_out, palm_in, bar_radius=0.0, palm_thickness=0.0
         )

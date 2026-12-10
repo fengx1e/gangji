@@ -433,19 +433,55 @@ def update_lever_press_arms(pf, arms, hand_l, hand_r, axis_l, axis_r, frame=None
         pf.place_tube(grip_bar, inner_end, outer_end, frame=frame)
 
 
+def make_chest_press_frame(pf, name="ChestPress", stack_loc=(0.0, 0.92, 0.0), seat_z=0.45):
+    """Selectorized seated inner-chest press with low-side pivoting converging lever arms (never blocking shoulders/face!)."""
+    root, mover = make_seated_machine_base(
+        pf, name,
+        stack_loc=stack_loc,
+        seat_loc=(0.0, 0.0, seat_z),
+        back_loc=(0.0, 0.20, seat_z + 0.40),
+        back_rot=(80, 0, 0),
+        has_back=True,
+    )
+    pivot_y, pivot_z = 0.22, 0.56
+    for sx in (-1, 1):
+        pf.box(f"{name} / side_post.{sx}", (0.055, 0.065, pivot_z), (sx * 0.34, pivot_y, pivot_z * 0.5 + 0.02), mat="frame")
+    pf.cyl(f"{name} / axle", 0.030, 0.76, (0.0, pivot_y, pivot_z), rot=(0, 90, 0), mat="frame_mid", segs=20)
+    arms = {}
+    for side, sx in (("L", 1.0), ("R", -1.0)):
+        piv = Vector((sx * 0.34, pivot_y, pivot_z))
+        lower_arm = pf.tube_unit(f"{name} / lever_lo.{side}", radius=0.021, mat="frame", segs=16)
+        upper_arm = pf.tube_unit(f"{name} / lever_hi.{side}", radius=0.019, mat="frame", segs=16)
+        grip_bar = pf.tube_unit(f"{name} / handle.{side}", radius=0.016, mat="grip", segs=18)
+        arms[side] = (piv, lower_arm, upper_arm, grip_bar)
+    return root, mover, arms
+
+
+def update_chest_press_arms(pf, arms, hand_l, hand_r, frame=None):
+    for side, sx, hpos in (("L", 1.0, Vector(hand_l)), ("R", -1.0, Vector(hand_r))):
+        piv, lower_arm, upper_arm, grip_bar = arms[side]
+        # Curved 2-segment lever rising cleanly from low side pivot up to outer handle end
+        knee_pt = Vector((sx * 0.38, hpos.y + 0.06, hpos.z - 0.22))
+        grip_top = hpos + Vector((sx * 0.015, 0.0, 0.09))
+        grip_bot = hpos + Vector((-sx * 0.015, 0.0, -0.09))
+        pf.place_tube(lower_arm, piv, knee_pt, frame=frame)
+        pf.place_tube(upper_arm, knee_pt, grip_bot, frame=frame)
+        pf.place_tube(grip_bar, grip_bot, grip_top, frame=frame)
+
+
 def make_preacher_curl_machine(pf, seat_z=0.48):
-    """Selectorized seated preacher curl machine with angled arm pad & pivoting cam curl bar."""
+    """Selectorized seated preacher curl machine with thick angled arm pad & pivoting cam curl bar."""
     root, mover = make_seated_machine_base(
         pf, "PreacherCurl",
-        stack_loc=(0.0, -0.95, 0.0),
+        stack_loc=(0.0, -0.98, 0.0),
         seat_loc=(0.0, 0.14, seat_z),
         has_back=False,
     )
-    # Angled preacher arm pad in front of chest (world y ≈ -0.21, z ≈ 0.855)
-    pf.place_frame_bar("PreacherCurl / pad_post", (0, -0.27, 0.04), (0, -0.24, 0.80), radius=0.028, mat="frame")
-    pf.pad("PreacherCurl / arm_pad", (0.52, 0.34, 0.072), (0.0, -0.21, 0.855), rot=(-48, 0, 0))
-    # Pivot cam axle directly beneath elbow axis (world y ≈ -0.32, z ≈ 0.78)
-    pivot = Vector((0.0, -0.34, 0.78))
+    # Thick commercial angled preacher cushion in front of chest (world y ≈ -0.22, z ≈ 0.84)
+    pf.place_frame_bar("PreacherCurl / pad_post", (0, -0.28, 0.04), (0, -0.25, 0.78), radius=0.032, mat="frame")
+    pf.pad("PreacherCurl / arm_pad", (0.54, 0.38, 0.125), (0.0, -0.22, 0.835), rot=(-40, 0, 0))
+    # Pivot cam axle directly beneath elbow axis (world y ≈ -0.34, z ≈ 0.76)
+    pivot = Vector((0.0, -0.34, 0.76))
     pf.cyl("PreacherCurl / cam", 0.085, 0.045, (-0.34, pivot.y, pivot.z), rot=(0, 90, 0), mat="frame_mid", segs=22)
     pf.cyl("PreacherCurl / axle", 0.024, 0.72, pivot, rot=(0, 90, 0), mat="steel", segs=18)
     arm_l = pf.tube_unit("PreacherCurl / arm.L", radius=0.018, mat="frame", segs=14)
@@ -486,12 +522,12 @@ def make_prone_leg_curl_machine(pf):
     pf.box("LegCurl / post_front", (0.065, 0.065, 0.48), (0.0, -0.42, 0.26), mat="frame_mid")
     pf.box("LegCurl / post_rear", (0.065, 0.065, 0.56), (0.0, 0.28, 0.30), mat="frame_mid")
     # Two angled cushions creating a gentle hip peak (head toward -Y, feet toward +Y)
-    pf.pad("LegCurl / torso_pad", (0.36, 0.72, 0.075), (0.0, -0.26, 0.54), rot=(12, 0, 0))
+    pf.pad("LegCurl / torso_pad", (0.36, 0.68, 0.075), (0.0, -0.24, 0.54), rot=(12, 0, 0))
     pf.pad("LegCurl / thigh_pad", (0.36, 0.50, 0.075), (0.0, 0.32, 0.56), rot=(-12, 0, 0))
-    # Front hand grips (athlete holds these cleanly under chest/head!)
+    # Front angled hand grips cleanly beneath the front pad (matches commercial prone leg curl!)
     for sx in (-1, 1):
-        pf.cyl(f"LegCurl / grip.{sx}", 0.0155, 0.20, (sx * 0.24, -0.68, 0.38), rot=(0, 90, 0), mat="grip", segs=18)
-        pf.place_frame_bar(f"LegCurl / grip_arm.{sx}", (sx * 0.16, -0.52, 0.44), (sx * 0.24, -0.68, 0.38), radius=0.018, mat="frame")
+        pf.cyl(f"LegCurl / grip.{sx}", 0.0155, 0.20, (sx * 0.22, -0.58, 0.36), rot=(22, 0, 0), mat="grip", segs=18)
+        pf.place_frame_bar(f"LegCurl / grip_arm.{sx}", (sx * 0.14, -0.44, 0.44), (sx * 0.22, -0.58, 0.36), radius=0.018, mat="frame")
     # Knee pivot axle at rear of thigh pad (world y ≈ 0.58, z ≈ 0.48)
     pivot = Vector((0.0, 0.58, 0.48))
     pf.cyl("LegCurl / cam", 0.095, 0.04, (-0.28, pivot.y, pivot.z), rot=(0, 90, 0), mat="frame_mid", segs=22)
@@ -501,10 +537,21 @@ def make_prone_leg_curl_machine(pf):
     return root, mover, (pivot, lever, roller)
 
 
-def make_hip_machine(pf, name="HipMachine", seat_z=0.52):
+def make_hip_machine(pf, name="HipMachine", seat_z=0.52, abduction=False):
     """Selectorized seated hip adduction / abduction machine with twin swinging thigh pads & foot sleds."""
-    root, mover, _ = pf.weight_stack_unit(f"{name}Stack", origin=(0.0, -1.02, 0.0), height=1.50, width=0.48, depth=0.36, num_plates=10)
-    pf.box(f"{name} / chassis", (0.56, 1.60, 0.045), (0, -0.45, 0.025), mat="frame")
+    if abduction:
+        stack_loc = (0.0, -0.96, 0.0)
+        stack_h = 1.24
+        chassis_center = (0.0, -0.42, 0.025)
+        chassis_size = (0.56, 1.56, 0.045)
+    else:
+        # Side-rear stack (matches reference!) so front view of legs & adductors is 100% unobstructed
+        stack_loc = (-0.64, 0.22, 0.0)
+        stack_h = 1.48
+        chassis_center = (-0.24, 0.08, 0.025)
+        chassis_size = (1.12, 0.72, 0.045)
+    root, mover, _ = pf.weight_stack_unit(f"{name}Stack", origin=stack_loc, height=stack_h, width=0.46, depth=0.34, num_plates=10)
+    pf.box(f"{name} / chassis", chassis_size, chassis_center, mat="frame")
     pf.box(f"{name} / seat_post", (0.065, 0.065, seat_z - 0.04), (0.0, 0.08, (seat_z - 0.04) * 0.5 + 0.03), mat="frame_mid")
     pf.pad(f"{name} / seat_pad", (0.34, 0.36, 0.070), (0.0, 0.08, seat_z))
     pf.place_frame_bar(f"{name} / back_spine", (0.0, 0.32, 0.04), (0.0, 0.37, seat_z + 0.64), radius=0.028, mat="frame")
@@ -519,7 +566,7 @@ def make_hip_machine(pf, name="HipMachine", seat_z=0.52):
         piv = Vector((sx * 0.14, 0.04, seat_z - 0.12))
         arm = pf.tube_unit(f"{name} / sled_arm.{side}", radius=0.020, mat="frame", segs=14)
         drop = pf.tube_unit(f"{name} / sled_drop.{side}", radius=0.016, mat="frame_mid", segs=14)
-        knee_pad = pf.pad(f"{name} / thigh_pad.{side}", (0.065, 0.24, 0.14))
+        knee_pad = pf.pad(f"{name} / thigh_pad.{side}", (0.075, 0.22, 0.20))
         foot_bar = pf.tube_unit(f"{name} / foot_peg.{side}", radius=0.018, mat="rubber", segs=14)
         sleds[side] = (piv, arm, drop, knee_pad, foot_bar)
     return root, mover, sleds
