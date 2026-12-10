@@ -78,20 +78,26 @@ def build_ex_0314(scene, rig):
     db_l = make_dumbbell(pf, "Dumbbell.L")
     db_r = make_dumbbell(pf, "Dumbbell.R")
 
+    # P3: Chest PRIMARY (1.0), Anterior deltoids & triceps SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"chest": 1.0, "deltoids": 0.5, "triceps": 0.5}, side="both")
+
+    hand_targets, foot_targets = {}, {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = bottom (chest), 1 = top (pressed up)
+        t = ease_cycle(fr, TOTAL_FRAMES)
         poser.reset_pose()
         poser.set_pelvis((0.0, -0.05, 0.56), pitch_deg=-44.0)
         poser.set_spine(flex_x_deg=4.0, head_pitch_deg=18.0)
 
+        hand_targets[fr], foot_targets[fr] = {}, {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.24, -0.58, 0.072), (sx * 0.14, -1.0, 0.15), foot_forward_world=(sx * 0.14, -1.0, 0.0))
+            poser.pose_leg(side, (sx * 0.24, -0.58, 0.071), (sx * 0.14, -1.0, 0.15), foot_forward_world=(sx * 0.14, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
 
-            # Hand path: outside upper chest -> pressed overhead-chest converging slightly
             p_bot = Vector((sx * 0.33, -0.02, 1.02))
             p_top = Vector((sx * 0.17, -0.02, 1.44))
             h_pos = p_bot.lerp(p_top, t)
-            # Dumbbell axis angled slightly inward (natural 15 deg press angle)
+            hand_targets[fr][side] = h_pos.copy()
             h_axis = Vector((sx * 0.96, -0.26, 0.0)).normalized()
             pole = Vector((sx * 0.55, -0.15, -0.82))
             poser.set_clavicle(side, lift_deg=lerp(2.0, 10.0, t), forward_deg=lerp(-4.0, 6.0, t))
@@ -103,7 +109,13 @@ def build_ex_0314(scene, rig):
             orient_prop_to_handle(db_l if side == "L" else db_r, h_pos, h_axis, up_hint=Vector((0, 0, 1)), frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.35, -2.55, 1.95), (0.0, 0.05, 0.88), lens=56.0, key_offset=(1.5, -1.7, 2.3), key_energy=125.0)
+    # P1 Camera (0314): Front-3/4 elevated view — vertical press arc perpendicular to camera, upper chest faces camera,
+    # P0 head & dumbbells unobstructed, full incline bench cleanly framed.
+    setup_camera_and_lights(
+        scene, (2.35, -2.55, 1.92), (0.0, 0.05, 0.88), lens=52.0, key_offset=(1.5, -1.7, 2.3), key_energy=125.0,
+        check_cam_loc=(2.75, -0.10, 1.45), check_cam_target=(0.0, 0.02, 0.88), check_lens=48.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 # ============================================================================
@@ -114,26 +126,33 @@ def build_ex_0233(scene, rig):
     """ex_0233: 绳索站立后三角肌划船（绳把） (Cable Standing Rear Delt Row w/ Rope)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, pulley_w = make_cable_tower(pf, loc=(0.0, -1.35, 0.0), pulley_z=1.46, height=2.05)
+    _, mover, pulley_w = make_cable_tower(pf, loc=(0.0, -1.35, 0.0), pulley_z=1.46, height=2.02)
     rope = make_rope_attachment(pf, "Rope")
     cable = pf.tube_unit("MainCable", radius=0.0038, mat="cable")
 
+    # P3: Rear deltoids PRIMARY (1.0), upper-back SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"deltoids": 1.0, "upper-back": 0.5}, side="both")
+
+    hand_targets, foot_targets = {}, {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = arms extended forward, 1 = pulled back & wide to face/ears
+        t = ease_cycle(fr, TOTAL_FRAMES)
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.06, 0.902), pitch_deg=lerp(2.0, -4.0, t))
         poser.set_spine(flex_x_deg=lerp(2.0, -4.0, t), head_pitch_deg=0.0)
+        foot_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.155, -0.02, 0.072), (sx * 0.06, -1.0, 0.0), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            poser.pose_leg(side, (sx * 0.155, -0.02, 0.071), (sx * 0.06, -1.0, 0.0), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
 
         hl = Vector((0.08, -0.58, 1.40)).lerp(Vector((0.33, -0.14, 1.44)), t)
         hr = Vector((-0.08, -0.58, 1.40)).lerp(Vector((-0.33, -0.14, 1.44)), t)
         apex = Vector((0.0, lerp(-0.78, -0.34, t), 1.44))
+        hand_targets[fr] = {"L": hl.copy(), "R": hr.copy()}
 
         for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
-            # Rope leg runs from apex -> hpos; thumb side toward apex, pinky outward along rope leg
             rope_dir = (hpos - apex).normalized()
-            pole = Vector((sx * 0.90, 0.28, 0.32))  # High flared elbows for rear delts!
+            pole = Vector((sx * 0.90, 0.28, 0.32))
             poser.set_clavicle(side, lift_deg=4.0, forward_deg=lerp(8.0, -10.0, t))
             poser.pose_arm_grip(
                 side, hpos, rope_dir, pole,
@@ -145,44 +164,53 @@ def build_ex_0233(scene, rig):
         _move_stack(mover, t, travel=0.26, frame=fr)
         poser.keyframe_all(fr)
 
-    # Rear-3/4 view matching reference so rear delts, traps, upper back shine!
-    setup_camera_and_lights(scene, (2.25, 2.25, 1.75), (0.0, -0.38, 1.02), lens=54.0, key_offset=(1.6, 1.6, 2.3), key_energy=130.0)
+    # P1 Camera (0233): Rear-3/4 view — horizontal row pull plane clearly visible, rear delts & upper back face camera,
+    # head unobstructed, full enclosed cable tower top-to-bottom completely inside frame with clean top margin.
+    setup_camera_and_lights(
+        scene, (2.88, 2.52, 1.72), (0.0, -0.45, 1.04), lens=42.0, key_offset=(1.6, 1.6, 2.3), key_energy=130.0,
+        check_cam_loc=(3.28, -0.42, 1.38), check_cam_target=(0.0, -0.45, 1.04), check_lens=42.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 def build_ex_0192(scene, rig):
-    """ex_0192: 绳索单臂侧平举 (Cable One Arm Lateral Raise)"""
+    """ex_0192: 绳索单臂侧平举 (Cable One Arm Lateral Raise — P3 Left deltoid ONLY, full tower in frame!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
     # Low cable pulley positioned slightly forward (y=-0.14) so cable clears thighs cleanly in front!
-    _, mover, _ = make_cable_tower(pf, loc=(-0.86, -0.14, 0.0), pulley_z=0.22, height=2.05)
+    _, mover, _ = make_cable_tower(pf, loc=(-0.86, -0.14, 0.0), pulley_z=0.22, height=2.02)
     tower_root = bpy.data.objects["CableTower / root"]
     tower_root.rotation_euler = Euler((0.0, 0.0, radians(-90.0)), "XYZ")
-    pulley_w = Vector((-0.50, -0.14, 0.22))
+    pulley_w = Vector((-0.475, -0.14, 0.22))
     d_handle = make_d_handle(pf, "DHandle")
     cable = pf.tube_unit("MainCable", radius=0.0038, mat="cable")
 
+    # P3: Working side ONLY (Left deltoid PRIMARY 1.0; zero opposite side, zero trapezius!)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"deltoids": 1.0}, side="L")
+
+    hand_targets, foot_targets = {}, {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = left arm hanging naturally across front of hip, 1 = raised laterally to shoulder height
+        t = ease_cycle(fr, TOTAL_FRAMES)
         poser.reset_pose()
         poser.set_pelvis((0.08, 0.0, 0.905), pitch_deg=0.0)
         poser.set_spine(flex_x_deg=0.0, side_y_deg=lerp(0.0, -2.5, t))
-        # Tall natural shoulder-width stance (matching reference — NOT wide bowlegged stance!)
+        foot_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
             poser.pose_leg(
                 side,
-                (0.08 + sx * 0.155, -0.015, 0.072),
+                (0.08 + sx * 0.155, -0.015, 0.071),
                 (sx * 0.05, -1.0, 0.0),
                 foot_forward_world=(sx * 0.08, -1.0, 0.0),
             )
+            foot_targets[fr][side] = 0.0
 
-        # Clean almost-straight sweeping arc for Left arm around left shoulder (0.264, -0.018, 1.371)
         sh_l = Vector((0.264, -0.018, 1.371))
         ang = lerp(radians(-96.0), radians(-2.0), t)
         rad = lerp(0.545, 0.530, t)
         hl = sh_l + Vector((rad * cos(ang), lerp(-0.16, -0.08, t), rad * sin(ang)))
-        # Handle axis runs forward/back (+Y = index forward -> pinky back); palm faces down/inward naturally
+        hand_targets[fr] = {"L": hl.copy()}
         h_axis = Vector((0.0, 1.0, 0.0))
-        # Blend elbow pole from OUTWARD-LEFT at Start (keeps entire left arm clearly outside waist!) to BACK at Peak!
         pole_l = Vector((0.90, 0.40, -0.15)).lerp(Vector((0.15, 0.96, -0.22)), t).normalized()
         poser.set_clavicle("L", lift_deg=lerp(0.0, 10.0, t))
         poser.pose_arm_grip(
@@ -190,7 +218,6 @@ def build_ex_0192(scene, rig):
             palm_face_world=Vector((-0.55 * (1.0 - t), 0.0, -0.84 - 0.16 * t)).normalized(),
             bar_radius=0.0155, wrist_extension_deg=0.0,
         )
-        # Off-hand (Right) rests casually on right hip/waist (matching reference!)
         poser.pose_arm_relaxed(
             "R",
             Vector((-0.09, -0.04, 0.95)),
@@ -198,7 +225,6 @@ def build_ex_0192(scene, rig):
             palm_face_world=Vector((0.92, 0.35, -0.15)),
         )
 
-        # Orient D-handle with ring pointing back toward low pulley
         pull_dir = (pulley_w - hl).normalized()
         orient_prop_to_handle(d_handle, hl, h_axis, up_hint=pull_dir, frame=fr)
         ring_w = hl + pull_dir * 0.115
@@ -206,34 +232,45 @@ def build_ex_0192(scene, rig):
         _move_stack(mover, t, travel=0.28, frame=fr)
         poser.keyframe_all(fr)
 
-    # Clean front view centered nicely on athlete with tower on left edge
-    setup_camera_and_lights(scene, (0.08, -3.28, 1.15), (0.0, 0.0, 0.95), lens=58.0, key_offset=(1.6, -2.0, 2.2), key_energy=135.0)
+    # P1 Camera (0192): Direct frontal view pulled back & shifted slightly left (-0.12) — coronal lateral-raise plane
+    # perpendicular to camera, working Left deltoid clearly visible, head unobstructed, FULL cable tower & raised arm inside frame!
+    setup_camera_and_lights(
+        scene, (-0.12, -3.95, 1.12), (-0.12, 0.0, 1.02), lens=47.0, key_offset=(1.6, -2.0, 2.2), key_energy=135.0,
+        check_cam_loc=(1.65, -3.45, 1.25), check_cam_target=(-0.10, 0.0, 1.02), check_lens=47.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 def build_ex_0200(scene, rig):
     """ex_0200: 绳索下压（绳附件） (Cable Rope Triceps Pushdown)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, pulley_w = make_cable_tower(pf, loc=(0.0, -1.16, 0.0), pulley_z=1.94, height=2.10)
+    _, mover, pulley_w = make_cable_tower(pf, loc=(0.0, -1.16, 0.0), pulley_z=1.90, height=2.04)
     rope = make_rope_attachment(pf, "Rope")
     cable = pf.tube_unit("MainCable", radius=0.0038, mat="cable")
 
+    # P3: Triceps PRIMARY ONLY (1.0)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"triceps": 1.0}, side="both")
+
+    hand_targets, foot_targets = {}, {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = hands up near mid-chest (elbows outside ribs!), 1 = pushed down beside thighs
+        t = ease_cycle(fr, TOTAL_FRAMES)
         poser.reset_pose()
-        # Tall athletic stance matching reference (minimal 4 deg forward lean, straight legs)
         poser.set_pelvis((0.0, 0.04, 0.902), pitch_deg=4.0)
         poser.set_spine(flex_x_deg=2.0, head_pitch_deg=-4.0)
+        foot_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.145, 0.0, 0.072), (sx * 0.05, -1.0, 0.0), foot_forward_world=(sx * 0.07, -1.0, 0.0))
+            poser.pose_leg(side, (sx * 0.145, 0.0, 0.071), (sx * 0.05, -1.0, 0.0), foot_forward_world=(sx * 0.07, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
 
-        hl = Vector((0.145, -0.34, 1.20)).lerp(Vector((0.23, -0.22, 0.85)), t)
-        hr = Vector((-0.145, -0.34, 1.20)).lerp(Vector((-0.23, -0.22, 0.85)), t)
-        apex = Vector((0.0, lerp(-0.44, -0.34, t), lerp(1.38, 1.02, t)))
+        hl = Vector((0.145, -0.34, 1.20)).lerp(Vector((0.235, -0.20, 0.805)), t)
+        hr = Vector((-0.145, -0.34, 1.20)).lerp(Vector((-0.235, -0.20, 0.805)), t)
+        apex = Vector((0.0, lerp(-0.44, -0.32, t), lerp(1.38, 0.985, t)))
+        hand_targets[fr] = {"L": hl.copy(), "R": hr.copy()}
 
         for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
             rope_dir = (hpos - apex).normalized()
-            # Strong outward+back+down pole keeps elbows cleanly OUTSIDE ribcage (X ≈ ±0.21) throughout!
             pole = Vector((sx * 0.72, 0.55, -0.42))
             poser.pose_arm_grip(
                 side, hpos, rope_dir, pole,
@@ -245,36 +282,48 @@ def build_ex_0200(scene, rig):
         _move_stack(mover, t, travel=0.25, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.60, -1.55, 1.42), (0.0, -0.42, 1.02), lens=54.0, key_offset=(1.8, -1.4, 2.3), key_energy=135.0)
+    # P1 Camera (0200): Side-3/4 view — sagittal elbow-extension plane perpendicular to camera, triceps clearly visible,
+    # head unobstructed, full enclosed cable tower top-to-bottom completely inside frame with clean top margin.
+    setup_camera_and_lights(
+        scene, (3.28, -1.68, 1.42), (0.0, -0.46, 1.04), lens=43.0, key_offset=(1.8, -1.4, 2.3), key_energy=135.0,
+        check_cam_loc=(2.55, -2.72, 1.46), check_cam_target=(0.0, -0.42, 1.04), check_lens=43.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 def build_ex_0194(scene, rig):
-    """ex_0194: 绳索过顶肱三头肌伸展（绳附件） (Cable Overhead Triceps Extension w/ Rope)"""
+    """ex_0194: 绳索过顶肱三头肌伸展（绳附件） (Cable Overhead Triceps Extension — strictly facing AWAY from rear low pulley, triceps ONLY!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    # Tower behind athlete at +Y with low/mid pulley matching reference
-    _, mover, _ = make_cable_tower(pf, loc=(0.0, 1.08, 0.0), pulley_z=0.42, height=2.05)
+    # Tower stands STRICTLY BEHIND the athlete's back (+Y = 1.15), low pulley at z = 0.36 facing -Y toward athlete's back!
+    _, mover, _ = make_cable_tower(pf, loc=(0.0, 1.15, 0.0), pulley_z=0.36, height=2.02)
     bpy.data.objects["CableTower / root"].rotation_euler = Euler((0.0, 0.0, radians(180.0)), "XYZ")
-    pulley_w = Vector((0.0, 0.70, 0.42))
+    pulley_w = Vector((0.0, 0.765, 0.36))
     rope = make_rope_attachment(pf, "Rope")
     cable = pf.tube_unit("MainCable", radius=0.0038, mat="cable")
 
-    for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = hands behind head, 1 = extended tall straight overhead
-        poser.reset_pose()
-        # Tall upright stance matching reference!
-        poser.set_pelvis((0.0, 0.0, 0.902), pitch_deg=4.0)
-        poser.set_spine(flex_x_deg=2.0, head_pitch_deg=-4.0)
-        poser.pose_leg("L", (0.145, -0.08, 0.072), (0.05, -1.0, 0.0), foot_forward_world=(0.06, -1.0, 0.0))
-        poser.pose_leg("R", (-0.145, 0.06, 0.072), (-0.05, -1.0, 0.0), foot_forward_world=(-0.06, -1.0, 0.0))
+    # P3: Triceps PRIMARY ONLY (1.0) — strictly zero forearm or deltoid highlight!
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"triceps": 1.0}, side="both")
 
-        hl = Vector((0.14, 0.08, 1.54)).lerp(Vector((0.11, -0.06, 1.88)), t)
-        hr = Vector((-0.14, 0.08, 1.54)).lerp(Vector((-0.11, -0.06, 1.88)), t)
-        apex = Vector((0.0, lerp(0.24, 0.12, t), lerp(1.36, 1.70, t)))
+    hand_targets, foot_targets = {}, {}
+    for fr in range(1, TOTAL_FRAMES + 1):
+        t = ease_cycle(fr, TOTAL_FRAMES)
+        poser.reset_pose()
+        poser.set_pelvis((0.0, 0.0, 0.902), pitch_deg=5.0)
+        poser.set_spine(flex_x_deg=2.0, head_pitch_deg=-5.0)
+        poser.pose_leg("L", (0.145, -0.09, 0.071), (0.05, -1.0, 0.0), foot_forward_world=(0.06, -1.0, 0.0))
+        poser.pose_leg("R", (-0.145, 0.07, 0.071), (-0.05, -1.0, 0.0), foot_forward_world=(-0.06, -1.0, 0.0))
+        foot_targets[fr] = {"L": 0.0, "R": 0.0}
+
+        # Rope apex stays strictly BEHIND neck/shoulders (+Y > 0.12) so cable NEVER passes in front of arms!
+        hl = Vector((0.14, 0.08, 1.54)).lerp(Vector((0.10, -0.07, 1.97)), t)
+        hr = Vector((-0.14, 0.08, 1.54)).lerp(Vector((-0.10, -0.07, 1.97)), t)
+        apex = Vector((0.0, lerp(0.28, 0.13, t), lerp(1.36, 1.80, t)))
+        hand_targets[fr] = {"L": hl.copy(), "R": hr.copy()}
 
         for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
             rope_dir = (hpos - apex).normalized()
-            # Elbows pointing cleanly straight up-forward beside ears
             pole = Vector((sx * 0.28, -0.78, 0.55))
             poser.set_clavicle(side, lift_deg=16.0, forward_deg=4.0)
             poser.pose_arm_grip(
@@ -287,37 +336,52 @@ def build_ex_0194(scene, rig):
         _move_stack(mover, t, travel=0.26, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.25, -2.15, 1.48), (0.0, 0.22, 1.08), lens=52.0, key_offset=(1.6, -1.6, 2.4), key_energy=135.0)
+    # P1 Camera (0194): Side-3/4 view — athlete clearly faces AWAY from rear cable tower, cable rises strictly behind back
+    # over shoulders to hands, triceps clearly visible, head unobstructed, full tower & tall overhead hands in frame.
+    setup_camera_and_lights(
+        scene, (3.28, -1.35, 1.46), (0.0, 0.36, 1.08), lens=42.0, key_offset=(1.8, -1.4, 2.4), key_energy=135.0,
+        check_cam_loc=(2.55, 2.30, 1.52), check_cam_target=(0.0, 0.32, 1.08), check_lens=42.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 def build_ex_0199(scene, rig):
-    """ex_0199: 绳索下压（直臂）v.2 (Straight-Arm Cable Pulldown)"""
+    """ex_0199: 绳索下压（直臂）v.2 (Straight-Arm Cable Pulldown — constant straight elbow, lats primary, NO deltoids!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, pulley_w = make_cable_tower(pf, loc=(0.0, -1.32, 0.0), pulley_z=1.94, height=2.12)
-    bar = make_straight_bar(pf, "StraightBar", width=0.60)
+    _, mover, pulley_w = make_cable_tower(pf, loc=(0.0, -1.32, 0.0), pulley_z=1.90, height=2.04)
+    bar = make_straight_bar(pf, "StraightBar", width=0.58)
     cable = pf.tube_unit("MainCable", radius=0.0038, mat="cable")
 
+    # P3: Lats/Upper-Back PRIMARY (1.0), Triceps SECONDARY (0.5) — strictly NO deltoid highlight!
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"upper-back": 1.0, "triceps": 0.5}, side="both")
+
+    hand_targets, foot_targets = {}, {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = straight arms out in front at eye level, 1 = swept cleanly down to thighs
+        t = ease_cycle(fr, TOTAL_FRAMES)
         poser.reset_pose()
-        # Tall erect athletic stance matching reference (NOT bent-over squat!)
         poser.set_pelvis((0.0, 0.06, 0.902), pitch_deg=6.0)
         poser.set_spine(flex_x_deg=2.0, head_pitch_deg=-4.0)
+        foot_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.145, 0.0, 0.072), (sx * 0.05, -1.0, 0.0), foot_forward_world=(sx * 0.07, -1.0, 0.0))
+            poser.pose_leg(side, (sx * 0.145, 0.0, 0.071), (sx * 0.05, -1.0, 0.0), foot_forward_world=(sx * 0.07, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
 
-        # True straight-arm circular sweep around shoulder pivot (~(±0.18, -0.07, 1.35), radius 0.51m)
-        ang = lerp(radians(22.0), radians(-70.0), t)
-        bar_y = -0.07 - 0.51 * cos(ang)
-        bar_z = 1.35 + 0.51 * sin(ang)
-        bar_c = Vector((0.0, bar_y, bar_z))
+        # True constant-radius straight-arm arc around actual shoulder (y=-0.05, z=1.36, R=0.585m -> crisp ~15-20 deg constant straight elbow!)
+        # Start ang=+14 deg (bar cleanly at shoulder-to-eye height z≈1.50, NOT forehead!) -> Peak ang=-72 deg (thighs z≈0.80)
+        ang = lerp(radians(14.0), radians(-72.0), t)
+        sh_y, sh_z = -0.05, 1.36
+        rad = 0.585
+        bar_c = Vector((0.0, sh_y - rad * cos(ang), sh_z + rad * sin(ang)))
         orient_prop_to_handle(bar, bar_c, Vector((1.0, 0.0, 0.0)), up_hint=(pulley_w - bar_c).normalized(), frame=fr)
 
+        hand_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            hpos = bar_c + Vector((sx * 0.21, 0.0, 0.0))
-            pole = Vector((sx * 0.35, 0.25, -0.90))  # Straight arms with natural soft 10 deg elbow
-            poser.set_clavicle(side, lift_deg=lerp(8.0, -2.0, t))
+            hpos = bar_c + Vector((sx * 0.20, 0.0, 0.0))
+            hand_targets[fr][side] = hpos.copy()
+            pole = Vector((sx * 0.35, 0.25, -0.90))
+            poser.set_clavicle(side, lift_deg=lerp(4.0, -2.0, t))
             poser.pose_arm_grip(
                 side, hpos, Vector((sx, 0.0, 0.0)), pole,
                 palm_face_world=Vector((0.0, -sin(ang), -cos(ang))),
@@ -327,30 +391,44 @@ def build_ex_0199(scene, rig):
         _move_stack(mover, t, travel=0.30, frame=fr)
         poser.keyframe_all(fr)
 
-    # Rear-side 3/4 view showing lats/upper-back + full straight-arm arc clearly!
-    setup_camera_and_lights(scene, (2.65, 1.20, 1.48), (0.0, -0.45, 1.04), lens=54.0, key_offset=(1.6, 1.4, 2.3), key_energy=135.0)
+    # P1 Camera (0199): Rear-side 3/4 view — sagittal straight-arm sweep perpendicular to camera, bright red lats face camera,
+    # head unobstructed, full enclosed cable tower top-to-bottom completely inside frame with clean top margin.
+    setup_camera_and_lights(
+        scene, (3.32, 1.35, 1.48), (0.0, -0.48, 1.05), lens=42.0, key_offset=(1.6, 1.4, 2.3), key_energy=135.0,
+        check_cam_loc=(3.42, -0.48, 1.42), check_cam_target=(0.0, -0.48, 1.05), check_lens=42.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 def build_ex_0197(scene, rig):
-    """ex_0197: 绳索下拉（专业背阔肌杠） (Cable Lat Pulldown w/ Pro Lat Bar)"""
+    """ex_0197: 绳索下拉（专业背阔肌杠） (Cable Lat Pulldown w/ Pro Lat Bar — benchmark pull exercise!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
     _, mover, pulley_w = make_lat_pulldown_machine(pf, tower_y=-0.95)
     lat_bar = make_pro_lat_bar(pf, "ProLatBar", width=0.96)
     cable = pf.tube_unit("MainCable", radius=0.0038, mat="cable")
 
+    # P3: Upper-back/Lats PRIMARY (1.0), Biceps SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"upper-back": 1.0, "biceps": 0.5}, side="both")
+
+    hand_targets, foot_targets = {}, {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = overhead extended, 1 = pulled down to upper chest
+        t = ease_cycle(fr, TOTAL_FRAMES)
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.08, 0.56), pitch_deg=lerp(-4.0, -13.0, t))
         poser.set_spine(flex_x_deg=lerp(2.0, -6.0, t), head_pitch_deg=6.0)
+        foot_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.16, -0.34, 0.072), (sx * 0.05, -1.0, 0.15), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            poser.pose_leg(side, (sx * 0.16, -0.34, 0.071), (sx * 0.05, -1.0, 0.15), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
 
         bar_c = Vector((0.0, lerp(-0.08, -0.14, t), lerp(1.57, 1.14, t)))
         orient_prop_to_handle(lat_bar, bar_c, Vector((1.0, 0.0, 0.0)), up_hint=Vector((0, 0, 1)), frame=fr)
+        hand_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
             hpos = bar_c + Vector((sx * 0.37, 0.0, -0.042))
+            hand_targets[fr][side] = hpos.copy()
             drop_ax = Vector((sx * 0.94, 0.0, -0.34)).normalized()
             pole = Vector((sx * 0.78, 0.25, -0.58))
             poser.set_clavicle(side, lift_deg=lerp(18.0, -2.0, t))
@@ -363,46 +441,65 @@ def build_ex_0197(scene, rig):
         _move_stack(mover, t, travel=0.32, frame=fr)
         poser.keyframe_all(fr)
 
-    # Rear-3/4 view matching reference so lats/upper-back glow brightly!
-    setup_camera_and_lights(scene, (1.45, 2.75, 1.55), (0.0, -0.25, 1.04), lens=52.0, key_offset=(1.6, 2.0, 2.3), key_energy=135.0)
+    # P1 Camera (0197): Rear-3/4 benchmark view — coronal pulldown plane perpendicular to camera, lats face camera,
+    # head unobstructed, full lat pulldown overhead boom & stack completely inside frame with clean top margin.
+    setup_camera_and_lights(
+        scene, (1.85, 3.55, 1.68), (0.0, -0.25, 1.16), lens=39.0, key_offset=(1.6, 2.0, 2.3), key_energy=135.0,
+        check_cam_loc=(3.35, 1.25, 1.58), check_cam_target=(0.0, -0.25, 1.16), check_lens=39.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 def build_ex_0218(scene, rig):
-    """ex_0218: 绳索坐姿宽握划船 (Cable Seated Wide-Grip Row)"""
+    """ex_0218: 绳索坐姿宽握划船 (Cable Seated Wide-Grip Row — full forward arm extension & scapular protraction at Start!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
     _, mover, pulley_w = make_seated_row_machine(pf, tower_y=-1.45)
     row_bar = make_straight_bar(pf, "WideRowBar", width=0.82)
     cable = pf.tube_unit("MainCable", radius=0.0038, mat="cable")
 
+    # P3: Upper-back/Lats PRIMARY (1.0), Biceps SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"upper-back": 1.0, "biceps": 0.5}, side="both")
+
+    hand_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = reaching forward, 1 = pulled back to torso
+        t = ease_cycle(fr, TOTAL_FRAMES)
         poser.reset_pose()
-        poser.set_pelvis((0.0, 0.16, 0.54), pitch_deg=lerp(12.0, -6.0, t))
-        poser.set_spine(flex_x_deg=lerp(6.0, -5.0, t), head_pitch_deg=lerp(-8.0, 4.0, t))
+        # Full ROM torso & scapular protraction at Start (+18 deg hinge, +10 deg spine, +16 deg clavicle forward) -> crisp retraction at Peak!
+        poser.set_pelvis((0.0, 0.16, 0.54), pitch_deg=lerp(18.0, -8.0, t))
+        poser.set_spine(flex_x_deg=lerp(10.0, -6.0, t), head_pitch_deg=lerp(-14.0, 5.0, t))
         for side, sx in (("L", 1.0), ("R", -1.0)):
             poser.pose_leg(
                 side, (sx * 0.14, -0.78, 0.30), (sx * 0.05, -0.35, 0.93),
                 foot_forward_world=(0.0, -0.50, 0.86), foot_up_world=(0.0, 0.86, 0.50),
             )
 
-        bar_c = Vector((0.0, lerp(-0.56, -0.10, t), lerp(0.84, 0.94, t)))
+        # Full forward straight-arm reach (y = -0.68 at Start -> -0.10 pulled right to lower chest at Peak!)
+        bar_c = Vector((0.0, lerp(-0.68, -0.10, t), lerp(0.84, 0.94, t)))
         orient_prop_to_handle(row_bar, bar_c, Vector((1.0, 0.0, 0.0)), up_hint=Vector((0, 0, 1)), frame=fr)
+        hand_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            hpos = bar_c + Vector((sx * 0.33, 0.0, 0.0))
+            hpos = bar_c + Vector((sx * 0.32, 0.0, 0.0))
+            hand_targets[fr][side] = hpos.copy()
             pole = Vector((sx * 0.92, 0.35, -0.10))
-            poser.set_clavicle(side, lift_deg=2.0, forward_deg=lerp(10.0, -10.0, t))
+            poser.set_clavicle(side, lift_deg=2.0, forward_deg=lerp(16.0, -12.0, t))
             poser.pose_arm_grip(
                 side, hpos, Vector((sx, 0.0, 0.0)), pole,
                 palm_face_world=Vector((0.0, 0.0, -1.0)),
                 bar_radius=0.016, wrist_extension_deg=0.0,
             )
         pf.place_tube(cable, pulley_w, bar_c + Vector((0, -0.02, 0.0)), frame=fr)
-        _move_stack(mover, t, travel=0.28, frame=fr)
+        _move_stack(mover, t, travel=0.32, frame=fr)
         poser.keyframe_all(fr)
 
-    # Rear-3/4 view matching reference showing upper-back/lats & wide row pull!
-    setup_camera_and_lights(scene, (2.35, 2.05, 1.55), (0.0, -0.45, 0.85), lens=50.0, key_offset=(1.8, 1.8, 2.3), key_energy=135.0)
+    # P1 Camera (0218): Rear-3/4 view — full rowing stroke clearly visible, upper back & lats face camera,
+    # head unobstructed, full seated row bench + cable tower top-to-bottom completely inside frame with clean top margin.
+    setup_camera_and_lights(
+        scene, (3.10, 2.55, 1.66), (0.0, -0.56, 1.08), lens=39.0, key_offset=(1.8, 1.8, 2.3), key_energy=135.0,
+        check_cam_loc=(3.60, -0.48, 1.38), check_cam_target=(0.0, -0.56, 1.06), check_lens=39.0,
+    )
+    return {"hand_targets": hand_targets}
 
 
 def build_ex_0007(scene, rig):
@@ -418,6 +515,11 @@ def build_ex_0007(scene, rig):
     cab_l = pf.tube_unit("Cable.L", radius=0.0038, mat="cable")
     cab_r = pf.tube_unit("Cable.R", radius=0.0038, mat="cable")
 
+    # P3: Upper-back/Lats PRIMARY (1.0), Biceps SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"upper-back": 1.0, "biceps": 0.5}, side="both")
+
+    hand_targets, foot_targets = {}, {}
     for fr in range(1, TOTAL_FRAMES + 1):
         ph = (fr - 1) / float(TOTAL_FRAMES)
         t_l = 0.5 * (1.0 - cos(2.0 * pi * ph))
@@ -425,14 +527,18 @@ def build_ex_0007(scene, rig):
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.08, 0.56), pitch_deg=-8.0)
         poser.set_spine(flex_x_deg=-2.0, side_y_deg=lerp(-4.0, 4.0, t_l))
+        foot_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.16, -0.34, 0.072), (sx * 0.05, -1.0, 0.15), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            poser.pose_leg(side, (sx * 0.16, -0.34, 0.071), (sx * 0.05, -1.0, 0.15), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
 
+        hand_targets[fr] = {}
         for side, sx, t_arm, dh, cab, pul in (
             ("L", 1.0, t_l, dh_l, cab_l, pulley_l),
             ("R", -1.0, t_r, dh_r, cab_r, pulley_r),
         ):
             hpos = Vector((sx * lerp(0.26, 0.30, t_arm), lerp(-0.06, -0.10, t_arm), lerp(1.57, 1.08, t_arm)))
+            hand_targets[fr][side] = hpos.copy()
             pole = Vector((sx * 0.72, 0.30, -0.62))
             poser.set_clavicle(side, lift_deg=lerp(18.0, -2.0, t_arm))
             poser.pose_arm_grip(
@@ -447,7 +553,13 @@ def build_ex_0007(scene, rig):
         _move_stack(mover, max(t_l, t_r), travel=0.22, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (1.85, 2.55, 1.55), (0.0, -0.22, 1.04), lens=52.0, key_offset=(1.6, 2.0, 2.3), key_energy=135.0)
+    # P1 Camera (0007): Rear-3/4 view matching 0197 benchmark — coronal alternating pull plane perpendicular to camera,
+    # lats face camera, head unobstructed, full overhead lat frame & twin cables completely inside frame with clean top margin.
+    setup_camera_and_lights(
+        scene, (2.05, 3.45, 1.68), (0.0, -0.22, 1.16), lens=39.0, key_offset=(1.6, 2.0, 2.3), key_energy=135.0,
+        check_cam_loc=(3.35, 1.18, 1.58), check_cam_target=(0.0, -0.22, 1.16), check_lens=39.0,
+    )
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets}
 
 
 # ============================================================================

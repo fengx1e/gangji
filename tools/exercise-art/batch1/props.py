@@ -206,18 +206,26 @@ def make_incline_bench(pf, seat_z=0.45, backrest_deg=44.0):
     return root
 
 
-def make_cable_tower(pf, loc=(0.0, -1.35, 0.0), pulley_z=1.72, height=2.12):
-    """Single-column commercial cable station with adjustable carriage & pulley wheel."""
+def make_cable_tower(pf, loc=(0.0, -1.35, 0.0), pulley_z=1.72, height=2.04):
+    """P2 Single-column commercial cable station with full enclosed top header frame,
+    shrouded adjustable pulley carriage (ZERO floating pulley block!), and animated weight stack.
+    """
     root, mover, _ = pf.weight_stack_unit("CableTower", origin=loc, height=height, width=0.50, depth=0.38, num_plates=12)
-    # Front upright rail for adjustable pulley carriage (facing +Y toward athlete)
+    # Front upright rail + full enclosed top header frame connecting stack columns to front rail
     rail_y = 0.28
-    pf.box("CableTower / front_rail", (0.055, 0.055, height), (0, rail_y, height * 0.5), mat="frame", parent=root)
-    pf.box("CableTower / top_arm", (0.06, 0.36, 0.055), (0, 0.14, height), mat="frame", parent=root)
-    pf.box("CableTower / base_ext", (0.58, 0.55, 0.04), (0, 0.16, 0.022), mat="frame", parent=root)
-    # Pulley housing + wheel at pulley_z
-    pf.box("CableTower / carriage", (0.09, 0.11, 0.13), (0, rail_y + 0.04, pulley_z), mat="frame_mid", parent=root)
-    pf.cyl("CableTower / pulley", 0.048, 0.022, (0, rail_y + 0.085, pulley_z), rot=(0, 90, 0), mat="rubber", segs=20, parent=root)
-    pulley_world = Vector(loc) + Vector((0.0, rail_y + 0.10, pulley_z))
+    pf.box("CableTower / front_rail", (0.056, 0.056, height), (0, rail_y, height * 0.5), mat="frame", parent=root)
+    pf.box("CableTower / top_arm", (0.068, 0.38, 0.058), (0, 0.14, height), mat="frame", parent=root)
+    for sx in (-1, 1):
+        pf.box(f"CableTower / top_brace.{sx}", (0.048, 0.34, 0.050), (sx * 0.24, 0.14, height), mat="frame", parent=root)
+    pf.box("CableTower / top_front_cap", (0.54, 0.068, 0.056), (0, rail_y, height), mat="frame", parent=root)
+    pf.box("CableTower / base_ext", (0.58, 0.55, 0.042), (0, 0.16, 0.022), mat="frame", parent=root)
+    # Enclosed sliding pulley carriage sleeve + twin pulley shroud cheeks + wheel (never floating!)
+    pf.box("CableTower / carriage_sleeve", (0.092, 0.105, 0.16), (0, rail_y, pulley_z), mat="frame_mid", parent=root)
+    for sx in (-1, 1):
+        pf.box(f"CableTower / shroud.{sx}", (0.012, 0.12, 0.115), (sx * 0.024, rail_y + 0.075, pulley_z), mat="frame_mid", parent=root)
+    pf.cyl("CableTower / pulley", 0.046, 0.022, (0, rail_y + 0.090, pulley_z), rot=(0, 90, 0), mat="rubber", segs=20, parent=root)
+    pf.cyl("CableTower / pulley_pin", 0.010, 0.062, (0, rail_y + 0.090, pulley_z), rot=(0, 90, 0), mat="steel", segs=12, parent=root)
+    pulley_world = Vector(loc) + Vector((0.0, rail_y + 0.105, pulley_z))
     return root, mover, pulley_world
 
 
