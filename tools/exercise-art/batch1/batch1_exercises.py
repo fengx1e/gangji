@@ -29,6 +29,7 @@ from props import (  # noqa: E402
     make_leg_extension_machine,
     make_lever_press_frame,
     make_pec_deck_frame,
+    make_plate_loaded_shoulder_press,
     make_preacher_curl_machine,
     make_pro_lat_bar,
     make_prone_leg_curl_machine,
@@ -454,34 +455,72 @@ def build_ex_0007(scene, rig):
 # ============================================================================
 
 def build_ex_2318(scene, rig):
-    """ex_2318: 固定器械肩推 v.3 (Lever Shoulder Press)"""
+    """ex_2318: 固定器械肩推 v.3 (Plate-Loaded Lever Shoulder Press — NO weight stack tower!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, arms = make_lever_press_frame(pf, "ShoulderPress", stack_loc=(0.0, 0.92, 0.0), pivot_loc=(0.0, 0.36, 1.18), seat_z=0.45, back_rot=(80, 0, 0))
+    _, pivots = make_plate_loaded_shoulder_press(pf, "ShoulderPress", seat_z=0.45)
 
+    # P3: Deltoids PRIMARY (1.0), Triceps SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"deltoids": 1.0, "triceps": 0.5}, side="both")
+
+    hand_targets = {}
+    foot_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)
+        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = independent handles IN FRONT of shoulders, 1 = pressed overhead!
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.0, 0.54), pitch_deg=-10.0)
         poser.set_spine(flex_x_deg=-2.0, head_pitch_deg=6.0)
-        for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.18, -0.44, 0.072), (sx * 0.06, -1.0, 0.12), foot_forward_world=(sx * 0.08, -1.0, 0.0))
 
-        hl = Vector((0.32, -0.10, 1.16)).lerp(Vector((0.22, -0.06, 1.56)), t)
-        hr = Vector((-0.32, -0.10, 1.16)).lerp(Vector((-0.22, -0.06, 1.56)), t)
-        for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
-            pole = Vector((sx * 0.65, -0.20, -0.74))
+        foot_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            poser.pose_leg(side, (sx * 0.20, -0.44, 0.071), (sx * 0.06, -1.0, 0.12), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
+
+        # Pivot angle around local +X: -12 deg lifts boom slightly UP (+Z) at Start (y≈-0.14 IN FRONT of shoulders!),
+        # -54 deg lifts boom smoothly UP & CONVERGING overhead to Peak (z≈1.51)!
+        # Note: rotating local (0, -L, 0) around +X by (-ang) lifts -Y UP to (+L sin(ang)) in Z!
+        ang = lerp(radians(10.0), radians(56.0), t)
+        hand_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            piv, h_local = pivots[side]
+            piv.rotation_mode = "XYZ"
+            piv.rotation_euler = Euler((-ang, 0.0, 0.0), "XYZ")
+            piv.keyframe_insert("rotation_euler", frame=fr)
+            bpy.context.view_layer.update()
+            hpos = piv.matrix_world @ h_local
+            hand_targets[fr][side] = hpos.copy()
+            # Handle axis along carrier's local X (slightly toed-in!)
+            h_axis = (piv.matrix_world.to_3x3() @ Vector((sx, 0.0, 0.0))).normalized()
+            pole = Vector((sx * 0.65, -0.22, -0.72))
             poser.set_clavicle(side, lift_deg=lerp(2.0, 16.0, t))
             poser.pose_arm_grip(
-                side, hpos, Vector((sx, 0.0, 0.0)), pole,
+                side, hpos, h_axis, pole,
                 palm_face_world=Vector((0.0, -0.98, 0.18)),
                 bar_radius=0.016, wrist_extension_deg=2.0,
             )
-        update_lever_press_arms(pf, arms, hl, hr, Vector((1, 0, 0)), Vector((-1, 0, 0)), frame=fr)
-        _move_stack(mover, t, travel=0.26, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.25, -2.25, 1.55), (0.0, 0.22, 1.02), lens=54.0, key_offset=(1.6, -1.6, 2.3), key_energy=135.0)
+    # P1 Camera (2318): Front-3/4 view — overhead vertical press plane clearly visible, deltoids & triceps visible,
+    # head unobstructed (handles start strictly IN FRONT of shoulders), full plate-loaded A-frame + plates in frame.
+    setup_camera_and_lights(
+        scene,
+        (2.15, -2.35, 1.48), (0.0, 0.18, 0.94), lens=47.0,
+        key_offset=(1.6, -1.6, 2.3), key_energy=135.0,
+        check_cam_loc=(2.75, -0.15, 1.25), check_cam_target=(0.0, 0.12, 0.96), check_lens=46.0,
+    )
+
+    def _sync(sc, r):
+        import math
+        piv_l = pivots["L"][0]
+        prop_deg = math.degrees(-piv_l.rotation_euler.x)
+        sh = r.matrix_world @ r.pose.bones["upperarm01.L"].head
+        wr = r.matrix_world @ r.pose.bones["wrist.L"].head
+        d = wr - sh
+        j_deg = math.degrees(math.atan2(d.z, max(0.05, d.x)))
+        return prop_deg, j_deg
+
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets, "sync_spec": _sync}
 
 
 def build_ex_0602(scene, rig):
@@ -621,75 +660,137 @@ def build_ex_0596(scene, rig):
 
 
 def build_ex_1301(scene, rig):
-    """ex_1301: 器械内侧胸推 (Machine Inner Chest Press)"""
+    """ex_1301: 器械内侧胸推 (Converging Seated Chest Press — independent side-pivoting arms, ZERO cross-bar!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, arms = make_chest_press_frame(pf, "ChestPress", stack_loc=(0.0, 0.92, 0.0), seat_z=0.45)
+    _, mover, pivots = make_chest_press_frame(pf, "ChestPress", stack_loc=(0.0, 0.96, 0.0), seat_z=0.45)
 
+    # P3: Chest PRIMARY (1.0), Triceps SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"chest": 1.0, "triceps": 0.5}, side="both")
+
+    hand_targets = {}
+    foot_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = hands beside mid/lower chest (elbows back!), 1 = pressed strongly forward & converging!
+        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = handles beside outer chest (elbows back!), 1 = pressed forward & converging!
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.0, 0.54), pitch_deg=-10.0)
         poser.set_spine(flex_x_deg=-2.0, head_pitch_deg=5.0)
-        for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.18, -0.44, 0.072), (sx * 0.06, -1.0, 0.12), foot_forward_world=(sx * 0.08, -1.0, 0.0))
 
-        # Large unmistakable chest-press stroke: beside lower-mid chest -> pressed forward & inward!
-        hl = Vector((0.33, -0.09, 0.96)).lerp(Vector((0.15, -0.52, 0.98)), t)
-        hr = Vector((-0.33, -0.09, 0.96)).lerp(Vector((-0.15, -0.52, 0.98)), t)
-        for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
-            # Elbows drive cleanly BACK & OUT at Start, extending forward smoothly at Peak
+        foot_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            poser.pose_leg(side, (sx * 0.18, -0.44, 0.071), (sx * 0.06, -1.0, 0.12), foot_forward_world=(sx * 0.08, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
+
+        # Rotate rigid inward-angled side levers around local +X:
+        # Start (-14 deg): lever tilts back -> handle at (±0.33, -0.09, 0.96) beside mid/lower chest!
+        # Peak  (+28 deg): lever tilts forward & inward -> handle at (±0.15, -0.50, 0.92) converging in front of chest!
+        ang = lerp(radians(-14.0), radians(28.0), t)
+        hand_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            piv, h_local = pivots[side]
+            piv.rotation_mode = "XYZ"
+            piv.rotation_euler = Euler((ang, 0.0, 0.0), "XYZ")
+            piv.keyframe_insert("rotation_euler", frame=fr)
+            bpy.context.view_layer.update()
+            hpos = piv.matrix_world @ h_local
+            hand_targets[fr][side] = hpos.copy()
+            # Handle axis runs vertically down along lever's local -Z
+            h_axis = (piv.matrix_world.to_3x3() @ Vector((0.0, 0.0, -1.0))).normalized()
             pole = Vector((sx * 0.72, 0.62, -0.32))
             poser.set_clavicle(side, lift_deg=0.0, forward_deg=lerp(-10.0, 12.0, t))
             poser.pose_arm_grip(
-                side, hpos, Vector((sx * 0.16, 0.0, -0.98)).normalized(), pole,
-                palm_face_world=Vector((-sx * 0.62, -0.78, 0.0)).normalized(),
+                side, hpos, h_axis, pole,
+                palm_face_world=Vector((-sx * 0.68, -0.73, 0.0)).normalized(),
                 bar_radius=0.016, wrist_extension_deg=2.0,
             )
-        update_chest_press_arms(pf, arms, hl, hr, frame=fr)
         _move_stack(mover, t, travel=0.26, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.25, -2.35, 1.50), (0.0, 0.16, 0.92), lens=54.0, key_offset=(1.6, -1.7, 2.3), key_energy=135.0)
+    # P1 Camera (1301): Front-3/4 elevated view — forward converging press arc clearly visible, pectorals face camera,
+    # head unobstructed, independent side-pivoting arms & rear weight stack cleanly framed.
+    setup_camera_and_lights(
+        scene,
+        (2.25, -2.35, 1.52), (0.0, 0.16, 0.92), lens=47.0,
+        key_offset=(1.6, -1.7, 2.3), key_energy=135.0,
+        check_cam_loc=(0.0, -2.85, 2.25), check_cam_target=(0.0, 0.05, 0.92), check_lens=46.0,
+    )
+
+    def _sync(sc, r):
+        import math
+        piv_l = pivots["L"][0]
+        prop_deg = math.degrees(piv_l.rotation_euler.x)
+        wr = r.matrix_world @ r.pose.bones["wrist.L"].head
+        return prop_deg, -wr.y * 100.0
+
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets, "sync_spec": _sync}
 
 
 def build_ex_0592(scene, rig):
-    """ex_0592: 固定器械牧师凳弯举 (Lever Preacher Curl)"""
+    """ex_0592: 固定器械牧师凳弯举 (Lever Preacher Curl — 3/4 side view so full forearm curl is 100% visible!)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, parts = make_preacher_curl_machine(pf, seat_z=0.48)
-    pivot, arm_l, arm_r, bar_l, bar_r, bar_mid = parts
+    _, mover, (piv, hl_local, hr_local) = make_preacher_curl_machine(pf, seat_z=0.48)
 
+    # P3: Biceps PRIMARY (1.0), Forearm SECONDARY (0.5)
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"biceps": 1.0, "forearm": 0.5}, side="both")
+
+    hand_targets = {}
+    foot_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = arms extended down preacher pad, 1 = curled up toward shoulders
+        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = forearms extended down pad, 1 = curled up toward shoulders!
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.15, 0.56), pitch_deg=16.0)
         poser.set_spine(flex_x_deg=6.0, head_pitch_deg=-12.0)
-        for side, sx in (("L", 1.0), ("R", -1.0)):
-            poser.pose_leg(side, (sx * 0.20, -0.30, 0.072), (sx * 0.12, -1.0, 0.12), foot_forward_world=(sx * 0.12, -1.0, 0.0))
 
-        # Arc centered cleanly on TOP of preacher pad surface (elbows at (±0.19, -0.28, 0.87))
-        ang = lerp(radians(-30.0), radians(74.0), t)
-        hy = -0.28 - 0.27 * cos(ang)
-        hz = 0.87 + 0.27 * sin(ang)
-        hl = Vector((0.19, hy, hz))
-        hr = Vector((-0.19, hy, hz))
-        for side, sx, hpos in (("L", 1.0, hl), ("R", -1.0, hr)):
+        foot_targets[fr] = {}
+        for side, sx in (("L", 1.0), ("R", -1.0)):
+            poser.pose_leg(side, (sx * 0.22, -0.30, 0.071), (sx * 0.12, -1.0, 0.12), foot_forward_world=(sx * 0.12, -1.0, 0.0))
+            foot_targets[fr][side] = 0.0
+
+        # Rotate rigid elbow-aligned curl cam around local +X:
+        # At rot_x = 0: curl bar points horizontal forward (-Y).
+        # Rotating by (-ang): +ang lifts local (0, -R, 0) UP toward +Z!
+        # Start ang = -28 deg (extended down pad -> elbow ~140 deg), Peak ang = +74 deg (curled up -> elbow ~44 deg)!
+        ang = lerp(radians(-28.0), radians(74.0), t)
+        piv.rotation_mode = "XYZ"
+        piv.rotation_euler = Euler((-ang, 0.0, 0.0), "XYZ")
+        piv.keyframe_insert("rotation_euler", frame=fr)
+        bpy.context.view_layer.update()
+
+        hand_targets[fr] = {}
+        for side, sx, h_loc in (("L", 1.0, hl_local), ("R", -1.0, hr_local)):
+            hpos = piv.matrix_world @ h_loc
+            hand_targets[fr][side] = hpos.copy()
             pole = Vector((sx * 0.10, -0.48, -0.87))
             poser.pose_arm_grip(
                 side, hpos, Vector((sx, 0.0, 0.0)), pole,
                 palm_face_world=Vector((0.0, sin(ang), cos(ang))),
                 bar_radius=0.016, wrist_extension_deg=0.0,
             )
-        pf.place_tube(arm_l, pivot + Vector((0.30, 0, 0)), hl + Vector((0.08, 0, 0)), frame=fr)
-        pf.place_tube(arm_r, pivot + Vector((-0.30, 0, 0)), hr + Vector((-0.08, 0, 0)), frame=fr)
-        pf.place_tube(bar_l, hl + Vector((-0.07, 0, 0)), hl + Vector((0.08, 0, 0)), frame=fr)
-        pf.place_tube(bar_r, hr + Vector((-0.08, 0, 0)), hr + Vector((0.07, 0, 0)), frame=fr)
-        pf.place_tube(bar_mid, hr + Vector((0.06, 0, 0)), hl + Vector((-0.06, 0, 0)), frame=fr)
         _move_stack(mover, t, travel=0.22, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.15, -2.15, 1.55), (0.0, -0.25, 0.88), lens=54.0, key_offset=(1.5, -1.6, 2.3), key_energy=135.0)
+    # P1 Camera (0592): 3/4 SIDE-elevated view — sagittal forearm curl plane nearly perpendicular to camera,
+    # upper arm resting on top of sloped preacher pad + full forearm curl + bright red biceps + head + machine 100% visible!
+    setup_camera_and_lights(
+        scene,
+        (2.35, -1.40, 1.48), (0.0, -0.24, 0.84), lens=47.0,
+        key_offset=(1.8, -1.4, 2.3), key_energy=135.0,
+        check_cam_loc=(2.70, -0.35, 1.32), check_cam_target=(0.0, -0.24, 0.84), check_lens=47.0,
+    )
+
+    def _sync(sc, r):
+        import math
+        prop_deg = math.degrees(-piv.rotation_euler.x)
+        el = r.matrix_world @ r.pose.bones["lowerarm01.L"].head
+        wr = r.matrix_world @ r.pose.bones["wrist.L"].head
+        d = wr - el
+        j_deg = math.degrees(math.atan2(d.z, -d.y))
+        return prop_deg, j_deg
+
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets, "sync_spec": _sync}
 
 
 # ============================================================================

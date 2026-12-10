@@ -452,8 +452,63 @@ def update_lever_press_arms(pf, arms, hand_l, hand_r, axis_l, axis_r, frame=None
         pf.place_tube(grip_bar, inner_end, outer_end, frame=frame)
 
 
-def make_chest_press_frame(pf, name="ChestPress", stack_loc=(0.0, 0.92, 0.0), seat_z=0.45):
-    """Selectorized seated inner-chest press with low-side pivoting converging lever arms (never blocking shoulders/face!)."""
+def make_plate_loaded_shoulder_press(pf, name="ShoulderPress", seat_z=0.45):
+    """P2 Plate-loaded Hammer-Strength-style lever shoulder press (NO weight stack tower!).
+    Two independent rear-pivoting overhead lever arms with Olympic weight plates on side horns
+    and ergonomic handles starting cleanly IN FRONT OF the shoulders (slightly wider than shoulders).
+    Returns (root, pivots) where pivots['L'/'R'] = (pivot_empty, handle_local_pos, handle_local_axis).
+    """
+    root = pf.empty(f"{name} / root")
+    # Angled commercial A-frame floor chassis (open front for feet -> 0 BVH overlaps!)
+    pf.box(f"{name} / base_spine", (0.14, 1.05, 0.045), (0.0, 0.24, 0.025), mat="frame", parent=root)
+    pf.box(f"{name} / base_rear", (0.86, 0.10, 0.045), (0.0, 0.72, 0.025), mat="frame", parent=root)
+    pf.box(f"{name} / base_front", (0.68, 0.08, 0.045), (0.0, -0.26, 0.025), mat="frame", parent=root)
+    for sx in (-1, 1):
+        pf.box(f"{name} / side_rail.{sx}", (0.065, 1.00, 0.045), (sx * 0.40, 0.24, 0.025), mat="frame", parent=root)
+        # Rear A-frame uprights carrying independent shoulder-press lever pivots at (±0.40, 0.44, 1.04)
+        pf.place_frame_bar(f"{name} / upright_r.{sx}", (sx * 0.40, 0.68, 0.04), (sx * 0.40, 0.44, 1.06), radius=0.028, mat="frame", parent=root)
+        pf.place_frame_bar(f"{name} / upright_f.{sx}", (sx * 0.40, 0.16, 0.04), (sx * 0.40, 0.44, 1.06), radius=0.026, mat="frame", parent=root)
+        pf.cyl(f"{name} / hub.{sx}", 0.044, 0.09, (sx * 0.40, 0.44, 1.04), rot=(0, 90, 0), mat="frame_mid", segs=20, parent=root)
+    # Cross-brace between rear uprights (well behind backrest)
+    pf.box(f"{name} / rear_cross", (0.82, 0.06, 0.06), (0.0, 0.56, 0.52), mat="frame", parent=root)
+    # Seat & contoured reclined backrest
+    pf.box(f"{name} / seat_post", (0.065, 0.065, seat_z - 0.04), (0.0, 0.0, (seat_z - 0.04) * 0.5 + 0.03), mat="frame_mid", parent=root)
+    pf.pad(f"{name} / seat_pad", (0.34, 0.36, 0.070), (0.0, 0.0, seat_z), parent=root)
+    pf.place_frame_bar(f"{name} / back_spine", (0.0, 0.24, 0.04), (0.0, 0.26, seat_z + 0.68), radius=0.028, mat="frame", parent=root)
+    pf.pad(f"{name} / back_pad", (0.30, 0.62, 0.070), (0.0, 0.20, seat_z + 0.40), rot=(80, 0, 0), parent=root)
+
+    # Twin INDEPENDENT pivoting plate-loaded lever arms!
+    # Pivot center = (±0.40, 0.44, 1.04). Slightly toed-in by ±8 deg around Z so handles converge smoothly as they press UP!
+    pivots = {}
+    for side, sx in (("L", 1.0), ("R", -1.0)):
+        piv_w = Vector((sx * 0.40, 0.44, 1.04))
+        # Parent carrier rotated slightly around Z for natural converging press path
+        carrier = pf.empty(f"{name} / carrier.{side}", loc=piv_w, rot=(0.0, 0.0, -sx * 8.0), parent=root)
+        piv = pf.empty(f"{name} / pivot.{side}", loc=(0, 0, 0), parent=carrier)
+        # Forward press boom extending cleanly along local -Y (outside shoulder!) then inward to handle in FRONT of shoulder!
+        boom_len = 0.58
+        pf.box(f"{name} / boom.{side}", (0.046, boom_len, 0.050), (0.0, -boom_len * 0.5, 0.0), mat="frame", parent=piv)
+        # Inward grip stub & ergonomic horizontal grip handle (starts IN FRONT of shoulders & slightly wider than shoulders: x≈±0.32!)
+        pf.box(f"{name} / grip_arm.{side}", (0.09, 0.038, 0.038), (-sx * 0.045, -boom_len, 0.0), mat="frame_mid", parent=piv)
+        pf.cyl(f"{name} / handle.{side}", 0.016, 0.16, (-sx * 0.09, -boom_len, 0.0), rot=(0, 90, 0), mat="grip", segs=18, parent=piv)
+        pf.cyl(f"{name} / handle_cap.{side}", 0.022, 0.016, (-sx * 0.17, -boom_len, 0.0), rot=(0, 90, 0), mat="rubber", segs=16, parent=piv)
+        # Rear counterweight arm + brushed steel Olympic plate sleeve + TWO 20kg Olympic plates!
+        pf.box(f"{name} / rear_arm.{side}", (0.044, 0.30, 0.046), (0.0, 0.15, -0.10), rot=(-22, 0, 0), mat="frame", parent=piv)
+        pf.cyl(f"{name} / plate_horn.{side}", 0.024, 0.26, (sx * 0.13, 0.26, -0.15), rot=(0, 90, 0), mat="steel", segs=18, parent=piv)
+        for pi_idx, off_x in enumerate((0.06, 0.115)):
+            pf.cyl(f"{name} / plate.{side}.{pi_idx}", 0.185, 0.040, (sx * off_x, 0.26, -0.15), rot=(0, 90, 0), mat="plate", segs=28, bevel=0.008, parent=piv)
+            pf.cyl(f"{name} / plate_hub.{side}.{pi_idx}", 0.055, 0.044, (sx * off_x, 0.26, -0.15), rot=(0, 90, 0), mat="frame_mid", segs=20, parent=piv)
+        h_local = Vector((-sx * 0.09, -boom_len, 0.0))
+        pivots[side] = (piv, h_local)
+    return root, pivots
+
+
+def make_chest_press_frame(pf, name="ChestPress", stack_loc=(0.0, 0.96, 0.0), seat_z=0.45):
+    """P2 Selectorized converging chest press with TWO INDEPENDENT side-rear pivoting converging lever arms.
+    Each lever arm rotates rigidly around an inward-angled side pivot axis well outside the hips/torso —
+    ZERO cross-bars in front of chest, sweeping smoothly forward & converging inward!
+    Returns (root, mover, pivots) where pivots['L'/'R'] = (pivot_empty, handle_local_pos).
+    """
     root, mover = make_seated_machine_base(
         pf, name,
         stack_loc=stack_loc,
@@ -462,53 +517,64 @@ def make_chest_press_frame(pf, name="ChestPress", stack_loc=(0.0, 0.92, 0.0), se
         back_rot=(80, 0, 0),
         has_back=True,
     )
-    pivot_y, pivot_z = 0.22, 0.56
-    for sx in (-1, 1):
-        pf.box(f"{name} / side_post.{sx}", (0.055, 0.065, pivot_z), (sx * 0.34, pivot_y, pivot_z * 0.5 + 0.02), mat="frame")
-    pf.cyl(f"{name} / axle", 0.030, 0.76, (0.0, pivot_y, pivot_z), rot=(0, 90, 0), mat="frame_mid", segs=20)
-    arms = {}
+    # Twin side pivot mounts cleanly beside/behind seat well outside the hips/thighs!
+    piv_y, piv_z = -0.22, 0.36
+    pf.box(f"{name} / side_cross", (0.86, 0.10, 0.045), (0.0, piv_y, 0.025), mat="frame")
+    pivots = {}
     for side, sx in (("L", 1.0), ("R", -1.0)):
-        piv = Vector((sx * 0.34, pivot_y, pivot_z))
-        lower_arm = pf.tube_unit(f"{name} / lever_lo.{side}", radius=0.021, mat="frame", segs=16)
-        upper_arm = pf.tube_unit(f"{name} / lever_hi.{side}", radius=0.019, mat="frame", segs=16)
-        grip_bar = pf.tube_unit(f"{name} / handle.{side}", radius=0.016, mat="grip", segs=18)
-        arms[side] = (piv, lower_arm, upper_arm, grip_bar)
-    return root, mover, arms
+        piv_w = Vector((sx * 0.38, piv_y, piv_z))
+        pf.box(f"{name} / pivot_post.{side}", (0.056, 0.062, piv_z), (sx * 0.38, piv_y, piv_z * 0.5 + 0.02), mat="frame")
+        pf.cyl(f"{name} / pivot_hub.{side}", 0.042, 0.09, piv_w, rot=(0, 90, 0), mat="frame_mid", segs=20)
+        # Inward-angled carrier (-sx * 23 deg around Z): rotating `piv` around local +X sweeps the top of the lever
+        # smoothly FORWARD (-Y) AND CONVERGING INWARD (-sx * X) simultaneously along a true rigid arc!
+        carrier = pf.empty(f"{name} / carrier.{side}", loc=piv_w, rot=(0.0, 0.0, -sx * 23.0))
+        piv = pf.empty(f"{name} / pivot.{side}", loc=(0, 0, 0), parent=carrier)
+        # Rigid side upright lever rising cleanly OUTSIDE the torso up to chest height (local z = 0.62)
+        arm_h = 0.62
+        pf.box(f"{name} / lever_arm.{side}", (0.044, 0.048, arm_h), (0.0, 0.0, arm_h * 0.5), mat="frame", parent=piv)
+        # Short inward stub + ergonomic vertical-angled independent grip handle at top of lever!
+        pf.box(f"{name} / grip_stub.{side}", (0.11, 0.036, 0.036), (-sx * 0.055, 0.0, arm_h), mat="frame_mid", parent=piv)
+        pf.cyl(f"{name} / handle.{side}", 0.016, 0.19, (-sx * 0.10, 0.0, arm_h), mat="grip", segs=18, parent=piv)
+        pf.cyl(f"{name} / cap_top.{side}", 0.022, 0.016, (-sx * 0.10, 0.0, arm_h + 0.095), mat="rubber", segs=16, parent=piv)
+        pf.cyl(f"{name} / cap_bot.{side}", 0.022, 0.016, (-sx * 0.10, 0.0, arm_h - 0.095), mat="rubber", segs=16, parent=piv)
+        pivots[side] = (piv, Vector((-sx * 0.10, 0.0, arm_h)))
+    return root, mover, pivots
 
 
 def update_chest_press_arms(pf, arms, hand_l, hand_r, frame=None):
-    for side, sx, hpos in (("L", 1.0, Vector(hand_l)), ("R", -1.0, Vector(hand_r))):
-        piv, lower_arm, upper_arm, grip_bar = arms[side]
-        # Curved 2-segment lever rising cleanly from low side pivot up to outer handle end
-        knee_pt = Vector((sx * 0.38, hpos.y + 0.06, hpos.z - 0.22))
-        grip_top = hpos + Vector((sx * 0.015, 0.0, 0.09))
-        grip_bot = hpos + Vector((-sx * 0.015, 0.0, -0.09))
-        pf.place_tube(lower_arm, piv, knee_pt, frame=frame)
-        pf.place_tube(upper_arm, knee_pt, grip_bot, frame=frame)
-        pf.place_tube(grip_bar, grip_bot, grip_top, frame=frame)
+    """Legacy no-op kept for compatibility; P2 converging chest press uses rigid side pivots."""
+    return None
 
 
 def make_preacher_curl_machine(pf, seat_z=0.48):
-    """Selectorized seated preacher curl machine with thick angled arm pad & pivoting cam curl bar."""
-    root, mover = make_seated_machine_base(
-        pf, "PreacherCurl",
-        stack_loc=(0.0, -0.98, 0.0),
-        seat_loc=(0.0, 0.14, seat_z),
-        has_back=False,
-    )
-    # Thick commercial angled preacher cushion in front of chest (world y ≈ -0.22, z ≈ 0.84)
-    pf.place_frame_bar("PreacherCurl / pad_post", (0, -0.28, 0.04), (0, -0.25, 0.78), radius=0.032, mat="frame")
-    pf.pad("PreacherCurl / arm_pad", (0.54, 0.38, 0.125), (0.0, -0.22, 0.835), rot=(-40, 0, 0))
-    # Pivot cam axle directly beneath elbow axis (world y ≈ -0.34, z ≈ 0.76)
-    pivot = Vector((0.0, -0.34, 0.76))
-    pf.cyl("PreacherCurl / cam", 0.085, 0.045, (-0.34, pivot.y, pivot.z), rot=(0, 90, 0), mat="frame_mid", segs=22)
-    pf.cyl("PreacherCurl / axle", 0.024, 0.72, pivot, rot=(0, 90, 0), mat="steel", segs=18)
-    arm_l = pf.tube_unit("PreacherCurl / arm.L", radius=0.018, mat="frame", segs=14)
-    arm_r = pf.tube_unit("PreacherCurl / arm.R", radius=0.018, mat="frame", segs=14)
-    bar_l = pf.tube_unit("PreacherCurl / grip.L", radius=0.016, mat="grip", segs=18)
-    bar_r = pf.tube_unit("PreacherCurl / grip.R", radius=0.016, mat="grip", segs=18)
-    bar_mid = pf.tube_unit("PreacherCurl / center", radius=0.015, mat="steel", segs=16)
-    return root, mover, (pivot, arm_l, arm_r, bar_l, bar_r, bar_mid)
+    """P2 Selectorized seated preacher curl machine with thick sloped arm pad & TRUE elbow-aligned rigid pivot cam!
+    Returns (root, mover, (pivot_empty, handle_l_local, handle_r_local)).
+    """
+    # Narrow floor spine between feet so feet rest cleanly on floor with 0 BVH overlaps!
+    root, mover, _ = pf.weight_stack_unit("PreacherCurlStack", origin=(0.0, -0.96, 0.0), height=1.52, width=0.46, depth=0.34, num_plates=10)
+    pf.box("PreacherCurl / chassis_spine", (0.14, 1.32, 0.045), (0.0, -0.36, 0.025), mat="frame")
+    pf.box("PreacherCurl / chassis_rear", (0.52, 0.10, 0.045), (0.0, 0.26, 0.025), mat="frame")
+    pf.box("PreacherCurl / seat_post", (0.065, 0.065, seat_z - 0.04), (0.0, 0.14, (seat_z - 0.04) * 0.5 + 0.03), mat="frame_mid")
+    pf.pad("PreacherCurl / seat_pad", (0.34, 0.36, 0.070), (0.0, 0.14, seat_z))
+    # Thick commercial angled preacher cushion (upper arms rest cleanly ON TOP without sinking!)
+    pf.place_frame_bar("PreacherCurl / pad_post", (0, -0.28, 0.04), (0, -0.24, 0.76), radius=0.032, mat="frame")
+    pf.pad("PreacherCurl / arm_pad", (0.50, 0.36, 0.105), (0.0, -0.22, 0.805), rot=(-40, 0, 0))
+
+    # True rigid elbow-aligned pivot hub at (0.0, -0.28, 0.86) — floor crossbar placed forward at y=-0.58 (ZERO toe overlap!)
+    piv_w = Vector((0.0, -0.28, 0.86))
+    pf.place_frame_bar("PreacherCurl / piv_post.L", (0.31, -0.58, 0.04), (0.31, -0.28, 0.86), radius=0.024, mat="frame")
+    pf.place_frame_bar("PreacherCurl / piv_post.R", (-0.31, -0.58, 0.04), (-0.31, -0.28, 0.86), radius=0.024, mat="frame")
+    pf.box("PreacherCurl / piv_cross", (0.68, 0.08, 0.045), (0.0, -0.58, 0.025), mat="frame")
+
+    piv = pf.empty("PreacherCurl / pivot", loc=piv_w)
+    pf.cyl("PreacherCurl / cam", 0.09, 0.04, (-0.31, 0.0, 0.0), rot=(0, 90, 0), mat="frame_mid", segs=22, parent=piv)
+    arm_r = 0.27  # exact forearm length from elbow pivot to curl grip!
+    for sx in (-1, 1):
+        pf.box(f"PreacherCurl / swing_arm.{sx}", (0.034, arm_r, 0.034), (sx * 0.30, -arm_r * 0.5, 0.0), mat="frame", parent=piv)
+        pf.box(f"PreacherCurl / grip_stub.{sx}", (0.12, 0.030, 0.030), (sx * 0.24, -arm_r, 0.0), mat="frame_mid", parent=piv)
+        pf.cyl(f"PreacherCurl / handle.{sx}", 0.016, 0.14, (sx * 0.18, -arm_r, 0.0), rot=(0, 90, 0), mat="grip", segs=18, parent=piv)
+    pf.cyl("PreacherCurl / bar_center", 0.015, 0.22, (0.0, -arm_r, 0.0), rot=(0, 90, 0), mat="steel", segs=16, parent=piv)
+    return root, mover, (piv, Vector((0.18, -arm_r, 0.0)), Vector((-0.18, -arm_r, 0.0)))
 
 
 def make_leg_extension_machine(pf, seat_z=0.56):
