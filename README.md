@@ -147,3 +147,9 @@ node --test android/src/test/js/stats.test.mjs
 组间倒计时在所有 Android 版本的通知栏可用。Android 16 起，休息通知按原生「实时更新」（Live Update）发出，澎湃 OS 3 会把它显示在超级岛上，无需小米焦点通知授权。收起时左侧为计时图标，右侧为剩余时间（训练进行时每秒刷新），展开后显示「下一组 · 动作全名」、组号重量次数、橙色休息进度条以及 −10 秒、+10 秒、跳过。岛的布局和配色由系统绘制，App 只提供文字、单色图标和强调色。用户可在系统设置关闭杠迹的实时动态，「我的 → 关于杠迹 → 诊断日志」显示当前状态并可直达该设置。 [Android Live Update](https://developer.android.com/develop/ui/views/notifications/live-update)
 
 Codex、Claude 和 Antigravity 各用独立工作树。项目要求、分支和发布规则见 [AGENTS.md](AGENTS.md)。各版本验证范围见 [测试记录](TEST-RESULTS.md)。
+
+## 许可与致谢
+
+杠迹的代码以 [MIT 许可](LICENSE) 开源。随附的动作文字数据和人体肌肉图另有各自的许可，动作动图不在仓库和 Release 中，详见 [第三方素材许可](THIRD_PARTY_NOTICES.md)。
+
+感谢 [LINUX DO](https://linux.do) 社区。
