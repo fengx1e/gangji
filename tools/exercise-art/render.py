@@ -91,7 +91,7 @@ def configure_scene(spec_file):
                 shutil.copyfile(first, scratch / f"frame-{frame:04d}.png")
 
 
-def encode_gif(ffmpeg, scratch, output):
+def encode_gif(ffmpeg, scratch, output, fps=20):
     candidate = scratch / "candidate.gif"
     best = scratch / "best.gif"
     for colors, dither in ((128, "bayer:bayer_scale=4"), (96, "bayer:bayer_scale=5"), (64, "none"), (48, "none")):
@@ -100,7 +100,7 @@ def encode_gif(ffmpeg, scratch, output):
             f"[gif][palette]paletteuse=dither={dither}:diff_mode=rectangle"
         )
         subprocess.run(
-            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-framerate", "15",
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(fps),
              "-i", str(scratch / "frame-%04d.png"), "-filter_complex_threads", "1",
              "-filter_complex", filters, "-loop", "0", str(candidate)],
             check=True,

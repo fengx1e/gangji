@@ -58,6 +58,9 @@ def make_frames(output, scratch):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.use_denoising = True
+    scene.cycles.use_animated_seed = False
+    scene.cycles.seed = 42
+    scene.render.fps = 20
     preferences = bpy.context.preferences.addons["cycles"].preferences
     scene.cycles.device = "CPU"
     for backend in ("OPTIX", "CUDA"):
@@ -110,7 +113,7 @@ def main():
             [args.blender, "-b", str(SCENE), "--disable-autoexec", "--python-exit-code", "1",
              "--python", str(__file__), "--", str(output), str(scratch)], check=True,
         )
-        encode_gif(ffmpeg, scratch, gif)
+        encode_gif(ffmpeg, scratch, gif, fps=20)
     with ZipFile(output / "0025-import.zip", "w", compression=ZIP_STORED) as archive:
         archive.write(gif, "media/0025.gif")
         archive.write(NOTICE, "THIRD_PARTY.md")
