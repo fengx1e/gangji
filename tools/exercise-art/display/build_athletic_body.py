@@ -23,8 +23,10 @@ from mathutils import Matrix, Vector
 
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-from build_bench import BODY_TO_WORLD, WORLD_TO_BODY, hand_rotation, place_bone, place_segment, solve_joint  # noqa: E402
+from build_bench import BODY_TO_WORLD, WORLD_TO_BODY, place_segment, solve_joint  # noqa: E402
+from hand_grip import apply_anatomical_grip, wrist_transform_for_handle  # noqa: E402
 from render import MUSCLES, catalog_weights  # noqa: E402
 
 
@@ -328,101 +330,35 @@ def remove_separate_shorts():
             bpy.data.objects.remove(old, do_unlink=True)
 
 
-# --- Tight Closed Barbell Grip Solver (all 4 fingers + opposable thumb firmly wrapped around 31mm bar) ---
-
-TIGHT_DIGIT_RADII = {
-    2: (0.0248, 0.0222, 0.0208),
-    3: (0.0252, 0.0226, 0.0208),
-    4: (0.0248, 0.0222, 0.0205),
-    5: (0.0236, 0.0215, 0.0205),
-}
-
-
-def _local_goal(bone, matrices):
-    parent = bone.parent
-    return matrices[parent.name] @ parent.bone.matrix_local.inverted() @ bone.bone.matrix_local
-
-
-def _steer_bone(bone, start, end, matrices):
-    transform = _local_goal(bone, matrices)
-    old = transform.to_3x3() @ Vector((0.0, 1.0, 0.0))
-    new = BODY_ROT @ (end - start).normalized()
-    rotation = old.rotation_difference(new).to_matrix()
-    transform = (rotation @ transform.to_3x3()).to_4x4()
-    transform.translation = WORLD_TO_BODY @ start
-    place_bone(bone, transform, matrices)
-
-
-def _segment_clearance(a, b):
-    delta = b - a
-    t = max(0.0, min(1.0, -a.dot(delta) / max(1e-10, delta.length_squared)))
-    return (a + delta * t).length
-
-
-def _curl_tight(start, shaft, length, width_delta, desired_radius, padding):
-    cross = Vector((start.y - shaft.y, start.z - shaft.z))
-    radial = max(cross.length, 1e-5)
-    theta = atan2(cross.y, cross.x)
-    length_cross = sqrt(max(1e-8, length * length - width_delta * width_delta))
-    radius = max(abs(radial - length_cross) + 0.0003, desired_radius)
-    for _ in range(18):
-        ratio = (radial * radial + radius * radius - length_cross * length_cross) / (2.0 * radial * radius)
-        angle = theta + acos(max(-1.0, min(1.0, ratio)))
-        end = Vector((radius * cos(angle), radius * sin(angle)))
-        if _segment_clearance(cross, end) >= 0.0155 + padding:
-            break
-        radius += 0.0012
-    return Vector((start.x + width_delta, shaft.y + end.x, shaft.z + end.y))
-
-
-def _tight_thumb_chain(root, shaft, sign, lengths, index_mid, index_tip):
-    """Wrap thumb cleanly around front-bottom of barbell resting outside index/middle fingertips (zero self-clipping)."""
-    target = Vector((index_tip.x + sign * 0.002, shaft.y - 0.0305, shaft.z - 0.0135))
-    p1 = Vector((root.x - sign * 0.004, shaft.y - 0.008, shaft.z - 0.028))
-    p2 = Vector((index_mid.x - sign * 0.010, shaft.y - 0.028, shaft.z - 0.022))
-    points = [root.copy(), p1, p2, target.copy()]
-    for _ in range(16):
-        points[-1] = target.copy()
-        for i in (2, 1, 0):
-            d = points[i] - points[i + 1]
-            if d.length > 1e-6:
-                points[i] = points[i + 1] + d.normalized() * lengths[i]
-        points[0] = root.copy()
-        for i in (0, 1, 2):
-            d = points[i + 1] - points[i]
-            if d.length > 1e-6:
-                points[i + 1] = points[i] + d.normalized() * lengths[i]
-        for k in (1, 2):
-            yz = Vector((points[k].y - shaft.y, points[k].z - shaft.z))
-            if yz.length < 0.0245:
-                yz = yz.normalized() * 0.0245 if yz.length > 1e-5 else Vector((-0.0245, -0.012))
-                points[k].y = shaft.y + yz.x
-                points[k].z = shaft.z + yz.y
-    return points
-
-
 def tighten_bench_grip(bench_scene, rig):
-    """Re-solve hand/wrist/finger/thumb keyframes across all 37 frames so both hands grip the barbell
-    in a tight, natural closed full grip with healthy ~172-174 deg lockout reach.
+    """Apply the reusable pure-local-angle anatomical closed grip (`hand_grip.py`) across all 37 frames.
+    Seats the barbell cleanly in the palm crease with straight wrists, parallel curled fingers,
+    and naturally opposed thumb locking over index/middle fingers.
     """
     bar = bpy.data.objects[BAR_OBJ]
     grips = {"L": 1.0, "R": -1.0}
     sh_l, el_l, wr_l = [rig.data.bones[f"{name}.L"].head_local.copy() for name in ("upperarm01", "lowerarm01", "wrist")]
     upper_len = (el_l - sh_l).length
     lower_len = (wr_l - el_l).length
-    max_reach = (upper_len + lower_len) * 0.994  # ~171-174 deg natural lockout
+    max_reach = (upper_len + lower_len) * 0.993  # Healthy ~170-173 deg lockout
+    palm_face = Vector((0.0, -0.97, 0.24))
 
     for frame in range(bench_scene.frame_start, bench_scene.frame_end + 2):
         bench_scene.frame_set(frame)
         shaft = bar.location.copy()
-        # Ensure wrist seated tightly under bar stays within comfortable lockout arm reach (idempotent!)
+
+        # Check lockout reach cleanly against desired palm-aligned wrist position (idempotent!)
         sh_w = BODY_TO_WORLD @ sh_l
-        test_wrist = shaft + Vector((0.420, 0.011, -0.068))
+        test_wrist, _ = wrist_transform_for_handle(
+            rig, "L", shaft + Vector((0.420, 0.0, 0.0)), Vector((1.0, 0.0, 0.0)), palm_face,
+            bar_radius=0.0155, palm_thickness=0.0175,
+        )
         if (test_wrist - sh_w).length > max_reach:
             dx = test_wrist.x - sh_w.x
             dy = test_wrist.y - sh_w.y
             max_dz = sqrt(max(1e-6, max_reach * max_reach - dx * dx - dy * dy))
-            new_bar_z = sh_w.z + max_dz + 0.068
+            wrist_bar_dz = shaft.z - test_wrist.z
+            new_bar_z = sh_w.z + max_dz + wrist_bar_dz
             if new_bar_z < bar.location.z:
                 bar.location.z = new_bar_z
                 bar.keyframe_insert("location", frame=frame)
@@ -433,8 +369,18 @@ def tighten_bench_grip(bench_scene, rig):
                 rig.data.bones[f"{name}.{side}"].head_local.copy()
                 for name in ("upperarm01", "lowerarm01", "wrist")
             ]
-            # Seat heel of palm solidly directly beneath the 31mm grip shaft
-            wrist_world = shaft + Vector((sign * 0.420, 0.011, -0.068))
+            handle_pt = shaft + Vector((sign * 0.420, 0.0, 0.0))
+            wrist_world, wrist_local_to_world = wrist_transform_for_handle(
+                rig, side,
+                handle_center_world=handle_pt,
+                handle_outward_axis_world=Vector((sign, 0.0, 0.0)),
+                palm_face_dir_world=palm_face,
+                bar_radius=0.0155,
+                palm_thickness=0.0175,
+            )
+            wr_rest_rot = rig.data.bones[f"wrist.{side}"].matrix_local.to_3x3()
+            hand = BODY_ROT @ wrist_local_to_world @ wr_rest_rot.transposed()
+
             elbow_world = solve_joint(
                 BODY_TO_WORLD @ shoulder,
                 wrist_world,
@@ -445,9 +391,6 @@ def tighten_bench_grip(bench_scene, rig):
             elbow_goal = WORLD_TO_BODY @ elbow_world
             wrist_goal = WORLD_TO_BODY @ wrist_world
             upper = (elbow - shoulder).rotation_difference(elbow_goal - shoulder).to_matrix()
-            pitch = Matrix.Rotation(radians(8.5), 3, "X")
-            radial = Matrix.Rotation(radians(sign * 4.5), 3, "Y")
-            hand = BODY_ROT @ radial @ pitch @ WORLD_ROT @ hand_rotation(rig, side, sign)
             fore = (hand @ (wrist - elbow)).rotation_difference(wrist_goal - elbow_goal).to_matrix() @ hand
 
             matrices = {}
@@ -458,45 +401,13 @@ def tighten_bench_grip(bench_scene, rig):
             ):
                 place_segment(rig, [f"{name}.{side}" for name in names], start, goal, rotation, matrices)
 
-            # Place metacarpals solidly with hand
-            hand_xform = Matrix.Translation(wrist_goal - hand @ wrist) @ hand.to_4x4()
-            for mname in ("metacarpal1", "metacarpal2", "metacarpal3", "metacarpal4"):
-                bone = rig.pose.bones[f"{mname}.{side}"]
-                place_bone(bone, hand_xform @ bone.bone.matrix_local, matrices)
-
-            # Curl all 4 fingers tightly onto the knurled shaft
-            index_mid = None
-            index_tip = None
-            for digit, radii in TIGHT_DIGIT_RADII.items():
-                width = sign * (-0.0012, 0.0004, 0.0020, 0.0036)[digit - 2]
-                for section, radius in enumerate(radii, 1):
-                    bone = rig.pose.bones[f"finger{digit}-{section}.{side}"]
-                    world_joint = BODY_TO_WORLD @ _local_goal(bone, matrices).translation
-                    tip = _curl_tight(
-                        world_joint,
-                        shaft,
-                        bone.bone.length,
-                        width * (1.15 - 0.20 * section),
-                        radius,
-                        0.0046 - 0.0005 * (section - 1),
-                    )
-                    _steer_bone(bone, world_joint, tip, matrices)
-                    if digit == 2 and section == 2:
-                        index_mid = tip
-                    if digit == 2 and section == 3:
-                        index_tip = tip
-
-            # Wrap thumb tightly over front-bottom of bar locking onto index/middle finger
-            thumb = [rig.pose.bones[f"finger1-{n}.{side}"] for n in range(1, 4)]
-            root = BODY_TO_WORLD @ _local_goal(thumb[0], matrices).translation
-            anchors = _tight_thumb_chain(root, shaft, sign, [b.bone.length for b in thumb], index_mid, index_tip)
-            for bone, start_pt, end_pt in zip(thumb, anchors, anchors[1:]):
-                _steer_bone(bone, start_pt, end_pt, matrices)
-
             for bname in matrices:
                 pb = rig.pose.bones[bname]
                 pb.keyframe_insert("rotation_quaternion", frame=frame, group=pb.name)
                 pb.keyframe_insert("location", frame=frame, group=pb.name)
+
+            # Pure local-space anatomical finger & thumb curl (reusable for ALL gripping exercises!)
+            apply_anatomical_grip(rig, side, bar_radius=0.0155, style="closed", frame=frame)
     bench_scene.frame_set(bench_scene.frame_start)
 
 
@@ -1446,12 +1357,11 @@ def tune_bench_scene_lighting_and_cameras(bench_scene, rig):
 
     bench_scene.frame_set(1)
     bpy.context.view_layer.update()
-    wrist_w = rig.matrix_world @ rig.pose.bones["wrist.L"].head
-    elbow_w = rig.matrix_world @ rig.pose.bones["lowerarm01.L"].head
-    grip_target = wrist_w.lerp(elbow_w, 0.14)
+    bar = bpy.data.objects[BAR_OBJ]
+    grip_target = bar.location + Vector((0.420, 0.0, -0.015))
     grip_cam = bpy.data.objects.get("Grip review")
     if grip_cam and grip_cam.type == "CAMERA":
-        aim_camera(grip_cam, grip_target + Vector((0.40, -0.40, 0.10)), grip_target, lens=90.0)
+        aim_camera(grip_cam, grip_target + Vector((0.22, -0.36, 0.06)), grip_target, lens=95.0)
 
 
 def render_previews(preview_dir, skin_mat):
