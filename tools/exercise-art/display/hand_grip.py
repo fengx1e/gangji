@@ -156,6 +156,64 @@ def wrist_transform_for_handle(
     return wrist_head_world, wrist_local_to_world
 
 
+def solve_stacked_wrist_for_handle(
+    rig,
+    side,
+    shoulder_world,
+    upper_len,
+    lower_len,
+    handle_center_world,
+    handle_outward_axis_world,
+    elbow_pole_world,
+    solve_joint_fn,
+    initial_palm_face_world=Vector((0.0, -1.0, 0.0)),
+    bar_radius=0.0155,
+    palm_thickness=0.0175,
+    wrist_extension_deg=2.0,
+    ulnar_tilt_deg=0.0,
+):
+    """Iteratively align wrist rotation directly to the solved forearm axis ('立腕' / neutral stacked wrist)
+    so the barbell/dumbbell/cable handle stacks cleanly over the forearm bones with zero wrist collapse.
+
+    Returns (wrist_world, elbow_world, wrist_local_to_world).
+    """
+    sign = 1.0 if side == "L" else -1.0
+    u_w = handle_outward_axis_world.normalized()
+    palm_dir = initial_palm_face_world.normalized()
+    max_reach = (upper_len + lower_len) * 0.993
+
+    wrist_w = handle_center_world.copy()
+    elbow_w = shoulder_world.copy()
+    wrist_local_to_world = Matrix.Identity(3)
+
+    for _ in range(4):
+        wrist_w, wrist_local_to_world = wrist_transform_for_handle(
+            rig,
+            side,
+            handle_center_world=handle_center_world,
+            handle_outward_axis_world=u_w,
+            palm_face_dir_world=palm_dir,
+            bar_radius=bar_radius,
+            palm_thickness=palm_thickness,
+            ulnar_tilt_deg=ulnar_tilt_deg,
+        )
+        if (wrist_w - shoulder_world).length > max_reach:
+            wrist_w = shoulder_world + (wrist_w - shoulder_world).normalized() * max_reach
+        elbow_w = solve_joint_fn(shoulder_world, wrist_w, upper_len, lower_len, elbow_pole_world)
+
+        fore_dir = (wrist_w - elbow_w).normalized()
+        fore_perp = fore_dir - u_w * fore_dir.dot(u_w)
+        if fore_perp.length > 1e-5:
+            fore_perp.normalize()
+            # Neutral palm normal perpendicular to both handle axis u_w and forearm direction fore_perp
+            neutral_palm = (u_w.cross(fore_perp) * sign).normalized()
+            # Tiny ergonomic extension angle (+deg tilts palm slightly backward/upward around handle)
+            rot_ext = Matrix.Rotation(radians(-wrist_extension_deg * sign), 3, u_w)
+            palm_dir = (rot_ext @ neutral_palm).normalized()
+
+    return wrist_w, elbow_w, wrist_local_to_world
+
+
 def apply_anatomical_grip(rig, side, bar_radius=0.0155, style="closed", angles_override=None, frame=None):
     """Apply pure local-space anatomical finger & thumb joint rotations for a clean cylinder grip.
     Automatically mirrors Y/Z axes for Right hand and scales curl smoothly for bar_radius.

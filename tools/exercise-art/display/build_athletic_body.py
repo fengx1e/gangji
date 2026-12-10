@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from build_bench import BODY_TO_WORLD, WORLD_TO_BODY, place_segment, solve_joint  # noqa: E402
-from hand_grip import apply_anatomical_grip, wrist_transform_for_handle  # noqa: E402
+from hand_grip import apply_anatomical_grip, solve_stacked_wrist_for_handle, wrist_transform_for_handle  # noqa: E402
 from render import MUSCLES, catalog_weights  # noqa: E402
 
 
@@ -331,26 +331,24 @@ def remove_separate_shorts():
 
 
 def tighten_bench_grip(bench_scene, rig):
-    """Apply the reusable pure-local-angle anatomical closed grip (`hand_grip.py`) across all 37 frames.
-    Seats the barbell cleanly in the palm crease with straight wrists, parallel curled fingers,
-    and naturally opposed thumb locking over index/middle fingers.
+    """Apply the reusable forearm-stacked neutral wrist ('立腕') & pure-local-angle closed grip
+    (`hand_grip.py`) across all 37 frames. Zero wrist collapse from lockout to chest bottom.
     """
     bar = bpy.data.objects[BAR_OBJ]
     grips = {"L": 1.0, "R": -1.0}
     sh_l, el_l, wr_l = [rig.data.bones[f"{name}.L"].head_local.copy() for name in ("upperarm01", "lowerarm01", "wrist")]
     upper_len = (el_l - sh_l).length
     lower_len = (wr_l - el_l).length
-    max_reach = (upper_len + lower_len) * 0.993  # Healthy ~170-173 deg lockout
-    palm_face = Vector((0.0, -0.97, 0.24))
+    max_reach = (upper_len + lower_len) * 0.993
 
     for frame in range(bench_scene.frame_start, bench_scene.frame_end + 2):
         bench_scene.frame_set(frame)
         shaft = bar.location.copy()
 
-        # Check lockout reach cleanly against desired palm-aligned wrist position (idempotent!)
+        # Check lockout reach cleanly against neutral stacked wrist position (idempotent!)
         sh_w = BODY_TO_WORLD @ sh_l
         test_wrist, _ = wrist_transform_for_handle(
-            rig, "L", shaft + Vector((0.420, 0.0, 0.0)), Vector((1.0, 0.0, 0.0)), palm_face,
+            rig, "L", shaft + Vector((0.420, 0.0, 0.0)), Vector((1.0, 0.0, 0.0)), Vector((0.0, -1.0, 0.0)),
             bar_radius=0.0155, palm_thickness=0.0175,
         )
         if (test_wrist - sh_w).length > max_reach:
@@ -370,24 +368,23 @@ def tighten_bench_grip(bench_scene, rig):
                 for name in ("upperarm01", "lowerarm01", "wrist")
             ]
             handle_pt = shaft + Vector((sign * 0.420, 0.0, 0.0))
-            wrist_world, wrist_local_to_world = wrist_transform_for_handle(
+            wrist_world, elbow_world, wrist_local_to_world = solve_stacked_wrist_for_handle(
                 rig, side,
+                shoulder_world=BODY_TO_WORLD @ shoulder,
+                upper_len=(elbow - shoulder).length,
+                lower_len=(wrist - elbow).length,
                 handle_center_world=handle_pt,
                 handle_outward_axis_world=Vector((sign, 0.0, 0.0)),
-                palm_face_dir_world=palm_face,
+                elbow_pole_world=Vector((sign * 0.38, -0.30, -0.90)),
+                solve_joint_fn=solve_joint,
+                initial_palm_face_world=Vector((0.0, -1.0, 0.0)),
                 bar_radius=0.0155,
                 palm_thickness=0.0175,
+                wrist_extension_deg=2.0,
             )
             wr_rest_rot = rig.data.bones[f"wrist.{side}"].matrix_local.to_3x3()
             hand = BODY_ROT @ wrist_local_to_world @ wr_rest_rot.transposed()
 
-            elbow_world = solve_joint(
-                BODY_TO_WORLD @ shoulder,
-                wrist_world,
-                (elbow - shoulder).length,
-                (wrist - elbow).length,
-                Vector((sign * 0.38, -0.30, -0.90)),
-            )
             elbow_goal = WORLD_TO_BODY @ elbow_world
             wrist_goal = WORLD_TO_BODY @ wrist_world
             upper = (elbow - shoulder).rotation_difference(elbow_goal - shoulder).to_matrix()
@@ -406,7 +403,6 @@ def tighten_bench_grip(bench_scene, rig):
                 pb.keyframe_insert("rotation_quaternion", frame=frame, group=pb.name)
                 pb.keyframe_insert("location", frame=frame, group=pb.name)
 
-            # Pure local-space anatomical finger & thumb curl (reusable for ALL gripping exercises!)
             apply_anatomical_grip(rig, side, bar_radius=0.0155, style="closed", frame=frame)
     bench_scene.frame_set(bench_scene.frame_start)
 
