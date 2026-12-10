@@ -1,150 +1,180 @@
 <template>
-  <div class="screen">
-    <progress if="{{ view === 'rest' }}" class="restRing" style="color: {{ tRest }}; layer-color: {{ tRestTrack }};" type="arc" percent="{{ restPercent }}"></progress>
-    <!-- Top safe-arc header: current clock + total workout duration -->
-    <div if="{{ view !== 'pad' }}" class="topMeta">
-      <text class="clockText">{{ metaText }}</text>
+  <div class="screen screen-{{ form }}">
+    <progress if="{{ view === 'rest' && isRound }}" class="restRing" style="color: {{ tRest }}; layer-color: {{ tRestTrack }};" type="arc" percent="{{ restPercent }}"></progress>
+    <!-- Top safe header: current clock + total workout duration -->
+    <div if="{{ view !== 'pad' }}" class="topMeta topMeta-{{ form }}">
+      <text class="clockText clockText-{{ form }}">{{ metaText }}</text>
     </div>
 
     <!-- REST VIEW -->
-    <div if="{{ view === 'rest' }}" class="panel">
-      <text class="restBadge" style="background-color: {{ tRestBg }}; color: {{ tRest }};">组间休息</text>
-      <text class="clock">{{ timer }}</text>
-      <text class="next">下一组 · {{ title }}</text>
-      <text class="subLabel">{{ nextSet }}</text>
-      <div class="restActions">
-        <text class="smallBtn" style="background-color: {{ tBtn }};" onclick="lessRest">−10</text>
-        <text class="smallBtn" style="background-color: {{ tBtn }};" onclick="moreRest">+10</text>
-        <text class="smallBtn restPrimary" style="background-color: {{ tRest }}; color: {{ tRestInk }};" onclick="skipRest">跳过</text>
+    <div if="{{ view === 'rest' }}" class="panel panel-{{ form }}">
+      <text class="restBadge restBadge-{{ form }}" style="background-color: {{ tRestBg }}; color: {{ tRest }};">组间休息</text>
+      <text class="clock clock-{{ form }}">{{ timer }}</text>
+      <progress if="{{ !isRound }}" class="restBar restBar-{{ form }}" style="color: {{ tRest }}; layer-color: {{ tRestTrack }};" type="horizontal" percent="{{ restPercent }}"></progress>
+      <text class="next next-{{ form }}">下一组 · {{ title }}</text>
+      <text class="subLabel subLabel-{{ form }}">{{ nextSet }}</text>
+      <div if="{{ isPill }}" class="restActionsPill">
+        <text class="pillSkipBtn" style="background-color: {{ tRest }}; color: {{ tRestInk }};" onclick="skipRest">跳过</text>
+        <div class="pillAdjRow">
+          <text class="pillAdjBtn" style="background-color: {{ tBtn }};" onclick="lessRest">−10</text>
+          <text class="pillAdjBtn" style="background-color: {{ tBtn }};" onclick="moreRest">+10</text>
+        </div>
+      </div>
+      <div else class="restActions restActions-{{ form }}">
+        <text class="smallBtn smallBtn-{{ form }}" style="background-color: {{ tBtn }};" onclick="lessRest">−10</text>
+        <text class="smallBtn smallBtn-{{ form }}" style="background-color: {{ tBtn }};" onclick="moreRest">+10</text>
+        <text class="smallBtn smallBtn-{{ form }} restPrimary restPrimary-{{ form }}" style="background-color: {{ tRest }}; color: {{ tRestInk }};" onclick="skipRest">跳过</text>
       </div>
     </div>
 
     <!-- ACTIVE GROUP VIEW -->
-    <div elif="{{ view === 'group' }}" class="panel">
-      <text class="heading">{{ title }}</text>
-      <text class="subLabel">{{ setLabel }}</text>
-      <div class="metrics">
-        <div class="metric" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editWeight">
-          <text class="caption">重量</text>
-          <text class="value">{{ weight }}</text>
-          <text class="unit" style="color: {{ tAccent }};">kg</text>
+    <div elif="{{ view === 'group' }}" class="panel panel-{{ form }}">
+      <text class="heading heading-{{ form }}">{{ title }}</text>
+      <text class="subLabel subLabel-{{ form }}">{{ setLabel }}</text>
+      <div class="metrics metrics-{{ form }}">
+        <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editWeight">
+          <text class="caption caption-{{ form }}">重量</text>
+          <text class="value value-{{ form }}">{{ weight }}</text>
+          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">kg</text>
         </div>
-        <div class="metric" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editReps">
-          <text class="caption">次数</text>
-          <text class="value">{{ reps }}</text>
-          <text class="unit" style="color: {{ tAccent }};">次</text>
+        <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editReps">
+          <text class="caption caption-{{ form }}">次数</text>
+          <text class="value value-{{ form }}">{{ reps }}</text>
+          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">次</text>
         </div>
       </div>
-      <div class="actions">
-        <text class="btn" style="background-color: {{ tBtn }};" onclick="overview">取消</text>
-        <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="complete">完成</text>
+      <div if="{{ isPill }}" class="actions actions-pill">
+        <text class="btn btn-pill primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="complete">完成</text>
+        <text class="btn btn-pill" style="background-color: {{ tBtn }};" onclick="overview">总览</text>
+      </div>
+      <div else class="actions actions-{{ form }}">
+        <text class="btn btn-{{ form }}" style="background-color: {{ tBtn }};" onclick="overview">取消</text>
+        <text class="btn btn-{{ form }} primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="complete">完成</text>
       </div>
     </div>
 
     <!-- EDIT VALUE VIEW -->
-    <div elif="{{ view === 'edit' }}" class="panel">
-      <text class="editTag" style="color: {{ tAccent }};">{{ editTitle }} · {{ editUnit }}</text>
-      <text class="headingSmall">{{ title }}</text>
-      <div class="stepper">
-        <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="decrement">−</text>
-        <text class="editVal" style="color: {{ tAccent }}; background-color: {{ tCard }};" onclick="openPad">{{ editValue }}</text>
-        <text class="stepBtn" style="background-color: {{ tBtn }};" onclick="increment">+</text>
+    <div elif="{{ view === 'edit' }}" class="panel panel-{{ form }}">
+      <text class="editTag editTag-{{ form }}" style="color: {{ tAccent }};">{{ editTitle }} · {{ editUnit }}</text>
+      <text class="headingSmall headingSmall-{{ form }}">{{ title }}</text>
+      <div class="stepper stepper-{{ form }}">
+        <text class="stepBtn stepBtn-{{ form }}" style="background-color: {{ tBtn }};" onclick="decrement">−</text>
+        <text class="editVal editVal-{{ form }}" style="color: {{ tAccent }}; background-color: {{ tCard }};" onclick="openPad">{{ editValue }}</text>
+        <text class="stepBtn stepBtn-{{ form }}" style="background-color: {{ tBtn }};" onclick="increment">+</text>
       </div>
-      <div class="actions">
-        <text class="btn" style="background-color: {{ tBtn }};" onclick="cancelEdit">返回</text>
-        <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmEdit">确定</text>
+      <div if="{{ isPill }}" class="actions actions-pill">
+        <text class="btn btn-pill primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmEdit">确定</text>
+        <text class="btn btn-pill" style="background-color: {{ tBtn }};" onclick="cancelEdit">返回</text>
+      </div>
+      <div else class="actions actions-{{ form }}">
+        <text class="btn btn-{{ form }}" style="background-color: {{ tBtn }};" onclick="cancelEdit">返回</text>
+        <text class="btn btn-{{ form }} primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmEdit">确定</text>
       </div>
     </div>
 
     <!-- KEYPAD VIEW: type the value; weight takes one decimal -->
-    <div elif="{{ view === 'pad' }}" class="padPanel">
-      <text class="padValue" style="color: {{ tAccent }};">{{ padShown }}</text>
-      <div class="padRow">
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('1')">1</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('2')">2</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('3')">3</text>
+    <div elif="{{ view === 'pad' }}" class="padPanel padPanel-{{ form }}">
+      <text class="padValue padValue-{{ form }}" style="color: {{ tAccent }};">{{ padShown }}</text>
+      <div class="padRow padRow-{{ form }}">
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('1')">1</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('2')">2</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('3')">3</text>
       </div>
-      <div class="padRow">
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('4')">4</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('5')">5</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('6')">6</text>
+      <div class="padRow padRow-{{ form }}">
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('4')">4</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('5')">5</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('6')">6</text>
       </div>
-      <div class="padRow">
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('7')">7</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('8')">8</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('9')">9</text>
+      <div class="padRow padRow-{{ form }}">
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('7')">7</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('8')">8</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('9')">9</text>
       </div>
-      <div class="padRow">
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('.')">{{ editing === 'weight' ? '.' : 'C' }}</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('0')">0</text>
-        <text class="padKey" style="background-color: {{ tBtn }};" onclick="key('back')">⌫</text>
+      <div class="padRow padRow-{{ form }}">
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('.')">{{ editing === 'weight' ? '.' : 'C' }}</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('0')">0</text>
+        <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('back')">⌫</text>
       </div>
-      <div class="padActions">
-        <text class="padBtn" style="background-color: {{ tBtn }};" onclick="closePad">返回</text>
-        <text class="padBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmPad">确定</text>
+      <div if="{{ isPill }}" class="padActions padActions-pill">
+        <text class="padBtn padBtn-pill" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmPad">确定</text>
+        <text class="padBtn padBtn-pill" style="background-color: {{ tBtn }};" onclick="closePad">返回</text>
+      </div>
+      <div else class="padActions padActions-{{ form }}">
+        <text class="padBtn padBtn-{{ form }}" style="background-color: {{ tBtn }};" onclick="closePad">返回</text>
+        <text class="padBtn padBtn-{{ form }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmPad">确定</text>
       </div>
     </div>
 
     <!-- PLAN OVERVIEW VIEW: one scrolling list, resume on top, end actions at the bottom -->
-    <div elif="{{ view === 'overview' }}" class="panel">
-      <text class="planTitle">{{ planName }}</text>
-      <list class="planList">
-        <list-item if="{{ hasCurrent }}" type="resume" class="planRow">
-          <text class="resumeBtn" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="resume">继续本组</text>
+    <div elif="{{ view === 'overview' }}" class="panel panel-{{ form }}">
+      <text class="planTitle planTitle-{{ form }}">{{ planName }}</text>
+      <list class="planList planList-{{ form }}">
+        <list-item if="{{ hasCurrent }}" type="resume" class="planRow planRow-{{ form }}">
+          <text class="resumeBtn resumeBtn-{{ form }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="resume">继续本组</text>
         </list-item>
-        <list-item type="exercise" for="{{ overviewRows }}" class="planRow">
-          <div class="planCard" style="background-color: {{ tCard }};" onclick="pick($item.first)">
-            <text class="planName">{{ $item.name }}</text>
-            <text if="{{ $item.state === 'done' }}" class="planCount planDone" style="color: {{ tSuccess }};">{{ $item.count }}</text>
-            <text elif="{{ $item.state === 'started' }}" class="planCount" style="color: {{ tAccent }};">{{ $item.count }}</text>
-            <text else class="planCount">{{ $item.count }}</text>
+        <list-item type="exercise" for="{{ overviewRows }}" class="planRow planRow-{{ form }}">
+          <div class="planCard planCard-{{ form }}" style="background-color: {{ tCard }};" onclick="pick($item.first)">
+            <text class="planName planName-{{ form }}">{{ $item.name }}</text>
+            <text if="{{ $item.state === 'done' }}" class="planCount planCount-{{ form }} planDone" style="color: {{ tSuccess }};">{{ $item.count }}</text>
+            <text elif="{{ $item.state === 'started' }}" class="planCount planCount-{{ form }}" style="color: {{ tAccent }};">{{ $item.count }}</text>
+            <text else class="planCount planCount-{{ form }}">{{ $item.count }}</text>
           </div>
         </list-item>
-        <list-item if="{{ overviewRows.length === 0 }}" type="empty" class="planRow">
-          <text class="planHint">请在手机添加动作</text>
+        <list-item if="{{ overviewRows.length === 0 }}" type="empty" class="planRow planRow-{{ form }}">
+          <text class="planHint planHint-{{ form }}">请在手机添加动作</text>
         </list-item>
-        <list-item if="{{ finishSupported }}" type="end" class="planEnd">
-          <div class="actions">
-            <text class="btn danger" style="background-color: {{ tBtn }}; color: {{ tDanger }};" onclick="askDiscard">放弃</text>
-            <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="askFinish">完成</text>
+        <list-item if="{{ finishSupported }}" type="end" class="planEnd planEnd-{{ form }}">
+          <div if="{{ isPill }}" class="actions actions-pill">
+            <text class="btn btn-pill primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="askFinish">完成</text>
+            <text class="btn btn-pill danger" style="background-color: {{ tBtn }}; color: {{ tDanger }};" onclick="askDiscard">放弃</text>
+          </div>
+          <div else class="actions actions-{{ form }}">
+            <text class="btn btn-{{ form }} danger" style="background-color: {{ tBtn }}; color: {{ tDanger }};" onclick="askDiscard">放弃</text>
+            <text class="btn btn-{{ form }} primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="askFinish">完成</text>
           </div>
         </list-item>
-        <list-item else type="old" class="planRow">
-          <text class="planHint">更新手机后可结束</text>
+        <list-item else type="old" class="planRow planRow-{{ form }}">
+          <text class="planHint planHint-{{ form }}">更新手机后可结束</text>
         </list-item>
       </list>
     </div>
 
-    <div elif="{{ view === 'finish' }}" class="panel">
-      <text class="heading">{{ finishTitle }}</text>
-      <text class="subLabel">{{ finishDetail }}</text>
-      <div class="actions">
-        <text class="btn" style="background-color: {{ tBtn }};" onclick="overview">返回</text>
-        <text class="btn primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmFinish">确认</text>
+    <div elif="{{ view === 'finish' }}" class="panel panel-{{ form }}">
+      <text class="heading heading-{{ form }}">{{ finishTitle }}</text>
+      <text class="subLabel subLabel-{{ form }}">{{ finishDetail }}</text>
+      <div if="{{ isPill }}" class="actions actions-pill">
+        <text class="btn btn-pill primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmFinish">确认</text>
+        <text class="btn btn-pill" style="background-color: {{ tBtn }};" onclick="overview">返回</text>
+      </div>
+      <div else class="actions actions-{{ form }}">
+        <text class="btn btn-{{ form }}" style="background-color: {{ tBtn }};" onclick="overview">返回</text>
+        <text class="btn btn-{{ form }} primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="confirmFinish">确认</text>
       </div>
     </div>
 
-    <div elif="{{ view === 'ending' }}" class="panel">
-      <text class="headingSmall">等待手机确认</text>
-      <text class="subLabel">恢复连接后会同步</text>
+    <div elif="{{ view === 'ending' }}" class="panel panel-{{ form }}">
+      <text class="headingSmall headingSmall-{{ form }}">等待手机确认</text>
+      <text class="subLabel subLabel-{{ form }}">恢复连接后会同步</text>
     </div>
 
     <!-- IDLE VIEW -->
-    <div else class="panel">
-      <text class="heading">杠迹</text>
-      <text class="subLabel">{{ idle }}</text>
+    <div else class="panel panel-{{ form }}">
+      <text class="heading heading-{{ form }}">杠迹</text>
+      <text class="subLabel subLabel-{{ form }}">{{ idle }}</text>
     </div>
 
-    <!-- Bottom safe-arc status -->
-    <text if="{{ view !== 'pad' }}" class="status" onclick="refresh">{{ status }}</text>
+    <!-- Bottom safe status -->
+    <text if="{{ view !== 'pad' }}" class="status status-{{ form }}" onclick="refresh">{{ status }}</text>
   </div>
 </template>
 
 <script>
 import brightness from '@system.brightness'
+import device from '@system.device'
 import vibrator from '@system.vibrator'
 import sync from '../../common/sync.js'
 import { active, current } from '../../common/protocol.js'
+import { DEFAULT_FORM, detectForm } from '../../common/form.js'
 import { paletteSignature, resolveWatchTheme } from '../../common/theme.js'
 
 const BUZZ_FROM = 4
@@ -170,6 +200,9 @@ function formatElapsed(ms) {
 
 export default {
   private: {
+    form: DEFAULT_FORM,
+    isRound: true,
+    isPill: false,
     view: 'idle',
     metaText: '00:00',
     title: '',
@@ -216,6 +249,30 @@ export default {
     tRestTrack: '#30220D',
     tSuccess: '#30D158',
     tDanger: '#FF9F9D'
+  },
+
+  onInit() {
+    this.detectScreenForm()
+  },
+
+  detectScreenForm() {
+    try {
+      device.getInfo({
+        success: info => this.applyForm(detectForm(info)),
+        fail: (data, code) => {
+          console.warn('device.getInfo failed: ' + String(code))
+        }
+      })
+    } catch (error) {
+      console.warn('device.getInfo error: ' + String(error))
+    }
+  },
+
+  applyForm(next) {
+    if (!next || this.form === next) return
+    this.form = next
+    this.isRound = next === 'round'
+    this.isPill = next === 'pill'
   },
 
   onShow() {
@@ -321,7 +378,7 @@ export default {
     this.keep(this.shown && isAct)
 
     if (isAct && state.startedAt) {
-      this.metaText = clockStr + '  ·  ' + formatElapsed(nowPhone - state.startedAt)
+      this.metaText = clockStr + (this.isPill ? ' ' : '  ·  ') + formatElapsed(nowPhone - state.startedAt)
     } else {
       this.metaText = clockStr
     }
@@ -358,7 +415,9 @@ export default {
       this.setLabel = '第 ' + (entry.index + 1) + ' / ' + entry.group.sets.length + ' 组'
       this.weight = String(entry.row[1] / 10)
       this.reps = String(entry.row[2])
-      this.nextSet = '第 ' + (entry.index + 1) + ' 组 · ' + this.weight + ' kg × ' + this.reps + ' 次'
+      this.nextSet = this.isPill
+        ? this.weight + 'kg × ' + this.reps
+        : '第 ' + (entry.index + 1) + ' 组 · ' + this.weight + ' kg × ' + this.reps + ' 次'
     }
 
     if (this.view === 'rest') {
@@ -496,10 +555,19 @@ export default {
 </script>
 
 <style>
-/* Pure black 466x466 circular OLED safe-area layout: zero bezel clipping */
+/* ==========================================================================
+ * Universal single-RPK layout (designWidth: 466)
+ * Base classes define the circular Watch S4 (466x466, logical 466x466) tier.
+ * Flat suffix overrides adapt cleanly without descendant selectors:
+ *   -rect    : Redmi Watch 6 (432x514 -> logical 466x554)
+ *   -compact : Band 9 Pro    (336x480 -> logical 466x665)
+ *   -pill    : Band 9 / 10   (192x490 -> logical 466x1189, 212x520 -> 466x1143)
+ * ========================================================================== */
+
+/* ---- BASE (round: 466x466; vertical: 42 + 30 + 304 + 28 + 38 = 442 <= 466) ---- */
 .screen {
-  width: 466px;
-  height: 466px;
+  width: 100%;
+  height: 100%;
   background-color: #000000;
   flex-direction: column;
   align-items: center;
@@ -562,6 +630,7 @@ export default {
   color: #8F9AA9;
   font-size: 24px;
   lines: 1;
+  text-overflow: ellipsis;
 }
 
 .metrics {
@@ -601,6 +670,7 @@ export default {
   color: #FFFFFF;
   font-size: 40px;
   font-weight: bold;
+  lines: 1;
 }
 
 .unit {
@@ -640,7 +710,6 @@ export default {
   color: #FF9F9D;
 }
 
-
 /* Rest View */
 .restBadge {
   width: 144px;
@@ -679,6 +748,16 @@ export default {
   total-angle: 360deg;
 }
 
+.restBar {
+  width: 388px;
+  height: 14px;
+  margin-top: 6px;
+  margin-bottom: 18px;
+  color: #FF9F0A;
+  layer-color: #30220D;
+  stroke-width: 14px;
+}
+
 .next {
   width: 315px;
   height: 37px;
@@ -714,6 +793,46 @@ export default {
   width: 93px;
   background-color: #FF9F0A;
   color: #0A0C0E;
+}
+
+/* Pill-only rest controls: full-width skip on top, -10/+10 below */
+.restActionsPill {
+  width: 416px;
+  height: 224px;
+  margin-top: 22px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pillSkipBtn {
+  width: 416px;
+  height: 102px;
+  border-radius: 51px;
+  background-color: #FF9F0A;
+  color: #0A0C0E;
+  text-align: center;
+  font-size: 46px;
+  font-weight: bold;
+}
+
+.pillAdjRow {
+  width: 416px;
+  height: 98px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pillAdjBtn {
+  width: 198px;
+  height: 98px;
+  border-radius: 49px;
+  background-color: #1C212A;
+  color: #FFFFFF;
+  text-align: center;
+  font-size: 44px;
+  font-weight: bold;
 }
 
 /* Edit View */
@@ -757,7 +876,7 @@ export default {
   font-weight: bold;
 }
 
-/* Keypad View: value 48 + 4 rows x 62 + actions 64 = 360, inside the 386px between the safe arcs */
+/* Keypad View: 48 + 4*62 + 64 = 360 <= 386 */
 .padPanel {
   width: 300px;
   height: 360px;
@@ -810,7 +929,7 @@ export default {
   font-weight: bold;
 }
 
-/* Overview View: title 40 + list 264 = 304 (panel) */
+/* Overview View: 40 + 264 = 304 */
 .planTitle {
   width: 300px;
   height: 40px;
@@ -821,16 +940,19 @@ export default {
   lines: 1;
   text-overflow: ellipsis;
 }
+
 .planList {
   width: 336px;
   height: 264px;
 }
+
 .planRow {
   width: 336px;
   height: 78px;
   justify-content: center;
   align-items: center;
 }
+
 .planCard {
   width: 330px;
   height: 70px;
@@ -842,6 +964,7 @@ export default {
   padding-left: 22px;
   padding-right: 20px;
 }
+
 .planName {
   width: 206px;
   height: 40px;
@@ -851,6 +974,7 @@ export default {
   lines: 1;
   text-overflow: ellipsis;
 }
+
 .planCount {
   width: 82px;
   height: 40px;
@@ -859,9 +983,11 @@ export default {
   font-size: 29px;
   font-weight: bold;
 }
+
 .planDone {
   color: #30D158;
 }
+
 .resumeBtn {
   width: 330px;
   height: 70px;
@@ -872,6 +998,7 @@ export default {
   font-size: 30px;
   font-weight: bold;
 }
+
 .planHint {
   width: 320px;
   height: 40px;
@@ -879,13 +1006,14 @@ export default {
   color: #8F9AA9;
   font-size: 25px;
 }
+
 .planEnd {
   width: 336px;
   height: 84px;
   justify-content: center;
   align-items: center;
 }
-/* Bottom status */
+
 .status {
   width: 216px;
   height: 28px;
@@ -895,4 +1023,130 @@ export default {
   lines: 1;
   text-overflow: ellipsis;
 }
+
+/* ---- RECT TIER: Redmi Watch 6 (432x514 -> logical 466x554; 28+36+428+32+22 = 546 <= 554) ---- */
+.screen-rect { padding-top: 28px; padding-bottom: 22px; }
+.topMeta-rect { width: 324px; height: 36px; }
+.clockText-rect { width: 324px; height: 34px; font-size: 26px; }
+.panel-rect { width: 432px; height: 428px; }
+.heading-rect { width: 410px; height: 56px; font-size: 40px; }
+.headingSmall-rect { width: 400px; height: 48px; font-size: 34px; }
+.subLabel-rect { width: 400px; height: 36px; font-size: 26px; }
+.metrics-rect { width: 420px; height: 168px; margin-top: 12px; margin-bottom: 18px; }
+.metric-rect { width: 202px; height: 164px; border-radius: 26px; }
+.caption-rect { width: 160px; height: 32px; font-size: 25px; }
+.value-rect { width: 194px; height: 68px; font-size: 54px; }
+.unit-rect { width: 160px; height: 32px; font-size: 25px; }
+.actions-rect { width: 420px; height: 78px; }
+.btn-rect { width: 200px; height: 74px; border-radius: 32px; font-size: 32px; }
+.restBadge-rect { width: 172px; height: 42px; border-radius: 19px; font-size: 26px; }
+.clock-rect { width: 410px; height: 120px; font-size: 102px; }
+.restBar-rect { width: 388px; height: 14px; stroke-width: 14px; }
+.next-rect { width: 410px; height: 44px; font-size: 31px; }
+.restActions-rect { width: 420px; height: 78px; margin-top: 10px; }
+.smallBtn-rect { width: 130px; height: 74px; border-radius: 30px; font-size: 31px; }
+.restPrimary-rect { width: 142px; }
+.editTag-rect { width: 324px; height: 34px; font-size: 25px; }
+.stepper-rect { width: 410px; height: 116px; margin-top: 14px; margin-bottom: 18px; }
+.stepBtn-rect { width: 94px; height: 94px; border-radius: 47px; font-size: 46px; }
+.editVal-rect { width: 204px; height: 86px; border-radius: 22px; font-size: 54px; }
+.padPanel-rect { width: 432px; height: 496px; }
+.padValue-rect { width: 366px; height: 60px; font-size: 50px; }
+.padRow-rect { width: 420px; height: 84px; }
+.padKey-rect { width: 132px; height: 76px; border-radius: 22px; font-size: 40px; }
+.padActions-rect { width: 420px; height: 84px; }
+.padBtn-rect { width: 202px; height: 74px; border-radius: 32px; font-size: 32px; }
+.planTitle-rect { width: 410px; height: 46px; font-size: 34px; }
+.planList-rect { width: 428px; height: 378px; }
+.planRow-rect { width: 428px; height: 92px; }
+.planCard-rect { width: 422px; height: 84px; border-radius: 26px; padding-left: 24px; padding-right: 22px; }
+.planName-rect { width: 274px; height: 46px; font-size: 32px; }
+.planCount-rect { width: 100px; height: 46px; font-size: 32px; }
+.resumeBtn-rect { width: 422px; height: 84px; border-radius: 42px; font-size: 34px; }
+.planHint-rect { width: 400px; height: 46px; font-size: 28px; }
+.planEnd-rect { width: 428px; height: 98px; }
+.status-rect { width: 366px; height: 32px; font-size: 22px; }
+
+/* ---- COMPACT TIER: Band 9 Pro (336x480 -> logical 466x665; 30+42+520+36+24 = 652 <= 665) ---- */
+.screen-compact { padding-top: 30px; padding-bottom: 24px; }
+.topMeta-compact { width: 360px; height: 42px; }
+.clockText-compact { width: 360px; height: 38px; font-size: 28px; }
+.panel-compact { width: 438px; height: 520px; }
+.heading-compact { width: 416px; height: 62px; font-size: 44px; }
+.headingSmall-compact { width: 410px; height: 52px; font-size: 38px; }
+.subLabel-compact { width: 410px; height: 42px; font-size: 29px; }
+.metrics-compact { width: 422px; height: 194px; margin-top: 14px; margin-bottom: 18px; }
+.metric-compact { width: 205px; height: 188px; border-radius: 28px; }
+.caption-compact { width: 168px; height: 36px; font-size: 28px; }
+.value-compact { width: 198px; height: 74px; font-size: 56px; }
+.unit-compact { width: 168px; height: 36px; font-size: 28px; }
+.actions-compact { width: 422px; height: 88px; }
+.btn-compact { width: 202px; height: 84px; border-radius: 36px; font-size: 36px; }
+.restBadge-compact { width: 180px; height: 48px; border-radius: 21px; font-size: 28px; }
+.clock-compact { width: 416px; height: 124px; font-size: 106px; }
+.restBar-compact { width: 390px; height: 14px; stroke-width: 14px; }
+.next-compact { width: 416px; height: 48px; font-size: 33px; }
+.restActions-compact { width: 422px; height: 88px; margin-top: 12px; }
+.smallBtn-compact { width: 128px; height: 84px; border-radius: 34px; font-size: 34px; }
+.restPrimary-compact { width: 148px; }
+.editTag-compact { width: 360px; height: 38px; font-size: 26px; }
+.stepper-compact { width: 416px; height: 132px; margin-top: 16px; margin-bottom: 20px; }
+.stepBtn-compact { width: 100px; height: 100px; border-radius: 50px; font-size: 50px; }
+.editVal-compact { width: 204px; height: 94px; border-radius: 24px; font-size: 60px; }
+.padPanel-compact { width: 438px; height: 588px; }
+.padValue-compact { width: 380px; height: 70px; font-size: 56px; }
+.padRow-compact { width: 422px; height: 100px; }
+.padKey-compact { width: 132px; height: 90px; border-radius: 24px; font-size: 46px; }
+.padActions-compact { width: 422px; height: 98px; }
+.padBtn-compact { width: 202px; height: 86px; border-radius: 36px; font-size: 36px; }
+.planTitle-compact { width: 416px; height: 54px; font-size: 38px; }
+.planList-compact { width: 432px; height: 456px; }
+.planRow-compact { width: 432px; height: 104px; }
+.planCard-compact { width: 424px; height: 94px; border-radius: 28px; padding-left: 24px; padding-right: 22px; }
+.planName-compact { width: 266px; height: 52px; font-size: 34px; }
+.planCount-compact { width: 110px; height: 52px; font-size: 34px; }
+.resumeBtn-compact { width: 424px; height: 94px; border-radius: 47px; font-size: 38px; }
+.planHint-compact { width: 400px; height: 52px; font-size: 30px; }
+.planEnd-compact { width: 432px; height: 108px; }
+.status-compact { width: 376px; height: 36px; font-size: 24px; }
+
+/* ---- PILL TIER: Band 9/10 (192x490 -> 466x1189, 212x520 -> 466x1143; 76+64+840+56+66 = 1102 <= 1143) ---- */
+.screen-pill { padding-top: 76px; padding-bottom: 66px; }
+.topMeta-pill { width: 410px; height: 64px; }
+.clockText-pill { width: 410px; height: 60px; font-size: 44px; }
+.panel-pill { width: 426px; height: 840px; }
+.heading-pill { width: 416px; height: 82px; font-size: 58px; }
+.headingSmall-pill { width: 416px; height: 72px; font-size: 52px; }
+.subLabel-pill { width: 416px; height: 58px; font-size: 42px; }
+.metrics-pill { width: 416px; height: 336px; margin-top: 18px; margin-bottom: 22px; flex-direction: column; justify-content: space-between; }
+.metric-pill { width: 416px; height: 154px; border-radius: 36px; border-width: 3px; flex-direction: row; justify-content: space-between; align-items: center; padding-left: 28px; padding-right: 28px; }
+.caption-pill { width: 100px; height: 52px; font-size: 42px; text-align: left; }
+.value-pill { width: 170px; height: 78px; font-size: 68px; }
+.unit-pill { width: 86px; height: 52px; font-size: 42px; text-align: right; }
+.actions-pill { width: 416px; height: 214px; flex-direction: column; justify-content: space-between; }
+.btn-pill { width: 416px; height: 98px; border-radius: 49px; font-size: 46px; }
+.restBadge-pill { width: 220px; height: 62px; border-radius: 31px; font-size: 42px; }
+.clock-pill { width: 416px; height: 140px; font-size: 118px; }
+.restBar-pill { width: 400px; height: 20px; margin-top: 14px; margin-bottom: 24px; stroke-width: 20px; }
+.next-pill { width: 416px; height: 64px; font-size: 46px; }
+.editTag-pill { width: 416px; height: 56px; font-size: 40px; }
+.stepper-pill { width: 416px; height: 150px; margin-top: 24px; margin-bottom: 30px; }
+.stepBtn-pill { width: 116px; height: 116px; border-radius: 58px; font-size: 62px; }
+.editVal-pill { width: 170px; height: 116px; border-radius: 28px; font-size: 60px; }
+.padPanel-pill { width: 424px; height: 950px; }
+.padValue-pill { width: 400px; height: 96px; font-size: 72px; }
+.padRow-pill { width: 416px; height: 150px; }
+.padKey-pill { width: 130px; height: 132px; border-radius: 28px; font-size: 60px; }
+.padActions-pill { width: 416px; height: 214px; flex-direction: column; justify-content: space-between; align-items: center; }
+.padBtn-pill { width: 416px; height: 98px; border-radius: 49px; font-size: 46px; }
+.planTitle-pill { width: 416px; height: 68px; font-size: 48px; }
+.planList-pill { width: 420px; height: 760px; }
+.planRow-pill { width: 420px; height: 140px; }
+.planCard-pill { width: 416px; height: 124px; border-radius: 30px; flex-direction: column; justify-content: center; align-items: center; padding-left: 16px; padding-right: 16px; }
+.planName-pill { width: 384px; height: 56px; text-align: center; font-size: 44px; }
+.planCount-pill { width: 384px; height: 48px; text-align: center; font-size: 40px; }
+.resumeBtn-pill { width: 416px; height: 110px; border-radius: 55px; font-size: 48px; }
+.planHint-pill { width: 416px; height: 64px; font-size: 40px; }
+.planEnd-pill { width: 420px; height: 236px; }
+.status-pill { width: 410px; height: 56px; font-size: 36px; }
 </style>

@@ -1,6 +1,6 @@
 {
   "name": "strength-vela-watch",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "scripts": { "build": "aiot release", "test": "node --test" },
   "devDependencies": { "aiot-toolkit": "2.0.5" }

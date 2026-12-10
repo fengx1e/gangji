@@ -27,8 +27,8 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.3.3';
-  const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6';
+  const WATCH_VERSION = '0.4.0';
+  const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
   const THEMES = window.GangjiThemes;
   const INS = window.GangjiInsights;
   const PHOTOS = window.GangjiPhotos;
