@@ -538,35 +538,47 @@ def make_prone_leg_curl_machine(pf):
 
 
 def make_hip_machine(pf, name="HipMachine", seat_z=0.52, abduction=False):
-    """Selectorized seated hip adduction / abduction machine with twin swinging thigh pads & foot sleds."""
-    if abduction:
-        stack_loc = (0.0, -0.96, 0.0)
-        stack_h = 1.24
-        chassis_center = (0.0, -0.42, 0.025)
-        chassis_size = (0.56, 1.56, 0.045)
-    else:
-        # Side-rear stack (matches reference!) so front view of legs & adductors is 100% unobstructed
-        stack_loc = (-0.64, 0.22, 0.0)
-        stack_h = 1.48
-        chassis_center = (-0.24, 0.08, 0.025)
-        chassis_size = (1.12, 0.72, 0.045)
-    root, mover, _ = pf.weight_stack_unit(f"{name}Stack", origin=stack_loc, height=stack_h, width=0.46, depth=0.34, num_plates=10)
-    pf.box(f"{name} / chassis", chassis_size, chassis_center, mat="frame")
-    pf.box(f"{name} / seat_post", (0.065, 0.065, seat_z - 0.04), (0.0, 0.08, (seat_z - 0.04) * 0.5 + 0.03), mat="frame_mid")
+    """P2 Selectorized seated hip adduction / abduction machine with TRUE vertical-axis pivoting swing arms,
+    rigidly mounted thigh pads (inner for adduction, outer for abduction), and integrated swinging footrests.
+    Returns (root, mover, pivots) where pivots['L'/'R'] = (pivot_empty, footrest_local_top, pad_local_pos).
+    """
+    # Place weight stack neatly at rear-right (-X, +Y) so front & front-3/4 views of legs/pads/muscles are 100% clear!
+    stack_loc = (-0.52, 0.72, 0.0)
+    root, mover, _ = pf.weight_stack_unit(f"{name}Stack", origin=stack_loc, height=1.52, width=0.46, depth=0.34, num_plates=10)
+    # Main L-chassis linking rear stack cleanly to seat column & front pivot cross-bar
+    pf.box(f"{name} / chassis_rear", (0.82, 0.24, 0.045), (-0.22, 0.62, 0.025), mat="frame")
+    pf.box(f"{name} / chassis_spine", (0.20, 0.92, 0.045), (0.0, 0.18, 0.025), mat="frame")
+    pf.box(f"{name} / chassis_front", (0.52, 0.14, 0.045), (0.0, -0.22, 0.025), mat="frame")
+    # Seat column & backrest
+    pf.box(f"{name} / seat_post", (0.068, 0.068, seat_z - 0.04), (0.0, 0.08, (seat_z - 0.04) * 0.5 + 0.03), mat="frame_mid")
     pf.pad(f"{name} / seat_pad", (0.34, 0.36, 0.070), (0.0, 0.08, seat_z))
-    pf.place_frame_bar(f"{name} / back_spine", (0.0, 0.32, 0.04), (0.0, 0.37, seat_z + 0.64), radius=0.028, mat="frame")
+    pf.place_frame_bar(f"{name} / back_spine", (0.0, 0.32, 0.04), (0.0, 0.38, seat_z + 0.64), radius=0.028, mat="frame")
     pf.pad(f"{name} / back_pad", (0.30, 0.60, 0.070), (0.0, 0.32, seat_z + 0.36), rot=(74, 0, 0))
-    # Side grab handles
+    # Side stability grab handles
     for sx in (-1, 1):
         pf.cyl(f"{name} / side_grip.{sx}", 0.0155, 0.24, (sx * 0.26, 0.02, seat_z - 0.02), rot=(90, 0, 0), mat="grip", segs=18)
-        pf.place_frame_bar(f"{name} / grip_post.{sx}", (sx * 0.26, 0.14, seat_z - 0.02), (sx * 0.20, 0.14, seat_z - 0.14), radius=0.016, mat="frame_mid")
-    # Twin swinging leg sleds pivoting under each hip
-    sleds = {}
+        pf.place_frame_bar(f"{name} / grip_post.{sx}", (sx * 0.26, 0.14, seat_z - 0.02), (sx * 0.18, 0.14, seat_z - 0.14), radius=0.016, mat="frame_mid")
+
+    # Twin vertical pivot hubs mounted directly beneath each hip joint (±0.11, 0.08, seat_z - 0.22 = 0.30)
+    piv_z = seat_z - 0.22
+    pf.box(f"{name} / pivot_bar", (0.38, 0.08, 0.05), (0.0, 0.08, piv_z - 0.05), mat="frame_mid")
+    pivots = {}
     for side, sx in (("L", 1.0), ("R", -1.0)):
-        piv = Vector((sx * 0.14, 0.04, seat_z - 0.12))
-        arm = pf.tube_unit(f"{name} / sled_arm.{side}", radius=0.020, mat="frame", segs=14)
-        drop = pf.tube_unit(f"{name} / sled_drop.{side}", radius=0.016, mat="frame_mid", segs=14)
-        knee_pad = pf.pad(f"{name} / thigh_pad.{side}", (0.075, 0.22, 0.20))
-        foot_bar = pf.tube_unit(f"{name} / foot_peg.{side}", radius=0.018, mat="rubber", segs=14)
-        sleds[side] = (piv, arm, drop, knee_pad, foot_bar)
-    return root, mover, sleds
+        piv_w = Vector((sx * 0.11, 0.08, piv_z))
+        pf.cyl(f"{name} / pivot_hub.{side}", 0.040, 0.10, piv_w, mat="frame_mid", segs=20)
+        piv = pf.empty(f"{name} / pivot.{side}", loc=piv_w)
+        # Rigid swing arm parented to `piv` (rotates purely around local Z, well clear below calves!)
+        # 1. Lower swing boom extending forward along local -Y (z=0.30 -> clears calves completely!)
+        pf.box(f"{name} / swing_boom.{side}", (0.042, 0.36, 0.042), (0.0, -0.18, 0.0), mat="frame", parent=piv)
+        # 2. Vertical thigh-pad stem + contoured cushion (inner thigh for adduction, outer thigh for abduction)
+        pad_x = sx * (0.102 if abduction else -0.100)
+        pf.box(f"{name} / pad_branch.{side}", (abs(pad_x) + 0.02, 0.036, 0.036), (pad_x * 0.5, -0.32, 0.0), mat="frame_mid", parent=piv)
+        pf.box(f"{name} / pad_stem.{side}", (0.036, 0.036, 0.30), (pad_x, -0.32, 0.15), mat="frame_mid", parent=piv)
+        pf.pad(f"{name} / thigh_pad.{side}", (0.068, 0.20, 0.16), (pad_x, -0.32, 0.32), parent=piv)
+        # 3. Rigid footrest drop arm (offset behind heel at y=-0.36 then forward footplate!) -> ZERO calf overlap!
+        pf.box(f"{name} / foot_drop.{side}", (0.038, 0.038, 0.18), (0.0, -0.35, -0.075), mat="frame", parent=piv)
+        pf.box(f"{name} / foot_bar.{side}", (0.038, 0.12, 0.032), (0.0, -0.40, -0.15), mat="frame", parent=piv)
+        pf.box(f"{name} / footrest.{side}", (0.14, 0.22, 0.026), (0.0, -0.43, -0.15), mat="rubber", bevel=0.004, parent=piv)
+        footrest_local_top = Vector((0.0, -0.43, -0.137))
+        pivots[side] = (piv, footrest_local_top)
+    return root, mover, pivots

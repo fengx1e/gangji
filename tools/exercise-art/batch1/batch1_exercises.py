@@ -41,6 +41,7 @@ from props import (  # noqa: E402
     update_pec_deck_arms,
     update_rope_attachment,
 )
+from qa_check import run_exercise_qa  # noqa: E402
 from rig_core import (  # noqa: E402
     BodyPoser,
     ease_cycle,
@@ -51,7 +52,7 @@ from rig_core import (  # noqa: E402
 )
 
 
-TOTAL_FRAMES = 24
+TOTAL_FRAMES = 32  # 32 frames @ 20 fps = 1.60 s smooth flicker-free seamless rep loop
 
 
 def _move_stack(mover, t, travel=0.22, frame=None):
@@ -718,67 +719,100 @@ def _build_hip_exercise(scene, rig, abduction=False):
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
     name = "HipAbduction" if abduction else "HipAdduction"
-    _, mover, sleds = make_hip_machine(pf, name=name, seat_z=0.52, abduction=abduction)
+    _, mover, pivots = make_hip_machine(pf, name=name, seat_z=0.52, abduction=abduction)
+
+    # P3: Clean primary highlight — adductors (inner thighs) for 0598, gluteal (hip abductors) for 0597
+    from render_bench import apply_weights
+    mat = bpy.data.materials["Matte gray skin / catalog muscle weights"]
+    apply_weights(mat, {"gluteal": 1.0} if abduction else {"adductors": 1.0}, side="both")
+
+    hand_targets = {}
+    foot_targets = {}
 
     for fr in range(1, TOTAL_FRAMES + 1):
         t = ease_cycle(fr, TOTAL_FRAMES)
+        # Adduction (0598): wide open -> squeezed closed; Abduction (0597): closed -> pushed wide open in horizontal plane!
         open_amt = t if abduction else (1.0 - t)
-        poser.reset_pose()
-        poser.set_pelvis((0.0, 0.08, 0.61), pitch_deg=-14.0)
-        poser.set_spine(flex_x_deg=-2.0, head_pitch_deg=8.0)
+        spread = lerp(radians(12.0), radians(40.0), open_amt)
 
+        poser.reset_pose()
+        poser.set_pelvis((0.0, 0.08, 0.61), pitch_deg=-13.0)
+        poser.set_spine(flex_x_deg=-2.0, head_pitch_deg=7.0)
+
+        hand_targets[fr] = {}
+        foot_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
+            h_tgt = Vector((sx * 0.26, 0.02, 0.50))
+            hand_targets[fr][side] = h_tgt
             poser.pose_arm_grip(
-                side, (sx * 0.26, 0.02, 0.50), Vector((0.0, -1.0, 0.0)),
+                side, h_tgt, Vector((0.0, -1.0, 0.0)),
                 Vector((sx * 0.55, 0.70, -0.35)),
                 palm_face_world=Vector((-sx, 0.0, 0.0)),
                 bar_radius=0.0155, wrist_extension_deg=0.0,
             )
 
-            # Thighs swing horizontally in XY plane around hips (±0.11, 0.08, 0.58)
-            spread = lerp(radians(10.0), radians(42.0), open_amt)
-            thigh_r = 0.40
-            ank_x = sx * (0.11 + (thigh_r + 0.03) * sin(spread))
-            ank_y = 0.08 - (thigh_r + 0.03) * cos(spread)
-            knee_dir = (sx * sin(spread), -cos(spread), 0.35)
-            knee_w, ank_w = poser.pose_leg(
-                side, (ank_x, ank_y, 0.17), knee_dir,
+            # Rotate rigid vertical-axis pivot arm by exact horizontal hip spread angle!
+            piv, footrest_local_top = pivots[side]
+            piv.rotation_mode = "XYZ"
+            piv.rotation_euler = Euler((0.0, 0.0, sx * spread), "XYZ")
+            piv.keyframe_insert("rotation_euler", frame=fr)
+            bpy.context.view_layer.update()
+
+            # Compute exact world position of swinging footrest top -> plant foot SOLIDLY on footrest!
+            foot_top_w = piv.matrix_world @ footrest_local_top
+            ankle_w = foot_top_w + Vector((0.0, 0.0, 0.071))
+            foot_targets[fr][side] = float(foot_top_w.z)
+            # Horizontal thigh sweep: knee pole points along swung leg direction & slightly upward!
+            knee_dir = Vector((sx * sin(spread), -cos(spread), 0.38)).normalized()
+            poser.pose_leg(
+                side, ankle_w, knee_dir,
                 foot_forward_world=(sx * sin(spread), -cos(spread), 0.0),
+                foot_up_world=(0.0, 0.0, 1.0),
             )
 
-            # Generous vertical thigh pad cleanly on OUTER thigh (abduction) or INNER thigh (adduction)
-            piv, arm, drop, kpad, fbar = sleds[side]
-            thigh_mid = Vector((sx * 0.11, 0.08, 0.58)).lerp(knee_w, 0.76)
-            out_normal = Vector((sx * cos(spread), sin(spread), 0.0)).normalized()
-            pad_offset = 0.115 if abduction else -0.102
-            pad_pos = thigh_mid + out_normal * pad_offset
-            kpad.location = pad_pos
-            kpad.rotation_euler = Euler((0.0, 0.0, -sx * spread), "XYZ")
-            kpad.keyframe_insert("location", frame=fr)
-            kpad.keyframe_insert("rotation_euler", frame=fr)
-            arm_tip = pad_pos + Vector((0, 0, -0.11))
-            foot_c = ank_w + Vector((0, 0, -0.075))
-            pf.place_tube(arm, piv, arm_tip, frame=fr)
-            pf.place_tube(drop, arm_tip, foot_c, frame=fr)
-            pf.place_tube(fbar, foot_c - out_normal * 0.08, foot_c + out_normal * 0.08, frame=fr)
-
-        _move_stack(mover, t, travel=0.22, frame=fr)
+        _move_stack(mover, t, travel=0.24, frame=fr)
         poser.keyframe_all(fr)
 
     if abduction:
-        setup_camera_and_lights(scene, (2.25, -1.40, 1.58), (0.0, -0.22, 0.76), lens=50.0, key_offset=(1.8, -1.4, 2.3), key_energy=135.0)
+        # P1 Camera (0597): Front-3/4 elevated view — horizontal leg abduction plane clearly visible,
+        # lateral hip/gluteal highlight faces camera, head unobstructed, entire machine + footrests in frame.
+        setup_camera_and_lights(
+            scene,
+            (1.78, -2.22, 1.48), (-0.08, 0.12, 0.74), lens=49.0,
+            key_offset=(1.6, -1.8, 2.3), key_energy=135.0,
+            check_cam_loc=(0.0, -2.85, 1.55), check_cam_target=(0.0, 0.05, 0.74), check_lens=48.0,
+        )
     else:
-        setup_camera_and_lights(scene, (1.95, -2.25, 1.52), (-0.12, -0.08, 0.76), lens=52.0, key_offset=(1.6, -1.6, 2.3), key_energy=135.0)
+        # P1 Camera (0598): Near-front view — horizontal leg adduction plane perpendicular to camera,
+        # inner-thigh adductor highlight faces camera cleanly, head & full machine unobstructed.
+        setup_camera_and_lights(
+            scene,
+            (0.42, -2.75, 1.42), (-0.06, 0.12, 0.74), lens=50.0,
+            key_offset=(1.4, -1.9, 2.3), key_energy=135.0,
+            check_cam_loc=(2.10, -1.65, 1.55), check_cam_target=(-0.05, 0.08, 0.74), check_lens=48.0,
+        )
+
+    def _sync(sc, r):
+        piv_l = pivots["L"][0]
+        prop_deg = abs(piv_l.rotation_euler.z) * 180.0 / pi
+        hip = r.matrix_world @ r.pose.bones["upperleg01.L"].head
+        kn = r.matrix_world @ r.pose.bones["lowerleg01.L"].head
+        d = (kn - hip)
+        import math
+        j_deg = abs(math.degrees(math.atan2(d.x, -d.y)))
+        return prop_deg, j_deg
+
+    return {"hand_targets": hand_targets, "foot_targets": foot_targets, "sync_spec": _sync}
 
 
 def build_ex_0598(scene, rig):
     """ex_0598: 固定器械坐姿髋内收 (Lever Seated Hip Adduction)"""
-    _build_hip_exercise(scene, rig, abduction=False)
+    return _build_hip_exercise(scene, rig, abduction=False)
 
 
 def build_ex_0597(scene, rig):
     """ex_0597: 固定器械坐姿髋外展 (Lever Seated Hip Abduction)"""
-    _build_hip_exercise(scene, rig, abduction=True)
+    return _build_hip_exercise(scene, rig, abduction=True)
 
 
 # ============================================================================
@@ -840,7 +874,15 @@ def main():
     for key in keys:
         print(f"=== Building {key} ===", flush=True)
         scene, rig, _ = load_clean_character(key, total_frames=TOTAL_FRAMES)
-        BUILDERS[key](scene, rig)
+        qa_meta = BUILDERS[key](scene, rig)
+        if qa_meta:
+            qa = run_exercise_qa(
+                scene, rig,
+                hand_targets=qa_meta.get("hand_targets"),
+                foot_targets=qa_meta.get("foot_targets"),
+                sync_spec=qa_meta.get("sync_spec"),
+            )
+            print("  " + qa["report"], flush=True)
         if args.save_blends:
             bdir = out_dir / "blends"
             bdir.mkdir(parents=True, exist_ok=True)
@@ -849,7 +891,7 @@ def main():
         if gif:
             print(f"  -> {gif.name}: {gif.stat().st_size:,} bytes", flush=True)
         else:
-            print(f"  -> stills rendered for {key}", flush=True)
+            print(f"  -> 6 QA stills rendered for {key}", flush=True)
 
 
 if __name__ == "__main__":

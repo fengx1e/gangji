@@ -185,12 +185,35 @@ def aim_object(obj, loc, target):
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def setup_camera_and_lights(scene, cam_loc, cam_target, lens=55.0, key_offset=(1.6, -1.5, 2.5), key_energy=145.0):
+def setup_camera_and_lights(
+    scene,
+    cam_loc,
+    cam_target,
+    lens=55.0,
+    key_offset=(1.6, -1.5, 2.5),
+    key_energy=145.0,
+    check_cam_loc=None,
+    check_cam_target=None,
+    check_lens=50.0,
+):
     cam = scene.camera
     cam.data.lens = lens
     cam.data.clip_start = 0.05
     cam.data.clip_end = 50.0
     aim_object(cam, cam_loc, cam_target)
+
+    # Save main & check camera definitions for Section III 6-still QA rendering
+    scene["main_cam_loc"] = list(cam_loc)
+    scene["main_cam_tgt"] = list(cam_target)
+    scene["main_cam_lens"] = float(lens)
+    if check_cam_loc is None:
+        # Default orthogonal check camera rotated ~60 deg around target
+        v = Vector(cam_loc) - Vector(cam_target)
+        rot = Euler((0.0, 0.0, radians(-58.0)), "XYZ").to_matrix()
+        check_cam_loc = tuple(Vector(cam_target) + rot @ v)
+    scene["chk_cam_loc"] = list(check_cam_loc)
+    scene["chk_cam_tgt"] = list(check_cam_target if check_cam_target is not None else cam_target)
+    scene["chk_cam_lens"] = float(check_lens)
 
     tgt = Vector(cam_target)
     key = bpy.data.objects["Angled key · chest and arms"]
@@ -558,8 +581,8 @@ class BodyPoser:
             pb.keyframe_insert("location", frame=frame, group=pb.name)
 
 
-def encode_compact_gif(ffmpeg, frame_dir, output_gif, fps=12, target_bytes=260_000):
-    """Encode crisp 360x360 looping GIF targeting ~180-260 KB so even a full 1324-exercise pack stays < 256 MiB."""
+def encode_compact_gif(ffmpeg, frame_dir, output_gif, fps=20, target_bytes=340_000):
+    """Encode crisp 360x360 >=20fps looping GIF targeting ~220-340 KB with fixed denoising seed (zero flicker)."""
     candidate = frame_dir / "cand.gif"
     best = frame_dir / "best.gif"
     for colors, dither in ((96, "bayer:bayer_scale=4"), (80, "bayer:bayer_scale=5"), (64, "bayer:bayer_scale=5"), (56, "none")):
@@ -585,8 +608,8 @@ def encode_compact_gif(ffmpeg, frame_dir, output_gif, fps=12, target_bytes=260_0
     best.replace(output_gif)
 
 
-def render_exercise_outputs(scene, exercise_key, out_dir, stills_only=False, still_px=640, gif_samples=20):
-    """Render start & peak QA stills, and optionally full 24-frame 360x360 looping GIF."""
+def render_exercise_outputs(scene, exercise_key, out_dir, stills_only=False, still_px=512, gif_samples=20, six_stills=True):
+    """Render Section III 6 QA stills (Start/Mid/Peak x Main+Check cameras), and optionally full >=20fps 360x360 GIF."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     num = exercise_key.removeprefix("ex_")
@@ -594,20 +617,47 @@ def render_exercise_outputs(scene, exercise_key, out_dir, stills_only=False, sti
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
+    scene.cycles.use_animated_seed = False
+    scene.cycles.seed = 42
 
-    # 1. Start & Peak stills (frame 1 and midpoint frame 13 of 24-frame cycle)
-    mid_frame = scene.frame_start + (scene.frame_end - scene.frame_start + 1) // 2
-    configure_cycles_gpu(scene, samples=32 if stills_only else 36)
+    total = scene.frame_end - scene.frame_start + 1
+    fr_start = scene.frame_start
+    fr_mid = scene.frame_start + total // 4
+    fr_peak = scene.frame_start + total // 2
+
+    configure_cycles_gpu(scene, samples=32 if stills_only else 32)
     scene.render.resolution_x = scene.render.resolution_y = still_px
-    for tag, fr in (("start", scene.frame_start), ("peak", mid_frame)):
+
+    cam = scene.camera
+    main_loc = list(scene.get("main_cam_loc", cam.location[:]))
+    main_tgt = list(scene.get("main_cam_tgt", (0.0, 0.0, 0.9)))
+    main_lens = float(scene.get("main_cam_lens", cam.data.lens))
+
+    # 1. Main camera stills (Start, Mid, Peak) + canonical `<num>-start.png` / `<num>-peak.png`
+    cam.data.lens = main_lens
+    aim_object(cam, main_loc, main_tgt)
+    for tag, fr in (("start", fr_start), ("mid", fr_mid), ("peak", fr_peak)):
         scene.frame_set(fr)
-        scene.render.filepath = str(out_dir / f"{num}-{tag}.png")
+        p = out_dir / f"{num}-{tag}.png"
+        scene.render.filepath = str(p)
         bpy.ops.render.render(write_still=True)
+
+    # 2. Orthogonal check camera stills (Start, Mid, Peak) -> 6 QA stills total!
+    if six_stills and "chk_cam_loc" in scene:
+        cam.data.lens = float(scene["chk_cam_lens"])
+        aim_object(cam, list(scene["chk_cam_loc"]), list(scene["chk_cam_tgt"]))
+        for tag, fr in (("start", fr_start), ("mid", fr_mid), ("peak", fr_peak)):
+            scene.frame_set(fr)
+            scene.render.filepath = str(out_dir / f"{num}-chk-{tag}.png")
+            bpy.ops.render.render(write_still=True)
+        # Restore main camera for GIF render!
+        cam.data.lens = main_lens
+        aim_object(cam, main_loc, main_tgt)
 
     if stills_only:
         return None
 
-    # 2. Full 360x360 GIF animation
+    # 3. Full 360x360 >=20fps flicker-free GIF animation
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg not found on PATH")
