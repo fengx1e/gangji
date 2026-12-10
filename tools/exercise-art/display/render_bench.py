@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 SCENE = HERE / "ex_0025-display.blend"
 NOTICE = HERE / "THIRD_PARTY.md"
 sys.path.insert(0, str(HERE.parent))
-from render import catalog_weights, encode_gif
+from render import MUSCLES, catalog_weights, encode_gif
 
 
 PALETTE = {
@@ -20,6 +20,20 @@ PALETTE = {
     0.75: (0.535, 0.105, 0.056, 1),
     1: (0.54, 0.047, 0.020, 1),
 }
+
+
+def apply_weights(material, weights):
+    brushes = {node.label: node for node in material.node_tree.nodes
+               if node.type == "MIX_RGB" and node.label in MUSCLES}
+    missing = set(MUSCLES).difference(brushes)
+    if missing:
+        raise ValueError(f"Missing muscle regions: {', '.join(sorted(missing))}")
+    for name, brush in brushes.items():
+        weight = weights.get(name, 0)
+        mask = brush.inputs[0].links[0].from_node
+        mask.inputs["To Max"].default_value = float(bool(weight))
+        if weight:
+            brush.inputs[2].default_value = PALETTE[weight]
 
 
 def make_frames(output, scratch):
@@ -46,18 +60,8 @@ def make_frames(output, scratch):
     options.image_settings.file_format = "PNG"
     options.image_settings.color_mode = "RGB"
 
-    weights = catalog_weights(scene["exercise_key"])
     skin = bpy.data.materials["Matte gray skin / catalog muscle weights"]
-    for brush in skin.node_tree.nodes:
-        if brush.type != "MIX_RGB" or brush.label not in ("chest", "triceps", "deltoids"):
-            continue
-        weight = weights.get(brush.label, 0)
-        if weight:
-            brush.inputs[2].default_value = PALETTE[weight]
-        else:
-            factor = brush.inputs[0]
-            skin.node_tree.links.remove(factor.links[0])
-            factor.default_value = 0
+    apply_weights(skin, catalog_weights(scene["exercise_key"]))
 
     def still(frame, pixels, target):
         scene.frame_set(frame)
