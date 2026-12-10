@@ -12,7 +12,6 @@ import {
   sanitizeWatchPalette
 } from '../src/common/theme.js'
 import { readState, VERSION } from '../src/common/protocol.js'
-import { targets } from '../targets/compose.mjs'
 
 const spec = JSON.parse(readFileSync(new URL('../../themes/themes.json', import.meta.url), 'utf8'))
 const IDS = spec.themes.map(t => t.id)
@@ -74,9 +73,4 @@ test('readState preserves optional theme and watchTheme fields on v2 state frame
   assert.ok(frame)
   assert.equal(frame.theme, 'future-violet')
   assert.equal(frame.watchTheme.accent, '#C084FC')
-})
-
-test('active watch targets exclude paused band-9-pro and retain s4 and redmi-watch-6', () => {
-  const ids = targets.map(t => t.id)
-  assert.deepEqual(ids, ['s4', 'redmi-watch-6'])
 })

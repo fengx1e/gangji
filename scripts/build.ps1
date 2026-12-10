@@ -31,7 +31,7 @@ $apkMatch = [regex]::Match(($apkInfo -join [Environment]::NewLine), 'certificate
 if (!$apkMatch.Success) { throw 'No APK signer fingerprint was found.' }
 $fingerprint = $apkMatch.Groups[1].Value.ToLowerInvariant()
 
-# One RPK per watch (vela/targets/targets.json); each must be signed by the APK's certificate.
+# Single universal Vela RPK (auto-adapts across round, rect, compact, pill screens); must match APK cert.
 & $NodeExe "$PSScriptRoot/build-watch.mjs" --expect $fingerprint
 if ($LASTEXITCODE) { throw 'The watch build failed or an RPK signer does not match the APK.' }
 

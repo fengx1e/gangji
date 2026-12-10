@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { DEFAULT_FORM, FORMS, detectForm } from '../src/common/form.js'
+
+const ux = readFileSync(new URL('../src/pages/index/index.ux', import.meta.url), 'utf8')
+const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'))
+const block = tag => ux.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>'))[1]
+const template = block('template')
+const script = block('script')
+const style = block('style')
+
+function parseCssRules(css) {
+  const rules = {}
+  const cleaned = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const [, sel, body] of cleaned.matchAll(/([^{}]+)\{([^}]+)\}/g)) {
+    const props = {}
+    for (const [, k, v] of body.matchAll(/([\w-]+)\s*:\s*([^;]+);?/g)) props[k.trim()] = v.trim()
+    for (const part of sel.split(',')) {
+      const name = part.trim()
+      if (!name) continue
+      rules[name] = Object.assign(rules[name] || {}, props)
+    }
+  }
+  return rules
+}
+
+const css = parseCssRules(style)
+const px = (base, form, prop) => {
+  const merged = Object.assign({}, css['.' + base], form !== 'round' ? css['.' + base + '-' + form] : null)
+  const raw = merged[prop]
+  assert.ok(raw !== undefined, `missing ${prop} on .${base} (${form})`)
+  return Number(String(raw).replace('px', ''))
+}
+
+test('manifest declares universal watch package with system.device and designWidth 466', () => {
+  assert.equal(manifest.package, 'com.strengthvela.training')
+  assert.deepEqual(manifest.deviceTypeList, ['watch'])
+  assert.equal(manifest.config.designWidth, 466)
+  assert.ok(manifest.features.some(f => f.name === 'system.device'), 'manifest must declare system.device')
+})
+
+test('detectForm classifies all 4 Xiaomi Vela wearable form factors and falls back safely', () => {
+  assert.equal(detectForm({ screenShape: 'circle', screenWidth: 466, screenHeight: 466 }), 'round')
+  assert.equal(detectForm({ screenShape: 'circle', screenWidth: 480, screenHeight: 480 }), 'round')
+  assert.equal(detectForm({ screenShape: 'rect', screenWidth: 432, screenHeight: 514 }), 'rect')
+  assert.equal(detectForm({ screenShape: 'rect', screenWidth: 336, screenHeight: 480 }), 'compact')
+  assert.equal(detectForm({ screenShape: 'pill-shaped', screenWidth: 192, screenHeight: 490 }), 'pill')
+  assert.equal(detectForm({ screenShape: 'pill-shaped', screenWidth: 212, screenHeight: 520 }), 'pill')
+  // Ratio fallback when screenShape is omitted by firmware
+  assert.equal(detectForm({ screenWidth: 466, screenHeight: 466 }), 'round')
+  assert.equal(detectForm({ screenWidth: 432, screenHeight: 514 }), 'rect')
+  assert.equal(detectForm({ screenWidth: 336, screenHeight: 480 }), 'compact')
+  assert.equal(detectForm({ screenWidth: 192, screenHeight: 490 }), 'pill')
+  // Safe fallback
+  assert.equal(detectForm(null), DEFAULT_FORM)
+  assert.equal(detectForm({}), DEFAULT_FORM)
+})
+
+test('style uses only flat Vela single-class selectors (zero descendant combinators)', () => {
+  for (const selector of Object.keys(css)) {
+    assert.match(selector, /^\.[A-Za-z0-9_-]+$/, 'unsupported Vela selector: ' + selector)
+  }
+})
+
+test('every static and form-suffixed class in template is styled, and handlers/bindings exist', () => {
+  for (const [, raw] of template.matchAll(/class="([^"]+)"/g)) {
+    const normalized = raw.replace(/\{\{\s*form\s*\}\}/g, '{FORM}')
+    for (const token of normalized.split(/\s+/)) {
+      if (!token) continue
+      if (token.includes('{FORM}')) {
+        const prefix = token.replace('{FORM}', '')
+        for (const form of FORMS) {
+          if (form === 'round') continue
+          if ((prefix === 'restActions-' || prefix === 'smallBtn-' || prefix === 'restPrimary-') && form === 'pill') continue
+          const full = '.' + prefix + form
+          assert.ok(css[full], 'missing CSS class ' + full)
+        }
+      } else {
+        assert.ok(css['.' + token], 'missing CSS class .' + token)
+      }
+    }
+  }
+  for (const [, handler] of template.matchAll(/onclick="(\w+)"/g)) {
+    assert.match(script, new RegExp('\\n  ' + handler + '\\('), 'missing onclick handler ' + handler)
+  }
+})
+
+test('all 5 target Xiaomi Vela devices fit vertically and horizontally under designWidth 466', () => {
+  const devices = [
+    { name: 'Watch S4', form: 'round', w: 466, h: 466 },
+    { name: 'Watch S5', form: 'round', w: 480, h: 480 },
+    { name: 'Redmi Watch 6', form: 'rect', w: 432, h: 514 },
+    { name: 'Band 9 Pro', form: 'compact', w: 336, h: 480 },
+    { name: 'Band 9', form: 'pill', w: 192, h: 490 },
+    { name: 'Band 10', form: 'pill', w: 212, h: 520 }
+  ]
+  const dw = manifest.config.designWidth
+  for (const d of devices) {
+    const logicalH = d.h / (d.w / dw)
+    const padTop = px('screen', d.form, 'padding-top')
+    const padBottom = px('screen', d.form, 'padding-bottom')
+    const topMeta = px('topMeta', d.form, 'height')
+    const panel = px('panel', d.form, 'height')
+    const status = px('status', d.form, 'height')
+    const padPanel = px('padPanel', d.form, 'height')
+    assert.ok(padTop + topMeta + panel + status + padBottom <= logicalH,
+      `${d.name} (${d.form}) normal view overflows: ${padTop + topMeta + panel + status + padBottom} > ${logicalH.toFixed(1)}`)
+    assert.ok(padTop + padPanel + padBottom <= logicalH,
+      `${d.name} (${d.form}) pad view overflows: ${padTop + padPanel + padBottom} > ${logicalH.toFixed(1)}`)
+    assert.ok(px('panel', d.form, 'width') <= dw, `${d.name} panel width > ${dw}`)
+    assert.ok(px('padPanel', d.form, 'width') <= dw, `${d.name} padPanel width > ${dw}`)
+  }
+})

@@ -2,11 +2,11 @@
 
 ## 项目要求
 
-- 杠迹是离线优先的力量训练记录工具。手机端为 Android APK，手表端为 Vela RPK，当前活跃目标为国行 Xiaomi Watch S4 和 Redmi Watch 6（小米手环 9 Pro 暂停开发，保留 `vela/targets/band-9-pro.css` 以便需要时重启）。除另有需求外，范围不扩展到账号、Health Connect 或实时心率。例外：用户要求的「同步到 ChatGPT 插件」（可选、默认关闭，把备份快照上传到用户自己部署的插件服务器），约定见 [docs/cloud-sync.md](docs/cloud-sync.md)。
+- 杠迹是离线优先的力量训练记录工具。手机端为 Android APK，手表端为单一通用 Vela RPK（运行时通过 `device.getInfo()` 按屏幕形态自动适配国行 Xiaomi Watch S4/S3/S5 圆表、Redmi Watch 6 宽方表、手环 Pro 窄方表及窄条跑道屏手环）。除另有需求外，范围不扩展到账号、Health Connect 或实时心率。例外：用户要求的「同步到 ChatGPT 插件」（可选、默认关闭，把备份快照上传到用户自己部署的插件服务器），约定见 [docs/cloud-sync.md](docs/cloud-sync.md)。
 - 手机端支持模板、动作库、训练组编辑、休息倒计时、日历历史和单条删除，以及身高、体重（基础项）和用户自选的体脂率、骨骼肌等身体记录（可修改、删除），「关于」页及其中有上限的本地诊断日志。训练结束由用户选择保存或放弃。手表支持当前组编辑、完成组、休息调整、总览中的完成或放弃，以及训练前台常亮和离线暂存。
 - 手机是训练状态权威端。沿用小米 XMS Wearable 1.4 和 Vela `system.interconnect`，保持包名 `com.strengthvela.training` 与现有签名兼容。跨端事件按训练会话去重并确认，版本和休息截止时间以手机为准。改协议、存储或离线行为时，用同一个 PR 交付相关的双端修改或清晰说明兼容策略。
 - 常规手机休息通知和超级岛从同一状态计算。超级岛走 Android 16 原生 Live Update，不接入小米焦点通知私有接口，不申请平台授权。对系统版本、实时动态开关、外显结果分别记录。保护已有绑定，通过原版的小米运动健康联调。
-- UI 保持黑底、荧光绿主操作和橙色组间休息。保留 Android 状态栏安全区和各手表的屏幕安全区：S4 为 466×466 圆屏，Redmi Watch 6 为 432×514 方屏，手环 9 Pro 为 336×480 方屏。各手表界面的视图、文案和配色一致，只按屏幕调整尺寸；表端逻辑只写在 S4 页面脚本里，方屏模板与样式放在 `vela/targets`，由 `scripts/build-watch.mjs` 合成。缺少动图时仍可操作训练和查看动作文字。导入的 ZIP 动图按稳定动作编号在手机本地持久保存，覆盖更新继续使用。
+- UI 保持黑底、荧光绿主操作和橙色组间休息（并支持多套语义主题切换）。保留 Android 状态栏安全区和各穿戴设备的屏幕安全区：统一在 `vela/src/pages/index/index.ux`（`designWidth: 466`）通过 `vela/src/common/form.js` 按 `round` / `rect` / `compact` / `pill` 四档自动适配，由 `scripts/build-watch.mjs` 打出单一通用 RPK。缺少动图时仍可操作训练和查看动作文字。导入的 ZIP 动图按稳定动作编号在手机本地持久保存，覆盖更新继续使用。
 
 ## 独立工作树
 
