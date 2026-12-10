@@ -2,7 +2,7 @@
 
 import bpy
 
-from render import MUSCLES, apply_weights, catalog_weights
+from render import MUSCLES
 
 
 def smooth(low, high, value):
@@ -35,7 +35,7 @@ def anatomy(point, joints):
     thigh, thigh_radial = along(point, hip, knee)
     shin, shin_radial = along(point, knee, ankle)
     chest = shape(width - 0.100, z - 1.306, 0.088, 0.087, 0.18) * front
-    shoulder_cap = shape(upper - 0.12, y + 0.020, 0.38, 0.113, -0.03)
+    shoulder_cap = shape(upper - 0.04, y + 0.020, 0.37, 0.105, -0.10)
     shoulder_cap *= smooth(0.160, 0.210, width) * smooth(0.015, 0.042, upper_radial.length)
     triceps = shape(upper - 0.57, upper_radial.x * (1 if x >= 0 else -1) - 0.039, 0.35, 0.057, -0.035)
     triceps *= smooth(-0.033, 0.011, upper_radial.y) * smooth(0.196, 0.235, width)
@@ -43,7 +43,7 @@ def anatomy(point, joints):
     biceps *= 1 - smooth(-0.038, -0.009, upper_radial.y)
     forearm = shape(fore - 0.45, fore_radial.length - 0.043, 0.41, 0.038) * smooth(0.296, 0.343, width)
     neck = shape(width - 0.035, z - 1.505, 0.045, 0.061, 0.8)
-    neck *= 1 - smooth(-0.038, -0.013, y)
+    neck *= (1 - smooth(-0.038, -0.013, y)) * (1 - smooth(1.510, 1.539, z))
     return {
         "chest": chest,
         "deltoids": shoulder_cap,
@@ -68,57 +68,173 @@ def anatomy(point, joints):
     }
 
 
-def make_material():
-    material = bpy.data.materials.new("Mannequin")
+def make_material(name):
+    material = bpy.data.materials.new(name)
     material.use_nodes = True
     nodes = material.node_tree.nodes
     link = material.node_tree.links.new
     body = nodes["Principled BSDF"]
-    body.inputs["Roughness"].default_value = 0.53
-    body.inputs["Specular IOR Level"].default_value = 0.29
-    body.location = (420, 120)
-    nodes["Material Output"].location = (690, 120)
-
+    body.inputs["Roughness"].default_value = 0.47
+    body.inputs["Specular IOR Level"].default_value = 0.33
+    body.location = (370, 100)
+    nodes["Material Output"].location = (650, 100)
+    zone = nodes.new("ShaderNodeRGB")
+    zone.name = "Zone Color"
+    zone.location = (-440, 125)
+    zone.outputs[0].default_value = (0.41, 0.32, 0.25, 1)
     garment = nodes.new("ShaderNodeAttribute")
+    garment.name = "Athletic wear"
     garment.attribute_name = "athletic-wear"
-    garment.location = (-480, 360)
+    garment.location = (-440, 325)
     base = nodes.new("ShaderNodeMixRGB")
-    base.inputs[1].default_value = (0.098, 0.135, 0.161, 1)
-    base.inputs[2].default_value = (0.023, 0.050, 0.064, 1)
-    base.location = (-230, 360)
+    base.inputs[2].default_value = (0.055, 0.043, 0.036, 1)
+    base.location = (90, 220)
     link(garment.outputs["Fac"], base.inputs[0])
-
-    muscle = nodes.new("ShaderNodeAttribute")
-    muscle.attribute_name = "muscle-strength"
-    muscle.location = (-705, -115)
-    muscle_factor = muscle.outputs["Fac"]
-    coverage = nodes.new("ShaderNodeAttribute")
-    coverage.attribute_name = "muscle-coverage"
-    coverage.location = (-705, 115)
-    threshold = nodes.new("ShaderNodeMapRange")
-    threshold.interpolation_type = "SMOOTHSTEP"
-    threshold.inputs["From Min"].default_value = 0.36
-    threshold.inputs["From Max"].default_value = 0.63
-    threshold.location = (-435, 115)
-    link(coverage.outputs["Fac"], threshold.inputs["Value"])
-    palette = nodes.new("ShaderNodeValToRGB")
-    palette.location = (-435, -115)
-    ramp = palette.color_ramp
-    ramp.elements[0].position = 0.50
-    ramp.elements[0].color = (0.83, 0.34, 0.25, 1)
-    ramp.elements[1].color = (0.82, 0.091, 0.047, 1)
-    ramp.elements.new(0.75).color = (0.83, 0.20, 0.12, 1)
-    link(muscle_factor, palette.inputs[0])
-    result = nodes.new("ShaderNodeMixRGB")
-    result.location = (145, 120)
-    link(threshold.outputs["Result"], result.inputs[0])
-    link(base.outputs[0], result.inputs[1])
-    link(palette.outputs["Color"], result.inputs[2])
-    link(result.outputs[0], body.inputs["Base Color"])
+    roughness = nodes.new("ShaderNodeMapRange")
+    roughness.location = (-160, 30)
+    roughness.inputs["To Min"].default_value = 0.47
+    roughness.inputs["To Max"].default_value = 0.92
+    link(garment.outputs["Fac"], roughness.inputs["Value"])
+    link(roughness.outputs["Result"], body.inputs["Roughness"])
+    link(zone.outputs[0], base.inputs[1])
+    link(base.outputs[0], body.inputs["Base Color"])
     return material
 
 
-def make_mannequin(key):
+def clip_region(polygon, plane):
+    """Clip a polygon in triangle barycentric coordinates against a linear boundary."""
+    if not polygon:
+        return []
+    result = []
+    previous = polygon[-1]
+    prior = sum(a * b for a, b in zip(previous, plane))
+    for current in polygon:
+        value = sum(a * b for a, b in zip(current, plane))
+        if (value >= 0) != (prior >= 0):
+            t = prior / (prior - value)
+            result.append(tuple(a + t * (b - a) for a, b in zip(previous, current)))
+        if value >= 0:
+            result.append(current)
+        previous, prior = current, value
+    return result
+
+
+def cut_boundaries(body):
+    """Cut interpolated muscle boundaries into the mesh, retaining UVs and skin weights."""
+    geometry = body.data
+    threshold = 0.44
+    fields = (*MUSCLES, "athletic-wear")
+    masks = [[value.value for value in geometry.attributes[name].data] for name in fields]
+    scores = list(zip(*masks[:-1]))
+    slots = []
+    for vertex in scores:
+        region = max(range(len(MUSCLES)), key=vertex.__getitem__)
+        slots.append(region + 1 if vertex[region] >= threshold else 0)
+    geometry.calc_loop_triangles()
+    triangles = {}
+    for tri in geometry.loop_triangles:
+        triangles.setdefault(tri.polygon_index, []).append(tri)
+    original_uv = geometry.uv_layers.active
+    coords = [vertex.co.copy() for vertex in geometry.vertices]
+    weights = [{entry.group: entry.weight for entry in vertex.groups} for vertex in geometry.vertices]
+    vertices, faces, uv, materials, keys = [], [], [], [], {}
+    subdivisions = []
+
+    def vertex_index(ids, factors):
+        key = tuple(sorted((i, round(w, 6)) for i, w in zip(ids, factors) if w > 0.0000005))
+        if key not in keys:
+            keys[key] = len(vertices)
+            vertices.append(sum((coords[i] * w for i, w in key), coords[0] * 0))
+            subdivisions.append(key)
+        return keys[key]
+
+    def append_face(ids, corners, polygon, slot):
+        face_ids = []
+        face_uv = []
+        for point in polygon:
+            index = vertex_index(ids, point)
+            if index not in face_ids:
+                face_ids.append(index)
+                face_uv.append(tuple(sum(v[axis] * factor for v, factor in zip(corners, point))
+                                     for axis in range(2)))
+        if len(face_ids) >= 3:
+            faces.append(face_ids)
+            uv.extend(face_uv)
+            materials.append(slot)
+
+    for face in geometry.polygons:
+        first = slots[face.vertices[0]]
+        if all(slots[v] == first for v in face.vertices):
+            order = range(len(face.vertices))
+            append_face(face.vertices[:], [original_uv.data[i].uv for i in face.loop_indices],
+                        [tuple(float(i == j) for j in order) for i in order], first)
+            continue
+        for tri in triangles[face.index]:
+            ids = tri.vertices[:]
+            corners = [original_uv.data[i].uv for i in tri.loops]
+            full = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
+            candidates = [(i + 1, field) for i, field in enumerate(zip(*(scores[v] for v in ids)))
+                          if max(field) > threshold]
+            neutral = full
+            for _, field in candidates:
+                neutral = clip_region(neutral, [threshold - v for v in field])
+            append_face(ids, corners, neutral, 0)
+            for slot, field in candidates:
+                patch = clip_region(full, [v - threshold for v in field])
+                for other, rival in candidates:
+                    if other != slot:
+                        patch = clip_region(patch, [a - b for a, b in zip(field, rival)])
+                append_face(ids, corners, patch, slot)
+
+    cut_mesh = bpy.data.meshes.new("MPFB skin · cut muscle boundaries")
+    cut_mesh.from_pydata(vertices, [], faces)
+    cut_mesh.uv_layers.new(name=original_uv.name).data.foreach_set("uv", [v for pair in uv for v in pair])
+    for name, field in zip(fields, masks):
+        values = [sum(field[i] * w for i, w in key) for key in subdivisions]
+        cut_mesh.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", values)
+    for face, slot in zip(cut_mesh.polygons, materials):
+        face.material_index = slot
+    return cut_mesh, subdivisions, weights
+
+
+def mark_regions(body):
+    old_geometry = body.data
+    group_names = [group.name for group in body.vertex_groups]
+    geometry, subdivisions, weights = cut_boundaries(body)
+    geometry.materials.append(make_material("Mannequin"))
+    for name in MUSCLES:
+        geometry.materials.append(make_material(f"Muscle / {name}"))
+    body.data = geometry
+    body.vertex_groups.clear()
+    groups = [body.vertex_groups.new(name=name) for name in group_names]
+    for index, source in enumerate(subdivisions):
+        weights_here = {}
+        for vertex, sample in source:
+            for bone, value in weights[vertex].items():
+                weights_here[bone] = weights_here.get(bone, 0) + sample * value
+        for bone, value in weights_here.items():
+            if value > 0.00001:
+                groups[bone].add([index], value, "REPLACE")
+    bpy.data.meshes.remove(old_geometry)
+
+    edge_regions = {}
+    boundaries = set()
+    for face in geometry.polygons:
+        slot = face.material_index
+        face.use_smooth = True
+        for edge in face.edge_keys:
+            previous = edge_regions.setdefault(edge, slot)
+            if previous != slot:
+                boundaries.add(edge)
+    fabric = geometry.attributes["athletic-wear"].data
+    for edge in geometry.edges:
+        edge.use_freestyle_mark = edge.key in boundaries and min(fabric[i].value for i in edge.vertices) < 0.70
+    regions = {face.material_index for face in geometry.polygons}
+    if len(regions) != len(MUSCLES) + 1:
+        raise ValueError(f"Unpainted muscle regions: {set(range(len(MUSCLES) + 1)) - regions}")
+
+
+def make_mannequin():
     bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")
     from bl_ext.user_default.mpfb.services.humanservice import HumanService
     from bl_ext.user_default.mpfb.services.targetservice import TargetService
@@ -144,8 +260,6 @@ def make_mannequin(key):
     bpy.ops.object.modifier_move_up(modifier="Hide helpers")
     bpy.ops.object.modifier_apply(modifier="Hide helpers")
     next(modifier for modifier in body.modifiers if modifier.type == "ARMATURE").use_deform_preserve_volume = True
-    surface = body.modifiers.new("Smooth silhouette", "SUBSURF")
-    surface.levels = surface.render_levels = 2
     joints = {
         side: [rig.data.bones[f"{name}.{side}"].head_local.copy() for name in (
             "upperarm01", "lowerarm01", "wrist", "upperleg01", "lowerleg01", "foot",
@@ -156,22 +270,33 @@ def make_mannequin(key):
     geometry = body.data
     values = {name: [] for name in MUSCLES}
     wear = []
+    silhouette = []
     for vertex in geometry.vertices:
-        point = vertex.co
-        for name, amount in anatomy(point, joints).items():
+        point = vertex.co.copy()
+        masks = anatomy(point, joints)
+        for name, amount in masks.items():
             values[name].append(amount)
         shorts = smooth(0.745, 0.754, point.z - 0.08 * abs(point.x)) * (1 - smooth(1.045, 1.054, point.z))
         shoes = 1 - smooth(0.072, 0.08, point.z)
         gloves = smooth(0.437, 0.45, abs(point.x)) * (1 - smooth(-0.190, -0.165, point.y))
         wear.append(max(shorts, shoes, gloves))
+        bulk = (0.020 * masks["chest"] + 0.022 * masks["deltoids"]
+                + 0.017 * max(masks["biceps"], masks["triceps"])
+                + 0.011 * masks["quadriceps"] + 0.008 * masks["hamstring"])
+        if 0.79 < point.z < 0.94 and abs(point.x) < 0.074 and point.y < -0.055:
+            cloth_fit = (1 - smooth(0.031, 0.074, abs(point.x))) * (
+                smooth(0.79, 0.835, point.z) * (1 - smooth(0.90, 0.94, point.z)))
+            point.y += max(0, -0.090 - point.y) * cloth_fit
+        silhouette.append(point + vertex.normal * bulk)
+    for vertex, coordinate in zip(geometry.vertices, silhouette):
+        vertex.co = coordinate
     for name, field in {**values, "athletic-wear": wear}.items():
         if max(field, default=0) <= 0.5:
             raise ValueError(f"Empty mannequin mask: {name}")
         geometry.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", field)
-    apply_weights(geometry, catalog_weights(key))
-    geometry.materials.clear()
-    geometry.materials.append(make_material())
-    for face in geometry.polygons:
-        face.material_index = 0
-        face.use_smooth = True
+    surface = body.modifiers.new("Rest mesh detail", "SUBSURF")
+    surface.levels = surface.render_levels = 1
+    bpy.ops.object.modifier_move_up(modifier=surface.name)
+    bpy.ops.object.modifier_apply(modifier=surface.name)
+    mark_regions(body)
     return body, rig, joints

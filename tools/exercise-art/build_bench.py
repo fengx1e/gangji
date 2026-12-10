@@ -6,10 +6,13 @@ import sys
 
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from mannequin import make_mannequin, smooth
+from render import apply_weights, catalog_weights
+from bake_anatomy import bake_normals
 
 
 KEY = "ex_0025"
@@ -68,9 +71,9 @@ def cylinder(name, parent, at, radius, length, mat, bevel=0.002):
 
 
 def bench():
-    pad = material("Bench · petrol upholstery", (0.032, 0.100, 0.107), 0.70)
-    trim = material("Bench · painted steel", (0.089, 0.220, 0.215), 0.46, 0.1)
-    foot = material("Bench · rubber feet", (0.025, 0.041, 0.044), 0.65)
+    pad = material("Bench · midnight-blue upholstery", (0.025, 0.070, 0.135), 0.67)
+    trim = material("Bench · blue enamel steel", (0.036, 0.160, 0.325), 0.41, 0.1)
+    foot = material("Bench · rubber feet", (0.016, 0.029, 0.051), 0.65)
     block("Bench / full-length pad", (0, 0.109, 0.470), (0.323, 1.375, 0.116), pad, 0.034)
     block("Bench / pad support", (0, 0.11, 0.395), (0.195, 1.19, 0.047), trim, 0.009)
     for direction, label in ((1, "head"), (-1, "foot")):
@@ -85,8 +88,8 @@ def bench():
 def barbell():
     steel = material("Barbell · satin steel", (0.39, 0.48, 0.50), 0.29, 0.68)
     grip = material("Barbell · grip", (0.099, 0.154, 0.163), 0.46, 0.25)
-    plate = material("Barbell · graphite plates", (0.034, 0.079, 0.088), 0.42)
-    rim = material("Barbell · sea-glass rim", (0.12, 0.33, 0.31), 0.45)
+    plate = material("Barbell · midnight-blue plates", (0.026, 0.063, 0.120), 0.42)
+    rim = material("Barbell · cobalt ring", (0.053, 0.275, 0.53), 0.45)
     hub = material("Barbell · brushed hub", (0.23, 0.32, 0.32), 0.36, 0.56)
     bar = bpy.data.objects.new("Barbell · motion control", None)
     bpy.context.collection.objects.link(bar)
@@ -187,7 +190,7 @@ def pose_legs(rig, joints):
             place_segment(rig, [f"{name}.{side}" for name in names], start, target, rotation, matrices)
 
 
-def motion(bar, rig, joints):
+def motion(bar, rig, joints, body):
     for pose in rig.pose.bones:
         pose.rotation_mode = "QUATERNION"
     pose_legs(rig, joints)
@@ -196,11 +199,14 @@ def motion(bar, rig, joints):
     hands = {side: hand_rotation(rig, side, sign) for side, sign in (("L", 1), ("R", -1))}
     shoulder, elbow, wrist, *_ = joints["L"]
     shoulder_world = BODY_TO_WORLD @ shoulder
-    top_y, bottom_y = 0.349, 0.234
+    top_y, bottom_y = shoulder_world.y - 0.071, 0.234
     reach = 0.997 * ((elbow - shoulder).length + (wrist - elbow).length)
     rise = math.sqrt(reach ** 2 - (GRIP_X - shoulder_world.x) ** 2 - (top_y + WRIST_Y - shoulder_world.y) ** 2)
     top_z = shoulder_world.z + rise + WRIST_Z
-    bottom_z = 0.783
+    skin = BVHTree.FromPolygons([vertex.co for vertex in body.data.vertices],
+                                [face.vertices[:] for face in body.data.polygons])
+    chest = [skin.ray_cast((x / 100, -1, bottom_y + 1), (0, 1, 0))[0] for x in range(-14, 15, 2)]
+    bottom_z = max((BODY_TO_WORLD @ hit).z for hit in chest if hit is not None) + 0.021
     bpy.context.scene.frame_set(1)
     for frame in range(1, FRAME_COUNT + 2):
         lowered = smooth(3, 20, frame) * (1 - smooth(22, 35, frame))
@@ -257,15 +263,31 @@ def studio(scene):
     light("Softbox · shoulder rim", (0.15, 2.6, 2.8), (0, 0.15, 0.65), 190, 2.0, (1, 0.97, 0.89))
     camera_data = bpy.data.cameras.new("Three-quarter · bench")
     camera_data.type = "ORTHO"
-    camera_data.ortho_scale = 2.12
+    camera_data.ortho_scale = 2.15
     scene.camera = bpy.data.objects.new(camera_data.name, camera_data)
     bpy.context.collection.objects.link(scene.camera)
     target = Vector((0, 0.015, 0.64))
-    scene.camera.location = target + Vector((2.9, -2.10, 1.61))
+    scene.camera.location = target + Vector((2.9, -2.65, 1.73))
     scene.camera.rotation_euler = (target - scene.camera.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def main():
+def muscle_lines(scene):
+    scene.render.use_freestyle = True
+    layer = scene.view_layers[0]
+    layer.use_freestyle = True
+    settings = layer.freestyle_settings
+    lines = settings.linesets[0] if settings.linesets else settings.linesets.new("Muscle boundaries")
+    lines.name = "Marked muscle boundaries"
+    for kind in ("silhouette", "border", "crease", "edge_mark", "contour", "external_contour",
+                 "material_boundary", "suggestive_contour", "ridge_valley"):
+        setattr(lines, f"select_{kind}", kind == "edge_mark")
+    lines.linestyle.name = "Muscle division"
+    lines.linestyle.color = (0.115, 0.058, 0.040)
+    lines.linestyle.alpha = 0.70
+    lines.linestyle.thickness = 0.65
+
+
+def main(atlas):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
@@ -284,11 +306,14 @@ def main():
     scene.timeline_markers.new("Top", frame=1)
     scene.timeline_markers.new("Chest", frame=BOTTOM_FRAME)
     scene.timeline_markers.new("Top / loop", frame=FRAME_COUNT + 1)
-    _, rig, joints = make_mannequin(KEY)
+    body, rig, joints = make_mannequin()
+    bake_normals(body, joints, atlas)
+    apply_weights(catalog_weights(KEY))
     rig.matrix_world = BODY_TO_WORLD
     bench()
-    motion(barbell(), rig, joints)
+    motion(barbell(), rig, joints, body)
     studio(scene)
+    muscle_lines(scene)
     scene.frame_set(1)
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = rig
@@ -296,9 +321,16 @@ def main():
         for area in screen.areas:
             if area.type == "VIEW_3D":
                 area.spaces.active.region_3d.view_perspective = "CAMERA"
+    attribution = bpy.data.texts.new("Third-party attribution")
+    attribution.write((HERE / "THIRD_PARTY.md").read_text(encoding="utf-8"))
+    attribution.use_fake_user = True
+    bpy.data.orphans_purge(do_recursive=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE / f"{KEY}.blend"), compress=True)
 
 
 if __name__ == "__main__":
-    main()
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if len(args) != 1 or not Path(args[0]).is_file():
+        raise SystemExit("Pass the Z-Anatomy Startup.blend path after --")
+    main(Path(args[0]).resolve())

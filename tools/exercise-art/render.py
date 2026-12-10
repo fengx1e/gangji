@@ -38,18 +38,20 @@ def catalog_weights(key):
     raise ValueError(f"Unknown exercise key: {key}")
 
 
-def apply_weights(mesh, weights):
-    strengths = [0.0] * len(mesh.vertices)
-    coverage = [0.0] * len(mesh.vertices)
-    for name, weight in weights.items():
-        for index, mask in enumerate(mesh.attributes[name].data):
-            if mask.value * weight > coverage[index] * strengths[index]:
-                coverage[index], strengths[index] = mask.value, weight
-    for name, values in (("muscle-strength", strengths), ("muscle-coverage", coverage)):
-        attribute = mesh.attributes.get(name)
-        if attribute is None:
-            attribute = mesh.attributes.new(name, "FLOAT", "POINT")
-        attribute.data.foreach_set("value", values)
+def apply_weights(weights):
+    import bpy
+
+    colors = {
+        0: (0.41, 0.32, 0.25, 1),
+        0.5: (0.70, 0.255, 0.183, 1),
+        0.75: (0.65, 0.139, 0.098, 1),
+        1: (0.55, 0.048, 0.040, 1),
+    }
+    for name in MUSCLES:
+        swatch = colors[weights.get(name, 0)]
+        material = bpy.data.materials[f"Muscle / {name}"]
+        material.diffuse_color = swatch
+        material.node_tree.nodes["Zone Color"].outputs[0].default_value = swatch
 
 
 def configure_scene(spec_file):
@@ -60,7 +62,7 @@ def configure_scene(spec_file):
     scene = bpy.context.scene
     if scene.get("exercise_key") != spec["key"]:
         raise ValueError(f"The scene does not match {spec['key']}")
-    apply_weights(bpy.data.objects["Mannequin · CC0 mesh"].data, spec["weights"])
+    apply_weights(spec["weights"])
     if spec["engine"]:
         scene.render.engine = spec["engine"]
         if spec["engine"] == "CYCLES":
@@ -71,12 +73,14 @@ def configure_scene(spec_file):
     scene.render.image_settings.color_mode = "RGB"
     if spec["previews"]:
         scene.render.resolution_x = scene.render.resolution_y = 1080
+        bpy.data.linestyles["Muscle division"].thickness = 1.65
         for label, frame in (("top", scene.frame_start), ("bottom", scene["bottom_frame"])):
             scene.frame_set(frame)
             scene.render.filepath = str(Path(spec["out"]) / f"{spec['number']}-{label}.png")
             bpy.ops.render.render(write_still=True)
     if spec["animation"]:
         scene.render.resolution_x = scene.render.resolution_y = 360
+        bpy.data.linestyles["Muscle division"].thickness = 0.65
         scratch = Path(spec["scratch"])
         scene.render.filepath = str(scratch / "frame-")
         bpy.ops.render.render(animation=True)
@@ -136,7 +140,7 @@ def main():
             "out": str(output_dir), "scratch": directory,
         }), encoding="utf-8")
         subprocess.run(
-            [args.blender, "-b", "-t", "8", "--factory-startup", str(HERE / f"{args.key}.blend"),
+            [args.blender, "-b", "-t", "8", "--factory-startup", "--disable-autoexec", str(HERE / f"{args.key}.blend"),
              "--python-exit-code", "1", "--python", str(Path(__file__).resolve()), "--", str(spec)],
             check=True,
         )
@@ -149,6 +153,7 @@ def main():
             bundle.replace(output_dir / bundle.name)
             gif = gif.replace(output_dir / gif.name)
             print(f"{gif}: {gif.stat().st_size:,} bytes")
+        shutil.copyfile(HERE / "THIRD_PARTY.md", output_dir / "THIRD_PARTY.md")
 
 
 if __name__ == "__main__":
