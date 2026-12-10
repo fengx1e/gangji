@@ -629,27 +629,35 @@ def build_ex_0585(scene, rig):
     """ex_0585: 固定器械腿伸展 (Lever Leg Extension)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, (pivot, lever, roller) = make_leg_extension_machine(pf, seat_z=0.56)
+    _, mover, piv = make_leg_extension_machine(pf, seat_z=0.56)
 
+    # P3: Clean primary quadriceps highlight
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"quadriceps": 1.0}, side="both")
+
+    hand_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = knees bent 90 deg, 1 = legs extended straight forward
+        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = knees bent ~90 deg, 1 = knees extended ~8 deg (no hyperextension!)
         poser.reset_pose()
         poser.set_pelvis((0.0, 0.08, 0.65), pitch_deg=-13.0)
         poser.set_spine(flex_x_deg=-2.0, head_pitch_deg=8.0)
 
+        hand_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
+            h_tgt = Vector((sx * 0.25, -0.02, 0.53))
+            hand_targets[fr][side] = h_tgt
             poser.pose_arm_grip(
-                side, (sx * 0.25, -0.02, 0.53), Vector((0.0, -1.0, 0.0)),
+                side, h_tgt, Vector((0.0, -1.0, 0.0)),
                 Vector((sx * 0.55, 0.70, -0.35)),
                 palm_face_world=Vector((-sx, 0.0, 0.0)),
                 bar_radius=0.0155, wrist_extension_deg=0.0,
             )
 
-        # Shin swings around knee joint (y ≈ -0.28, z ≈ 0.58) from -88 deg (down) to -8 deg (horizontal)
-        ang = lerp(radians(-88.0), radians(-8.0), t)
+        # Shin swings around true knee joint (y = -0.35, z = 0.61) from -88 deg (bent) to -10 deg (full clean extension!)
+        ang = lerp(radians(-88.0), radians(-10.0), t)
         shin_len = poser.lower_leg_len
-        ank_y = -0.28 - shin_len * cos(ang)
-        ank_z = 0.58 + shin_len * sin(ang)
+        ank_y = -0.35 - shin_len * cos(ang)
+        ank_z = 0.61 + shin_len * sin(ang)
         for side, sx in (("L", 1.0), ("R", -1.0)):
             shin_vec = Vector((0.0, -cos(ang), sin(ang))).normalized()
             foot_fwd = Vector((0.0, sin(ang), cos(ang))).normalized()
@@ -658,43 +666,67 @@ def build_ex_0585(scene, rig):
                 foot_forward_world=foot_fwd, foot_up_world=-shin_vec,
             )
 
-        # Shin roller pad sits CLEANLY IN FRONT OF lower shins (front normal = (0, +sin(ang), +cos(ang)))!
-        # At ang=-88 deg: (0, -1, 0) = IN FRONT of shins; at ang=-8 deg: (0, -0.14, +0.99) = ON TOP of shins!
-        pad_c = Vector((0.0, -0.28 - (shin_len - 0.07) * cos(ang), 0.58 + (shin_len - 0.07) * sin(ang)))
-        pad_c += Vector((0.0, sin(ang), cos(ang))) * 0.095
-        pf.place_tube(lever, pivot + Vector((-0.24, 0, 0)), pad_c + Vector((-0.24, 0, 0)), frame=fr)
-        pf.place_tube(roller, pad_c + Vector((-0.26, 0, 0)), pad_c + Vector((0.26, 0, 0)), frame=fr)
-        _move_stack(mover, t, travel=0.26, frame=fr)
+        # Rotate rigid knee-aligned pivot arm synchronously with shin angle!
+        piv.rotation_mode = "XYZ"
+        piv.rotation_euler = Euler((-ang, 0.0, 0.0), "XYZ")
+        piv.keyframe_insert("rotation_euler", frame=fr)
+        _move_stack(mover, t, travel=0.24, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.25, -2.20, 1.55), (-0.15, -0.10, 0.78), lens=52.0, key_offset=(1.6, -1.6, 2.3), key_energy=135.0)
+    # P1 Camera (0585): Front-3/4 view — sagittal knee extension plane clearly visible, quadriceps face camera,
+    # head unobstructed, full machine + top stack frame + knee-aligned swing arm cleanly inside frame.
+    setup_camera_and_lights(
+        scene,
+        (2.45, -2.35, 1.48), (-0.12, -0.10, 0.76), lens=45.0,
+        key_offset=(1.6, -1.6, 2.3), key_energy=135.0,
+        check_cam_loc=(2.85, -0.35, 1.15), check_cam_target=(-0.05, -0.22, 0.72), check_lens=46.0,
+    )
+
+    def _sync(sc, r):
+        import math
+        prop_deg = math.degrees(-piv.rotation_euler.x)
+        kn = r.matrix_world @ r.pose.bones["lowerleg01.L"].head
+        ank = r.matrix_world @ r.pose.bones["foot.L"].head
+        d = ank - kn
+        j_deg = math.degrees(math.atan2(d.z, -d.y))
+        return prop_deg, j_deg
+
+    return {"hand_targets": hand_targets, "sync_spec": _sync}
 
 
 def build_ex_0586(scene, rig):
     """ex_0586: 固定器械俯卧腿弯举 (Lever Lying Leg Curl)"""
     pf = PropFactory(scene)
     poser = BodyPoser(rig)
-    _, mover, (pivot, lever, roller) = make_prone_leg_curl_machine(pf)
+    _, mover, piv = make_prone_leg_curl_machine(pf)
 
+    # P3: Hamstrings PRIMARY (1.0), Calves SECONDARY (0.5) — eliminates overly red calves!
+    from render_bench import apply_weights
+    apply_weights(bpy.data.materials["Matte gray skin / catalog muscle weights"], {"hamstring": 1.0, "calves": 0.5}, side="both")
+
+    hand_targets = {}
     for fr in range(1, TOTAL_FRAMES + 1):
-        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = legs straight back (+Y), 1 = ankles curled up toward glutes
+        t = ease_cycle(fr, TOTAL_FRAMES)  # 0 = legs extended back (-12 deg), 1 = curled toward glutes (+96 deg)
         poser.reset_pose()
-        poser.set_pelvis((0.0, 0.14, 0.65), pitch_deg=82.0)
-        poser.set_spine(flex_x_deg=-10.0, head_pitch_deg=-50.0)
+        # Angled hip-flexion prone posture: hips perched cleanly on elevated bench apex (y=0.14, z=0.71)!
+        poser.set_pelvis((0.0, 0.14, 0.71), pitch_deg=76.0)
+        poser.set_spine(flex_x_deg=-10.0, head_pitch_deg=-46.0)
 
-        # Natural prone grip: elbows bent comfortably DOWN & beside front pad, forearms reaching forward to angled handles!
+        hand_targets[fr] = {}
         for side, sx in (("L", 1.0), ("R", -1.0)):
+            h_tgt = Vector((sx * 0.22, -0.58, 0.36))
+            hand_targets[fr][side] = h_tgt
             poser.pose_arm_grip(
-                side, (sx * 0.22, -0.58, 0.36), Vector((0.0, -0.37, -0.93)).normalized(),
+                side, h_tgt, Vector((0.0, -0.37, -0.93)).normalized(),
                 Vector((sx * 0.58, 0.25, -0.78)),
                 palm_face_world=Vector((-sx, 0.0, 0.0)),
                 bar_radius=0.0155, wrist_extension_deg=0.0,
             )
 
-        # Legs curl around knee pivot (y ≈ 0.56, z ≈ 0.53) from straight (-6 deg) to curled (+94 deg)
-        ang = lerp(radians(-6.0), radians(94.0), t)
+        # Legs curl around true knee-aligned pivot (y = 0.53, z = 0.53) from -12 deg to +96 deg
+        ang = lerp(radians(-12.0), radians(96.0), t)
         shin_len = poser.lower_leg_len
-        ank_y = 0.56 + shin_len * cos(ang)
+        ank_y = 0.53 + shin_len * cos(ang)
         ank_z = 0.53 + shin_len * sin(ang)
         for side, sx in (("L", 1.0), ("R", -1.0)):
             shin_vec = Vector((0.0, cos(ang), sin(ang))).normalized()
@@ -704,15 +736,32 @@ def build_ex_0586(scene, rig):
                 foot_forward_world=foot_fwd, foot_up_world=-shin_vec,
             )
 
-        # Ankle roller pad rests cleanly on BACK of lower calves/achilles (normal = (0, -sin(ang), +cos(ang)))
-        pad_c = Vector((0.0, 0.56 + (shin_len - 0.06) * cos(ang), 0.53 + (shin_len - 0.06) * sin(ang)))
-        pad_c += Vector((0.0, -sin(ang), cos(ang))) * 0.095
-        pf.place_tube(lever, pivot + Vector((-0.24, 0, 0)), pad_c + Vector((-0.24, 0, 0)), frame=fr)
-        pf.place_tube(roller, pad_c + Vector((-0.26, 0, 0)), pad_c + Vector((0.26, 0, 0)), frame=fr)
-        _move_stack(mover, t, travel=0.26, frame=fr)
+        # Rotate rigid knee-aligned pivot arm synchronously with shin angle!
+        piv.rotation_mode = "XYZ"
+        piv.rotation_euler = Euler((ang, 0.0, 0.0), "XYZ")
+        piv.keyframe_insert("rotation_euler", frame=fr)
+        _move_stack(mover, t, travel=0.22, frame=fr)
         poser.keyframe_all(fr)
 
-    setup_camera_and_lights(scene, (2.15, 1.48, 1.38), (-0.08, 0.08, 0.64), lens=50.0, key_offset=(1.8, 1.4, 2.3), key_energy=135.0)
+    # P1 Camera (0586): Clean side / slight rear-side view — sagittal leg curl plane perpendicular to camera,
+    # hamstrings & calves 100% unobstructed (weight stack sits behind torso on far -X side), head & full machine visible.
+    setup_camera_and_lights(
+        scene,
+        (2.85, 0.45, 1.25), (-0.08, 0.06, 0.68), lens=45.0,
+        key_offset=(1.8, 0.6, 2.3), key_energy=135.0,
+        check_cam_loc=(2.15, 1.85, 1.48), check_cam_target=(-0.08, 0.10, 0.68), check_lens=45.0,
+    )
+
+    def _sync(sc, r):
+        import math
+        prop_deg = math.degrees(piv.rotation_euler.x)
+        kn = r.matrix_world @ r.pose.bones["lowerleg01.L"].head
+        ank = r.matrix_world @ r.pose.bones["foot.L"].head
+        d = ank - kn
+        j_deg = math.degrees(math.atan2(d.z, d.y))
+        return prop_deg, j_deg
+
+    return {"hand_targets": hand_targets, "sync_spec": _sync}
 
 
 def _build_hip_exercise(scene, rig, abduction=False):

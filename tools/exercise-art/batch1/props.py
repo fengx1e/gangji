@@ -493,48 +493,64 @@ def make_preacher_curl_machine(pf, seat_z=0.48):
 
 
 def make_leg_extension_machine(pf, seat_z=0.56):
-    """Selectorized seated leg extension machine with side grab handles & pivoting shin roller pad."""
-    root, mover = make_seated_machine_base(
-        pf, "LegExt",
-        stack_loc=(-0.62, 0.25, 0.0),
-        seat_loc=(0.0, 0.05, seat_z),
-        back_loc=(0.0, 0.30, seat_z + 0.38),
-        back_rot=(76, 0, 0),
-        has_back=True,
-    )
+    """P2 Selectorized seated leg extension machine with cantilevered knee-aligned pivot arm & rigidly mounted shin roller."""
+    root, mover, _ = pf.weight_stack_unit("LegExtStack", origin=(-0.62, 0.25, 0.0), height=1.46, width=0.46, depth=0.34, num_plates=10)
+    pf.box("LegExt / chassis", (0.52, 0.78, 0.045), (0.0, 0.08, 0.025), mat="frame")
+    pf.box("LegExt / stack_bridge", (0.72, 0.22, 0.045), (-0.32, 0.25, 0.025), mat="frame")
+    pf.box("LegExt / seat_post", (0.065, 0.065, seat_z - 0.04), (0.0, 0.05, (seat_z - 0.04) * 0.5 + 0.03), mat="frame_mid")
+    pf.pad("LegExt / seat_pad", (0.34, 0.42, 0.070), (0.0, -0.02, seat_z))
+    pf.place_frame_bar("LegExt / back_spine", (0.0, 0.29, 0.04), (0.0, 0.35, seat_z + 0.66), radius=0.028, mat="frame")
+    pf.pad("LegExt / back_pad", (0.30, 0.62, 0.070), (0.0, 0.30, seat_z + 0.38), rot=(76, 0, 0))
     # Side stability grab handles alongside seat
     for sx in (-1, 1):
         pf.cyl(f"LegExt / side_grip.{sx}", 0.0155, 0.24, (sx * 0.25, -0.02, seat_z - 0.03), rot=(90, 0, 0), mat="grip", segs=18)
         pf.place_frame_bar(f"LegExt / grip_mount.{sx}", (sx * 0.25, 0.10, seat_z - 0.03), (sx * 0.18, 0.10, seat_z - 0.12), radius=0.016, mat="frame_mid")
-    # Knee pivot axle at front edge of seat (world y ≈ -0.24, z ≈ 0.52)
-    pivot = Vector((0.0, -0.24, seat_z - 0.05))
-    pf.cyl("LegExt / cam", 0.095, 0.04, (-0.28, pivot.y, pivot.z), rot=(0, 90, 0), mat="frame_mid", segs=22)
-    pf.cyl("LegExt / axle", 0.024, 0.58, pivot, rot=(0, 90, 0), mat="steel", segs=18)
-    lever = pf.tube_unit("LegExt / lever", radius=0.022, mat="frame", segs=16)
-    roller = pf.tube_unit("LegExt / shin_roller", radius=0.058, mat="pad", segs=22)
-    return root, mover, (pivot, lever, roller)
+
+    # Cantilevered knee-aligned pivot hub on -X side (y = -0.35, z = 0.61 -> aligns 1:1 with knee joint, ZERO through-knee bar!)
+    piv_w = Vector((0.0, -0.35, 0.61))
+    pf.box("LegExt / pivot_post", (0.06, 0.06, 0.58), (-0.26, -0.35, 0.31), mat="frame")
+    pf.box("LegExt / pivot_foot", (0.60, 0.14, 0.045), (-0.06, -0.35, 0.025), mat="frame")
+    pf.cyl("LegExt / hub", 0.042, 0.10, (-0.26, -0.35, 0.61), rot=(0, 90, 0), mat="steel", segs=20)
+
+    piv = pf.empty("LegExt / pivot", loc=piv_w)
+    pf.cyl("LegExt / cam", 0.10, 0.04, (-0.26, 0.0, 0.0), rot=(0, 90, 0), mat="frame_mid", segs=24, parent=piv)
+    arm_len = 0.36
+    roller_off = 0.095
+    pf.box("LegExt / lever_arm", (0.044, arm_len, 0.044), (-0.26, -arm_len * 0.5, 0.0), mat="frame", parent=piv)
+    pf.box("LegExt / roller_bracket", (0.040, 0.040, roller_off + 0.02), (-0.26, -arm_len, roller_off * 0.5), mat="frame_mid", parent=piv)
+    pf.cyl("LegExt / shin_roller", 0.056, 0.54, (0.0, -arm_len, roller_off), rot=(0, 90, 0), mat="pad", segs=24, bevel=0.014, parent=piv)
+    return root, mover, piv
 
 
 def make_prone_leg_curl_machine(pf):
-    """Selectorized prone lying leg curl bench with chest/hip pads, front grab handles & ankle roller."""
-    root, mover, _ = pf.weight_stack_unit("LegCurlStack", origin=(-0.66, 0.15, 0.0), height=1.68, width=0.48, depth=0.38, num_plates=12)
-    pf.box("LegCurl / chassis", (0.52, 1.65, 0.045), (0.0, 0.05, 0.025), mat="frame")
-    pf.box("LegCurl / post_front", (0.065, 0.065, 0.48), (0.0, -0.42, 0.26), mat="frame_mid")
-    pf.box("LegCurl / post_rear", (0.065, 0.065, 0.56), (0.0, 0.28, 0.30), mat="frame_mid")
-    # Two angled cushions creating a gentle hip peak (head toward -Y, feet toward +Y)
-    pf.pad("LegCurl / torso_pad", (0.36, 0.68, 0.075), (0.0, -0.24, 0.54), rot=(12, 0, 0))
-    pf.pad("LegCurl / thigh_pad", (0.36, 0.50, 0.075), (0.0, 0.32, 0.56), rot=(-12, 0, 0))
-    # Front angled hand grips cleanly beneath the front pad (matches commercial prone leg curl!)
+    """P2 Selectorized prone lying leg curl bench with angled hip-flexion peak pads,
+    far-side compact weight stack (100% inside frame, never blocking calves!), and cantilevered knee-aligned pivot arm.
+    """
+    root, mover, _ = pf.weight_stack_unit("LegCurlStack", origin=(-0.66, -0.32, 0.0), height=1.38, width=0.46, depth=0.34, num_plates=10)
+    pf.box("LegCurl / chassis_main", (0.46, 1.56, 0.045), (0.0, -0.02, 0.025), mat="frame")
+    pf.box("LegCurl / chassis_bridge", (0.70, 0.24, 0.045), (-0.33, -0.32, 0.025), mat="frame")
+    pf.box("LegCurl / post_front", (0.065, 0.065, 0.48), (0.0, -0.44, 0.26), mat="frame_mid")
+    pf.box("LegCurl / post_apex", (0.065, 0.065, 0.58), (0.0, 0.14, 0.31), mat="frame_mid")
+    pf.box("LegCurl / post_rear", (0.065, 0.065, 0.48), (0.0, 0.50, 0.26), mat="frame_mid")
+    pf.pad("LegCurl / torso_pad", (0.36, 0.68, 0.080), (0.0, -0.20, 0.56), rot=(15, 0, 0))
+    pf.pad("LegCurl / thigh_pad", (0.36, 0.46, 0.080), (0.0, 0.33, 0.58), rot=(-16, 0, 0))
     for sx in (-1, 1):
         pf.cyl(f"LegCurl / grip.{sx}", 0.0155, 0.20, (sx * 0.22, -0.58, 0.36), rot=(22, 0, 0), mat="grip", segs=18)
         pf.place_frame_bar(f"LegCurl / grip_arm.{sx}", (sx * 0.14, -0.44, 0.44), (sx * 0.22, -0.58, 0.36), radius=0.018, mat="frame")
-    # Knee pivot axle at rear of thigh pad (world y ≈ 0.58, z ≈ 0.48)
-    pivot = Vector((0.0, 0.58, 0.48))
-    pf.cyl("LegCurl / cam", 0.095, 0.04, (-0.28, pivot.y, pivot.z), rot=(0, 90, 0), mat="frame_mid", segs=22)
-    pf.cyl("LegCurl / axle", 0.024, 0.58, pivot, rot=(0, 90, 0), mat="steel", segs=18)
-    lever = pf.tube_unit("LegCurl / lever", radius=0.022, mat="frame", segs=16)
-    roller = pf.tube_unit("LegCurl / ankle_roller", radius=0.056, mat="pad", segs=22)
-    return root, mover, (pivot, lever, roller)
+
+    # Cantilevered knee-aligned pivot hub on -X side (y = 0.53, z = 0.53 -> exact knee axis, ZERO through-knee bar!)
+    piv_w = Vector((0.0, 0.53, 0.53))
+    pf.box("LegCurl / pivot_post", (0.06, 0.06, 0.50), (-0.26, 0.53, 0.27), mat="frame")
+    pf.cyl("LegCurl / hub", 0.042, 0.10, (-0.26, 0.53, 0.53), rot=(0, 90, 0), mat="steel", segs=20)
+
+    piv = pf.empty("LegCurl / pivot", loc=piv_w)
+    pf.cyl("LegCurl / cam", 0.10, 0.04, (-0.26, 0.0, 0.0), rot=(0, 90, 0), mat="frame_mid", segs=24, parent=piv)
+    arm_len = 0.365
+    roller_off = 0.095
+    pf.box("LegCurl / lever_arm", (0.044, arm_len, 0.044), (-0.26, arm_len * 0.5, 0.0), mat="frame", parent=piv)
+    pf.box("LegCurl / roller_bracket", (0.040, 0.040, roller_off + 0.02), (-0.26, arm_len, roller_off * 0.5), mat="frame_mid", parent=piv)
+    pf.cyl("LegCurl / ankle_roller", 0.056, 0.54, (0.0, arm_len, roller_off), rot=(0, 90, 0), mat="pad", segs=24, bevel=0.014, parent=piv)
+    return root, mover, piv
 
 
 def make_hip_machine(pf, name="HipMachine", seat_z=0.52, abduction=False):
