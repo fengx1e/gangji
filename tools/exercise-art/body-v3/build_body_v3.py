@@ -1,73 +1,116 @@
-"""Round 3: Static Full-Body Anatomy Mannequin Study (Body V3).
+"""Round 3 (V2): Clean Muscular CC0 MPFB Body, 23-Region 3D Map & Two-Tier Lines.
 
-Reproducible headless Blender 4.5 script that builds a clean CC0 MPFB male human
-using ONLY native MPFB macro parameters (zero coordinate-pushed vertex bumps),
-Subdivision Surface (viewport 1 / render 2), seam-free 3D-manifold muscle
-partition lines & per-muscle interior gradients, 21 fine L/R-addressable muscle
-regions, Cycles soft-studio renders, an Eevee 3-tone cel-shaded comparison, and
-a Minimal Mannequin Head vs Detailed Head comparison.
+Headless reproducible Blender 4.5 pipeline:
+  - 100% pure CC0 MPFB base human tuned exclusively via MPFB built-in macro +
+    local muscle targets (zero coordinate-pushed vertex bumps, zero normal maps).
+  - Subdivision Surface (viewport 1, render 2) + smooth shading + sealed
+    sculptural minimal mannequin head.
+  - 23 canonical L/R-addressable muscle regions matching `muscle-regions.json`,
+    derived directly in 3D space on the new muscular body (zero legacy masks).
+  - Two-tier 3D-uniform-width lines:
+      * Tier-1: 23 highlightable region boundaries (~1.8 px @ 1024 px, uniform front/back)
+      * Tier-2: subtle anatomical sculpture details (half width, lighter opacity)
+  - Cycles soft-studio (light-linked 3D self-shadowing + clean pooled floor shadow)
+    AND brightened Eevee 3-tone flat-vector cel-shaded comparison.
 
 Usage:
     $env:BLENDER_USER_RESOURCES="D:\\Documents\\ChatGPT\\.codex\\exercise-art-toolchain\\profile"
     blender -b --factory-startup --python-exit-code 1 \
         --python tools/exercise-art/body-v3/build_body_v3.py -- \
-        --out "D:/Documents/ChatGPT/exercise-art-preview/body-v3" \
-        --steps all
+        --out "D:/Documents/ChatGPT/exercise-art-preview/body-v3-v2" --size 1024 --samples 96
 """
 
 import argparse
+import json
 from math import cos, radians, sin
 from pathlib import Path
 import sys
 
 import bmesh
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
-DISPLAY_DIR = HERE.parent / "display"
 BATCH1_DIR = HERE.parent / "batch1"
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(DISPLAY_DIR))
 sys.path.insert(0, str(BATCH1_DIR))
 
-from region_map import FINE_21, FINE_IDX, bake_v3_muscle_maps
+from region_map import FINE_23, FINE_IDX, REGION_COLORS_HEX, REGION_LABELS_ZH, bake_v3_23region_maps
 from rig_core import BodyPoser, aim_object
 
-DISPLAY_BLEND = DISPLAY_DIR / "ex_0025-display.blend"
 
-# Canonical A-pose & Telephoto Camera definitions (identical across ALL versions)
-# Telephoto 95mm (>= 85mm requirement) eliminates perspective distortion.
+# Canonical telephoto 95mm cameras (>= 85mm requirement), identical framing across all rows
 CAMERAS = {
-    "front": ((0.0, -5.55, 0.90), (0.0, 0.0, 0.88), 95.0),
-    "back": ((0.0, 5.55, 0.90), (0.0, 0.0, 0.88), 95.0),
-    "three_quarter": ((3.45, -4.35, 0.94), (0.0, 0.0, 0.88), 95.0),
-}
-HEAD_CAMERAS = {
-    "head_front": ((0.0, -1.65, 1.56), (0.0, -0.02, 1.55), 105.0),
-    "head_34": ((1.02, -1.30, 1.58), (0.0, -0.02, 1.55), 105.0),
+    "front": ((0.0, -5.50, 0.89), (0.0, 0.0, 0.87), 95.0),
+    "back": ((0.0, 5.50, 0.89), (0.0, 0.0, 0.87), 95.0),
+    "three_quarter": ((3.42, -4.32, 0.93), (0.0, 0.0, 0.87), 95.0),
 }
 
 # Exact off-white studio background sRGB #F2F1EE (242, 241, 238)
 BG_SRGB = np.array([242.0 / 255.0, 241.0 / 255.0, 238.0 / 255.0], dtype=np.float32)
 
-# Calibrated neutral matte gray (~#B4B4B4 on lit surfaces under AgX - Base Contrast) & coral-red palette
-BASE_GRAY = (0.31, 0.31, 0.31, 1.0)
-LINE_DARK_GRAY = (0.13, 0.13, 0.13, 1.0)
-CORAL_PRIMARY = (0.56, 0.068, 0.048, 1.0)    # Vibrant clean coral red (1.0)
-CORAL_SECONDARY = (0.72, 0.225, 0.160, 1.0)  # Lighter warm coral (0.5)
+# Calibrated Colors (Cycles AgX - Medium High Contrast & Brightened Eevee Cel)
+BASE_GRAY_CYCLES = (0.34, 0.34, 0.34, 1.0)
+BASE_GRAY_CEL = (0.44, 0.44, 0.44, 1.0)       # Brighter neutral gray for Eevee flat-vector look
+LINE_DARK_GRAY = (0.11, 0.11, 0.11, 1.0)
 
-# Demo highlight presets from the Round 3 specification
-DEMO_BENCH = {
-    "chest": 1.0,
-    "deltoid-anterior": 0.5,
-    "triceps": 0.5,
+# Saturated coral red highlight tiers (1.0 primary / 0.75 mid / 0.5 secondary — crisp, never pink!)
+CORAL_CYCLES = {
+    1.0: (0.54, 0.028, 0.020, 1.0),
+    0.75: (0.64, 0.085, 0.055, 1.0),
+    0.5: (0.76, 0.155, 0.098, 1.0),
 }
-DEMO_PULLDOWN = {
-    "lats": 1.0,
-    "biceps": 0.5,
+CORAL_CEL = {
+    1.0: (0.66, 0.055, 0.038, 1.0),
+    0.75: (0.74, 0.130, 0.088, 1.0),
+    0.5: (0.84, 0.235, 0.155, 1.0),
 }
+
+# Built-in CC0 MPFB local body sculpting targets (ZERO coordinate-pushed vertex offsets!)
+MPFB_MACRO = {
+    "gender": 1.0,
+    "muscle": 1.0,
+    "weight": 0.42,
+    "proportions": 0.92,
+    "height": 0.50,
+    "age": 0.42,
+}
+MPFB_LOCAL_TARGETS = (
+    ("torso/torso-vshape-incr", 0.72),
+    ("torso/measure-shoulder-dist-incr", 0.48),
+    ("torso/torso-muscle-pectoral-incr", 0.80),
+    ("torso/torso-muscle-dorsi-incr", 0.78),
+    ("torso/measure-waist-circ-decr", 0.30),
+    ("stomach/stomach-tone-incr", 0.82),
+    ("arms/l-upperarm-shoulder-muscle-incr", 0.85),
+    ("arms/r-upperarm-shoulder-muscle-incr", 0.85),
+    ("arms/l-upperarm-muscle-incr", 0.85),
+    ("arms/r-upperarm-muscle-incr", 0.85),
+    ("arms/l-lowerarm-muscle-incr", 0.58),
+    ("arms/r-lowerarm-muscle-incr", 0.58),
+    ("legs/l-upperleg-muscle-incr", 0.72),
+    ("legs/r-upperleg-muscle-incr", 0.72),
+    ("legs/l-lowerleg-muscle-incr", 0.65),
+    ("legs/r-lowerleg-muscle-incr", 0.65),
+    ("buttocks/buttocks-volume-incr", 0.35),
+    ("neck/measure-neck-circ-incr", 0.30),
+    ("breast/nipple-size-decr", 0.92),
+    ("breast/nipple-point-decr", 0.92),
+    ("expression/units/caucasian/eye-left-closure", 1.0),
+    ("expression/units/caucasian/eye-right-closure", 1.0),
+)
+
+DEMO_BENCH = {"chest": 1.0, "deltoid-anterior": 0.5, "triceps": 0.5}
+DEMO_PULLDOWN = {"lats": 1.0, "biceps": 0.5}
+
+
+def load_exercise_weights(regions_json_path, exercise_key):
+    """Load 23-region `mf` weights directly from `muscle-regions.json`."""
+    data = json.loads(Path(regions_json_path).read_text(encoding="utf-8"))
+    entry = data["exercises"][exercise_key]
+    return {k: float(v) for k, v in entry["mf"].items()}
 
 
 def enable_mpfb():
@@ -80,7 +123,7 @@ def enable_mpfb():
         ) from exc
 
 
-def configure_cycles_gpu(scene, samples=64):
+def configure_cycles_gpu(scene, samples=96):
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
@@ -114,8 +157,15 @@ def configure_eevee_next(scene):
         scene.eevee.use_raytracing = False
 
 
-def _configure_studio_common(scene, size=1024):
-    """Attach soft 3-point studio lighting, shadow-catcher floor, AgX color management, and camera."""
+def setup_studio_scene(scene, size=1024):
+    """Setup soft high-contrast sculptural Cycles studio with native Light Linking:
+    - Key, Fill, Rim, BackKey cast TRUE 3D self-shadows on the body (sculpted pecs/delts/arms/legs)
+      while light-linked to BodyCol only (ZERO diagonal shadow streaks on floor!)
+    - OverheadContactSoftbox is linked to FloorCol + casts a whisper-soft centered contact shadow under feet!
+    """
+    for obj in list(scene.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+
     scene.render.resolution_x = size
     scene.render.resolution_y = size
     scene.render.resolution_percentage = 100
@@ -124,12 +174,12 @@ def _configure_studio_common(scene, size=1024):
     scene.render.film_transparent = True
     scene.use_nodes = False
 
-    # AgX - Base Contrast gives smooth velvety neutral gray shading without washed-out midtones
+    # AgX - Medium High Contrast brings rich sculptural shading & vivid coral red without crushing gray
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Base Contrast"
+    scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.0
 
-    # Gentle ambient studio bounce (low enough for smooth sculptural modeling, bright enough for clean shadows)
+    # Gentle low ambient world fill so key-to-fill contrast sculpts every muscle volume cleanly
     if scene.world is None:
         scene.world = bpy.data.worlds.new("StudioWorld")
     scene.world.use_nodes = True
@@ -137,44 +187,56 @@ def _configure_studio_common(scene, size=1024):
     wnt.nodes.clear()
     w_out = wnt.nodes.new("ShaderNodeOutputWorld")
     w_bg = wnt.nodes.new("ShaderNodeBackground")
-    w_bg.inputs[0].default_value = (0.95, 0.945, 0.93, 1.0)
-    w_bg.inputs[1].default_value = 0.24
+    w_bg.inputs[0].default_value = (0.95, 0.945, 0.935, 1.0)
+    w_bg.inputs[1].default_value = 0.14
     wnt.links.new(w_bg.outputs[0], w_out.inputs[0])
 
-    # Shadow-catcher floor plane at Z = 0 for very faint grounded contact shadows
+    # Collections for clean Cycles Light Linking (Body vs Floor)
+    body_col = bpy.data.collections.new("BodyCol")
+    floor_col = bpy.data.collections.new("FloorCol")
+    scene.collection.children.link(body_col)
+    scene.collection.children.link(floor_col)
+
+    # Shadow-catcher floor plane at Z = 0
     bpy.ops.mesh.primitive_plane_add(size=10.0, location=(0.0, 0.0, 0.0))
     floor = bpy.context.active_object
     floor.name = "StudioFloor"
     floor.is_shadow_catcher = True
+    for c in list(floor.users_collection):
+        c.objects.unlink(floor)
+    floor_col.objects.link(floor)
     fmat = bpy.data.materials.new("StudioFloorMat")
     fmat.use_nodes = True
     fmat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.92, 0.915, 0.90, 1.0)
     fmat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.96
     floor.data.materials.append(fmat)
 
-    def add_area(name, loc, target, energy, size_x, size_y, color=(1.0, 1.0, 1.0), cast_shadow=True):
+    def add_area(name, loc, target, energy, sx, sy, color=(1.0, 1.0, 1.0), receiver_col=None):
         ldata = bpy.data.lights.new(name, type="AREA")
         ldata.shape = "RECTANGLE"
-        ldata.size = size_x
-        ldata.size_y = size_y
+        ldata.size = sx
+        ldata.size_y = sy
         ldata.energy = energy
         ldata.color = color
-        ldata.use_shadow = cast_shadow
+        ldata.use_shadow = True
         lobj = bpy.data.objects.new(name, ldata)
         scene.collection.objects.link(lobj)
         aim_object(lobj, loc, target)
+        if receiver_col is not None and hasattr(lobj, "light_linking"):
+            lobj.light_linking.receiver_collection = receiver_col
         return lobj
 
-    # Large frontal-3/4 softbox key (gentle sculptural modeling, shadow-free on far floor to avoid diagonal streaks)
-    add_area("KeySoftbox", (2.45, -3.15, 2.85), (0.0, 0.0, 0.95), energy=315.0, size_x=2.4, size_y=2.6, color=(1.0, 0.995, 0.985), cast_shadow=False)
-    # Soft cool fill from opposite side
-    add_area("FillSoftbox", (-3.10, -2.10, 1.75), (0.0, 0.0, 0.90), energy=115.0, size_x=3.2, size_y=3.0, color=(0.96, 0.98, 1.0), cast_shadow=False)
-    # Back-side modeling key (illuminates Back view with matching soft sculptural modeling)
-    add_area("BackRimSoftbox", (-2.15, 3.20, 2.75), (0.0, 0.0, 0.95), energy=285.0, size_x=2.4, size_y=2.6, color=(0.99, 0.995, 1.0), cast_shadow=False)
-    # Back-right gentle fill
-    add_area("BackFillSoftbox", (2.80, 2.50, 1.70), (0.0, 0.0, 0.90), energy=100.0, size_x=3.0, size_y=2.8, color=(1.0, 0.995, 0.99), cast_shadow=False)
-    # Dedicated overhead broad softbox: casts ONLY a whisper-soft, pooled contact shadow directly beneath the feet!
-    add_area("OverheadContactSoftbox", (0.20, -0.30, 3.60), (0.0, 0.0, 0.0), energy=145.0, size_x=2.1, size_y=2.1, color=(1.0, 0.998, 0.992), cast_shadow=True)
+    # High-contrast sculptural 3-point lighting (ALL cast real 3D body self-shadows, zero floor streaks!)
+    # 1. Strong 3/4 side-top softbox key -> carves chest shelf, deltoid cap, arm & quad volumes
+    add_area("KeySoftbox", (2.75, -2.50, 2.95), (0.0, 0.0, 0.96), energy=480.0, sx=1.85, sy=2.10, color=(1.0, 0.992, 0.98), receiver_col=body_col)
+    # 2. Cool subtle opposite fill -> preserves smooth shadow detail without flattening form
+    add_area("FillSoftbox", (-3.25, -1.85, 1.65), (0.0, 0.0, 0.88), energy=95.0, sx=3.0, sy=2.8, color=(0.94, 0.97, 1.0), receiver_col=body_col)
+    # 3. Crisp side-back rim light -> clean contour edge separation against off-white studio
+    add_area("EdgeRimLight", (-2.65, 2.30, 2.55), (0.0, 0.0, 1.02), energy=290.0, sx=1.35, sy=2.20, color=(0.98, 0.99, 1.0), receiver_col=body_col)
+    # 4. Back-side modeling key (for sculpted Back view, subtle on Front)
+    add_area("BackKeySoftbox", (2.25, 3.10, 2.80), (0.0, 0.0, 0.96), energy=340.0, sx=1.95, sy=2.20, color=(1.0, 0.995, 0.985), receiver_col=body_col)
+    # 5. Dedicated overhead contact-shadow softbox linked to FloorCol ONLY -> clean soft shadow under feet!
+    add_area("OverheadContactSoftbox", (0.15, -0.25, 3.50), (0.0, 0.0, 0.0), energy=220.0, sx=2.0, sy=2.0, color=(1.0, 1.0, 1.0), receiver_col=floor_col)
 
     cdata = bpy.data.cameras.new("StudioCam")
     cdata.clip_start = 0.05
@@ -182,40 +244,37 @@ def _configure_studio_common(scene, size=1024):
     cam = bpy.data.objects.new("StudioCam", cdata)
     scene.collection.objects.link(cam)
     scene.camera = cam
-    return cam, floor
+    return cam, floor, body_col, floor_col
 
 
-def setup_studio_scene(scene, size=1024):
-    for obj in list(scene.objects):
-        bpy.data.objects.remove(obj, do_unlink=True)
-    return _configure_studio_common(scene, size=size)
-
-
-def make_eevee_contact_shadow_disc(scene):
-    """Soft transparent radial contact shadow disc for Eevee (no visible floor horizon edge!)."""
+def make_eevee_contact_shadow_disc(scene, floor_col):
+    """Whisper-soft transparent radial contact shadow disc for Eevee (zero floor horizon line!)."""
     bpy.ops.mesh.primitive_plane_add(size=1.15, location=(0.0, 0.0, 0.0005))
     disc = bpy.context.active_object
     disc.name = "EeveeContactShadow"
+    for c in list(disc.users_collection):
+        c.objects.unlink(disc)
+    floor_col.objects.link(disc)
+
     mat = bpy.data.materials.new("EeveeContactShadowMat")
     mat.use_nodes = True
-    mat.blend_method = "BLEND" if hasattr(mat, "blend_method") else "HASHED"
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
     nt = mat.node_tree
     nt.nodes.clear()
     link = nt.links.new
 
     uv = nt.nodes.new("ShaderNodeTexCoord")
-    # Two soft elliptical foot shadows at x = ±0.16, y = -0.02 in object space
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     link(uv.outputs["Object"], sep.inputs["Vector"])
 
-    # Compute soft radial shadow around each foot: exp(-((|x|-0.16)/0.14)^2 - ((y+0.04)/0.17)^2)
     abs_x = nt.nodes.new("ShaderNodeMath")
     abs_x.operation = "ABSOLUTE"
     link(sep.outputs["X"], abs_x.inputs[0])
 
     dx = nt.nodes.new("ShaderNodeMath")
     dx.operation = "SUBTRACT"
-    dx.inputs[1].default_value = 0.16
+    dx.inputs[1].default_value = 0.155
     link(abs_x.outputs["Value"], dx.inputs[0])
 
     dx_s = nt.nodes.new("ShaderNodeMath")
@@ -230,7 +289,7 @@ def make_eevee_contact_shadow_disc(scene):
 
     dy = nt.nodes.new("ShaderNodeMath")
     dy.operation = "ADD"
-    dy.inputs[1].default_value = 0.035
+    dy.inputs[1].default_value = 0.032
     link(sep.outputs["Y"], dy.inputs[0])
 
     dy_s = nt.nodes.new("ShaderNodeMath")
@@ -253,7 +312,7 @@ def make_eevee_contact_shadow_disc(scene):
     alpha_map.clamp = True
     alpha_map.inputs["From Min"].default_value = 0.0
     alpha_map.inputs["From Max"].default_value = 1.65
-    alpha_map.inputs["To Min"].default_value = 0.16  # Very faint, tasteful shadow
+    alpha_map.inputs["To Min"].default_value = 0.15
     alpha_map.inputs["To Max"].default_value = 0.0
     link(r2.outputs["Value"], alpha_map.inputs["Value"])
 
@@ -271,33 +330,8 @@ def make_eevee_contact_shadow_disc(scene):
     return disc
 
 
-def composite_png_over_offwhite(png_path):
-    """Composite transparent RGBA render over EXACT sRGB #F2F1EE (242, 241, 238) and save clean RGB PNG."""
-    img = bpy.data.images.load(str(png_path), check_existing=False)
-    w, h = img.size
-    buf = np.empty(w * h * 4, dtype=np.float32)
-    img.pixels.foreach_get(buf)
-    rgba = buf.reshape((h, w, 4))
-    alpha = np.clip(rgba[:, :, 3:4], 0.0, 1.0)
-    # Note: Blender `img.pixels` for a loaded sRGB PNG is in linear space -> convert BG #F2F1EE to linear!
-    bg_lin = np.where(BG_SRGB <= 0.04045, BG_SRGB / 12.92, ((BG_SRGB + 0.055) / 1.055) ** 2.4).astype(np.float32)
-    out_rgb = rgba[:, :, :3] * alpha + bg_lin[None, None, :] * (1.0 - alpha)
-    rgba[:, :, :3] = out_rgb
-    rgba[:, :, 3] = 1.0
-    img.pixels.foreach_set(rgba.ravel())
-    img.filepath_raw = str(png_path)
-    img.file_format = "PNG"
-    # Save as clean 8-bit RGB PNG via scene image_settings
-    prev_mode = bpy.context.scene.render.image_settings.color_mode
-    bpy.context.scene.render.image_settings.color_mode = "RGB"
-    img.save_render(filepath=str(png_path))
-    bpy.context.scene.render.image_settings.color_mode = prev_mode
-    bpy.data.images.remove(img, do_unlink=True)
-
-
 def composite_png_exact_srgb(png_path):
-    """Exact sRGB alpha-over directly on the saved PNG bytes (zero double view-transform!)."""
-    # Load as Non-Color so Blender reads raw 8-bit sRGB pixel bytes [0..1] untouched!
+    """Alpha-over transparent render onto EXACT sRGB #F2F1EE (242, 241, 238)."""
     img = bpy.data.images.load(str(png_path), check_existing=False)
     img.colorspace_settings.name = "Non-Color"
     w, h = img.size
@@ -314,12 +348,103 @@ def composite_png_exact_srgb(png_path):
     bpy.data.images.remove(img, do_unlink=True)
 
 
-def pose_standard_a_pose(rig, body_obj):
-    """Place any MPFB default-rig character into the exact canonical relaxed standing A-pose:
-    - Upright neutral spine & head facing -Y
-    - Feet shoulder-width apart (~0.32m), resting cleanly on Z = 0
-    - Arms relaxed ~20 deg abducted from vertical torso, natural slight elbow softness, relaxed open hands
+def _seal_minimal_mannequin_face(body_obj, rig_obj):
+    """Pull ONLY deep recessed MPFB eye-socket & inner-mouth cavity vertices flush to closed lids/lips.
+
+    Samples lid plane strictly centered on pupil X (`|ax - ex| < 0.005`) so it NEVER samples the nose bridge!
     """
+    eye_h = rig_obj.data.bones["eye.L"].head_local
+    head_h = rig_obj.data.bones["head"].head_local
+    ez = float(eye_h.z)
+    ex = float(eye_h.x)
+    ey = float(eye_h.y)
+    mz = float(head_h.z) - 0.014
+
+    bm = bmesh.new()
+    bm.from_mesh(body_obj.data)
+    bm.verts.ensure_lookup_table()
+
+    # Eyeball center sits at `ey`; closed front lid surface sits ~11mm in front (`ey - 0.011`)
+    # Only pull vertices strictly INSIDE the recessed dark cavity (y > ey - 0.009) forward to `ey - 0.010`!
+    lid_plane = ey - 0.0105
+    lip_plane = ey - 0.022
+
+    eye_verts = []
+    mouth_verts = []
+    for v in bm.verts:
+        ax, y, z = abs(v.co.x), v.co.y, v.co.z
+        if (ez - 0.011 <= z <= ez + 0.012) and (ex - 0.014 <= ax <= ex + 0.018) and (lid_plane < y <= ey + 0.025):
+            target_y = lid_plane + 0.006 * max(0.0, (ax - ex) / 0.018)
+            if v.co.y > target_y:
+                v.co.y = target_y
+            eye_verts.append(v)
+        elif (mz - 0.009 <= z <= mz + 0.010) and (ax <= 0.025) and (lip_plane < y <= ey + 0.015):
+            target_y = lip_plane + 0.005 * (ax / 0.025)
+            if v.co.y > target_y:
+                v.co.y = target_y
+            mouth_verts.append(v)
+
+    for _ in range(4):
+        if eye_verts:
+            bmesh.ops.smooth_vert(bm, verts=eye_verts, factor=0.45, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for _ in range(3):
+        if mouth_verts:
+            bmesh.ops.smooth_vert(bm, verts=mouth_verts, factor=0.40, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(body_obj.data)
+    bm.free()
+    body_obj.data.update()
+
+
+def create_muscular_mpfb_body(body_col):
+    """Build smooth muscular CC0 MPFB body using ONLY MPFB native macro + local muscle targets."""
+    enable_mpfb()
+    from bl_ext.user_default.mpfb.services.humanservice import HumanService
+    from bl_ext.user_default.mpfb.services.targetservice import TargetService
+
+    macro = TargetService.get_default_macro_info_dict()
+    macro.update(**MPFB_MACRO)
+    body = HumanService.create_human(extra_vertex_groups=False, macro_detail_dict=macro)
+    body.name = "BodyV3 · Clean Muscular MPFB"
+
+    for tname, val in MPFB_LOCAL_TARGETS:
+        TargetService.set_target_value(body, tname, val)
+
+    bpy.context.view_layer.update()
+    if body.data.shape_keys:
+        bpy.ops.object.select_all(action="DESELECT")
+        body.select_set(True)
+        bpy.context.view_layer.objects.active = body
+        bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+
+    rig = HumanService.add_builtin_rig(body, "default")
+    rig.name = "BodyV3 · Rig"
+
+    # Seal recessed eye/mouth sockets using exact rig eye.L bone coordinates
+    _seal_minimal_mannequin_face(body, rig)
+
+    # Move body & rig into BodyCol for clean Light Linking
+    for obj in (body, rig):
+        for c in list(obj.users_collection):
+            c.objects.unlink(obj)
+        body_col.objects.link(obj)
+
+    for poly in body.data.polygons:
+        poly.use_smooth = True
+    for mod in body.modifiers:
+        if mod.type == "ARMATURE":
+            mod.use_deform_preserve_volume = True
+    sub = body.modifiers.new("Subdivision", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 2
+
+    bpy.context.view_layer.update()
+    return body, rig
+
+
+def pose_standard_a_pose(rig, body_obj):
+    """Canonical relaxed standing A-pose (arms ~20 deg out, feet shoulder-width, grounded on Z = 0)."""
     if rig.animation_data:
         rig.animation_data_clear()
 
@@ -372,149 +497,87 @@ def pose_standard_a_pose(rig, body_obj):
     bpy.context.view_layer.update()
 
 
-def _seal_minimal_mannequin_face(body_obj):
-    """Flatten deep hollow MPFB eye sockets & mouth cavity forward into smooth sculptural mannequin relief."""
-    bm = bmesh.new()
-    bm.from_mesh(body_obj.data)
-    bm.verts.ensure_lookup_table()
-
-    # MPFB base.obj is watertight, with 35mm-deep hollow eye pockets (y in [-0.145, -0.110]) and mouth cavity.
-    # Pull recessed eye-socket & inner-mouth cavity vertices flush with the closed eyelid/lip plane, then smooth!
-    eye_verts = []
-    mouth_verts = []
-    for v in bm.verts:
-        ax, y, z = abs(v.co.x), v.co.y, v.co.z
-        # Recessed eye socket pocket (behind the closed eyelid plane at y ≈ -0.140)
-        if (1.556 <= z <= 1.592) and (0.012 <= ax <= 0.056) and (-0.143 <= y <= -0.104):
-            # Target smooth curved eyelid surface (gently curves back slightly toward outer temple)
-            lid_y = -0.142 + 0.008 * max(0.0, (ax - 0.028) / 0.028)
-            if v.co.y > lid_y:
-                v.co.y = lid_y
-            eye_verts.append(v)
-        # Recessed inner mouth cavity (behind closed lips at y ≈ -0.156)
-        elif (1.495 <= z <= 1.518) and (ax <= 0.032) and (-0.158 <= y <= -0.118):
-            lip_y = -0.156 + 0.006 * (ax / 0.032)
-            if v.co.y > lip_y:
-                v.co.y = lip_y
-            mouth_verts.append(v)
-
-    for _ in range(6):
-        if eye_verts:
-            bmesh.ops.smooth_vert(bm, verts=eye_verts, factor=0.50, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    for _ in range(4):
-        if mouth_verts:
-            bmesh.ops.smooth_vert(bm, verts=mouth_verts, factor=0.45, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(body_obj.data)
-    bm.free()
-    body_obj.data.update()
-
-
-def create_clean_mpfb_body(scene):
-    """Step 1: Create clean CC0 MPFB male human using ONLY built-in macro parameters.
-
-    Zero coordinate-pushed vertex offsets (`athletic_macro_offset` / `chest_pump` / `arm_pump`
-    completely deleted). Adds Subdivision Surface (viewport 1, render 2) and smooth shading.
-    """
-    enable_mpfb()
-    from bl_ext.user_default.mpfb.services.humanservice import HumanService
-    from bl_ext.user_default.mpfb.services.targetservice import TargetService
-
-    macro = TargetService.get_default_macro_info_dict()
-    macro.update(
-        gender=1.0,        # Male 1.0
-        muscle=0.90,       # Athletic muscularity (0.8-0.9 range)
-        weight=0.38,       # Low body fat (0.35-0.45 range)
-        proportions=0.88,  # Ideal balanced athletic proportions
-        height=0.50,       # Average height
-        age=0.45,          # Prime adult
-    )
-    body = HumanService.create_human(extra_vertex_groups=False, macro_detail_dict=macro)
-    body.name = "BodyV3 · Clean MPFB"
-
-    # Subtle built-in MPFB mannequin cleanups (smooth chest & closed eyelids)
-    for target in ("breast/nipple-size-decr", "breast/nipple-point-decr"):
-        TargetService.set_target_value(body, target, 0.92)
-    for side in ("left", "right"):
-        TargetService.set_target_value(body, f"expression/units/caucasian/eye-{side}-closure", 1.0)
-
-    # Bake target shapekeys into clean basis geometry before rigging
-    if body.data.shape_keys:
-        bpy.ops.object.select_all(action="DESELECT")
-        body.select_set(True)
-        bpy.context.view_layer.objects.active = body
-        bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
-
-    # Seal eye sockets & gently smooth lid/mouth slits for pure sculptural mannequin head (Step 5)
-    _seal_minimal_mannequin_face(body)
-
-    # Add native MPFB default skeleton
-    rig = HumanService.add_builtin_rig(body, "default")
-    rig.name = "BodyV3 · Rig"
-
-    # Smooth shading on ALL faces + Subdivision Surface (viewport 1, render 2)
-    for poly in body.data.polygons:
-        poly.use_smooth = True
-    for mod in body.modifiers:
-        if mod.type == "ARMATURE":
-            mod.use_deform_preserve_volume = True
-    sub = body.modifiers.new("Subdivision", "SUBSURF")
-    sub.levels = 1
-    sub.render_levels = 2
-
-    bpy.context.view_layer.update()
-    return body, rig
-
-
-def make_simple_matte_material(name="BodyV3_MatteGray", normal_img=None, normal_strength=0.0):
-    """Step 1 clean matte neutral gray shader."""
+def make_shape_only_material(name="V3_ShapeOnly"):
+    """Row 1: Pure matte gray sculptural silhouette (zero lines, zero highlights)."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
-
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = BASE_GRAY
-    bsdf.inputs["Roughness"].default_value = 0.66
-    bsdf.inputs["Specular IOR Level"].default_value = 0.24
+    bsdf.inputs["Base Color"].default_value = BASE_GRAY_CYCLES
+    bsdf.inputs["Roughness"].default_value = 0.62
+    bsdf.inputs["Specular IOR Level"].default_value = 0.28
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-
-    if normal_img is not None and normal_strength > 0.0:
-        uv = nt.nodes.new("ShaderNodeTexCoord")
-        tex = nt.nodes.new("ShaderNodeTexImage")
-        tex.image = normal_img
-        nmap = nt.nodes.new("ShaderNodeNormalMap")
-        nmap.inputs["Strength"].default_value = normal_strength
-        nt.links.new(uv.outputs["UV"], tex.inputs["Vector"])
-        nt.links.new(tex.outputs["Color"], nmap.inputs["Color"])
-        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-
     return mat
 
 
-def make_v3_muscle_material(
+def make_region_id_material(name, maps):
+    """Row 2: Distinct color per 23-region ID + crisp Tier-1 boundary lines for visual verification."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    link = nt.links.new
+
+    uv = nt.nodes.new("ShaderNodeTexCoord")
+    id_tex = nt.nodes.new("ShaderNodeTexImage")
+    id_tex.image = maps["region_id_color"]
+    link(uv.outputs["UV"], id_tex.inputs["Vector"])
+
+    l_tex = nt.nodes.new("ShaderNodeTexImage")
+    l_tex.image = maps["lines"]
+    link(uv.outputs["UV"], l_tex.inputs["Vector"])
+    l_sep = nt.nodes.new("ShaderNodeSeparateColor")
+    link(l_tex.outputs["Color"], l_sep.inputs["Color"])
+
+    # Overlay crisp dark Tier-1 border line so every region silhouette is 100% readable
+    t1_map = nt.nodes.new("ShaderNodeMapRange")
+    t1_map.interpolation_type = "SMOOTHSTEP"
+    t1_map.clamp = True
+    t1_map.inputs["From Min"].default_value = 0.0011 / 0.020
+    t1_map.inputs["From Max"].default_value = 0.0024 / 0.020
+    t1_map.inputs["To Min"].default_value = 0.72
+    t1_map.inputs["To Max"].default_value = 0.0
+    link(l_sep.outputs["Red"], t1_map.inputs["Value"])
+
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["B"].default_value = (0.08, 0.08, 0.08, 1.0)
+    link(t1_map.outputs["Result"], mix.inputs["Factor"])
+    link(id_tex.outputs["Color"], mix.inputs["A"])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.72
+    bsdf.inputs["Specular IOR Level"].default_value = 0.16
+    link(mix.outputs["Result"], bsdf.inputs["Base Color"])
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    link(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def make_v3_two_tier_material(
     name,
     maps,
     weights=None,
     side="both",
-    use_lines=True,
-    use_gradient=True,
-    normal_strength=0.0,
-    line_half_width_m=0.00185,
-    line_opacity=0.56,
     cel_shaded=False,
+    t1_half_w_m=0.00185,
+    t1_opacity=0.68,
+    t2_half_w_m=0.00105,
+    t2_opacity=0.36,
 ):
-    """Step 2/3/4 unified V3 material:
-    - Clean matte neutral gray base (~#B4B4B4 rendered)
-    - Crisp 21-region L/R coral-red highlights aligned strictly under 3D partition lines (0 px bleed)
-    - Optional per-muscle smooth interior gradient (brighter center, subtly shaded border)
-    - Optional uniform 3D-width partition lines (~1.8px on 1024px, dark gray, opacity ~0.56)
-    - Optional pre-blurred normal map (<= 0.15)
-    - Optional Eevee 3-tone flat vector cel-shading mode
+    """Unified V3 material with 23-region L/R coral highlight + Two-Tier 3D lines + interior gradient.
+
+    - Tier-1 lines: ~1.8 px @ 1024 px, darker gray, uniform across Front/Back/3/4
+    - Tier-2 lines: ~0.95 px @ 1024 px, lighter opacity (~0.30), pure sculptural detail
+    - Supports both Cycles soft-studio PBR AND brightened Eevee 3-tone flat-vector cel shading!
     """
     weights = weights or {}
+    palette = CORAL_CEL if cel_shaded else CORAL_CYCLES
+    base_gray = BASE_GRAY_CEL if cel_shaded else BASE_GRAY_CYCLES
+
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -523,31 +586,35 @@ def make_v3_muscle_material(
 
     uv = nt.nodes.new("ShaderNodeTexCoord")
 
+    # Side L/R + body muscle-coverage mask
+    sc_tex = nt.nodes.new("ShaderNodeTexImage")
+    sc_tex.image = maps["side_cov"]
+    link(uv.outputs["UV"], sc_tex.inputs["Vector"])
+    sc_sep = nt.nodes.new("ShaderNodeSeparateColor")
+    link(sc_tex.outputs["Color"], sc_sep.inputs["Color"])
+
     side_norm = (side or "both").upper()
     l_val = 1.0 if side_norm in ("BOTH", "L", "LEFT") else 0.0
     r_val = 1.0 if side_norm in ("BOTH", "R", "RIGHT") else 0.0
-    side_tex = nt.nodes.new("ShaderNodeTexImage")
-    side_tex.image = maps["side_l"]
-    link(uv.outputs["UV"], side_tex.inputs["Vector"])
-
     side_mix = nt.nodes.new("ShaderNodeMapRange")
     side_mix.clamp = True
     side_mix.inputs["From Min"].default_value = 0.0
     side_mix.inputs["From Max"].default_value = 1.0
     side_mix.inputs["To Min"].default_value = r_val
     side_mix.inputs["To Max"].default_value = l_val
-    link(side_tex.outputs["Color"], side_mix.inputs["Value"])
+    link(sc_sep.outputs["Red"], side_mix.inputs["Value"])
 
-    cur_color = nt.nodes.new("ShaderNodeRGB")
-    cur_color.outputs[0].default_value = BASE_GRAY
-    cur_out = cur_color.outputs[0]
+    # Base color: neutral gray + active 23-region coral-red highlights
+    cur_rgb = nt.nodes.new("ShaderNodeRGB")
+    cur_rgb.outputs[0].default_value = base_gray
+    cur_out = cur_rgb.outputs[0]
 
     pack_nodes = {}
     for m_name, w_val in weights.items():
         if w_val <= 0.0:
             continue
         if m_name not in FINE_IDX:
-            raise ValueError(f"Unknown fine muscle region: {m_name}")
+            raise ValueError(f"Unknown region in weights: {m_name}")
         k = FINE_IDX[m_name]
         p_i, ch = divmod(k, 3)
         if p_i not in pack_nodes:
@@ -564,68 +631,87 @@ def make_v3_muscle_material(
         link(ch_out, mul.inputs[0])
         link(side_mix.outputs["Result"], mul.inputs[1])
 
+        tier = 1.0 if w_val >= 0.9 else (0.75 if w_val >= 0.65 else 0.5)
         mix_c = nt.nodes.new("ShaderNodeMix")
         mix_c.data_type = "RGBA"
-        mix_c.inputs["B"].default_value = CORAL_PRIMARY if w_val >= 0.75 else CORAL_SECONDARY
+        mix_c.inputs["B"].default_value = palette[tier]
         link(mul.outputs["Value"], mix_c.inputs["Factor"])
         link(cur_out, mix_c.inputs["A"])
         cur_out = mix_c.outputs["Result"]
 
-    lg_tex = nt.nodes.new("ShaderNodeTexImage")
-    lg_tex.image = maps["lines_grad"]
-    link(uv.outputs["UV"], lg_tex.inputs["Vector"])
-    lg_sep = nt.nodes.new("ShaderNodeSeparateColor")
-    link(lg_tex.outputs["Color"], lg_sep.inputs["Color"])
+    # Sample 2K Two-Tier lines + interior gradient texture
+    l_tex = nt.nodes.new("ShaderNodeTexImage")
+    l_tex.image = maps["lines"]
+    link(uv.outputs["UV"], l_tex.inputs["Vector"])
+    l_sep = nt.nodes.new("ShaderNodeSeparateColor")
+    link(l_tex.outputs["Color"], l_sep.inputs["Color"])
 
-    # 1. Per-muscle interior soft shading gradient (slightly brighter belly center, gently darker near border)
-    if use_gradient:
-        grad_scale = nt.nodes.new("ShaderNodeMapRange")
-        grad_scale.clamp = True
-        grad_scale.inputs["From Min"].default_value = 0.0
-        grad_scale.inputs["From Max"].default_value = 1.0
-        grad_scale.inputs["To Min"].default_value = 0.84
-        grad_scale.inputs["To Max"].default_value = 1.07
-        link(lg_sep.outputs["Green"], grad_scale.inputs["Value"])
+    # 1. Per-muscle interior gradient (slightly brighter belly center, gently shaded border)
+    grad_scale = nt.nodes.new("ShaderNodeMapRange")
+    grad_scale.clamp = True
+    grad_scale.inputs["From Min"].default_value = 0.0
+    grad_scale.inputs["From Max"].default_value = 1.0
+    grad_scale.inputs["To Min"].default_value = 0.86
+    grad_scale.inputs["To Max"].default_value = 1.06
+    link(l_sep.outputs["Blue"], grad_scale.inputs["Value"])
 
-        gate_mix = nt.nodes.new("ShaderNodeMix")
-        gate_mix.data_type = "FLOAT"
-        gate_mix.inputs["A"].default_value = 1.0
-        link(lg_sep.outputs["Blue"], gate_mix.inputs["Factor"])
-        link(grad_scale.outputs["Result"], gate_mix.inputs["B"])
+    gate_grad = nt.nodes.new("ShaderNodeMix")
+    gate_grad.data_type = "FLOAT"
+    gate_grad.inputs["A"].default_value = 1.0
+    link(sc_sep.outputs["Green"], gate_grad.inputs["Factor"])
+    link(grad_scale.outputs["Result"], gate_grad.inputs["B"])
 
-        mul_grad = nt.nodes.new("ShaderNodeMix")
-        mul_grad.data_type = "RGBA"
-        mul_grad.blend_type = "MULTIPLY"
-        mul_grad.inputs["Factor"].default_value = 1.0
-        link(cur_out, mul_grad.inputs["A"])
-        link(gate_mix.outputs["Result"], mul_grad.inputs["B"])
-        cur_out = mul_grad.outputs["Result"]
+    mul_grad = nt.nodes.new("ShaderNodeMix")
+    mul_grad.data_type = "RGBA"
+    mul_grad.blend_type = "MULTIPLY"
+    mul_grad.inputs["Factor"].default_value = 1.0
+    link(cur_out, mul_grad.inputs["A"])
+    link(gate_grad.outputs["Result"], mul_grad.inputs["B"])
+    cur_out = mul_grad.outputs["Result"]
 
-    # 2. Clean 3D-uniform-width partition lines (R = d3d / 0.020)
-    if use_lines:
-        half_norm = line_half_width_m / 0.020
-        aa_norm = 0.00070 / 0.020
-        line_map = nt.nodes.new("ShaderNodeMapRange")
-        line_map.interpolation_type = "SMOOTHSTEP"
-        line_map.clamp = True
-        line_map.inputs["From Min"].default_value = max(0.0, half_norm - aa_norm)
-        line_map.inputs["From Max"].default_value = half_norm + aa_norm
-        line_map.inputs["To Min"].default_value = line_opacity
-        line_map.inputs["To Max"].default_value = 0.0
-        link(lg_sep.outputs["Red"], line_map.inputs["Value"])
+    # 2. Tier-2 subtle anatomical detail lines (half width, lighter opacity)
+    t2_aa = 0.00055 / 0.020
+    t2_hw = t2_half_w_m / 0.020
+    t2_map = nt.nodes.new("ShaderNodeMapRange")
+    t2_map.interpolation_type = "SMOOTHSTEP"
+    t2_map.clamp = True
+    t2_map.inputs["From Min"].default_value = max(0.0, t2_hw - t2_aa)
+    t2_map.inputs["From Max"].default_value = t2_hw + t2_aa
+    t2_map.inputs["To Min"].default_value = t2_opacity
+    t2_map.inputs["To Max"].default_value = 0.0
+    link(l_sep.outputs["Green"], t2_map.inputs["Value"])
 
-        line_mix = nt.nodes.new("ShaderNodeMix")
-        line_mix.data_type = "RGBA"
-        line_mix.blend_type = "MIX"
-        line_mix.inputs["B"].default_value = LINE_DARK_GRAY
-        link(line_map.outputs["Result"], line_mix.inputs["Factor"])
-        link(cur_out, line_mix.inputs["A"])
-        cur_out = line_mix.outputs["Result"]
+    # 3. Tier-1 primary 23-region partition lines (~1.8 px @ 1024 px, darker, uniform!)
+    t1_aa = 0.00065 / 0.020
+    t1_hw = t1_half_w_m / 0.020
+    t1_map = nt.nodes.new("ShaderNodeMapRange")
+    t1_map.interpolation_type = "SMOOTHSTEP"
+    t1_map.clamp = True
+    t1_map.inputs["From Min"].default_value = max(0.0, t1_hw - t1_aa)
+    t1_map.inputs["From Max"].default_value = t1_hw + t1_aa
+    t1_map.inputs["To Min"].default_value = t1_opacity
+    t1_map.inputs["To Max"].default_value = 0.0
+    link(l_sep.outputs["Red"], t1_map.inputs["Value"])
+
+    # Combine lines with MAX so Tier-1 always takes crisp visual priority over Tier-2 at intersections!
+    line_max = nt.nodes.new("ShaderNodeMath")
+    line_max.operation = "MAXIMUM"
+    link(t1_map.outputs["Result"], line_max.inputs[0])
+    link(t2_map.outputs["Result"], line_max.inputs[1])
+
+    # Apply lines cleanly over both gray and coral red
+    line_mix = nt.nodes.new("ShaderNodeMix")
+    line_mix.data_type = "RGBA"
+    line_mix.blend_type = "MIX"
+    line_mix.inputs["B"].default_value = LINE_DARK_GRAY
+    link(line_max.outputs["Value"], line_mix.inputs["Factor"])
+    link(cur_out, line_mix.inputs["A"])
+    cur_out = line_mix.outputs["Result"]
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
 
     if cel_shaded:
-        # Eevee 3-tone clean flat-vector cel shading!
+        # Brightened 3-tone clean flat-vector cel shading for Eevee!
         diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
         diff.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
         s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")
@@ -634,19 +720,19 @@ def make_v3_muscle_material(
         rgb2bw = nt.nodes.new("ShaderNodeRGBToBW")
         link(s2rgb.outputs["Color"], rgb2bw.inputs["Color"])
 
-        # Crisp 3-step toon shade bands (shadow 0.78 | mid 1.06 | lift 1.24)
+        # Clean 3-tone shading bands (soft shadow 0.80 | bright neutral mid 1.08 | gentle lift 1.24)
         ramp = nt.nodes.new("ShaderNodeValToRGB")
         ramp.color_ramp.interpolation = "LINEAR"
         elts = ramp.color_ramp.elements
         elts[0].position = 0.0
-        elts[0].color = (0.78, 0.78, 0.78, 1.0)
+        elts[0].color = (0.80, 0.80, 0.80, 1.0)
         elts[1].position = 0.34
-        elts[1].color = (0.78, 0.78, 0.78, 1.0)
-        e2 = ramp.color_ramp.elements.new(0.39)
-        e2.color = (1.06, 1.06, 1.06, 1.0)
-        e3 = ramp.color_ramp.elements.new(0.74)
-        e3.color = (1.06, 1.06, 1.06, 1.0)
-        e4 = ramp.color_ramp.elements.new(0.79)
+        elts[1].color = (0.80, 0.80, 0.80, 1.0)
+        e2 = ramp.color_ramp.elements.new(0.40)
+        e2.color = (1.08, 1.08, 1.08, 1.0)
+        e3 = ramp.color_ramp.elements.new(0.75)
+        e3.color = (1.08, 1.08, 1.08, 1.0)
+        e4 = ramp.color_ramp.elements.new(0.81)
         e4.color = (1.24, 1.24, 1.24, 1.0)
         link(rgb2bw.outputs["Val"], ramp.inputs["Fac"])
 
@@ -658,27 +744,89 @@ def make_v3_muscle_material(
         link(ramp.outputs["Color"], cel_mul.inputs["B"])
 
         emit = nt.nodes.new("ShaderNodeEmission")
-        emit.inputs["Strength"].default_value = 1.25
+        emit.inputs["Strength"].default_value = 1.15
         link(cel_mul.outputs["Result"], emit.inputs["Color"])
         link(emit.outputs["Emission"], out.inputs["Surface"])
     else:
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        bsdf.inputs["Roughness"].default_value = 0.66
-        bsdf.inputs["Specular IOR Level"].default_value = 0.24
+        bsdf.inputs["Roughness"].default_value = 0.62
+        bsdf.inputs["Specular IOR Level"].default_value = 0.28
         link(cur_out, bsdf.inputs["Base Color"])
-
-        if normal_strength > 0.0 and maps.get("normal_soft") is not None:
-            ntex = nt.nodes.new("ShaderNodeTexImage")
-            ntex.image = maps["normal_soft"]
-            nmap = nt.nodes.new("ShaderNodeNormalMap")
-            nmap.inputs["Strength"].default_value = normal_strength
-            link(uv.outputs["UV"], ntex.inputs["Vector"])
-            link(ntex.outputs["Color"], nmap.inputs["Color"])
-            link(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-
         link(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     return mat
+
+
+def compute_posed_region_2d_anchors(scene, cam, rig, body_obj, out_json):
+    """Project each of the 23 regions' posed A-pose visual anchor into Front & Back 2D pixel space
+    so `stitch_sheets.py` can draw crisp non-overlapping Region ID callout labels!
+    """
+    from region_map import _get_rig_joints, compute_23_anatomical_fields
+    rest_pts = np.array([list(v.co) for v in body_obj.data.vertices], dtype=np.float32)
+    rest_nrm = np.array([list(v.normal) for v in body_obj.data.vertices], dtype=np.float32)
+    joints = _get_rig_joints(rig)
+    f23 = compute_23_anatomical_fields(rest_pts, rest_nrm, joints)
+    scores = np.concatenate([np.full((len(rest_pts), 1), 0.34, dtype=np.float32), f23], axis=1)
+    reg_id_rest = np.argmax(scores, axis=1).astype(np.int32)
+
+    # Store region_id + rest_x + rest_ny as point attributes so MPFB's Mask modifier propagates them 1-to-1!
+    for aname, dtype, arr in (
+        ("_tmp_reg_id", "INT", reg_id_rest),
+        ("_tmp_rest_x", "FLOAT", rest_pts[:, 0]),
+        ("_tmp_rest_ny", "FLOAT", rest_nrm[:, 1]),
+    ):
+        if aname in body_obj.data.attributes:
+            body_obj.data.attributes.remove(body_obj.data.attributes[aname])
+        attr = body_obj.data.attributes.new(aname, dtype, "POINT")
+        attr.data.foreach_set("value", arr)
+
+    sub_mod = body_obj.modifiers.get("Subdivision")
+    prev_show = sub_mod.show_viewport if sub_mod else True
+    if sub_mod:
+        sub_mod.show_viewport = False
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev_base = body_obj.evaluated_get(dg)
+    n_ev = len(ev_base.data.vertices)
+    posed_pts = np.array([list(ev_base.matrix_world @ v.co) for v in ev_base.data.vertices], dtype=np.float32)
+    reg_id = np.empty(n_ev, dtype=np.int32)
+    ev_base.data.attributes["_tmp_reg_id"].data.foreach_get("value", reg_id)
+    rx = np.empty(n_ev, dtype=np.float32)
+    ev_base.data.attributes["_tmp_rest_x"].data.foreach_get("value", rx)
+    rny = np.empty(n_ev, dtype=np.float32)
+    ev_base.data.attributes["_tmp_rest_ny"].data.foreach_get("value", rny)
+
+    if sub_mod:
+        sub_mod.show_viewport = prev_show
+    for aname in ("_tmp_reg_id", "_tmp_rest_x", "_tmp_rest_ny"):
+        body_obj.data.attributes.remove(body_obj.data.attributes[aname])
+    bpy.context.view_layer.update()
+
+    anchors = {"front": {}, "back": {}}
+    for view_name in ("front", "back"):
+        loc, tgt, lens = CAMERAS[view_name]
+        cam.data.lens = lens
+        aim_object(cam, loc, tgt)
+        bpy.context.view_layer.update()
+        for k, rname in enumerate(FINE_23):
+            m = (reg_id == (k + 1)) & (rx >= -0.002)
+            if not np.any(m):
+                continue
+            pts_r = posed_pts[m]
+            vis = (rny[m] < 0.25) if view_name == "front" else (rny[m] > -0.25)
+            if np.sum(vis) >= 3:
+                pts_r = pts_r[vis]
+            c3d = Vector(np.mean(pts_r, axis=0))
+            co_2d = world_to_camera_view(scene, cam, c3d)
+            anchors[view_name][rname] = {
+                "u": float(co_2d.x),
+                "v": float(1.0 - co_2d.y),
+                "zh": REGION_LABELS_ZH[rname],
+                "hex": REGION_COLORS_HEX[rname],
+            }
+
+    Path(out_json).write_text(json.dumps(anchors, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Saved 2D callout anchors for all 23 regions -> {out_json}")
 
 
 def render_views(scene, cam, cameras_dict, out_dir, prefix):
@@ -694,40 +842,6 @@ def render_views(scene, cam, cameras_dict, out_dir, prefix):
         print(f"  Rendered {dst.name}")
 
 
-def render_baseline_from_display(out_dir, size=1024, samples=64):
-    """Step 0: Render the current existing sculpted character in the exact same A-pose & cameras."""
-    print("=== Rendering 00_baseline (existing character) ===")
-    bpy.ops.wm.open_mainfile(filepath=str(DISPLAY_BLEND))
-    scene = bpy.context.scene
-
-    keep_names = {
-        "Mannequin · rig",
-        "C • Continuous skin with sculpted muscle definition",
-        "Head · eyes",
-        "Head · eyebrows",
-        "Head · short hair",
-    }
-    for obj in list(scene.objects):
-        if obj.name not in keep_names:
-            bpy.data.objects.remove(obj, do_unlink=True)
-
-    rig = bpy.data.objects["Mannequin · rig"]
-    body = bpy.data.objects["C • Continuous skin with sculpted muscle definition"]
-    body.hide_render = False
-    body.hide_viewport = False
-
-    cam, _ = _configure_studio_common(scene, size=size)
-    configure_cycles_gpu(scene, samples=samples)
-    pose_standard_a_pose(rig, body)
-
-    from render_bench import apply_weights
-    mat = bpy.data.materials["Matte gray skin / catalog muscle weights"]
-    apply_weights(mat, {"chest": 1.0, "triceps": 0.5, "deltoids": 0.5}, side="both")
-
-    render_views(scene, cam, CAMERAS, out_dir, "00_baseline")
-    render_views(scene, cam, HEAD_CAMERAS, out_dir, "05_head_detailed")
-
-
 def assign_material(obj, mat):
     obj.data.materials.clear()
     obj.data.materials.append(mat)
@@ -736,109 +850,92 @@ def assign_material(obj, mat):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", required=True, type=Path, help="Output directory for 1024px PNGs and baked 2K maps")
+    parser.add_argument("--out", required=True, type=Path, help="Output directory for 1024px PNGs and 2K maps")
     parser.add_argument("--size", type=int, default=1024, help="Render resolution (default 1024)")
-    parser.add_argument("--samples", type=int, default=64, help="Cycles sample count (64-128)")
-    parser.add_argument(
-        "--steps",
-        nargs="+",
-        default=["all"],
-        choices=["all", "baseline", "step1", "step2", "step3", "eevee", "head"],
-        help="Which steps to render",
-    )
+    parser.add_argument("--samples", type=int, default=96, help="Cycles samples (64-128)")
+    parser.add_argument("--regions-json", type=Path, default=None, help="Optional path to muscle-regions.json")
     args = parser.parse_args(argv)
+
     out_dir = args.out.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     maps_dir = out_dir / "maps_2k"
-    steps = set(args.steps)
-    do_all = "all" in steps
 
-    if do_all or "baseline" in steps or "head" in steps:
-        render_baseline_from_display(out_dir, size=args.size, samples=args.samples)
+    bench_w = load_exercise_weights(args.regions_json, "ex_0025") if args.regions_json else DEMO_BENCH
+    pulldown_w = DEMO_PULLDOWN  # Brief demo: lats 1.0, biceps 0.5 (can pass any ex_XXXX via load_exercise_weights)
 
-    if do_all or any(s in steps for s in ("step1", "step2", "step3", "eevee", "head")):
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        scene = bpy.context.scene
-        cam, floor = setup_studio_scene(scene, size=args.size)
-        configure_cycles_gpu(scene, samples=args.samples)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    cam, floor, body_col, floor_col = setup_studio_scene(scene, size=args.size)
+    configure_cycles_gpu(scene, samples=args.samples)
 
-        print("=== Building Step 1: Clean CC0 MPFB Body (native macro params only) ===")
-        body, rig = create_clean_mpfb_body(scene)
+    print("=== Building Muscular Clean CC0 MPFB Body (native macro + local targets only) ===")
+    body, rig = create_muscular_mpfb_body(body_col)
 
-        maps = None
-        if do_all or any(s in steps for s in ("step2", "step3", "eevee", "head")):
-            maps = bake_v3_muscle_maps(body, rig, DISPLAY_BLEND, maps_dir, size=2048)
+    # Bake 100% original 23-region 2K maps + Tier-1/Tier-2 lines + Region ID color map in rest pose!
+    maps, _ = bake_v3_23region_maps(body, rig, maps_dir, size=2048)
 
-        pose_standard_a_pose(rig, body)
+    # Pose into canonical A-pose & export 2D callout anchors for the 23-region ID Atlas
+    pose_standard_a_pose(rig, body)
+    compute_posed_region_2d_anchors(scene, cam, rig, body, out_dir / "region_labels_2d.json")
 
-        if do_all or "step1" in steps:
-            print("=== Rendering 01_mpfb_clean (Step 1) ===")
-            mat_s1 = make_simple_matte_material("V3_Step1_CleanGray")
-            assign_material(body, mat_s1)
-            render_views(scene, cam, CAMERAS, out_dir, "01_mpfb_clean")
+    # Row 1: Pure shape only (no lines, no highlights)
+    print("=== Row 1: 01_shape_only (New Muscular MPFB Body) ===")
+    assign_material(body, make_shape_only_material("V3_ShapeOnly"))
+    render_views(scene, cam, CAMERAS, out_dir, "01_shape_only")
 
-        if do_all or "step2" in steps:
-            print("=== Rendering 02a_denoise_no_normal & 02b_denoise_soft_normal (Step 2) ===")
-            mat_2a = make_v3_muscle_material(
-                "V3_Step2a_NoNormal", maps, weights=DEMO_BENCH,
-                use_lines=False, use_gradient=False, normal_strength=0.0,
-            )
-            assign_material(body, mat_2a)
-            render_views(scene, cam, CAMERAS, out_dir, "02a_denoise_no_normal")
+    # Row 2: 23-Region ID Color Verification Map
+    print("=== Row 2: 02_region_id (23-Region ID Color Map) ===")
+    assign_material(body, make_region_id_material("V3_RegionID", maps))
+    render_views(scene, cam, CAMERAS, out_dir, "02_region_id")
 
-            mat_2b = make_v3_muscle_material(
-                "V3_Step2b_SoftNormal", maps, weights=DEMO_BENCH,
-                use_lines=False, use_gradient=False, normal_strength=0.14,
-            )
-            assign_material(body, mat_2b)
-            render_views(scene, cam, CAMERAS, out_dir, "02b_denoise_soft_normal")
+    # Row 3: Two-Tier Lines Only (Tier-1 + Tier-2, zero highlights)
+    print("=== Row 3: 03_lines_only (Two-Tier Lines Only) ===")
+    assign_material(body, make_v3_two_tier_material("V3_LinesOnly", maps, weights={}, cel_shaded=False))
+    render_views(scene, cam, CAMERAS, out_dir, "03_lines_only")
 
-        if do_all or "step3" in steps or "head" in steps:
-            print("=== Rendering 03a_v3_bench & 03b_v3_pulldown (Step 3) ===")
-            mat_3a = make_v3_muscle_material(
-                "V3_Step3_Bench", maps, weights=DEMO_BENCH,
-                use_lines=True, use_gradient=True, normal_strength=0.0,
-            )
-            assign_material(body, mat_3a)
-            if do_all or "step3" in steps:
-                render_views(scene, cam, CAMERAS, out_dir, "03a_v3_bench")
+    # Row 4: Cycles Soft Studio — Bench Press Highlight
+    print("=== Row 4: 04_cycles_bench ===")
+    mat_c_bench = make_v3_two_tier_material("V3_Cycles_Bench", maps, weights=bench_w, cel_shaded=False)
+    assign_material(body, mat_c_bench)
+    render_views(scene, cam, CAMERAS, out_dir, "04_cycles_bench")
 
-            if do_all or "head" in steps:
-                print("=== Rendering 05_head_minimal (Step 5: Clean Mannequin Head) ===")
-                render_views(scene, cam, HEAD_CAMERAS, out_dir, "05_head_minimal")
+    # Row 5: Cycles Soft Studio — Lat Pulldown Highlight
+    print("=== Row 5: 05_cycles_pulldown ===")
+    mat_c_pull = make_v3_two_tier_material("V3_Cycles_Pulldown", maps, weights=pulldown_w, cel_shaded=False)
+    assign_material(body, mat_c_pull)
+    render_views(scene, cam, CAMERAS, out_dir, "05_cycles_pulldown")
 
-            if do_all or "step3" in steps:
-                mat_3b = make_v3_muscle_material(
-                    "V3_Step3_Pulldown", maps, weights=DEMO_PULLDOWN,
-                    use_lines=True, use_gradient=True, normal_strength=0.0,
-                )
-                assign_material(body, mat_3b)
-                render_views(scene, cam, CAMERAS, out_dir, "03b_v3_pulldown")
+    # Save editable Cycles study blend in preview dir (with bench material active)
+    assign_material(body, mat_c_bench)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / "body_v3_study.blend"))
+    print(f"Saved editable study blend: {out_dir / 'body_v3_study.blend'}")
 
-                assign_material(body, mat_3a)
-                bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / "body_v3_study.blend"))
-                print(f"Saved editable study blend: {out_dir / 'body_v3_study.blend'}")
+    # Row 6 & Row 7: Brightened Eevee 3-Tone Cel-Shaded (Bench + Lat Pulldown)
+    print("=== Row 6 & Row 7: 06_eevee_bench & 07_eevee_pulldown ===")
+    configure_eevee_next(scene)
+    floor.hide_render = True
+    floor.hide_viewport = True
+    make_eevee_contact_shadow_disc(scene, floor_col)
 
-        if do_all or "eevee" in steps:
-            print("=== Rendering 04_eevee_cel (Step 4: Eevee 3-tone Cel-Shaded) ===")
-            configure_eevee_next(scene)
-            # Hide full Cycles floor (avoids horizon stripe!) and show soft transparent foot contact shadow disc
-            floor.hide_render = True
-            floor.hide_viewport = True
-            make_eevee_contact_shadow_disc(scene)
+    # Clear Cycles light-linking for Eevee & balance directional lighting for crisp 3-tone cel bands
+    for lname, en in (
+        ("KeySoftbox", 460.0),
+        ("FillSoftbox", 110.0),
+        ("EdgeRimLight", 240.0),
+        ("BackKeySoftbox", 380.0),
+        ("OverheadContactSoftbox", 0.0),
+    ):
+        lo = bpy.data.objects.get(lname)
+        if lo:
+            lo.data.energy = en
+            if hasattr(lo, "light_linking"):
+                lo.light_linking.receiver_collection = None
 
-            bpy.data.objects["KeySoftbox"].data.energy = 420.0
-            bpy.data.objects["FillSoftbox"].data.energy = 85.0
-            bpy.data.objects["BackRimSoftbox"].data.energy = 360.0
-            bpy.data.objects["BackFillSoftbox"].data.energy = 80.0
+    assign_material(body, make_v3_two_tier_material("V3_Eevee_Bench", maps, weights=bench_w, cel_shaded=True))
+    render_views(scene, cam, CAMERAS, out_dir, "06_eevee_bench")
 
-            mat_eevee = make_v3_muscle_material(
-                "V3_Step4_EeveeCel", maps, weights=DEMO_BENCH,
-                use_lines=True, use_gradient=True, normal_strength=0.0,
-                cel_shaded=True,
-            )
-            assign_material(body, mat_eevee)
-            render_views(scene, cam, CAMERAS, out_dir, "04_eevee_cel")
+    assign_material(body, make_v3_two_tier_material("V3_Eevee_Pulldown", maps, weights=pulldown_w, cel_shaded=True))
+    render_views(scene, cam, CAMERAS, out_dir, "07_eevee_pulldown")
 
 
 if __name__ == "__main__":

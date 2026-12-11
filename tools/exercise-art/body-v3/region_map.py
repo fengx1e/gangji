@@ -1,12 +1,21 @@
-"""3D-manifold muscle region segmentation, fine sub-region splits, and seam-free 2K map baking.
+"""100% original 3D-manifold 23-region anatomical segmentation & Two-Tier line baking.
 
-Clean-room 3D anatomical partitioning built on top of the CC0 MPFB mesh and the
-existing 17-muscle UV masks (originally baked from Diego Lujan Garcia's ecorche,
-CC BY 4.0). All scalar muscle fields are strictly symmetrized across X = 0 and
-Laplacian-smoothed along 3D manifold mesh edges before barycentric 2K baking,
-and both the 3D-uniform-width partition lines and the 21 crisp L/R highlight
-masks are derived from the exact same continuous fields so there is zero UV-seam
-breakage, zero highlight bleed, and zero jagged stairstepping.
+Built directly on the new CC0 MPFB muscular body using native rig bone landmarks
+and surface normals (zero legacy projected masks, zero normal maps, zero external
+dependencies). All 23 canonical muscle regions match `muscle-regions.json` exactly
+and support independent Left / Right highlighting with zero highlight bleed.
+
+Outputs (2048x2048 UV maps baked via Cycles GPU barycentric interpolation):
+  - `v3_lines_2k.png`:
+      R = Tier-1 3D boundary distance (`d_t1 / 0.020`, highlightable 23-region borders)
+      G = Tier-2 3D detail-line distance (`d_t2 / 0.020`, subtle sculptural sub-muscle lines)
+      B = Smooth per-muscle interior gradient (0 at border -> 1 at belly center)
+  - `v3_region_pack_0..7.png`:
+      8 RGB packs (23 crisp anti-aliased masks locked sub-pixel to Tier-1 borders)
+  - `v3_side_l_2k.png`:
+      Crisp Left (+X) vs Right (-X) mask centered at X = 0
+  - `v3_region_id_color_2k.png`:
+      Distinct flat color per region (23 regions) for the Region ID Verification Atlas
 """
 
 import math
@@ -18,16 +27,8 @@ from mathutils import Matrix
 from mathutils.kdtree import KDTree
 
 
-# Original 17 catalog muscle channels packed in anatomy_mask_pack_0..5 (RGB triplets)
-BASE_17 = (
-    "chest", "triceps", "deltoids", "abs", "upper-back", "biceps",
-    "forearm", "quadriceps", "gluteal", "hamstring", "calves", "lower-back",
-    "trapezius", "obliques", "adductors", "neck", "tibialis",
-)
-BASE_IDX = {name: i for i, name in enumerate(BASE_17)}
-
-# Expanded 21 fine anatomical regions (each independently addressable on Left / Right)
-FINE_21 = (
+# Exact 23 canonical fine regions shared with the app (`muscle-regions.json`)
+FINE_23 = (
     "chest",
     "deltoid-anterior",
     "deltoid-lateral",
@@ -35,115 +36,116 @@ FINE_21 = (
     "biceps",
     "triceps",
     "forearm",
+    "neck",
     "abs",
     "obliques",
+    "serratus-anterior",
     "trapezius",
     "rhomboids",
     "lats",
     "lower-back",
     "gluteal",
     "glute-medius",
+    "hip-flexors",
     "quadriceps",
     "adductors",
     "hamstring",
     "calves",
     "tibialis",
-    "neck",
 )
-FINE_IDX = {name: i for i, name in enumerate(FINE_21)}
+FINE_IDX = {name: i for i, name in enumerate(FINE_23)}
+
+REGION_LABELS_ZH = {
+    "chest": "胸大肌",
+    "deltoid-anterior": "三角肌前束",
+    "deltoid-lateral": "三角肌中束",
+    "deltoid-posterior": "三角肌后束",
+    "biceps": "肱二头肌",
+    "triceps": "肱三头肌",
+    "forearm": "前臂肌群",
+    "neck": "颈部",
+    "abs": "腹直肌",
+    "obliques": "腹斜肌",
+    "serratus-anterior": "前锯肌",
+    "trapezius": "斜方肌",
+    "rhomboids": "菱形肌",
+    "lats": "背阔肌",
+    "lower-back": "下背/竖脊肌",
+    "gluteal": "臀大肌",
+    "glute-medius": "臀中肌",
+    "hip-flexors": "髋屈肌",
+    "quadriceps": "股四头肌",
+    "adductors": "大腿内收肌",
+    "hamstring": "腘绳肌",
+    "calves": "小腿三头肌",
+    "tibialis": "胫骨前肌",
+}
+
+# 23 distinct, high-readability pastel/vivid atlas colors (sRGB hex) for Region ID verification
+REGION_COLORS_HEX = {
+    "chest": "#E05347",
+    "deltoid-anterior": "#F28B30",
+    "deltoid-lateral": "#F4C23D",
+    "deltoid-posterior": "#D6689A",
+    "biceps": "#9A67D6",
+    "triceps": "#5B8DEF",
+    "forearm": "#48B5C4",
+    "neck": "#80CBC4",
+    "abs": "#E57373",
+    "obliques": "#66BB6A",
+    "serratus-anterior": "#26A69A",
+    "trapezius": "#AB47BC",
+    "rhomboids": "#FFA726",
+    "lats": "#2980B9",
+    "lower-back": "#8D6E63",
+    "gluteal": "#EC407A",
+    "glute-medius": "#FFCA28",
+    "hip-flexors": "#7E57C2",
+    "quadriceps": "#42A5F5",
+    "adductors": "#9CCC65",
+    "hamstring": "#5C6BC0",
+    "calves": "#26C6DA",
+    "tibialis": "#A1887F",
+}
+
+
+def hex_to_linear_rgb(h):
+    h = h.lstrip("#")
+    srgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb)
 
 
 def _smoothstep(lo, hi, val):
-    t = np.clip((val - lo) / np.maximum(1e-8, hi - lo), 0.0, 1.0)
+    """Smoothstep supporting both ascending (lo < hi) and descending (lo > hi) scalar or array bounds."""
+    span = hi - lo
+    if np.ndim(span) == 0:
+        if span < 0.0:
+            t = np.clip((lo - val) / max(1e-8, -span), 0.0, 1.0)
+        else:
+            t = np.clip((val - lo) / max(1e-8, span), 0.0, 1.0)
+    else:
+        asc = span >= 0.0
+        t = np.where(
+            asc,
+            np.clip((val - lo) / np.maximum(1e-8, np.abs(span)), 0.0, 1.0),
+            np.clip((lo - val) / np.maximum(1e-8, np.abs(span)), 0.0, 1.0),
+        )
     return t * t * (3.0 - 2.0 * t)
 
 
-def _gauss(val, center, spread):
-    return np.exp(-(((val - center) / np.maximum(1e-8, spread)) ** 2))
+def _window(val, a, b, c, d):
+    return _smoothstep(a, b, val) * (1.0 - _smoothstep(c, d, val))
 
 
-def _bilinear_sample(img_arr, uv_xy):
-    """Vectorized bilinear sample of an (H, W, C) float32 image at UV coords (N, 2)."""
-    h, w = img_arr.shape[:2]
-    u = np.clip(uv_xy[:, 0], 0.0, 1.0) * (w - 1)
-    v = np.clip(uv_xy[:, 1], 0.0, 1.0) * (h - 1)
-    x0 = np.floor(u).astype(np.int32)
-    y0 = np.floor(v).astype(np.int32)
-    x1 = np.minimum(x0 + 1, w - 1)
-    y1 = np.minimum(y0 + 1, h - 1)
-    fx = (u - x0)[:, None]
-    fy = (v - y0)[:, None]
-    c00 = img_arr[y0, x0]
-    c10 = img_arr[y0, x1]
-    c01 = img_arr[y1, x0]
-    c11 = img_arr[y1, x1]
-    return (c00 * (1.0 - fx) + c10 * fx) * (1.0 - fy) + (c01 * (1.0 - fx) + c11 * fx) * fy
-
-
-def _gaussian_blur_2d(arr, sigma=4.0):
-    """Pure-NumPy separable 2D Gaussian blur for (H, W, C) float32 arrays."""
-    radius = max(1, int(round(sigma * 3.0)))
-    xs = np.arange(-radius, radius + 1, dtype=np.float32)
-    kern = np.exp(-0.5 * (xs / sigma) ** 2)
-    kern /= kern.sum()
-
-    def _blur_1d(data, axis):
-        pad = [(0, 0)] * data.ndim
-        pad[axis] = (radius, radius)
-        padded = np.pad(data, pad, mode="edge")
-        out = np.zeros_like(data, dtype=np.float32)
-        for k_i, w in enumerate(kern):
-            sl = [slice(None)] * data.ndim
-            sl[axis] = slice(k_i, k_i + data.shape[axis])
-            out += w * padded[tuple(sl)]
-        return out
-
-    return _blur_1d(_blur_1d(arr, axis=1), axis=0)
-
-
-def load_source_packs(display_blend_path):
-    """Load the 6 packed 17-muscle UV masks and normal map from display/ex_0025-display.blend."""
-    pack_names = [f"anatomy_mask_pack_{i}" for i in range(6)]
-    wanted = set(pack_names) | {"anatomy_normal_2k"}
-    loaded = {}
-    with bpy.data.libraries.load(str(display_blend_path), link=False) as (data_from, data_to):
-        data_to.images = [name for name in data_from.images if name in wanted]
-    for img in bpy.data.images:
-        if img.name in wanted and img.name not in loaded:
-            w, h = img.size
-            if w > 0 and h > 0:
-                buf = np.empty(w * h * 4, dtype=np.float32)
-                img.pixels.foreach_get(buf)
-                loaded[img.name] = buf.reshape((h, w, 4))[:, :, :3].copy()
-    packs = [loaded[n] for n in pack_names]
-    normal_arr = loaded.get("anatomy_normal_2k")
-    return packs, normal_arr
-
-
-def make_soft_normal_image(normal_arr, out_path, sigma=5.0):
-    """Create a pre-blurred soft tangent-space normal map (for Step 2 <= 0.15 comparison)."""
-    blurred = _gaussian_blur_2d(normal_arr, sigma=sigma)
-    nx = blurred[:, :, 0] * 2.0 - 1.0
-    ny = blurred[:, :, 1] * 2.0 - 1.0
-    nz = np.maximum(0.25, blurred[:, :, 2] * 2.0 - 1.0)
-    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
-    res = np.ones((normal_arr.shape[0], normal_arr.shape[1], 4), dtype=np.float32)
-    res[:, :, 0] = np.clip((nx * inv_len) * 0.5 + 0.5, 0.0, 1.0)
-    res[:, :, 1] = np.clip((ny * inv_len) * 0.5 + 0.5, 0.0, 1.0)
-    res[:, :, 2] = np.clip((nz * inv_len) * 0.5 + 0.5, 0.0, 1.0)
-
-    h, w = res.shape[:2]
-    img = bpy.data.images.new("v3_normal_soft_2k", width=w, height=h, alpha=False)
-    img.colorspace_settings.name = "Non-Color"
-    img.pixels.foreach_set(res.ravel())
-    img.filepath_raw = str(out_path)
-    img.file_format = "PNG"
-    img.save()
-    return img
+def _along(pts, a, b):
+    axis = b - a
+    len2 = float(np.dot(axis, axis))
+    u = np.sum((pts - a[None, :]) * axis[None, :], axis=1) / max(1e-8, len2)
+    rad = pts - a[None, :] - u[:, None] * axis[None, :]
+    return u, rad
 
 
 def _build_subdivided_rest_mesh(body_obj, levels=1):
-    """Create a temporary Catmull-Clark subdivided rest-pose copy of the MPFB body."""
     tmp_mesh = body_obj.data.copy()
     tmp_obj = bpy.data.objects.new("__V3_Subdiv_Work__", tmp_mesh)
     bpy.context.scene.collection.objects.link(tmp_obj)
@@ -160,6 +162,543 @@ def _build_subdivided_rest_mesh(body_obj, levels=1):
     bpy.data.objects.remove(tmp_obj, do_unlink=True)
     bpy.data.meshes.remove(tmp_mesh, do_unlink=True)
     return out_mesh
+
+
+def _laplacian_smooth_fields(fields, neighbors, iterations=8, alpha=0.48):
+    out = fields.copy()
+    deg = np.array([max(1, len(nb)) for nb in neighbors], dtype=np.float32)[:, None]
+    src, dst = [], []
+    for i, nbs in enumerate(neighbors):
+        for j in nbs:
+            src.append(j)
+            dst.append(i)
+    src = np.asarray(src, dtype=np.int32)
+    dst = np.asarray(dst, dtype=np.int32)
+    for _ in range(iterations):
+        acc = np.zeros_like(out)
+        np.add.at(acc, dst, out[src])
+        out = out * (1.0 - alpha) + (acc / deg) * alpha
+    return out
+
+
+def _get_rig_joints(rig):
+    def h(name):
+        return np.array(rig.data.bones[name].head_local, dtype=np.float32)
+
+    def t(name):
+        return np.array(rig.data.bones[name].tail_local, dtype=np.float32)
+
+    return {
+        "head": h("head"),
+        "neck": h("neck01"),
+        "clav_h": h("clavicle.L"),
+        "clav_t": t("clavicle.L"),
+        "sh": h("upperarm01.L"),
+        "el": h("lowerarm01.L"),
+        "wr": h("wrist.L"),
+        "hip": h("upperleg01.L"),
+        "kn": h("lowerleg01.L"),
+        "ank": h("foot.L"),
+        "sp1": h("spine01"),
+        "sp2": h("spine02"),
+        "sp3": h("spine03"),
+        "sp4": h("spine04"),
+        "sp5": h("spine05"),
+    }
+
+
+def compute_23_anatomical_fields(coords, normals, joints):
+    """Pure clean-room 3D bone-relative anatomical field definition for all 23 regions.
+
+    Evaluated in mirror-symmetric Left (+X) canonical space (`ax = |x|`) so Left and Right
+    are mathematically identical by construction. Every boundary follows the real muscular
+    landmarks of the CC0 MPFB athletic body.
+    """
+    n = len(coords)
+    x = coords[:, 0]
+    y = coords[:, 1]
+    z = coords[:, 2]
+    ax = np.abs(x)
+    p = np.stack([ax, y, z], axis=1)
+
+    nx = np.abs(normals[:, 0])
+    ny = normals[:, 1]
+    nz = normals[:, 2]
+
+    sh = joints["sh"]      # ~(0.189, -0.017, 1.298)
+    el = joints["el"]      # ~(0.349, -0.015, 1.121)
+    wr = joints["wr"]      # ~(0.474, -0.193, 1.002)
+    hip = joints["hip"]    # ~(0.103,  0.005, 0.875)
+    kn = joints["kn"]      # ~(0.136, -0.031, 0.483)
+    ank = joints["ank"]    # ~(0.188, -0.014, 0.067)
+    neck_z = float(joints["neck"][2])  # ~1.396
+    head_z = float(joints["head"][2])  # ~1.488
+    clav_z = float(joints["clav_t"][2])  # ~1.342
+
+    # Limb local coordinates (projected onto Left arm & Left leg axes)
+    u_arm, rad_arm = _along(p, sh, el)
+    arm_r = np.linalg.norm(rad_arm, axis=1)
+    u_fore, rad_fore = _along(p, el, wr)
+    fore_r = np.linalg.norm(rad_fore, axis=1)
+    u_thigh, rad_thigh = _along(p, hip, kn)
+    thigh_r = np.linalg.norm(rad_thigh, axis=1)
+    u_shin, rad_shin = _along(p, kn, ank)
+    shin_r = np.linalg.norm(rad_shin, axis=1)
+
+    # Limb vs torso isolation gates (prevents arm masks spilling onto ribcage or vice-versa)
+    # In rest A-pose, upper arm runs diagonally from (0.189, 1.298) to (0.349, 1.121):
+    # Arm cylinder mask: within 0.11m radial distance of humerus AND laterally outside ribcage!
+    # Line separating torso ribcage from upper arm in (ax, z): ax_sep(z) ≈ 0.165 + (1.26 - z)*0.22
+    arm_sep_x = 0.162 + np.clip(1.27 - z, 0.0, 0.30) * 0.35
+    is_upper_arm = _smoothstep(arm_sep_x - 0.018, arm_sep_x + 0.018, ax) * (1.0 - _smoothstep(0.095, 0.135, arm_r)) * _window(u_arm, -0.25, -0.08, 0.90, 1.04)
+    is_forearm = _smoothstep(0.295, 0.335, ax) * (1.0 - _smoothstep(0.075, 0.115, fore_r)) * _window(u_fore, -0.04, 0.05, 0.78, 0.88)
+    is_hand = _smoothstep(0.36, 0.42, ax) * (1.0 - _smoothstep(0.080, 0.120, fore_r)) * _smoothstep(0.80, 0.90, u_fore)
+    is_torso_x = 1.0 - _smoothstep(arm_sep_x - 0.012, arm_sep_x + 0.022, ax)
+
+    # Clean head/face & foot exclusions
+    jaw_z = head_z - 0.045 + 0.028 * _smoothstep(-0.02, 0.05, y)
+    not_head = 1.0 - _smoothstep(jaw_z - 0.016, jaw_z + 0.014, z)
+    not_foot = _smoothstep(ank[2] + 0.022, ank[2] + 0.058, z)
+    not_knee_cap = 1.0 - (
+        _window(u_thigh, 0.87, 0.93, 1.04, 1.10)
+        * (1.0 - _smoothstep(0.065, 0.100, thigh_r))
+        * _smoothstep(-0.02, 0.45, -ny)
+    )
+    not_elbow_joint = 1.0 - (
+        _window(u_arm, 0.84, 0.92, 1.04, 1.12)
+        * (1.0 - _smoothstep(0.060, 0.095, arm_r))
+    )
+
+    # Front / Back smooth orientation helpers on torso
+    front_face = _smoothstep(-0.025, -0.075, y) * _smoothstep(-0.15, 0.25, -ny)
+    back_face = _smoothstep(-0.005, 0.045, y) * _smoothstep(-0.15, 0.25, ny)
+
+    F = np.zeros((n, len(FINE_23)), dtype=np.float32)
+
+    # -------------------------------------------------------------------------
+    # 1. NECK (Sternocleidomastoid V-straps below jawline down to clavicle/sternal notch)
+    # -------------------------------------------------------------------------
+    neck_top = jaw_z - 0.005
+    neck_bot = clav_z - 0.012 + 0.022 * _smoothstep(0.03, 0.09, ax)
+    F[:, FINE_IDX["neck"]] = (
+        _window(z, neck_bot - 0.015, neck_bot + 0.015, neck_top - 0.015, neck_top + 0.010)
+        * (1.0 - _smoothstep(0.055, 0.088, ax))
+        * _smoothstep(0.030, -0.020, y)
+        * not_head
+    )
+
+    # -------------------------------------------------------------------------
+    # 2. CHEST (True anatomical Pectoralis Major — strictly BELOW clavicle & deltopectoral groove!)
+    # -------------------------------------------------------------------------
+    # Superior pec border sits below clavicle: dips gently at sternum (z=1.312), arches to 1.320 mid-clavicle,
+    # then sweeps diagonally DOWN-AND-OUT along the deltopectoral groove toward the armpit!
+    pec_top = 1.316 - 0.010 * (1.0 - _smoothstep(0.0, 0.055, ax)) - 0.048 * _smoothstep(0.095, 0.185, ax)
+    # Inferior pec shelf: arches cleanly from sternum (z=1.182) gently out (1.175) then sweeps UP into anterior axilla!
+    pec_bot = 1.174 + 0.012 * (1.0 - _smoothstep(0.0, 0.045, ax)) + 0.058 * _smoothstep(0.115, 0.195, ax)
+    # Lateral border curves cleanly along deltopectoral groove (stops before front deltoid cap!)
+    pec_lat_x = 0.175 - 0.030 * _smoothstep(1.27, 1.33, z) + 0.015 * _smoothstep(1.19, 1.25, z)
+    F[:, FINE_IDX["chest"]] = (
+        _window(z, pec_bot - 0.016, pec_bot + 0.016, pec_top - 0.016, pec_top + 0.014)
+        * (1.0 - _smoothstep(pec_lat_x - 0.016, pec_lat_x + 0.016, ax))
+        * _smoothstep(-0.040, -0.092, y)
+        * _smoothstep(-0.05, 0.35, -ny)
+    )
+
+    # -------------------------------------------------------------------------
+    # 3. DELTOIDS (Anterior / Lateral / Posterior wrapping the rounded shoulder cap cleanly!)
+    #    Tapers cleanly to the V-shaped deltoid tuberosity at u_arm ≈ 0.36 (NOT reaching elbow!)
+    # -------------------------------------------------------------------------
+    # Deltoid envelope around shoulder joint (sh):
+    # Starts smoothly at lateral clavicle / acromion / scapular spine (ax > 0.125),
+    # extends down humerus to u_arm ≈ 0.35 (slightly longer laterally for classic teardrop cap!)
+    cap_c = sh + np.array([0.022, -0.004, -0.010], dtype=np.float32)
+    rel_d = p - cap_c[None, :]
+    # Horizontal angle around shoulder cap: -Y = anterior, +X = lateral, +Y = posterior
+    # Blend surface normal and radial offset for smooth anatomical division
+    rad_xy_len = np.maximum(1e-5, np.linalg.norm(rel_d[:, :2], axis=1))
+    ant_score = -0.58 * ny - 0.42 * (rel_d[:, 1] / rad_xy_len)
+    lat_score = 0.62 * nx + 0.38 * (rel_d[:, 0] / rad_xy_len)
+
+    # Classic deltoid teardrop extends slightly lower on the lateral head (u_arm=0.38) vs front/back (0.31)
+    delt_u_end = 0.30 + 0.09 * _smoothstep(0.35, 0.85, lat_score)
+    delt_med_x = 0.128 + 0.026 * _smoothstep(-0.15, 0.35, -ny)  # front meets chest at deltopectoral groove (~0.152)
+    delt_top_z = clav_z + 0.048 - 0.030 * _smoothstep(0.14, 0.22, ax)
+    delt_env = (
+        _smoothstep(delt_med_x - 0.015, delt_med_x + 0.015, ax)
+        * (1.0 - _smoothstep(delt_u_end - 0.05, delt_u_end + 0.05, u_arm))
+        * _smoothstep(-0.32, -0.10, u_arm)
+        * (1.0 - _smoothstep(0.105, 0.140, arm_r))
+        * (1.0 - _smoothstep(delt_top_z - 0.016, delt_top_z + 0.016, z))
+        * _smoothstep(1.165, 1.205, z)
+    )
+    # Exclude inner armpit underside (facing down-inward into torso)
+    not_armpit_under = 1.0 - (_smoothstep(0.05, 0.55, -nz) * (1.0 - _smoothstep(0.19, 0.24, ax)))
+    delt_env *= not_armpit_under
+
+    # Crisp, distinct 3-head partition:
+    # - Anterior: front face (ant_score > 0.24), clearly visible in Front & 3/4!
+    # - Posterior: rear face (ant_score < -0.20), plus slight medial sweep onto infraspinatus/teres minor!
+    # - Lateral: bold outer cap in between (-0.20 <= ant_score <= 0.24)
+    w_ant = _smoothstep(0.14, 0.34, ant_score)
+    w_post = _smoothstep(0.10, 0.32, -ant_score)
+    w_lat = np.clip(1.0 - w_ant - w_post, 0.0, 1.0)
+    w_dsum = np.maximum(1e-5, w_ant + w_lat + w_post)
+
+    F[:, FINE_IDX["deltoid-anterior"]] = delt_env * (w_ant / w_dsum)
+    F[:, FINE_IDX["deltoid-lateral"]] = delt_env * (w_lat / w_dsum)
+    # Extend posterior deltoid slightly onto posterior scapular rotator cuff (infraspinatus/teres minor per spec)
+    rot_cuff = (
+        _window(z, 1.225, 1.255, 1.320, 1.350)
+        * _window(ax, 0.095, 0.125, 0.185, 0.215)
+        * back_face
+    )
+    F[:, FINE_IDX["deltoid-posterior"]] = np.maximum(delt_env * (w_post / w_dsum), rot_cuff * 0.90)
+
+    # -------------------------------------------------------------------------
+    # 4. BICEPS & TRICEPS (Centered squarely on the UPPER-ARM MUSCLE BELLIES, NOT the elbow!)
+    # -------------------------------------------------------------------------
+    # Compute local anterior/posterior/lateral unit directions perpendicular to the humerus axis
+    arm_axis = el - sh
+    arm_dir = arm_axis / np.linalg.norm(arm_axis)
+    # In rest pose, humerus runs (+X, ~0, -Z); local anterior is -Y, local outer-up is arm_dir x (-Y)
+    arm_ant_dir = np.array([0.0, -1.0, 0.0], dtype=np.float32)
+    arm_ant_dir -= np.dot(arm_ant_dir, arm_dir) * arm_dir
+    arm_ant_dir /= np.linalg.norm(arm_ant_dir)
+    arm_out_dir = np.cross(arm_ant_dir, arm_dir)  # points outward-upward (+X, +Z) on Left arm
+    arm_out_dir /= np.linalg.norm(arm_out_dir)
+
+    rad_unit = rad_arm / np.maximum(1e-5, arm_r[:, None])
+    # Anterior component of radial vector around humerus (+1 = front/biceps, -1 = back/triceps)
+    arm_ant = np.sum(rad_unit * arm_ant_dir[None, :], axis=1)
+    arm_out = np.sum(rad_unit * arm_out_dir[None, :], axis=1)
+
+    # Biceps belly: u_arm from 0.22 (right below pec/anterior delt!) to 0.89 (cleanly above elbow crease!)
+    bicep_u = _window(u_arm, 0.16, 0.26, 0.84, 0.92)
+    bicep_ang = _smoothstep(-0.18, 0.22, arm_ant - 0.22 * arm_out)
+    F[:, FINE_IDX["biceps"]] = is_upper_arm * bicep_u * bicep_ang * (1.0 - 0.85 * delt_env)
+
+    # Triceps belly: u_arm from 0.18 (right below rear/lat delt!) to 0.89 (cleanly above olecranon!)
+    tricep_u = _window(u_arm, 0.14, 0.24, 0.85, 0.93)
+    tricep_ang = _smoothstep(-0.22, 0.18, -arm_ant + 0.22 * arm_out)
+    F[:, FINE_IDX["triceps"]] = is_upper_arm * tricep_u * tricep_ang * (1.0 - 0.85 * delt_env)
+
+    # -------------------------------------------------------------------------
+    # 5. FOREARM (Clean sleeve below elbow down to 3cm above wrist)
+    # -------------------------------------------------------------------------
+    F[:, FINE_IDX["forearm"]] = is_forearm * (1.0 - is_hand)
+
+    # -------------------------------------------------------------------------
+    # 6. ABS, SERRATUS ANTERIOR (NEW!), OBLIQUES (Front & Lateral Torso)
+    # -------------------------------------------------------------------------
+    # Rectus Abdominis: tapered central vertical column from inferior pec border (~1.18) down to pelvis (~0.87)
+    abs_half_w = 0.056 + 0.016 * _smoothstep(0.95, 1.16, z) - 0.016 * (1.0 - _smoothstep(0.87, 0.95, z))
+    F[:, FINE_IDX["abs"]] = (
+        _window(z, 0.855, 0.880, 1.168, 1.192)
+        * (1.0 - _smoothstep(abs_half_w - 0.012, abs_half_w + 0.012, ax))
+        * _smoothstep(-0.045, -0.095, y)
+        * _smoothstep(-0.05, 0.35, -ny)
+    )
+
+    # Serratus Anterior (NEW): lateral ribcage between lower-outer pec/armpit above & obliques below,
+    # flanked by abs in front and lats behind!
+    serr_top = 1.185 + 0.042 * _smoothstep(0.11, 0.165, ax)
+    serr_bot = 1.095 + 0.018 * _smoothstep(0.11, 0.17, ax)
+    F[:, FINE_IDX["serratus-anterior"]] = (
+        _window(z, serr_bot - 0.014, serr_bot + 0.014, serr_top - 0.014, serr_top + 0.014)
+        * _smoothstep(0.068, 0.095, ax)
+        * is_torso_x
+        * _window(y, -0.125, -0.085, 0.005, 0.035)
+    )
+
+    # External Obliques: lateral waist from below serratus & ribs down to iliac crest / inguinal line!
+    # In front, lower border slopes diagonally down-inward along the inguinal crease (V-line)
+    obliq_bot = 0.895 + 0.045 * _smoothstep(0.065, 0.145, ax)
+    obliq_top = 1.105 + 0.035 * (1.0 - _smoothstep(0.075, 0.135, ax))
+    F[:, FINE_IDX["obliques"]] = (
+        _window(z, obliq_bot - 0.016, obliq_bot + 0.016, obliq_top - 0.016, obliq_top + 0.016)
+        * _smoothstep(abs_half_w - 0.006, abs_half_w + 0.016, ax)
+        * is_torso_x
+        * _window(y, -0.145, -0.095, 0.015, 0.055)
+    )
+
+    # -------------------------------------------------------------------------
+    # 7. TRAPEZIUS, RHOMBOIDS, LATS, LOWER-BACK (Clean Back Anatomy)
+    # -------------------------------------------------------------------------
+    # Trapezius (incl. levator scapulae): classic diamond/kite hood from upper neck (z=1.45)
+    # flaring across top of shoulders out to acromion (ax=0.165 at z=1.35) and tapering above rhomboids!
+    trap_w = 0.062 + 0.100 * _window(z, 1.29, 1.35, 1.38, 1.43)
+    trap_bot = 1.288 + 0.035 * _smoothstep(0.05, 0.14, ax)
+    F[:, FINE_IDX["trapezius"]] = (
+        _window(z, trap_bot - 0.016, trap_bot + 0.016, 1.435, 1.465)
+        * (1.0 - _smoothstep(trap_w - 0.016, trap_w + 0.016, ax))
+        * _smoothstep(-0.045, 0.015, y)  # visible cleanly along front shoulder-neck slope too!
+        * not_head
+    )
+
+    # Rhomboids: clean anatomical trapezoid/diamond between medial scapulae (z in [1.14, 1.29])
+    rhomb_w = 0.094 - 0.022 * np.abs((z - 1.22) / 0.08)
+    F[:, FINE_IDX["rhomboids"]] = (
+        _window(z, 1.132, 1.158, 1.280, 1.305)
+        * (1.0 - _smoothstep(rhomb_w - 0.015, rhomb_w + 0.015, ax))
+        * back_face
+    )
+
+    # Lower Back (Erector Spinae): paired vertical paraspinal columns flanking lumbar spine (z in [0.94, 1.14])
+    lback_w = 0.066 + 0.008 * _smoothstep(1.02, 1.13, z)
+    F[:, FINE_IDX["lower-back"]] = (
+        _window(z, 0.928, 0.955, 1.128, 1.154)
+        * (1.0 - _smoothstep(lback_w - 0.014, lback_w + 0.014, ax))
+        * back_face
+    )
+
+    # Latissimus Dorsi (Lats): iconic broad V-taper wing sweeping from lateral lumbar up-and-out into rear armpit!
+    lat_in_x = 0.052 + 0.044 * _smoothstep(1.02, 1.25, z)
+    lat_top = 1.255 + 0.022 * _smoothstep(0.11, 0.17, ax)
+    lat_bot = 0.960 + 0.032 * _smoothstep(0.07, 0.14, ax)
+    F[:, FINE_IDX["lats"]] = (
+        _window(z, lat_bot - 0.016, lat_bot + 0.016, lat_top - 0.016, lat_top + 0.016)
+        * _smoothstep(lat_in_x - 0.015, lat_in_x + 0.015, ax)
+        * is_torso_x
+        * _smoothstep(-0.012, 0.035, y)
+    )
+
+    # -------------------------------------------------------------------------
+    # 8. GLUTEAL, GLUTE-MEDIUS, HIP-FLEXORS (NEW!)
+    # -------------------------------------------------------------------------
+    # Gluteus Medius (hip abductors): crisp upper-outer lateral hip crescent above & lateral to glute max,
+    # clearly readable in BOTH Back and 3/4 views!
+    gmed_bot = 0.862 - 0.032 * _smoothstep(0.10, 0.16, ax)
+    gmed_top = 0.958 - 0.018 * _smoothstep(0.10, 0.16, ax)
+    F[:, FINE_IDX["glute-medius"]] = (
+        _window(z, gmed_bot - 0.014, gmed_bot + 0.014, gmed_top - 0.014, gmed_top + 0.014)
+        * _smoothstep(0.088, 0.112, ax)
+        * _window(y, -0.055, -0.012, 0.075, 0.110)
+        * _smoothstep(0.15, 0.50, nx + 0.35 * np.maximum(0.0, ny))
+    )
+
+    # Gluteus Maximus: rounded posterior buttock from sacrum/glute-medius down to gluteal fold (z ≈ 0.745)
+    glute_top = 0.938 - 0.040 * _smoothstep(0.085, 0.145, ax)
+    glute_bot = 0.742 + 0.020 * _smoothstep(0.12, 0.17, ax)
+    F[:, FINE_IDX["gluteal"]] = (
+        _window(z, glute_bot - 0.015, glute_bot + 0.015, glute_top - 0.015, glute_top + 0.015)
+        * (1.0 - _smoothstep(0.152, 0.180, ax))
+        * _smoothstep(0.012, 0.058, y)
+        * _smoothstep(-0.10, 0.30, ny)
+    )
+
+    # Hip Flexors (NEW): Iliopsoas/TFL anterior projection — clean diagonal wedge across the front hip/groin
+    # right between lower abs/obliques above and upper quadriceps/adductors below!
+    hf_top = 0.892 + 0.048 * _smoothstep(0.055, 0.145, ax)
+    hf_bot = 0.808 + 0.045 * _smoothstep(0.055, 0.145, ax)
+    F[:, FINE_IDX["hip-flexors"]] = (
+        _window(z, hf_bot - 0.014, hf_bot + 0.014, hf_top - 0.014, hf_top + 0.014)
+        * _window(ax, 0.042, 0.062, 0.142, 0.165)
+        * _smoothstep(-0.040, -0.085, y)
+        * _smoothstep(-0.05, 0.35, -ny)
+    )
+
+    # -------------------------------------------------------------------------
+    # 9. QUADRICEPS, ADDUCTORS, HAMSTRING (Thigh)
+    # -------------------------------------------------------------------------
+    thigh_dir = (kn - hip) / np.linalg.norm(kn - hip)
+    th_rad_u = rad_thigh / np.maximum(1e-5, thigh_r[:, None])
+    th_ant = -th_rad_u[:, 1]
+    th_lat = th_rad_u[:, 0]  # +1 = outer thigh, -1 = inner (medial) thigh
+
+    is_thigh = (1.0 - _smoothstep(0.125, 0.165, thigh_r)) * _window(u_thigh, -0.02, 0.06, 0.89, 0.96)
+
+    # Quadriceps: anterior & anterolateral thigh from below hip-flexors/glute-medius down to patella
+    quad_top_z = 0.818 + 0.050 * _smoothstep(0.08, 0.15, ax)
+    quad_ang = _smoothstep(-0.32, 0.05, th_ant + 0.40 * th_lat) * _smoothstep(-0.62, -0.25, th_lat)
+    F[:, FINE_IDX["quadriceps"]] = (
+        is_thigh
+        * (1.0 - _smoothstep(quad_top_z - 0.016, quad_top_z + 0.016, z))
+        * quad_ang
+        * not_knee_cap
+    )
+
+    # Adductors: clean inner medial thigh wedge from groin down toward medial knee
+    add_ang = _smoothstep(0.28, 0.62, -th_lat) * _smoothstep(-0.55, -0.10, -th_rad_u[:, 1] + 0.4)
+    F[:, FINE_IDX["adductors"]] = (
+        is_thigh
+        * _window(u_thigh, 0.02, 0.10, 0.72, 0.82)
+        * add_ang
+        * (1.0 - _smoothstep(0.815, 0.845, z))
+    )
+
+    # Hamstrings: full posterior thigh below gluteal fold down to back of knee
+    ham_ang = _smoothstep(0.10, 0.45, -th_ant - 0.15 * th_lat) * _smoothstep(-0.55, -0.20, th_lat)
+    F[:, FINE_IDX["hamstring"]] = (
+        is_thigh
+        * (1.0 - _smoothstep(glute_bot - 0.014, glute_bot + 0.016, z))
+        * _window(u_thigh, 0.14, 0.24, 0.86, 0.94)
+        * ham_ang
+    )
+
+    # -------------------------------------------------------------------------
+    # 10. CALVES & TIBIALIS (Lower Leg)
+    # -------------------------------------------------------------------------
+    sh_rad_u = rad_shin / np.maximum(1e-5, shin_r[:, None])
+    sh_ant = -sh_rad_u[:, 1]
+    sh_lat = sh_rad_u[:, 0]
+    is_shin = (1.0 - _smoothstep(0.085, 0.125, shin_r)) * _window(u_shin, 0.05, 0.13, 0.80, 0.89) * not_foot
+
+    # Calves (Gastrocnemius & Soleus): posterior & posterolateral lower leg
+    F[:, FINE_IDX["calves"]] = is_shin * _smoothstep(-0.22, 0.18, -sh_ant)
+
+    # Tibialis Anterior: clean anterolateral shin strip (between tibia crest and outer calf!)
+    F[:, FINE_IDX["tibialis"]] = is_shin * _smoothstep(0.10, 0.45, sh_ant) * _smoothstep(-0.25, 0.18, sh_lat)
+
+    # Keep central lower crotch strictly neutral (clean anatomical mannequin gap)
+    crotch_clear = 1.0 - (
+        (1.0 - _smoothstep(0.032, 0.058, ax))
+        * _window(z, 0.73, 0.77, 0.855, 0.885)
+        * (1.0 - _smoothstep(0.010, 0.055, y))
+    )
+    F *= (not_head * not_foot * (1.0 - is_hand) * crotch_clear)[:, None]
+    return F
+
+
+def _extract_iso_curve_points(sub_mesh, coords, scalar_fn, mask_v):
+    """Extract dense 3D points along the 0-crossing iso-contour of `scalar_fn` inside `mask_v`."""
+    vals = scalar_fn(coords)
+    pts = []
+    for poly in sub_mesh.polygons:
+        vs = poly.vertices
+        if not all(mask_v[v] for v in vs):
+            continue
+        fvs = [float(vals[v]) for v in vs]
+        if min(fvs) * max(fvs) > 0.0:
+            continue
+        crossings = []
+        m = len(vs)
+        for k in range(m):
+            a, b = vs[k], vs[(k + 1) % m]
+            fa, fb = fvs[k], fvs[(k + 1) % m]
+            if fa * fb <= 0.0 and abs(fa - fb) > 1e-7:
+                t = np.clip(fa / (fa - fb), 0.0, 1.0)
+                pt = coords[a] * (1.0 - t) + coords[b] * t
+                crossings.append(pt)
+                pts.append(pt)
+        if len(crossings) == 2:
+            p0, p1 = crossings
+            steps = max(2, int(math.ceil(float(np.linalg.norm(p1 - p0)) / 0.0012)))
+            for s_i in range(1, steps):
+                frac = s_i / float(steps)
+                pts.append(p0 * (1.0 - frac) + p1 * frac)
+    return pts
+
+
+def _extract_tier2_detail_points(sub_mesh, coords, reg_id_v, joints):
+    """Extract all Tier-2 pure sculptural anatomical detail lines (half width, lighter opacity).
+
+    Includes every Tier-2 anatomical detail specified in the Round 3 V2 brief:
+      1. Quadriceps: vastus lateralis / rectus femoris / vastus medialis (teardrop) divisions
+      2. Calves: gastrocnemius medial/lateral cleft + gastrocnemius-to-soleus curve
+      3. Triceps: long head vs lateral head separation line
+      4. Chest: clavicular-to-sternal division + subtle sub-clavicular line
+      5. Serratus anterior: 3 slanted rib-serration digits
+      6. Abs: 3 subtle horizontal tendinous intersections (lighter Tier-2!)
+      7. Obliques: subtle upper rib-to-iliac contour
+    """
+    sh, el = joints["sh"], joints["el"]
+    hip, kn, ank = joints["hip"], joints["kn"], joints["ank"]
+    ax = np.abs(coords[:, 0])
+    p_sym = np.stack([ax, coords[:, 1], coords[:, 2]], axis=1)
+
+    u_arm, rad_arm = _along(p_sym, sh, el)
+    arm_r = np.linalg.norm(rad_arm, axis=1)
+    arm_dir = (el - sh) / np.linalg.norm(el - sh)
+    arm_ant_dir = np.array([0.0, -1.0, 0.0], dtype=np.float32)
+    arm_ant_dir -= np.dot(arm_ant_dir, arm_dir) * arm_dir
+    arm_ant_dir /= np.linalg.norm(arm_ant_dir)
+    arm_out_dir = np.cross(arm_ant_dir, arm_dir)
+    arm_out_dir /= np.linalg.norm(arm_out_dir)
+    arm_out = np.sum((rad_arm / np.maximum(1e-5, arm_r[:, None])) * arm_out_dir[None, :], axis=1)
+
+    u_thigh, rad_thigh = _along(p_sym, hip, kn)
+    th_r = np.linalg.norm(rad_thigh, axis=1)
+    th_lat = rad_thigh[:, 0] / np.maximum(1e-5, th_r)
+
+    u_shin, rad_shin = _along(p_sym, kn, ank)
+    sh_r = np.linalg.norm(rad_shin, axis=1)
+    sh_lat = rad_shin[:, 0] / np.maximum(1e-5, sh_r)
+
+    pts = []
+
+    # 1. Quadriceps sub-heads: Rectus Femoris medial & lateral borders + Vastus Medialis teardrop!
+    m_quad = reg_id_v == (FINE_IDX["quadriceps"] + 1)
+    # Lateral rectus femoris / vastus lateralis seam (curves gently outward toward upper thigh)
+    pts += _extract_iso_curve_points(
+        sub_mesh, coords,
+        lambda c: th_lat - (0.34 + 0.08 * (1.0 - u_thigh)),
+        m_quad & (u_thigh > 0.14) & (u_thigh < 0.84),
+    )
+    # Medial rectus femoris / vastus medialis (teardrop) seam (sweeps inward toward inner knee!)
+    pts += _extract_iso_curve_points(
+        sub_mesh, coords,
+        lambda c: th_lat - (-0.18 + 0.12 * np.sin(np.clip((u_thigh - 0.55) * 4.0, -1.5, 1.5))),
+        m_quad & (u_thigh > 0.20) & (u_thigh < 0.86),
+    )
+
+    # 2. Calves: Gastrocnemius medial/lateral cleft + curved lower gastroc-to-soleus arch
+    m_calf = reg_id_v == (FINE_IDX["calves"] + 1)
+    # Vertical cleft between medial & lateral gastroc heads (upper calf)
+    pts += _extract_iso_curve_points(
+        sub_mesh, coords,
+        lambda c: sh_lat - 0.02,
+        m_calf & (u_shin > 0.15) & (u_shin < 0.48),
+    )
+    # Curved lower arch separating gastrocnemius from soleus (medially sits slightly lower than laterally!)
+    pts += _extract_iso_curve_points(
+        sub_mesh, coords,
+        lambda c: u_shin - (0.49 - 0.07 * sh_lat + 0.06 * (sh_lat ** 2)),
+        m_calf & (u_shin > 0.34) & (u_shin < 0.64),
+    )
+
+    # 3. Triceps: Long head vs lateral head separation line on posterior/outer upper arm
+    m_tri = reg_id_v == (FINE_IDX["triceps"] + 1)
+    pts += _extract_iso_curve_points(
+        sub_mesh, coords,
+        lambda c: arm_out - (0.28 - 0.22 * (u_arm - 0.35)),
+        m_tri & (u_arm > 0.25) & (u_arm < 0.78),
+    )
+
+    # 4. Chest: Subtle clavicular-to-sternal division line sweeping diagonally from medial clavicle to axilla
+    m_chest = reg_id_v == (FINE_IDX["chest"] + 1)
+    pts += _extract_iso_curve_points(
+        sub_mesh, coords,
+        lambda c: c[:, 2] - (1.285 - 0.042 * (np.abs(c[:, 0]) / 0.16)),
+        m_chest & (ax > 0.015) & (ax < 0.155),
+    )
+
+    # 5. Serratus anterior: 3 slanted rib-serration digits on the lateral ribcage
+    m_serr = reg_id_v == (FINE_IDX["serratus-anterior"] + 1)
+    for z0 in (1.120, 1.150, 1.180):
+        pts += _extract_iso_curve_points(
+            sub_mesh, coords,
+            lambda c, zb=z0: c[:, 2] - (zb + 0.28 * (np.abs(c[:, 0]) - 0.11)),
+            m_serr,
+        )
+
+    # 6. Abs: 3 subtle horizontal tendinous intersections (Tier-2 light, NOT heavy!)
+    m_abs = reg_id_v == (FINE_IDX["abs"] + 1)
+    for z_band in (1.128, 1.072, 1.014):
+        pts += _extract_iso_curve_points(
+            sub_mesh, coords,
+            lambda c, zb=z_band: c[:, 2] - zb,
+            m_abs & (ax > 0.004),
+        )
+
+    # 7. Obliques: subtle slanted fiber/contour line from lower ribs toward iliac crest
+    m_ob = reg_id_v == (FINE_IDX["obliques"] + 1)
+    pts += _extract_iso_curve_points(
+        sub_mesh, coords,
+        lambda c: c[:, 2] - (0.985 + 0.35 * (np.abs(c[:, 0]) - 0.085)),
+        m_ob & (coords[:, 1] < -0.025),
+    )
+
+    return np.asarray(pts, dtype=np.float32) if pts else np.zeros((1, 3), dtype=np.float32)
 
 
 def _setup_bake_scene():
@@ -192,27 +731,22 @@ def _setup_bake_scene():
     return bake_scene, prev_scene
 
 
-def _bake_vertex_attributes_2k(sub_mesh, fine21, size=2048):
-    """Cycles-GPU barycentric-bake exact 3D rest positions AND all 21 smooth muscle fields to 2K!
-
-    Eliminates all Voronoi/nearest-neighbor artifacts: every 2K pixel receives smooth
-    triangle-barycentric interpolated values directly from the Subsurf-1 manifold mesh.
-    """
+def _bake_vertex_attributes_2k(sub_mesh, fine23, size=2048):
+    """Cycles-GPU barycentric-bake 3D rest positions and all 23 smooth fields onto 2K UV."""
     bake_scene, prev_scene = _setup_bake_scene()
-
     work_obj = bpy.data.objects.new("__V3_BakeWork__", sub_mesh)
     bake_scene.collection.objects.link(work_obj)
     work_obj.matrix_world = Matrix.Identity(4)
 
-    # Store 7 FLOAT_COLOR vertex attributes (3 muscles per pack -> 21 muscles)
     n_v = len(sub_mesh.vertices)
-    for pack_i in range(7):
+    n_packs = (len(FINE_23) + 2) // 3  # 8 packs for 23 regions
+    for pack_i in range(n_packs):
         rgba = np.zeros((n_v, 4), dtype=np.float32)
         rgba[:, 3] = 1.0
         for ch in range(3):
             k = pack_i * 3 + ch
-            if k < len(FINE_21):
-                rgba[:, ch] = fine21[:, k]
+            if k < len(FINE_23):
+                rgba[:, ch] = fine23[:, k]
         attr = sub_mesh.attributes.new(f"v3_fpack_{pack_i}", "FLOAT_COLOR", "POINT")
         attr.data.foreach_set("color", rgba.ravel())
 
@@ -246,7 +780,6 @@ def _bake_vertex_attributes_2k(sub_mesh, fine21, size=2048):
         bpy.data.images.remove(img, do_unlink=True)
         return arr
 
-    # 1. Bake exact 3D rest position (+2.0 offset so valid texels are strictly > 0.01)
     def _pos_setup(nt_, emit_):
         geom = nt_.nodes.new("ShaderNodeNewGeometry")
         add = nt_.nodes.new("ShaderNodeVectorMath")
@@ -259,9 +792,8 @@ def _bake_vertex_attributes_2k(sub_mesh, fine21, size=2048):
     valid_2k = np.any(raw_pos > 0.01, axis=2)
     pos3d_2k = raw_pos - 2.0
 
-    # 2. Bake all 7 smooth barycentric muscle-field packs (21 channels total)
-    fine21_2k = np.zeros((size, size, len(FINE_21)), dtype=np.float32)
-    for pack_i in range(7):
+    fine23_2k = np.zeros((size, size, len(FINE_23)), dtype=np.float32)
+    for pack_i in range(n_packs):
         aname = f"v3_fpack_{pack_i}"
 
         def _pack_setup(nt_, emit_, name=aname):
@@ -272,214 +804,22 @@ def _bake_vertex_attributes_2k(sub_mesh, fine21, size=2048):
         arr_p = _run_emit_bake(_pack_setup, is_float=False)
         for ch in range(3):
             k = pack_i * 3 + ch
-            if k < len(FINE_21):
-                fine21_2k[:, :, k] = arr_p[:, :, ch]
+            if k < len(FINE_23):
+                fine23_2k[:, :, k] = arr_p[:, :, ch]
 
-    # Cleanup temp bake scene & material
     bpy.context.window.scene = prev_scene
     bpy.data.scenes.remove(bake_scene, do_unlink=True)
     bpy.data.objects.remove(work_obj, do_unlink=True)
     bpy.data.materials.remove(mat, do_unlink=True)
-    return pos3d_2k, valid_2k, fine21_2k
+    return pos3d_2k, valid_2k, fine23_2k
 
 
-def _laplacian_smooth_fields(fields, neighbors, iterations=12, alpha=0.50):
-    """Smooth scalar fields (N_verts, K) directly along 3D manifold mesh edges."""
-    out = fields.copy()
-    deg = np.array([max(1, len(nb)) for nb in neighbors], dtype=np.float32)[:, None]
-    src = []
-    dst = []
-    for i, nbs in enumerate(neighbors):
-        for j in nbs:
-            src.append(j)
-            dst.append(i)
-    src = np.asarray(src, dtype=np.int32)
-    dst = np.asarray(dst, dtype=np.int32)
-
-    for _ in range(iterations):
-        acc = np.zeros_like(out)
-        np.add.at(acc, dst, out[src])
-        avg = acc / deg
-        out = out * (1.0 - alpha) + avg * alpha
-    return out
-
-
-def _get_rig_joints(rig):
-    def h(name):
-        return rig.data.bones[name].head_local.copy()
-
-    return {
-        "shoulder_l": h("upperarm01.L"),
-        "elbow_l": h("lowerarm01.L"),
-        "wrist_l": h("wrist.L"),
-        "hip_l": h("upperleg01.L"),
-        "knee_l": h("lowerleg01.L"),
-        "ankle_l": h("foot.L"),
-        "head": h("head"),
-        "neck": h("neck01"),
-    }
-
-
-def _compute_fine_21_fields(coords, normals, base17, joints):
-    """Convert smoothed, symmetrized 17 base masks + clean 3D anatomical landmarks into 21 clean muscle fields."""
-    n = len(coords)
-    x = coords[:, 0]
-    y = coords[:, 1]
-    z = coords[:, 2]
-    ax = np.abs(x)
-    p_sym = np.stack([ax, y, z], axis=1)
-
-    sh = np.array(joints["shoulder_l"], dtype=np.float32)
-    el = np.array(joints["elbow_l"], dtype=np.float32)
-    wr = np.array(joints["wrist_l"], dtype=np.float32)
-
-    # Clean smooth body envelope gates: head/face, hands, and feet stay cleanly neutral (no clutter lines)
-    # Taper neck gracefully below jawline (lower in front under chin, slightly higher in back for upper traps)
-    jaw_z = 1.445 + 0.030 * _smoothstep(-0.02, 0.06, y)
-    not_head = 1.0 - _smoothstep(jaw_z - 0.025, jaw_z + 0.015, z)
-    not_foot = _smoothstep(0.095, 0.140, z)
-
-    fore_axis = wr - el
-    fore_len2 = float(np.dot(fore_axis, fore_axis))
-    u_fore = np.sum((p_sym - el) * fore_axis, axis=1) / fore_len2
-    rad_fore = np.linalg.norm((p_sym - el) - u_fore[:, None] * fore_axis[None, :], axis=1)
-    is_hand = _smoothstep(0.76, 0.89, u_fore) * (1.0 - _smoothstep(0.075, 0.115, rad_fore)) * _smoothstep(0.32, 0.40, ax)
-    body_gate = not_head * not_foot * (1.0 - is_hand)
-
-    # Clean neutral pelvic/groin triangle in front crotch so quads/adductors/abs separate cleanly
-    crotch_clear = 1.0 - (
-        (1.0 - _smoothstep(0.036, 0.072, ax))
-        * _smoothstep(0.75, 0.80, z)
-        * (1.0 - _smoothstep(0.89, 0.94, z))
-        * (1.0 - _smoothstep(0.015, 0.065, y))
-    )
-    body_gate = body_gate * crotch_clear
-
-    fine = np.zeros((n, len(FINE_21)), dtype=np.float32)
-
-    # Start with smoothed 17 base channels
-    for name in (
-        "chest", "biceps", "triceps", "forearm", "abs", "obliques",
-        "trapezius", "lower-back", "quadriceps", "adductors", "hamstring",
-        "calves", "tibialis", "neck",
-    ):
-        fine[:, FINE_IDX[name]] = base17[:, BASE_IDX[name]]
-
-    # 0. Refine Chest lower arc cleanly (eliminate any tiny tendon/rib notches from raw source mask)
-    front_n = _smoothstep(-0.05, 0.45, -normals[:, 1])
-    pec_fill = (
-        _smoothstep(1.225, 1.260, z)
-        * (1.0 - _smoothstep(1.375, 1.405, z))
-        * (1.0 - _smoothstep(0.145, 0.185, ax))
-        * _smoothstep(0.000, 0.012, ax)
-        * front_n
-    )
-    fine[:, FINE_IDX["chest"]] = np.maximum(fine[:, FINE_IDX["chest"]], pec_fill * 0.82)
-    # Trim any stray pec noise below lower pectoral curve (z < 1.215)
-    fine[:, FINE_IDX["chest"]] *= _smoothstep(1.195, 1.235, z)
-
-    # 1. Split `deltoids` -> anterior / lateral / posterior smoothly around shoulder cap
-    delt_all = base17[:, BASE_IDX["deltoids"]]
-    cap_c = np.array([sh[0] + 0.025, sh[1] - 0.005, sh[2] - 0.020], dtype=np.float32)
-    rel_d = p_sym - cap_c[None, :]
-    n_sym_x = np.abs(normals[:, 0])
-    n_y = normals[:, 1]
-    dir_ant = np.clip(-0.68 * n_y - 0.32 * (rel_d[:, 1] / (np.linalg.norm(rel_d[:, :2], axis=1) + 1e-5)), -1.0, 1.0)
-    w_ant = _smoothstep(0.12, 0.44, dir_ant)
-    w_post = _smoothstep(0.10, 0.42, -dir_ant)
-    w_lat = np.clip(1.0 - w_ant - w_post, 0.0, 1.0)
-    w_sum = np.maximum(1e-5, w_ant + w_lat + w_post)
-    fine[:, FINE_IDX["deltoid-anterior"]] = delt_all * (w_ant / w_sum)
-    fine[:, FINE_IDX["deltoid-lateral"]] = delt_all * (w_lat / w_sum)
-    fine[:, FINE_IDX["deltoid-posterior"]] = delt_all * (w_post / w_sum)
-
-    # 2. Split `upper-back` cleanly into `rhomboids` (smooth medial scapular kite) & `lats` (sweeping V-taper fan!)
-    uback = base17[:, BASE_IDX["upper-back"]]
-    traps = base17[:, BASE_IDX["trapezius"]]
-    lback = base17[:, BASE_IDX["lower-back"]]
-    back_n = _smoothstep(-0.05, 0.40, normals[:, 1])
-
-    # Close any internal tendon notches in the upper/mid back first so lats & rhomboids form clean continuous sheets
-    back_sheet = np.maximum(uback, 0.85 * _smoothstep(1.02, 1.09, z) * (1.0 - _smoothstep(1.33, 1.38, z))
-                            * (1.0 - _smoothstep(0.175, 0.215, ax)) * back_n)
-
-    # Rhomboids: clean anatomical diamond/trapezoid between the scapulae (z in [1.20, 1.35], width tapers smoothly)
-    rhomb_half_w = 0.095 - 0.025 * np.abs((z - 1.275) / 0.085)
-    rhomb_zone = (
-        (1.0 - _smoothstep(rhomb_half_w - 0.020, rhomb_half_w + 0.020, ax))
-        * _smoothstep(1.185, 1.225, z)
-        * (1.0 - _smoothstep(1.335, 1.375, z))
-        * back_n
-    )
-    # Lower back: clean paraspinal vertical columns below rhomboids & medial to sweeping lats (z in [0.97, 1.19])
-    lback_clean = (
-        (1.0 - _smoothstep(0.068, 0.098, ax))
-        * _smoothstep(0.955, 0.995, z)
-        * (1.0 - _smoothstep(1.170, 1.210, z))
-        * back_n
-    )
-    # Lats: broad sweeping V-taper sheet curving upward & outward from lower thoracic/lumbar into rear armpit!
-    # Inner lat border slopes cleanly outward as z rises (V-shape!)
-    lat_inner_x = 0.062 + 0.032 * _smoothstep(1.06, 1.28, z)
-    lat_zone = (
-        _smoothstep(lat_inner_x - 0.022, lat_inner_x + 0.022, ax)
-        * (1.0 - _smoothstep(0.185, 0.230, ax))
-        * _smoothstep(1.005, 1.060, z)
-        * (1.0 - _smoothstep(1.315, 1.360, z))
-        * _smoothstep(-0.01, 0.045, y)
-    )
-    # Upper/mid trapezius sits cleanly above rhomboids & curves smoothly out to shoulders
-    trap_clean = np.maximum(traps, 0.85 * (1.0 - _smoothstep(0.065 + 0.09 * _smoothstep(1.36, 1.44, z),
-                                                            0.105 + 0.09 * _smoothstep(1.36, 1.44, z), ax))
-                            * _smoothstep(1.335, 1.375, z) * (1.0 - _smoothstep(1.455, 1.485, z)) * back_n)
-
-    fine[:, FINE_IDX["rhomboids"]] = np.maximum(back_sheet * rhomb_zone, rhomb_zone * 0.85)
-    fine[:, FINE_IDX["lats"]] = np.maximum(uback * (1.0 - 0.90 * rhomb_zone) * (1.0 - 0.85 * lback_clean), lat_zone * 0.88)
-    fine[:, FINE_IDX["lower-back"]] = np.maximum(lback * (1.0 - 0.80 * lat_zone), lback_clean * 0.88)
-    fine[:, FINE_IDX["trapezius"]] = trap_clean * (1.0 - 0.85 * rhomb_zone)
-
-    # 3. Clean `glute-medius` (upper-outer hip abductor crescent, clearly readable in BOTH Back & 3/4 views!)
-    glute = base17[:, BASE_IDX["gluteal"]]
-    obliq = base17[:, BASE_IDX["obliques"]]
-    quad = base17[:, BASE_IDX["quadriceps"]]
-    # Crescent curve sitting above & lateral to gluteus maximus along the iliac crest:
-    # z rises slightly toward the outer/rear hip (0.87..1.00), ax > 0.095, lateral-posterior arc
-    gmed_z_lo = 0.885 - 0.030 * _smoothstep(0.11, 0.17, ax)
-    gmed_z_hi = 0.995 - 0.015 * _smoothstep(0.12, 0.18, ax)
-    gmed_zone = (
-        _smoothstep(0.092, 0.122, ax)
-        * _smoothstep(gmed_z_lo - 0.018, gmed_z_lo + 0.018, z)
-        * (1.0 - _smoothstep(gmed_z_hi - 0.018, gmed_z_hi + 0.018, z))
-        * _smoothstep(-0.045, 0.005, y)
-        * (1.0 - _smoothstep(0.088, 0.125, y))
-        * _smoothstep(0.12, 0.45, n_sym_x + 0.35 * np.maximum(0.0, normals[:, 1]))
-    )
-    fine[:, FINE_IDX["glute-medius"]] = np.maximum(glute * gmed_zone, gmed_zone * 0.92)
-    fine[:, FINE_IDX["gluteal"]] = glute * (1.0 - 0.92 * gmed_zone)
-    fine[:, FINE_IDX["obliques"]] = obliq * (1.0 - 0.85 * gmed_zone)
-    fine[:, FINE_IDX["quadriceps"]] = quad * (1.0 - 0.85 * gmed_zone)
-
-    # 4. Refine neck so it forms clean graceful SCM straps below jawline (no boxy collar ring!)
-    fine[:, FINE_IDX["neck"]] *= _smoothstep(1.370, 1.400, z) * (1.0 - _smoothstep(1.445, 1.475, z))
-
-    # Apply smooth body envelope gate
-    fine *= body_gate[:, None]
-    return fine, body_gate
-
-
-def bake_v3_muscle_maps(body_obj, rig_obj, display_blend_path, out_dir, size=2048):
-    """Compute seam-free 3D-manifold muscle boundaries, interior gradients, and 21 crisp L/R masks."""
+def bake_v3_23region_maps(body_obj, rig_obj, out_dir, size=2048):
+    """Build all 23 clean 3D regions, Tier-1 + Tier-2 3D lines, interior gradients & Region ID color map."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    print("[region_map] Loading source 17-muscle UV packs (CC BY 4.0)...")
-    packs17, normal_arr = load_source_packs(display_blend_path)
-
-    soft_norm_img = None
-    if normal_arr is not None:
-        soft_norm_img = make_soft_normal_image(normal_arr, out_dir / "v3_normal_soft_2k.png", sigma=5.0)
-
-    print("[region_map] Building Subsurf-1 manifold mesh for 3D symmetric segmentation...")
+    print("[region_map] Building Subsurf-1 manifold mesh for 23-region 3D segmentation...")
     sub_mesh = _build_subdivided_rest_mesh(body_obj, levels=1)
     n_v = len(sub_mesh.vertices)
     coords = np.empty(n_v * 3, dtype=np.float32)
@@ -489,39 +829,16 @@ def bake_v3_muscle_maps(body_obj, rig_obj, display_blend_path, out_dir, size=204
     sub_mesh.vertices.foreach_get("normal", normals)
     normals = normals.reshape((n_v, 3))
 
-    # Sample 17 original UV masks onto the 3D manifold vertices
-    uv_layer = sub_mesh.uv_layers.active.data
-    vert_uv_sum = np.zeros((n_v, 2), dtype=np.float32)
-    vert_uv_cnt = np.zeros(n_v, dtype=np.float32)
-    for poly in sub_mesh.polygons:
-        for li, vi in zip(poly.loop_indices, poly.vertices):
-            u, v = uv_layer[li].uv
-            vert_uv_sum[vi, 0] += u
-            vert_uv_sum[vi, 1] += v
-            vert_uv_cnt[vi] += 1.0
-    vert_uv = vert_uv_sum / np.maximum(1.0, vert_uv_cnt[:, None])
-
-    base17 = np.zeros((n_v, len(BASE_17)), dtype=np.float32)
-    for p_i, pack in enumerate(packs17):
-        sampled = _bilinear_sample(pack, vert_uv)
-        for ch in range(3):
-            idx = p_i * 3 + ch
-            if idx < len(BASE_17):
-                base17[:, idx] = sampled[:, ch]
-
-    # Strict 3D Left-Right mirror symmetrization across X = 0
+    # Strict 3D mirror index for guaranteed 100.00% Left/Right symmetry
     kd_verts = KDTree(n_v)
     for i in range(n_v):
         kd_verts.insert(coords[i], i)
     kd_verts.balance()
-
     mirror_idx = np.empty(n_v, dtype=np.int32)
     for i in range(n_v):
         _, j, _ = kd_verts.find((-coords[i, 0], coords[i, 1], coords[i, 2]))
         mirror_idx[i] = j
-    base17 = 0.5 * (base17 + base17[mirror_idx])
 
-    # Build 3D edge adjacency and apply strong smooth 3D Laplacian filtering (eliminates all raw jagged notches!)
     neighbors = [set() for _ in range(n_v)]
     for e in sub_mesh.edges:
         a, b = e.vertices
@@ -529,24 +846,28 @@ def bake_v3_muscle_maps(body_obj, rig_obj, display_blend_path, out_dir, size=204
         neighbors[b].add(a)
     neighbors = [list(s) for s in neighbors]
 
-    base17 = _laplacian_smooth_fields(base17, neighbors, iterations=14, alpha=0.50)
-    base17 = 0.5 * (base17 + base17[mirror_idx])
-
     joints = _get_rig_joints(rig_obj)
-    fine21, _ = _compute_fine_21_fields(coords, normals, base17, joints)
-    fine21 = _laplacian_smooth_fields(fine21, neighbors, iterations=12, alpha=0.48)
-    fine21 = 0.5 * (fine21 + fine21[mirror_idx])
+    fine23 = compute_23_anatomical_fields(coords, normals, joints)
+    fine23 = 0.5 * (fine23 + fine23[mirror_idx])
+    fine23 = _laplacian_smooth_fields(fine23, neighbors, iterations=8, alpha=0.45)
+    fine23 = 0.5 * (fine23 + fine23[mirror_idx])
 
-    # Background threshold competes with the 21 smooth muscle fields
     bg_threshold = 0.34
-    scores_v = np.concatenate([np.full((n_v, 1), bg_threshold, dtype=np.float32), fine21], axis=1)
+    scores_v = np.concatenate([np.full((n_v, 1), bg_threshold, dtype=np.float32), fine23], axis=1)
     reg_id_v = np.argmax(scores_v, axis=1).astype(np.int32)
     side_sign_v = np.where(coords[:, 0] >= 0.0, 1, -1).astype(np.int32)
     zone_id_v = np.where(reg_id_v > 0, reg_id_v * side_sign_v, 0)
 
-    # Extract exact sub-edge 3D iso-contour boundary curves on the smoothed manifold mesh
-    print("[region_map] Extracting smooth 3D sub-edge partition boundary curves...")
-    dense_pts = []
+    # Verify all 23 regions are non-empty on the mesh and report vertex counts
+    counts = {FINE_23[r - 1]: int(np.sum(reg_id_v == r)) for r in range(1, len(FINE_23) + 1)}
+    empty = [k for k, v in counts.items() if v == 0]
+    print(f"[region_map] 23-region vertex coverage: min={min(counts.values())}, empty={empty}")
+    if empty:
+        raise RuntimeError(f"Empty muscle regions on mesh: {empty}")
+
+    # 1. Extract Tier-1 3D sub-edge partition boundary curves
+    print("[region_map] Extracting Tier-1 3D partition curves...")
+    t1_pts = []
     for poly in sub_mesh.polygons:
         vs = poly.vertices
         zs = [int(zone_id_v[v]) for v in vs]
@@ -569,76 +890,56 @@ def bake_v3_muscle_maps(body_obj, rig_obj, display_blend_path, out_dir, size=204
                 t = np.clip(da / (da - db), 0.0, 1.0) if abs(da - db) > 1e-7 else 0.5
             pt = coords[a] * (1.0 - t) + coords[b] * t
             crossings.append(pt)
-            dense_pts.append(pt)
+            t1_pts.append(pt)
         if len(crossings) == 2:
             p0, p1 = crossings
-            seg_len = float(np.linalg.norm(p1 - p0))
-            steps = max(2, int(math.ceil(seg_len / 0.0012)))
+            steps = max(2, int(math.ceil(float(np.linalg.norm(p1 - p0)) / 0.0012)))
             for s_i in range(1, steps):
                 frac = s_i / float(steps)
-                dense_pts.append(p0 * (1.0 - frac) + p1 * frac)
+                t1_pts.append(p0 * (1.0 - frac) + p1 * frac)
 
-    # Also add subtle horizontal abdominal tendinous intersection lines inside `abs` (MuscleMap style!)
-    abs_mask_v = reg_id_v == (FINE_IDX["abs"] + 1)
-    for z_band in (1.195, 1.132, 1.068):
-        for poly in sub_mesh.polygons:
-            vs = poly.vertices
-            if not all(abs_mask_v[v] for v in vs):
-                continue
-            zs = [float(coords[v, 2] - z_band) for v in vs]
-            if min(zs) * max(zs) > 0.0:
-                continue
-            crossings = []
-            m = len(vs)
-            for k in range(m):
-                a, b = vs[k], vs[(k + 1) % m]
-                za_b, zb_b = zs[k], zs[(k + 1) % m]
-                if za_b * zb_b <= 0.0 and abs(za_b - zb_b) > 1e-7:
-                    t = np.clip(za_b / (za_b - zb_b), 0.0, 1.0)
-                    pt = coords[a] * (1.0 - t) + coords[b] * t
-                    crossings.append(pt)
-                    dense_pts.append(pt)
-            if len(crossings) == 2:
-                p0, p1 = crossings
-                steps = max(2, int(math.ceil(float(np.linalg.norm(p1 - p0)) / 0.0012)))
-                for s_i in range(1, steps):
-                    frac = s_i / float(steps)
-                    dense_pts.append(p0 * (1.0 - frac) + p1 * frac)
+    t1_pts = np.asarray(t1_pts, dtype=np.float32)
+    kd_t1 = KDTree(len(t1_pts))
+    for i in range(len(t1_pts)):
+        kd_t1.insert(t1_pts[i], i)
+    kd_t1.balance()
 
-    dense_pts = np.asarray(dense_pts, dtype=np.float32)
-    print(f"[region_map] Extracted {len(dense_pts):,} dense 3D boundary curve samples.")
+    # 2. Extract Tier-2 3D sculptural detail curves
+    print("[region_map] Extracting Tier-2 3D anatomical detail curves...")
+    t2_pts = _extract_tier2_detail_points(sub_mesh, coords, reg_id_v, joints)
+    kd_t2 = KDTree(len(t2_pts))
+    for i in range(len(t2_pts)):
+        kd_t2.insert(t2_pts[i], i)
+    kd_t2.balance()
+    print(f"[region_map] Curves extracted: Tier-1={len(t1_pts):,} pts | Tier-2={len(t2_pts):,} pts")
 
-    kd_bound = KDTree(len(dense_pts))
-    for i in range(len(dense_pts)):
-        kd_bound.insert(dense_pts[i], i)
-    kd_bound.balance()
-
-    # Per-region max interior distance for balanced MuscleMap-style internal shading gradients
-    vert_d3d = np.empty(n_v, dtype=np.float32)
+    # Compute per-region max interior distance for balanced MuscleMap-style internal shading
+    vert_d1 = np.empty(n_v, dtype=np.float32)
     for i in range(n_v):
-        vert_d3d[i] = kd_bound.find(coords[i])[2]
-    reg_max_d = np.full(len(FINE_21) + 1, 0.042, dtype=np.float32)
-    for r in range(1, len(FINE_21) + 1):
+        vert_d1[i] = kd_t1.find(coords[i])[2]
+    reg_max_d = np.full(len(FINE_23) + 1, 0.042, dtype=np.float32)
+    for r in range(1, len(FINE_23) + 1):
         mr = reg_id_v == r
         if np.any(mr):
-            reg_max_d[r] = max(0.016, float(np.percentile(vert_d3d[mr], 90)))
+            reg_max_d[r] = max(0.015, float(np.percentile(vert_d1[mr], 90)))
 
-    # Barycentric Cycles-GPU bake of BOTH 3D rest positions AND all 21 smooth muscle fields at 2K!
-    # This guarantees 100% sub-pixel lock between the 21 highlight masks and the 3D partition lines!
-    print(f"[region_map] Barycentric GPU-baking 3D positions & 21 smooth fields at {size}x{size}...")
-    pos3d_2k, valid_2k, fine21_2k = _bake_vertex_attributes_2k(sub_mesh, fine21, size=size)
-
+    # 3. Cycles GPU barycentric bake of 3D rest positions + 23 smooth fields at 2K
+    print(f"[region_map] Barycentric GPU-baking 3D positions & 23 smooth fields at {size}x{size}...")
+    pos3d_2k, valid_2k, fine23_2k = _bake_vertex_attributes_2k(sub_mesh, fine23, size=size)
     vy, vx = np.nonzero(valid_2k)
     n_valid = len(vy)
     pts_q = pos3d_2k[vy, vx]
-    print(f"[region_map] Evaluating exact 3D boundary distances on {n_valid:,} valid 2K texels...")
+    print(f"[region_map] Querying Tier-1 & Tier-2 3D distances on {n_valid:,} valid 2K texels...")
 
-    d3d_valid = np.empty(n_valid, dtype=np.float32)
+    d1_valid = np.empty(n_valid, dtype=np.float32)
+    d2_valid = np.empty(n_valid, dtype=np.float32)
     for idx_q in range(n_valid):
-        d3d_valid[idx_q] = kd_bound.find(pts_q[idx_q])[2]
+        p_q = pts_q[idx_q]
+        d1_valid[idx_q] = kd_t1.find(p_q)[2]
+        d2_valid[idx_q] = kd_t2.find(p_q)[2]
 
-    # Exact winning region & sub-pixel margin directly from the barycentric-baked smooth 2K fields!
-    f_valid = fine21_2k[vy, vx]  # (N_valid, 21)
+    # Exact winning region & sub-pixel AA masks from the SAME smooth 2K fields (0px highlight bleed!)
+    f_valid = fine23_2k[vy, vx]
     scores_q = np.concatenate([np.full((n_valid, 1), bg_threshold, dtype=np.float32), f_valid], axis=1)
     top1 = np.argmax(scores_q, axis=1)
     rows = np.arange(n_valid)
@@ -647,49 +948,45 @@ def bake_v3_muscle_maps(body_obj, rig_obj, display_blend_path, out_dir, size=204
     scores_tmp[rows, top1] = -1.0
     top2_val = np.max(scores_tmp, axis=1)
 
-    # Crisp anti-aliased masks centered DEAD ON the exact 3D boundary line (0.00 px bleed!)
-    margin_21 = np.empty((n_valid, len(FINE_21)), dtype=np.float32)
-    for k in range(len(FINE_21)):
+    margin_23 = np.empty((n_valid, len(FINE_23)), dtype=np.float32)
+    for k in range(len(FINE_23)):
         rk = k + 1
         rival = np.where(top1 == rk, top2_val, top1_val)
-        margin_21[:, k] = _smoothstep(-0.008, 0.008, scores_q[:, rk] - rival)
+        margin_23[:, k] = _smoothstep(-0.008, 0.008, scores_q[:, rk] - rival)
 
-    # Build 2K lines + per-muscle interior gradient + body-muscle coverage map
-    lines_grad = np.zeros((size, size, 4), dtype=np.float32)
-    lines_grad[:, :, 0] = 1.0
-    lines_grad[:, :, 1] = 0.5
-    lines_grad[:, :, 2] = 0.0
-    lines_grad[:, :, 3] = 1.0
+    # Save v3_lines_2k.png: R = Tier-1 dist/0.020, G = Tier-2 dist/0.020, B = interior gradient
+    lines_arr = np.zeros((size, size, 4), dtype=np.float32)
+    lines_arr[:, :, 0] = 1.0
+    lines_arr[:, :, 1] = 1.0
+    lines_arr[:, :, 2] = 0.5
+    lines_arr[:, :, 3] = 1.0
 
     max_d_texel = reg_max_d[top1]
-    d_norm = np.clip(d3d_valid / np.maximum(0.015, max_d_texel), 0.0, 1.0)
+    d_norm = np.clip(d1_valid / np.maximum(0.014, max_d_texel), 0.0, 1.0)
     grad_val = np.where(top1 > 0, np.sqrt(d_norm) * 0.72 + d_norm * 0.28, 0.5).astype(np.float32)
-    muscle_cov = np.clip(1.0 - _smoothstep(-0.008, 0.008, scores_q[:, 0] - np.max(scores_q[:, 1:], axis=1)), 0.0, 1.0)
 
-    lines_grad[vy, vx, 0] = np.clip(d3d_valid / 0.020, 0.0, 1.0)
-    lines_grad[vy, vx, 1] = grad_val
-    lines_grad[vy, vx, 2] = muscle_cov
+    lines_arr[vy, vx, 0] = np.clip(d1_valid / 0.020, 0.0, 1.0)
+    lines_arr[vy, vx, 1] = np.clip(d2_valid / 0.020, 0.0, 1.0)
+    lines_arr[vy, vx, 2] = grad_val
 
     images = {}
-    if soft_norm_img is not None:
-        images["normal_soft"] = soft_norm_img
-
-    lg_img = bpy.data.images.new("v3_lines_grad_2k", width=size, height=size, alpha=False)
+    lg_img = bpy.data.images.new("v3_lines_2k", width=size, height=size, alpha=False)
     lg_img.colorspace_settings.name = "Non-Color"
-    lg_img.pixels.foreach_set(lines_grad.ravel())
-    lg_img.filepath_raw = str(out_dir / "v3_lines_grad_2k.png")
+    lg_img.pixels.foreach_set(lines_arr.ravel())
+    lg_img.filepath_raw = str(out_dir / "v3_lines_2k.png")
     lg_img.file_format = "PNG"
     lg_img.save()
-    images["lines_grad"] = lg_img
+    images["lines"] = lg_img
 
-    # Save 7 crisp 2K RGB region packs (21 fine muscles)
-    for pack_i in range(7):
+    # Save 8 crisp 2K RGB region packs (23 muscles)
+    n_packs = (len(FINE_23) + 2) // 3
+    for pack_i in range(n_packs):
         arr = np.zeros((size, size, 4), dtype=np.float32)
         arr[:, :, 3] = 1.0
         for ch in range(3):
             k = pack_i * 3 + ch
-            if k < len(FINE_21):
-                arr[vy, vx, ch] = margin_21[:, k]
+            if k < len(FINE_23):
+                arr[vy, vx, ch] = margin_23[:, k]
         pname = f"v3_region_pack_{pack_i}"
         p_img = bpy.data.images.new(pname, width=size, height=size, alpha=False)
         p_img.colorspace_settings.name = "Non-Color"
@@ -699,21 +996,46 @@ def bake_v3_muscle_maps(body_obj, rig_obj, display_blend_path, out_dir, size=204
         p_img.save()
         images[pname] = p_img
 
-    # Save crisp 2K Side-L mask (1.0 on Left +X, 0.0 on Right -X)
+    # Save crisp 2K Side-L mask (1.0 on Left +X, 0.0 on Right -X) & body-coverage mask
     side_arr = np.zeros((size, size, 4), dtype=np.float32)
     side_arr[:, :, 3] = 1.0
     side_l = _smoothstep(-0.0010, 0.0010, pts_q[:, 0])
+    muscle_cov = np.clip(1.0 - _smoothstep(-0.008, 0.008, scores_q[:, 0] - np.max(scores_q[:, 1:], axis=1)), 0.0, 1.0)
     side_arr[vy, vx, 0] = side_l
-    side_arr[vy, vx, 1] = side_l
-    side_arr[vy, vx, 2] = side_l
-    s_img = bpy.data.images.new("v3_side_l_2k", width=size, height=size, alpha=False)
+    side_arr[vy, vx, 1] = muscle_cov
+    side_arr[vy, vx, 2] = 0.0
+    s_img = bpy.data.images.new("v3_side_cov_2k", width=size, height=size, alpha=False)
     s_img.colorspace_settings.name = "Non-Color"
     s_img.pixels.foreach_set(side_arr.ravel())
-    s_img.filepath_raw = str(out_dir / "v3_side_l_2k.png")
+    s_img.filepath_raw = str(out_dir / "v3_side_cov_2k.png")
     s_img.file_format = "PNG"
     s_img.save()
-    images["side_l"] = s_img
+    images["side_cov"] = s_img
+
+    # Save 2K Region ID distinct color map (for Row 2 Region ID verification render!)
+    id_pal = np.zeros((len(FINE_23) + 1, 3), dtype=np.float32)
+    id_pal[0] = (0.62, 0.62, 0.62)  # neutral head/hands/feet
+    for k, name in enumerate(FINE_23):
+        id_pal[k + 1] = hex_to_linear_rgb(REGION_COLORS_HEX[name])
+
+    id_arr = np.full((size, size, 4), 1.0, dtype=np.float32)
+    id_arr[:, :, :3] = id_pal[0]
+    id_arr[vy, vx, :3] = id_pal[top1]
+    id_img = bpy.data.images.new("v3_region_id_color_2k", width=size, height=size, alpha=False)
+    id_img.colorspace_settings.name = "Linear Rec.709"
+    id_img.pixels.foreach_set(id_arr.ravel())
+    id_img.filepath_raw = str(out_dir / "v3_region_id_color_2k.png")
+    id_img.file_format = "PNG"
+    id_img.save()
+    images["region_id_color"] = id_img
+
+    # Also compute exact 3D centroid of every region (Left side +X) in rest space for clean Atlas callout labels!
+    centroids_3d = {}
+    for k, name in enumerate(FINE_23):
+        m = (reg_id_v == (k + 1)) & (coords[:, 0] >= 0.0)
+        if np.any(m):
+            centroids_3d[name] = tuple(float(v) for v in np.mean(coords[m], axis=0))
 
     bpy.data.meshes.remove(sub_mesh, do_unlink=True)
-    print(f"[region_map] Baked 2K smooth barycentric lines, gradients & 21 fine masks into {out_dir}")
-    return images
+    print(f"[region_map] Baked 23-region 2K maps + Tier-1/Tier-2 lines + Region ID atlas into {out_dir}")
+    return images, centroids_3d
