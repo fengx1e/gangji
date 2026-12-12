@@ -53,6 +53,10 @@ public final class MainActivity extends Activity {
     private static final int TAKE_PHOTO = 17;
     private static final int PICK_PHOTOS = 18;
     private static final int MAX_PICKED_PHOTOS = 20;
+    private static final int CUSTOM_MEDIA_PICK = 19;
+    private static final int CUSTOM_MEDIA_PHOTO = 20;
+    private static final int CUSTOM_MEDIA_VIDEO = 21;
+    private static final int VIDEO_SECONDS = 30;
     private static final int MAX_IMAGE_CHARS = 24 << 20;
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
@@ -70,6 +74,8 @@ public final class MainActivity extends Activity {
     private List<String> mediaFiles = Collections.emptyList();
     private ProgressPhotos photos;
     private JSONArray photoList = new JSONArray();
+    private CustomMedia customMedia;
+    private JSONObject customMediaList = new JSONObject();
     private String islandStatus = "";
     private String backgroundStatus = "";
     private FrameLayout safeArea;
@@ -93,6 +99,8 @@ public final class MainActivity extends Activity {
         }));
         photos = new ProgressPhotos(this);
         photoList = photos.list();
+        customMedia = new CustomMedia(this);
+        customMediaList = customMedia.list();
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowContentAccess(false);
@@ -101,7 +109,9 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 WebResourceResponse photo = photos.response(request.getUrl());
-                return photo != null ? photo : exerciseMedia.response(request.getUrl());
+                if (photo != null) return photo;
+                WebResourceResponse custom = customMedia.response(request.getUrl(), request.getRequestHeaders());
+                return custom != null ? custom : exerciseMedia.response(request.getUrl());
             }
         });
         web.addJavascriptInterface(new Phone(), "Strength");
@@ -236,7 +246,7 @@ public final class MainActivity extends Activity {
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
+                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
@@ -359,7 +369,23 @@ public final class MainActivity extends Activity {
                 toast("已导入计划「" + plan.getString("name") + "」");
             }
             case "saveCustomExercise" -> { personal.saveCustomExercise(command.getJSONObject("exercise")); sendState(); }
-            case "deleteCustomExercise" -> { personal.deleteCustomExercise(command.getString("key")); sendState(); toast("自定义动作已删除"); }
+            case "deleteCustomExercise" -> {
+                String key = command.getString("key");
+                personal.deleteCustomExercise(key);
+                customMedia.remove(key);
+                customMediaList = customMedia.list();
+                sendState();
+                toast("自定义动作已删除");
+            }
+            case "customMediaPick" -> customMediaPick(command.optString("key"));
+            case "customMediaPhoto" -> customMediaCapture(command.optString("key"), false);
+            case "customMediaVideo" -> customMediaCapture(command.optString("key"), true);
+            case "customMediaRemove" -> {
+                customMedia.remove(command.optString("key"));
+                customMediaList = customMedia.list();
+                sendState();
+                toast("已移除");
+            }
             case "openWatch" -> training.link.openWatch();
             case "reconnect" -> connectWatch();
             case "authorize" -> {
@@ -633,6 +659,68 @@ public final class MainActivity extends Activity {
         }, "save-photos").start();
     }
 
+    /** The custom exercise the next gallery or camera result belongs to; kept across a process restart. */
+    private void pendingMediaKey(String key) {
+        getSharedPreferences("custom-media", MODE_PRIVATE).edit().putString("pending", key).apply();
+    }
+
+    private String pendingMediaKey() { return getSharedPreferences("custom-media", MODE_PRIVATE).getString("pending", ""); }
+
+    @SuppressWarnings("deprecation")
+    private void customMediaPick(String key) {
+        if (!CustomMedia.validKey(key)) return;
+        pendingMediaKey(key);
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/mp4", "video/webm"});
+        try {
+            startActivityForResult(intent, CUSTOM_MEDIA_PICK);
+        } catch (ActivityNotFoundException missing) {
+            toast("没有找到可用的相册");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void customMediaCapture(String key, boolean video) {
+        if (!CustomMedia.validKey(key)) return;
+        pendingMediaKey(key);
+        String name = video ? CameraProvider.VIDEO : "capture.jpg";
+        File capture = CameraProvider.file(this, name);
+        capture.delete();
+        Uri target = CameraProvider.uri(name);
+        Intent intent = new Intent(video ? MediaStore.ACTION_VIDEO_CAPTURE : MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, target)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (video) intent.putExtra(MediaStore.EXTRA_DURATION_LIMIT, VIDEO_SECONDS).putExtra(MediaStore.EXTRA_SIZE_LIMIT, CustomMedia.MAX_VIDEO);
+        intent.setClipData(ClipData.newRawUri("", target));
+        try {
+            startActivityForResult(intent, video ? CUSTOM_MEDIA_VIDEO : CUSTOM_MEDIA_PHOTO);
+        } catch (ActivityNotFoundException | SecurityException missing) {
+            toast("没有找到可用的相机应用");
+        }
+    }
+
+    private void saveCustomMedia(String key, CustomMedia.Source source, Runnable after) {
+        toast("正在保存…");
+        new Thread(() -> {
+            String error = null;
+            try {
+                customMedia.save(key, source);
+            } catch (IOException | RuntimeException | OutOfMemoryError failed) {
+                error = failed.getMessage() == null ? failed.getClass().getSimpleName() : failed.getMessage();
+            }
+            if (after != null) after.run();
+            JSONObject next = customMedia.list();
+            String problem = error;
+            runOnUiThread(() -> {
+                if (problem != null) training.log("自定义动作媒体保存失败 · " + problem);
+                if (isDestroyed()) return;
+                customMediaList = next;
+                sendState();
+                toast(problem == null ? "已保存" : "保存失败：" + problem);
+            });
+        }, "save-custom-media").start();
+    }
+
     @SuppressWarnings("deprecation")
     private void selectExerciseMedia() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -811,6 +899,38 @@ public final class MainActivity extends Activity {
             File capture = CameraProvider.file(this);
             if (result != RESULT_OK || !capture.isFile() || capture.length() == 0) { capture.delete(); return; }
             savePhotos(List.of(() -> new java.io.FileInputStream(capture)), List.of(), System.currentTimeMillis(), capture::delete);
+            return;
+        }
+        if (request == CUSTOM_MEDIA_PHOTO || request == CUSTOM_MEDIA_VIDEO) {
+            // Like TAKE_PHOTO: the camera writes into the capture file and returns no data.
+            File capture = CameraProvider.file(this, request == CUSTOM_MEDIA_VIDEO ? CameraProvider.VIDEO : "capture.jpg");
+            String key = pendingMediaKey();
+            if (result != RESULT_OK || !CustomMedia.validKey(key)) { capture.delete(); return; }
+            if (capture.isFile() && capture.length() > 0) {
+                saveCustomMedia(key, () -> new java.io.FileInputStream(capture), capture::delete);
+            } else if (data != null && data.getData() != null) {
+                // Some camera apps ignore EXTRA_OUTPUT (mostly for video) and hand back their own file instead.
+                Uri returned = data.getData();
+                capture.delete();
+                saveCustomMedia(key, () -> {
+                    java.io.InputStream in = getContentResolver().openInputStream(returned);
+                    if (in == null) throw new IOException("unreadable");
+                    return in;
+                }, null);
+            } else {
+                capture.delete();
+            }
+            return;
+        }
+        if (request == CUSTOM_MEDIA_PICK) {
+            String key = pendingMediaKey();
+            if (result != RESULT_OK || data == null || data.getData() == null || !CustomMedia.validKey(key)) return;
+            Uri picked = data.getData();
+            saveCustomMedia(key, () -> {
+                java.io.InputStream in = getContentResolver().openInputStream(picked);
+                if (in == null) throw new IOException("unreadable");
+                return in;
+            }, null);
             return;
         }
         if (request == PICK_PHOTOS) {

@@ -277,13 +277,19 @@
     const weekStart = S.startOfWeek(when(rec));
     const weekIndex = before.filter(w => when(w) >= weekStart).length + 1;
     const streak = S.streakWeeks(before.concat([rec]), when(rec));
-    const same = before.filter(w => w.name === rec.name).sort((a, b) => when(b) - when(a))[0];
-    const sameVolume = same ? S.summary(same).volume : 0;
+    const vs = S.compareVolumes(rec, list);
     return {
-      sum, prs, prKeys, weekIndex, streak: streak.current,
+      sum, prs, prKeys, weekIndex, streak: streak.current, vs,
       milestones: S.milestonesOf(rec, list),
-      compare: same && sameVolume ? Math.round((sum.volume - sameVolume) / sameVolume * 100) : null,
+      compare: vs.total.pct,
     };
+  }
+
+  function pctText(p) { return (p > 0 ? '+' : '') + p + '%'; }
+
+  /** "+8%" in the accent color when up, muted when down; empty when there is no earlier volume. */
+  function pctHtml(p) {
+    return p == null ? '' : '<span class="vs-pct ' + (p >= 0 ? 'up' : 'down') + '">' + pctText(p) + '</span>';
   }
 
   function milestoneText(m) {
@@ -306,7 +312,8 @@
       '<div class="ins-hero-stats">' +
       tile('时长', duration(sum.duration)) + tile('训练容量', volume(sum.volume)) + tile('完成组数', sum.sets) +
       tile('新纪录', d.prs.length ? new Set(d.prs.map(p => p.key)).size : 0, '', d.prs.length ? 'accent' : '') + '</div>' +
-      (d.compare != null ? '<div class="page-sub">比上次「' + esc(rec.name) + '」容量 ' + (d.compare > 0 ? '+' : '') + d.compare + '%</div>' : '') +
+      (d.compare != null ? '<div class="page-sub vs-total">比上次「' + esc(rec.name) + '」容量 ' + pctHtml(d.compare) +
+        ' <span class="tabular">（上次 ' + volume(d.vs.total.previous) + '）</span></div>' : '') +
       d.milestones.map(m => '<p class="ins-highlight">' + milestoneText(m) + '</p>').join('') + '</section>';
 
     // The week this workout belongs to (Monday to Sunday): which parts got enough work this week.
@@ -324,9 +331,13 @@
 
     html += '<section class="card"><div class="ins-card-head"><h2>动作</h2>' +
       (sum.warmups ? '<span class="profile-note">另有 ' + sum.warmups + ' 组热身未计入</span>' : '') + '</div>' +
-      (sum.exercises.length ? sum.exercises.map(ex => exerciseRow(ex.key, ex.name,
-        ex.sets + ' 组 · 最佳 ' + kgText(ex.top.weight) + ' kg × ' + ex.top.reps,
-        d.prKeys.has(ex.key) ? '<span class="ins-pr-badge">PR</span>' : '')).join('') : '<p class="profile-note">本次没有完成的正式组。</p>') + '</section>';
+      (sum.exercises.length ? sum.exercises.map(ex => {
+        const v = d.vs.byKey[ex.key];
+        return exerciseRow(ex.key, ex.name,
+          ex.sets + ' 组 · 最佳 ' + kgText(ex.top.weight) + ' kg × ' + ex.top.reps + ' · ' + volume(ex.volume) +
+          (v && v.pct != null ? ' · 比上次 ' + pctHtml(v.pct) : ''),
+          d.prKeys.has(ex.key) ? '<span class="ins-pr-badge">PR</span>' : '');
+      }).join('') : '<p class="profile-note">本次没有完成的正式组。</p>') + '</section>';
 
     html += '<div class="ins-share-actions"><button type="button" class="btn btn-primary" data-act="insPoster" data-session="' + esc(rec.session) + '">生成分享图</button></div>';
     return html + '</div></div>';
@@ -1034,6 +1045,18 @@
         text(l, x + tw / 2, y + 50, 11, c.muted, 400, 'center');
       });
       y += 84;
+      if (d.compare != null) {
+        const lead = '比上次「' + rec.name + '」容量 ';
+        g.font = '700 14px ' + font;
+        const shown = fit(g, lead, W - 2 * P - 160);
+        const lw = g.measureText(shown).width;
+        text(shown, P, y + 4, 14, c.ink, 700);
+        g.font = '900 16px ' + font;
+        const pt = pctText(d.compare);
+        text(pt, P + lw, y + 4, 16, d.compare >= 0 ? c.accent : c.muted, 900);
+        text('上次 ' + volume(d.vs.total.previous), P + lw + g.measureText(pt).width + 8, y + 4, 12, c.muted, 400);
+        y += 26;
+      }
       for (const m of d.milestones) { text(milestoneText(m), P, y + 4, 14, c.accent, 800); y += 26; }
       // every exercise, every set
       line(y);
@@ -1042,10 +1065,15 @@
         y += 30;
         const pr = d.prKeys.has(ex.key);
         const warm = ex.sets.length - ex.working;
-        const right = ex.working + ' 组' + (warm ? ' + 热身 ' + warm : '');
+        const v = d.vs.byKey[ex.key];
+        const pct = v && v.pct != null ? pctText(v.pct) : '';
+        g.font = '800 13px ' + font;
+        const pw = pct ? g.measureText(pct).width + 6 : 0;
+        if (pct) text(pct, W - P, y, 13, v.pct >= 0 ? c.accent : c.muted, 800, 'right');
+        const right = ex.working + ' 组' + (warm ? ' + 热身 ' + warm : '') + (v && v.now ? ' · ' + volume(v.now) : '');
         g.font = '400 12px ' + font;
-        const rw = g.measureText(right).width;
-        text(right, W - P, y, 12, c.muted, 400, 'right');
+        const rw = g.measureText(right).width + pw;
+        text(right, W - P - pw, y, 12, c.muted, 400, 'right');
         g.font = '700 15px ' + font;
         const name = fit(g, nameOf(ex.key, ex.name), W - 2 * P - rw - (pr ? 46 : 14));
         text(name, P, y, 15, c.ink, 700);
@@ -1084,7 +1112,8 @@
         line(y);
       }
       y += 30;
-      text(d.compare != null ? '比上次同计划容量 ' + (d.compare > 0 ? '+' : '') + d.compare + '%' : (sum.warmups ? '热身 ' + sum.warmups + ' 组未计入容量' : ''), P, y, 11, c.muted, 400);
+      text((d.vs && Object.values(d.vs.byKey).some(v => v.pct != null) ? '动作后的百分比：比上次做这个动作的容量' : '') +
+        (sum.warmups ? (d.vs && Object.values(d.vs.byKey).some(v => v.pct != null) ? ' · ' : '') + '热身 ' + sum.warmups + ' 组未计入容量' : ''), P, y, 11, c.muted, 400);
       text('杠迹 · 力量训练记录', W - P, y, 11, c.dim, 400, 'right');
       return y + P;
     }

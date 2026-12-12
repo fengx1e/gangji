@@ -11,24 +11,31 @@ import java.io.File;
 import java.io.FileNotFoundException;
 
 /**
- * The one file the system camera may write a progress photo into: cache/camera/capture.jpg, granted per
- * capture intent. Nothing else is reachable, and the file is moved into private storage right after.
+ * The only files the system camera may write into: cache/camera/capture.jpg for a photo and capture.mp4 for a
+ * video, granted per capture intent. Nothing else is reachable, and the file is moved into private storage
+ * right after.
  */
 public final class CameraProvider extends ContentProvider {
     static final String AUTHORITY = "com.strengthvela.training.camera";
     private static final String NAME = "capture.jpg";
+    static final String VIDEO = "capture.mp4";
 
-    static Uri uri() { return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(NAME).build(); }
+    static Uri uri() { return uri(NAME); }
 
-    static File file(Context context) { return new File(new File(context.getCacheDir(), "camera"), NAME); }
+    static Uri uri(String name) { return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(name).build(); }
+
+    static File file(Context context) { return file(context, NAME); }
+
+    static File file(Context context, String name) { return new File(new File(context.getCacheDir(), "camera"), name); }
 
     @Override public boolean onCreate() { return true; }
 
-    @Override public String getType(Uri uri) { return "image/jpeg"; }
+    @Override public String getType(Uri uri) { return VIDEO.equals(uri.getLastPathSegment()) ? "video/mp4" : "image/jpeg"; }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        if (!NAME.equals(uri.getLastPathSegment()) || uri.getPathSegments().size() != 1) throw new FileNotFoundException();
-        File file = file(getContext());
+        String name = uri.getLastPathSegment();
+        if (!(NAME.equals(name) || VIDEO.equals(name)) || uri.getPathSegments().size() != 1) throw new FileNotFoundException();
+        File file = file(getContext(), name);
         File parent = file.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new FileNotFoundException();
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode));
