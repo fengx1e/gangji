@@ -112,3 +112,28 @@ test('all 5 target Xiaomi Vela devices fit vertically and horizontally under des
     assert.ok(px('padPanel', d.form, 'width') <= dw, `${d.name} padPanel width > ${dw}`)
   }
 })
+
+test('rest screen cannot scroll: ring sits on the unpadded root and stays inside the round screen', () => {
+  const root = template.match(/<div class="root">\s*<progress[^>]*class="restRing"/)
+  assert.ok(root, 'restRing must be the first child of the unpadded .root, outside the padded .screen')
+  assert.equal(css['.root'].padding, undefined)
+  assert.equal(css['.root']['padding-top'], undefined)
+  const bottom = px('restRing', 'round', 'top') + px('restRing', 'round', 'height')
+  const right = px('restRing', 'round', 'left') + px('restRing', 'round', 'width')
+  assert.ok(bottom <= 466 && right <= 466, `restRing spills out of the 466px screen: ${right}x${bottom}`)
+})
+
+test('rest panel content fits its panel on every form', () => {
+  const m = (base, form, prop) => {
+    const merged = Object.assign({}, css['.' + base], form !== 'round' ? css['.' + base + '-' + form] : null)
+    return Number(String(merged[prop] || '0').replace('px', ''))
+  }
+  const box = (base, form) => m(base, form, 'height') + m(base, form, 'margin-top') + m(base, form, 'margin-bottom')
+  for (const form of FORMS) {
+    let used = box('restBadge', form) + box('clock', form) + box('next', form) + box('subLabel', form)
+    if (form !== 'round') used += box('restBar', form)
+    used += form === 'pill' ? box('restActionsPill', form) : box('restActions', form)
+    const panel = px('panel', form, 'height')
+    assert.ok(used <= panel, `${form} rest view needs ${used}px but the panel is ${panel}px`)
+  }
+})

@@ -167,6 +167,61 @@
     };
   }
 
+  // ---- volume compared with last time ----------------------------------------
+
+  /** Working-set volume (kg) of each exercise in `w`, warm-ups left out. */
+  function exerciseVolumes(w) {
+    const out = Object.create(null);
+    for (const s of working(w)) out[s.key] = (out[s.key] || 0) + s.weight * s.reps;
+    for (const k in out) out[k] = Math.round(out[k]);
+    return out;
+  }
+
+  /** Whole percent change from `before` to `now`; null when there is nothing to compare with. */
+  function percent(now, before) {
+    return before > 0 ? Math.round((now - before) / before * 100) : null;
+  }
+
+  /**
+   * How `w` compares with earlier workouts in `list`. The total is against the last workout with the same name
+   * (the same plan); each exercise is against the last workout, of any plan, in which it had working volume.
+   * Works for a workout still in progress: it then compares what is done so far.
+   */
+  function compareVolumes(w, list) {
+    const t = when(w);
+    const earlier = (list || []).filter(x => x && x.session !== w.session && when(x) < t).sort((a, b) => when(b) - when(a));
+    const nowBy = exerciseVolumes(w);
+    let total = 0;
+    for (const k in nowBy) total += nowBy[k];
+    const same = earlier.find(x => x.name === w.name);
+    const sameTotal = same ? Object.values(exerciseVolumes(same)).reduce((a, b) => a + b, 0) : 0;
+    const keys = [];
+    for (const g of (w.kept || []).concat(w.moves || [])) if (g && g.key && !keys.includes(g.key)) keys.push(g.key);
+    const byKey = Object.create(null);
+    for (const key of keys) {
+      let previous = 0, at = 0;
+      for (const x of earlier) {
+        const v = exerciseVolumes(x)[key];
+        if (v > 0) { previous = v; at = when(x); break; }
+      }
+      const now = nowBy[key] || 0;
+      byKey[key] = { now, previous, at, pct: percent(now, previous) };
+    }
+    return { total: { now: total, previous: sameTotal, at: same ? when(same) : 0, pct: percent(total, sameTotal) }, byKey };
+  }
+
+  /** Planned working volume of a template: weight × reps over its sets, warm-up rows left out. */
+  function templateVolume(tpl) {
+    let v = 0;
+    for (const g of (tpl && tpl.moves) || []) {
+      for (const row of g.sets || []) {
+        if (row.length > 4 && row[4] === 'warmup') continue;
+        v += (row[1] / 10) * row[2];
+      }
+    }
+    return Math.round(v);
+  }
+
   // ---- records ---------------------------------------------------------------
 
   function emptyRecord(key, name) {
@@ -623,6 +678,7 @@
     sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
+    exerciseVolumes, compareVolumes, templateVolume,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX,
   };
   root.GangjiStats = api;

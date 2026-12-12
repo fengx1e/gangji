@@ -1,0 +1,271 @@
+package com.strengthvela.training;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.ExifInterface;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.webkit.WebResourceResponse;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * One picture, GIF or short video per custom exercise, chosen from the gallery or taken with the camera.
+ * Files live in the app's private files/custom-media folder as {@code <key>-<stamp>.<ext>} (the stamp changes on
+ * every replacement, so the WebView's immutable cache never shows an old file). Still pictures are re-encoded
+ * without EXIF; GIFs and videos are kept as they are. Like progress photos, they never enter the JSON backup or
+ * ChatGPT sync. Videos get a {@code -poster.jpg} frame for the small thumbnails.
+ */
+final class CustomMedia {
+    interface Source { InputStream open() throws IOException; }
+
+    static final long MAX_GIF = 10L << 20;
+    static final long MAX_VIDEO = 80L << 20;
+    static final long MAX_PICTURE = 30L << 20;
+    static final int PICTURE_EDGE = 1280;
+    static final int POSTER_EDGE = 480;
+    private static final String HOST = "appassets.androidplatform.net";
+    static final String PATH = "/custom-media/";
+    private static final Pattern KEY = Pattern.compile("cx_[0-9a-f]{8}");
+    static final Pattern FILE = Pattern.compile("(cx_[0-9a-f]{8})-([0-9]{13})(-poster)?\\.(jpg|gif|mp4|webm)");
+    private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
+
+    enum Kind { GIF, PICTURE, MP4, WEBM }
+
+    private final File dir;
+
+    CustomMedia(Context context) { dir = new File(context.getFilesDir(), "custom-media"); }
+
+    CustomMedia(File dir) { this.dir = dir; }
+
+    static boolean validKey(String key) { return key != null && KEY.matcher(key).matches(); }
+
+    /** What the first bytes say the file is; null when it is none of the kinds we keep. */
+    static Kind sniff(byte[] head) {
+        if (head == null || head.length < 12) return null;
+        if (head[0] == 'G' && head[1] == 'I' && head[2] == 'F' && head[3] == '8') return Kind.GIF;
+        if (head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p') {
+            // HEIC/AVIF stills share the ISO box layout with MP4 and QuickTime: tell them apart by brand.
+            String brand = new String(head, 8, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            return brand.startsWith("hei") || brand.startsWith("hev") || brand.startsWith("mif") || brand.startsWith("avi")
+                    ? Kind.PICTURE : Kind.MP4;
+        }
+        if ((head[0] & 0xFF) == 0x1A && (head[1] & 0xFF) == 0x45 && (head[2] & 0xFF) == 0xDF && (head[3] & 0xFF) == 0xA3) return Kind.WEBM;
+        if ((head[0] & 0xFF) == 0xFF && (head[1] & 0xFF) == 0xD8) return Kind.PICTURE;
+        if ((head[0] & 0xFF) == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G') return Kind.PICTURE;
+        if (head[0] == 'R' && head[1] == 'I' && head[2] == 'F' && head[3] == 'F' && head[8] == 'W' && head[9] == 'E' && head[10] == 'B' && head[11] == 'P') return Kind.PICTURE;
+        return null;
+    }
+
+    static String extension(Kind kind) {
+        return switch (kind) { case GIF -> "gif"; case PICTURE -> "jpg"; case MP4 -> "mp4"; case WEBM -> "webm"; };
+    }
+
+    static String mime(String ext) {
+        return switch (ext) { case "gif" -> "image/gif"; case "mp4" -> "video/mp4"; case "webm" -> "video/webm"; default -> "image/jpeg"; };
+    }
+
+    /** {@code {key: {file, type: image|video, poster?}}}, newest file per key. */
+    synchronized JSONObject list() {
+        Map<String, String> main = new HashMap<>(), posters = new HashMap<>();
+        String[] names = dir.list();
+        if (names != null) {
+            Arrays.sort(names);
+            for (String name : names) {
+                Matcher m = FILE.matcher(name);
+                if (!m.matches()) continue;
+                (m.group(3) != null ? posters : main).put(m.group(1), name);
+            }
+        }
+        JSONObject out = new JSONObject();
+        try {
+            for (Map.Entry<String, String> entry : main.entrySet()) {
+                String file = entry.getValue(), ext = file.substring(file.lastIndexOf('.') + 1);
+                boolean video = ext.equals("mp4") || ext.equals("webm");
+                JSONObject item = Wire.object("file", file, "type", video ? "video" : "image");
+                String poster = posters.get(entry.getKey());
+                if (video && poster != null && poster.startsWith(file.substring(0, file.lastIndexOf('.')))) Wire.put(item, "poster", poster);
+                out.put(entry.getKey(), item);
+            }
+        } catch (JSONException ignored) { /* Keys are validated above. */ }
+        return out;
+    }
+
+    /** Stores what `source` holds for `key`, replacing its earlier file. Returns the kind kept. */
+    Kind save(String key, Source source) throws IOException {
+        if (!validKey(key)) throw new IOException("bad key");
+        byte[] head = new byte[16];
+        int read = 0;
+        try (InputStream in = source.open()) {
+            for (int n; read < head.length && (n = in.read(head, read, head.length - read)) > 0; ) read += n;
+        }
+        Kind kind = sniff(read < head.length ? Arrays.copyOf(head, read) : head);
+        if (kind == null) throw new IOException("不支持的格式");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no media folder");
+        String stem = key + "-" + String.format(Locale.ROOT, "%013d", System.currentTimeMillis());
+        File target = new File(dir, stem + "." + extension(kind));
+        File temp = new File(dir, stem + ".tmp");
+        try {
+            if (kind == Kind.PICTURE) writePicture(source, temp);
+            else copy(source, temp, kind == Kind.GIF ? MAX_GIF : MAX_VIDEO);
+            if (!temp.renameTo(target)) throw new IOException("not saved");
+        } finally {
+            temp.delete();
+        }
+        if (kind == Kind.MP4 || kind == Kind.WEBM) writePoster(target, new File(dir, stem + "-poster.jpg"));
+        removeExcept(key, stem);
+        return kind;
+    }
+
+    synchronized void remove(String key) { if (validKey(key)) removeExcept(key, null); }
+
+    private synchronized void removeExcept(String key, String keepStem) {
+        String[] names = dir.list();
+        if (names == null) return;
+        for (String name : names) {
+            Matcher m = FILE.matcher(name);
+            boolean stale = m.matches() && m.group(1).equals(key) && (keepStem == null || !name.startsWith(keepStem));
+            boolean leftover = name.startsWith(key + "-") && name.endsWith(".tmp") && (keepStem == null || !name.startsWith(keepStem));
+            if (stale || leftover) new File(dir, name).delete();
+        }
+    }
+
+    private static void copy(Source source, File target, long limit) throws IOException {
+        long total = 0;
+        byte[] buffer = new byte[64 << 10];
+        try (InputStream in = source.open(); FileOutputStream out = new FileOutputStream(target)) {
+            for (int n; (n = in.read(buffer)) > 0; ) {
+                total += n;
+                if (total > limit) throw new IOException("文件太大（上限 " + (limit >> 20) + " MB）");
+                out.write(buffer, 0, n);
+            }
+            out.getFD().sync();
+        }
+    }
+
+    /** Decodes, turns upright, scales to PICTURE_EDGE and writes a JPEG: drops EXIF, location included. */
+    private static void writePicture(Source source, File target) throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        long size = 0;
+        try (InputStream in = source.open()) {
+            BitmapFactory.decodeStream(in, null, bounds);
+        }
+        try (InputStream in = source.open()) {
+            byte[] buffer = new byte[64 << 10];
+            for (int n; (n = in.read(buffer)) > 0 && size <= MAX_PICTURE; ) size += n;
+        }
+        if (size > MAX_PICTURE) throw new IOException("图片太大（上限 " + (MAX_PICTURE >> 20) + " MB）");
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("不是可读的图片");
+        int orientation = ExifInterface.ORIENTATION_NORMAL;
+        try (InputStream in = source.open()) {
+            orientation = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        } catch (IOException | RuntimeException noExif) { /* Keep upright as is. */ }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = ProgressPhotos.sampleSize(bounds.outWidth, bounds.outHeight, PICTURE_EDGE);
+        Bitmap decoded;
+        try (InputStream in = source.open()) { decoded = BitmapFactory.decodeStream(in, null, options); }
+        if (decoded == null) throw new IOException("不是可读的图片");
+        Bitmap picture = ProgressPhotos.upright(ProgressPhotos.scaled(decoded, PICTURE_EDGE, true), orientation);
+        try (FileOutputStream out = new FileOutputStream(target)) {
+            if (!picture.compress(Bitmap.CompressFormat.JPEG, 88, out)) throw new IOException("encode failed");
+            out.getFD().sync();
+        } finally {
+            picture.recycle();
+        }
+    }
+
+    /** A still frame for thumbnails; a video without one still plays in the detail view. */
+    private static void writePoster(File video, File target) {
+        MediaMetadataRetriever retriever = null;
+        try {
+            retriever = new MediaMetadataRetriever();
+            retriever.setDataSource(video.getAbsolutePath());
+            Bitmap frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if (frame == null) return;
+            Bitmap small = ProgressPhotos.scaled(frame, POSTER_EDGE, true);
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                small.compress(Bitmap.CompressFormat.JPEG, 82, out);
+            } finally {
+                small.recycle();
+            }
+        } catch (IOException | RuntimeException noFrame) {
+            target.delete();
+        } finally {
+            try { if (retriever != null) retriever.release(); } catch (IOException | RuntimeException ignored) { /* Nothing to free. */ }
+        }
+    }
+
+    /** Byte range from a Range header: {start, end} inclusive, clipped to `length`; null for the whole file. */
+    static long[] range(String header, long length) {
+        if (header == null || length <= 0) return null;
+        Matcher m = RANGE.matcher(header.trim());
+        if (!m.matches()) return null;
+        String a = m.group(1), b = m.group(2);
+        long start, end;
+        if (a.isEmpty()) {
+            if (b.isEmpty()) return null;
+            long tail = Math.min(Long.parseLong(b), length);
+            start = length - tail;
+            end = length - 1;
+        } else {
+            start = Long.parseLong(a);
+            end = b.isEmpty() ? length - 1 : Math.min(Long.parseLong(b), length - 1);
+        }
+        if (start >= length || start > end) return null;
+        return new long[]{start, end};
+    }
+
+    WebResourceResponse response(Uri url, Map<String, String> headers) {
+        if (!"https".equals(url.getScheme()) || !HOST.equals(url.getHost())) return null;
+        String path = url.getPath();
+        if (path == null || !path.startsWith(PATH)) return null;
+        String name = path.substring(PATH.length());
+        Matcher m = FILE.matcher(name);
+        File file = new File(dir, name);
+        if (m.matches() && file.isFile()) {
+            try {
+                String mime = mime(m.group(3) != null ? "jpg" : m.group(4));
+                long length = file.length();
+                Map<String, String> out = new HashMap<>();
+                out.put("Cache-Control", "private, max-age=31536000, immutable");
+                out.put("Accept-Ranges", "bytes");
+                String header = null;
+                if (headers != null) for (Map.Entry<String, String> h : headers.entrySet()) if ("range".equalsIgnoreCase(h.getKey())) header = h.getValue();
+                long[] span = range(header, length);
+                if (span == null) {
+                    out.put("Content-Length", String.valueOf(length));
+                    return new WebResourceResponse(mime, null, 200, "OK", out, new FileInputStream(file));
+                }
+                int count = (int) Math.min(span[1] - span[0] + 1, 4L << 20);
+                byte[] bytes = new byte[count];
+                try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+                    raf.seek(span[0]);
+                    raf.readFully(bytes);
+                }
+                out.put("Content-Range", "bytes " + span[0] + "-" + (span[0] + count - 1) + "/" + length);
+                out.put("Content-Length", String.valueOf(count));
+                return new WebResourceResponse(mime, null, 206, "Partial Content", out, new ByteArrayInputStream(bytes));
+            } catch (IOException ignored) { /* Fall through to a local 404. */ }
+        }
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", Collections.emptyMap(),
+                new ByteArrayInputStream(new byte[0]));
+    }
+}
