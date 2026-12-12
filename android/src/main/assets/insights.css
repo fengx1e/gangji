@@ -443,3 +443,9 @@ button.ins-pr { appearance: none; width: 100%; border: 0; background: transparen
   .st-a, .st-stack i, .st-arc, .st-bar i, .st-chain i, .st-hbar i, .st-list div, .st-lifts div, .st-days span.on, .st-progress i::after { transition: none !important; }
   .st-glow, .st-hint i { animation: none; }
 }
+
+/* Volume compared with last time: up in the accent color, down muted (a lighter day is not a failure). */
+.vs-pct { font-weight: 800; font-variant-numeric: tabular-nums; }
+.vs-pct.up { color: var(--accent); }
+.vs-pct.down { color: var(--muted); }
+.vs-total { margin-top: 6px; }

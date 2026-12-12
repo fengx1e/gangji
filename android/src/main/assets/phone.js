@@ -6,6 +6,8 @@
   const ATTRIBUTION = window.EXERCISE_ATTRIBUTION || '© Gym visual — https://gymvisual.com/';
   const BY_KEY = Object.create(null);
   let localMedia = new Set();
+  let customMedia = {};
+  const CUSTOM_MEDIA = 'https://appassets.androidplatform.net/custom-media/';
   for (let i = 0; i < LIST.length; i++) BY_KEY[LIST[i].k] = LIST[i];
 
   const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
@@ -174,6 +176,8 @@
 
   function gifHtml(key, sizeClass) {
     const ex = resolveEx(key);
+    const own = ex && ex.custom ? customMedia[ex.k] : null;
+    if (own) return customMediaHtml(own, ex.n, sizeClass);
     const file = ex ? ex.k.replace(/^ex_/, '') + '.gif' : '';
     const url = localMedia.has(file)
       ? 'https://appassets.androidplatform.net/exercise-media/' + file
@@ -182,6 +186,32 @@
       return '<div class="gif-box gif-empty ' + sizeClass + '">' + (ex && ex.custom ? '<span>自定义</span>' : '—') + '</div>';
     }
     return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(url) + '" alt="' + esc(ex.n) + '" loading="lazy"></div>';
+  }
+
+  function customStage(ex) {
+    const has = !!customMedia[ex.k];
+    return '<div class="detail-stage">' +
+      (has ? gifHtml(ex.k, 'gif-lg')
+        : '<button type="button" class="gif-box gif-lg gif-empty media-add" data-act="customMediaOpen" data-key="' + esc(ex.k) + '">' +
+          '<b>＋</b><span>添加图片、动图或视频</span><small>相册选择 · 拍照 · 录像</small></button>') +
+      (has ? '<button type="button" class="btn btn-sm" data-act="customMediaOpen" data-key="' + esc(ex.k) + '">更换演示</button>' : '') +
+    '</div>';
+  }
+
+  /** A custom exercise's own picture, GIF or video. Videos play only in the large view; lists show the poster. */
+  function customMediaHtml(media, name, sizeClass) {
+    const src = CUSTOM_MEDIA + media.file;
+    if (media.type !== 'video') {
+      return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(src) + '" alt="' + esc(name) + '" loading="lazy"></div>';
+    }
+    const poster = media.poster ? CUSTOM_MEDIA + media.poster : '';
+    if (sizeClass === 'gif-lg') {
+      return '<div class="gif-box ' + sizeClass + '"><video src="' + esc(src) + '"' + (poster ? ' poster="' + esc(poster) + '"' : '') +
+        ' autoplay loop muted playsinline preload="auto" aria-label="' + esc(name) + '"></video></div>';
+    }
+    return '<div class="gif-box media-video ' + sizeClass + '">' +
+      (poster ? '<img src="' + esc(poster) + '" alt="' + esc(name) + '" loading="lazy">'
+        : '<video src="' + esc(src) + '#t=0.1" muted playsinline preload="metadata"></video>') + '</div>';
   }
 
   function isActive() {
@@ -193,6 +223,37 @@
     const all = (w.kept || []).concat(w.moves || []);
     return all.map(g => ({ key: g.key, name: g.name, sets: (g.sets || []).filter(s => s[3] === 1) }))
       .filter(g => g.sets.length > 0);
+  }
+
+  function volText(kg) { return kg >= 10000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg).toLocaleString('en-US') + ' kg'; }
+
+  function pctHtml(p) {
+    return p == null ? '' : '<span class="vs-pct ' + (p >= 0 ? 'up' : 'down') + '">' + (p > 0 ? '+' : '') + p + '%</span>';
+  }
+
+  /** Planned working volume of a template or draft, shown as 计划容量. */
+  function planVolume(tpl) { return STATS ? STATS.templateVolume(tpl) : 0; }
+
+  /** Total and per-exercise volume against last time, for the workout in progress. */
+  function liveCompare(w) {
+    return STATS ? STATS.compareVolumes(w, ui.model.history || []) : { total: { pct: null }, byKey: {} };
+  }
+
+  /**
+   * During a workout the volume is still growing, so a negative change says little: below last time show how
+   * far along it is ("达上次 62%"), above it the gain ("+8%").
+   */
+  function liveVs(v) {
+    if (!v || !(v.previous > 0) || !(v.now > 0)) return '';
+    return v.now >= v.previous ? pctHtml(v.pct)
+      : '<span class="vs-pct down">达上次 ' + Math.round(v.now / v.previous * 100) + '%</span>';
+  }
+
+  /** Under an exercise in the workout: this time so far against the last time it was trained. */
+  function exVsLine(v) {
+    if (!v || !(v.previous > 0)) return '';
+    if (!(v.now > 0)) return '<div class="ex-vs tabular">上次 ' + volText(v.previous) + '</div>';
+    return '<div class="ex-vs tabular">' + liveVs(v) + ' · ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
   }
 
   function calcVolume(w) {
@@ -375,6 +436,7 @@
             '<div style="min-width:0;flex:1;">' +
               '<div class="tpl-title">' + esc(tpl.name) + '</div>' +
               '<div class="tpl-meta tabular">' + tpl.moves.length + ' 个动作 · 共 ' + totalSets + ' 组 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') + '</div>' +
+              (planVolume(tpl) ? '<div class="tpl-meta tabular">计划容量 <b class="tpl-vol">' + volText(planVolume(tpl)) + '</b></div>' : '') +
             '</div>' +
             '<div class="tpl-actions">' +
               '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
@@ -409,6 +471,7 @@
     const w = ui.model.workout;
     const c = calcCounts(w);
     const vol = calcVolume(w);
+    const vs = liveCompare(w);
     const focus = currentFocus(w);
     const online = !!ui.model.online;
 
@@ -428,7 +491,8 @@
                   gifHtml(g.key, 'gif-sm') +
                   '<div style="min-width:0;">' +
                     '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
-                    '<div class="ex-sub tabular" style="color:' + (allDone ? 'var(--success)' : 'var(--muted)') + ';">' + gd + '/' + g.sets.length + ' 组' + (gVol ? ' · ' + gVol + ' kg' : '') + '</div>' +
+                    '<div class="ex-sub tabular" style="color:' + (allDone ? 'var(--success)' : 'var(--muted)') + ';">' + gd + '/' + g.sets.length + ' 组' + (gVol ? ' · ' + gVol + ' kg' : '') +
+                      (liveVs(vs.byKey[g.key]) ? ' · ' + liveVs(vs.byKey[g.key]) : '') + '</div>' +
                   '</div>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
@@ -468,6 +532,7 @@
                   '<div style="min-width:0;">' +
                     '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
                     '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
+                    exVsLine(vs.byKey[g.key]) +
                   '</div>' +
                 '</div>' +
                 '<div class="ex-tools">' +
@@ -501,6 +566,8 @@
           '<div class="metric-box"><span class="metric-label">容量</span><span class="metric-val lime tabular">' + vol + 'kg</span></div>' +
           '<div class="metric-box"><span class="metric-label">进度</span><span class="metric-val tabular">' + c.done + '/' + c.total + '</span></div>' +
         '</div>' +
+        (vs.total.previous > 0 ? '<div class="vs-line tabular">比上次「' + esc(w.name) + '」 ' + (liveVs(vs.total) || '<span class="vs-pct down">还没开始</span>') +
+          '<span>本次 ' + volText(vs.total.now) + ' / 上次 ' + volText(vs.total.previous) + '</span></div>' : '') +
       '</header>' +
       '<div class="scroll-pane"><div class="workout-list">' +
         movesHtml +
@@ -564,6 +631,10 @@
           '<div style="display:flex;align-items:center;justify-content:space-between;">' +
             '<span style="font-size:13px;font-weight:700;">默认组间休息</span>' +
             '<button type="button" class="btn btn-sm tabular" data-act="openDraftRest">' + (d.restSeconds ? d.restSeconds + ' 秒' : '关闭') + '</button>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+            '<span style="font-size:13px;font-weight:700;">计划容量</span>' +
+            '<span class="tabular tpl-vol" id="draft-volume">' + volText(planVolume(d)) + '</span>' +
           '</div>' +
         '</div>' +
         (d.moves.length > 1 ? '<div class="drag-hint editor-hint">长按动作名称可拖动调整顺序</div>' : '') +
@@ -1247,7 +1318,8 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div class="sheet-head">' +
-            '<div><h3 class="sheet-title">' + esc(tpl.name) + '</h3><div class="page-sub tabular">' + tpl.moves.length + ' 个动作 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') + '</div></div>' +
+            '<div><h3 class="sheet-title">' + esc(tpl.name) + '</h3><div class="page-sub tabular">' + tpl.moves.length + ' 个动作 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') +
+              (planVolume(tpl) ? ' · 计划容量 ' + volText(planVolume(tpl)) : '') + '</div></div>' +
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="sheet-body">' + rows + '</div>' +
@@ -1271,10 +1343,33 @@
             '<label class="profile-field full">动作名称<input id="custom-name" maxlength="30" placeholder="例如：绳索单臂反向飞鸟" value="' + esc(ov.name) + '"></label>' +
             '<div class="custom-label">部位</div>' + seg('customPart', PARTS.slice(1), ov.part) +
             '<div class="custom-label">器械</div>' + seg('customEquip', EQUIPS, ov.equip) +
-            '<p class="profile-note">保存后出现在动作库对应部位和器械分组里，可以加入训练和计划。没有动图。</p>' +
+            '<p class="profile-note">保存后出现在动作库对应部位和器械分组里，可以加入训练和计划。在动作详情里可以添加图片、动图或视频。</p>' +
             (ov.error ? '<p class="form-error">' + esc(ov.error) + '</p>' : '') +
           '</div>' +
           '<button type="button" class="btn btn-primary btn-wide" data-act="saveCustomEx">' + (ov.back ? '保存并添加' : '保存') + '</button>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'customMedia') {
+      const ex = resolveEx(ov.key);
+      if (!ex) return closeOverlay();
+      const has = !!customMedia[ex.k];
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="customMediaBack"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head"><h3 class="sheet-title">' + (has ? '更换' : '添加') + '动作演示</h3>' +
+            '<button type="button" class="icon-btn" data-act="customMediaBack" aria-label="返回">✕</button></div>' +
+          '<div class="sheet-body">' +
+            '<div class="media-actions">' +
+              '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPick" data-key="' + esc(ex.k) + '">从相册选择<small>图片、GIF 或 MP4 视频</small></button>' +
+              '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPhoto" data-key="' + esc(ex.k) + '">拍照</button>' +
+              '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaVideo" data-key="' + esc(ex.k) + '">录一段视频<small>最长 30 秒</small></button>' +
+              (has ? '<button type="button" class="btn btn-ghost btn-wide" data-act="customMediaRemove" data-key="' + esc(ex.k) + '">移除当前演示</button>' : '') +
+            '</div>' +
+            '<p class="profile-note">只保存在这台手机上，不进数据备份，也不会同步到 ChatGPT。照片会去掉拍摄地点等信息。</p>' +
+          '</div>' +
         '</div>';
       return;
     }
@@ -1295,7 +1390,7 @@
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="sheet-body">' +
-            (ex.custom ? '' : '<div class="detail-stage">' +
+            (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
               '<div style="font-size:11px;color:var(--dim);">' + esc(ATTRIBUTION) + '</div>' +
             '</div>') +
@@ -1413,7 +1508,8 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div class="sheet-head"><div><div class="page-sub">收到一个训练计划</div><h3 class="sheet-title">' + esc(plan.name) + '</h3>' +
-            '<div class="page-sub tabular">' + plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 休息 ' + (plan.restSeconds ? plan.restSeconds + 's' : '关闭') + '</div></div>' +
+            '<div class="page-sub tabular">' + plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 休息 ' + (plan.restSeconds ? plan.restSeconds + 's' : '关闭') +
+              (planVolume(plan) ? ' · 计划容量 ' + volText(planVolume(plan)) : '') + '</div></div>' +
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
           '<div class="sheet-body">' + rows + '</div>' +
           (name !== plan.name ? '<p class="profile-note">你已有同名计划，这个会保存为「' + esc(name) + '」。</p>' : '') +
@@ -2109,6 +2205,21 @@
       return;
     }
     if (act === 'saveCustomEx') { saveCustomExercise(); return; }
+    if (act === 'customMediaOpen') { ui.overlay = { type: 'customMedia', key: btn.dataset.key, back: ui.overlay }; renderOverlay(); return; }
+    if (act === 'customMediaBack') { ui.overlay = (ui.overlay && ui.overlay.back) || null; renderOverlay(); return; }
+    if (act === 'customMediaSource') {
+      bridgeSend(btn.dataset.src, { key: btn.dataset.key });
+      ui.overlay = (ui.overlay && ui.overlay.back) || null;
+      renderOverlay();
+      return;
+    }
+    if (act === 'customMediaRemove') {
+      if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = '再点一次确认移除'; return; }
+      bridgeSend('customMediaRemove', { key: btn.dataset.key });
+      ui.overlay = (ui.overlay && ui.overlay.back) || null;
+      renderOverlay();
+      return;
+    }
     if (act === 'customBack') {
       const back = ui.overlay && ui.overlay.back;
       ui.overlay = back || null;
@@ -2331,6 +2442,9 @@
     if (PHOTOS) PHOTOS.sync();
     if (THEMES) THEMES.apply(frame.personal?.theme);
     localMedia = new Set(frame.exerciseMedia || []);
+    const previousCustomMedia = JSON.stringify(customMedia);
+    customMedia = frame.customMedia || {};
+    const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia);
     const nowActive = isActive();
 
     if (!ui.booted) {
@@ -2368,7 +2482,7 @@
     }
     // Nothing on the library page depends on the watch status: redrawing it would reset the list and restart GIFs.
     if (ui.mode === 'tabs' && ui.tab === 'library' && !(INS && INS.active()) && wasActive === nowActive &&
-        previousLibrary === JSON.stringify([frame.personal?.customExercises || [], frame.exerciseMedia || []])) {
+        previousLibrary === JSON.stringify([frame.personal?.customExercises || [], frame.exerciseMedia || []]) && !customMediaChanged) {
       renderRestBar();
       return;
     }

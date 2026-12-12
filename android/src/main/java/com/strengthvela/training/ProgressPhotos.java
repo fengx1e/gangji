@@ -217,7 +217,7 @@ final class ProgressPhotos {
     }
 
     /** Scales down to `edge` on the long side; `recycleSource` frees the original once it is replaced. */
-    private static Bitmap scaled(Bitmap source, int edge, boolean recycleSource) {
+    static Bitmap scaled(Bitmap source, int edge, boolean recycleSource) {
         int longEdge = Math.max(source.getWidth(), source.getHeight());
         if (longEdge <= edge) return source;
         float ratio = edge / (float) longEdge;
@@ -227,7 +227,7 @@ final class ProgressPhotos {
         return out;
     }
 
-    private static Bitmap upright(Bitmap source, int orientation) {
+    static Bitmap upright(Bitmap source, int orientation) {
         Matrix m = new Matrix();
         switch (orientation) {
             case ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90);

@@ -263,3 +263,30 @@ test('a review knows when training happens, the longest run of days and progress
   assert.deepEqual([r.progress[0].best.weight, r.progress[0].best.reps, r.progress[0].before], [65, 5, 60]);
   assert.deepEqual([r.progress[0].previous.weight, r.previousStreakDays.days], [60, 1]);
 });
+
+test('volume is compared per exercise with its last session and in total with the same plan', () => {
+  const a = workout(at(2026, 3, 2), [['ex_0025', [[100, 5], [100, 5]]], ['ex_0043', [[120, 5]]]]);
+  a.name = '推';
+  const b = workout(at(2026, 3, 4), [['ex_0043', [[140, 5]]]]);
+  b.name = '腿';
+  const now = workout(at(2026, 3, 6), [['ex_0025', [[20, 10, 1, 'warmup'], [110, 5], [110, 5, 0]]], ['ex_0043', [[150, 5]]], ['ex_0662', [[50, 10]]]]);
+  now.name = '推';
+  const vs = S.compareVolumes(now, [a, b, now]);
+  // total: against the last 推 (a = 1000 + 600), warm-ups and unfinished sets left out (550 + 750 + 500)
+  assert.equal(vs.total.previous, 1600);
+  assert.equal(vs.total.now, 1800);
+  assert.equal(vs.total.pct, 13);
+  // bench: last done in a; squat: last done in b (another plan); new exercise: nothing to compare with
+  assert.deepEqual([vs.byKey.ex_0025.previous, vs.byKey.ex_0025.now, vs.byKey.ex_0025.pct], [1000, 550, -45]);
+  assert.deepEqual([vs.byKey.ex_0043.previous, vs.byKey.ex_0043.pct], [700, 7]);
+  assert.equal(vs.byKey.ex_0662.pct, null);
+  // the first workout has nothing before it
+  assert.equal(S.compareVolumes(a, [a, b, now]).total.pct, null);
+});
+
+test('template volume counts planned working sets only', () => {
+  const tpl = { moves: [{ key: 'ex_0025', sets: [[0, 400, 10, 0, 'warmup'], [0, 1000, 5, 0], [0, 1000, 5, 0]] },
+    { key: 'ex_0043', sets: [[0, 1225, 8, 0]] }] };
+  assert.equal(S.templateVolume(tpl), 1980);
+  assert.equal(S.templateVolume({ moves: [] }), 0);
+});
