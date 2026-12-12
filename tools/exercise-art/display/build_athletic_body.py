@@ -43,7 +43,7 @@ ATLAS_MAT = "Whole-body material · charcoal gray"
 WORLD_ROT = BODY_TO_WORLD.to_3x3()
 BODY_ROT = WORLD_TO_BODY.to_3x3()
 
-# Deep, rich anatomical red/coral palette aligned with original asset pack & Hevy under AgX
+# Deep, rich anatomical red/coral palette under AgX
 PALETTE = {
     0.5: (0.55, 0.135, 0.062, 1.0),
     0.75: (0.45, 0.052, 0.020, 1.0),
@@ -112,7 +112,7 @@ def rest_joints(rig):
 
 
 def athletic_macro_offset(p, normal, joints):
-    """Smooth, outward-safe muscular athletic shaping aligned with Gym Visual / Hevy proportions:
+    """Smooth, outward-safe muscular athletic shaping:
     stronger and fuller than slim mannequin, far cleaner and less bulky than land4land.
     Never pinches wrists, elbows, knees, ankles, hands, feet, or head.
     """
@@ -978,8 +978,8 @@ def bake_diego_anatomy(skin, base, diego_glb, joints, preview_dir):
     return normal_img, detail_img, mask_imgs, shorts_img
 
 
-def build_hevy_skin_material(normal_img, detail_img, mask_imgs, shorts_img, weights):
-    """Build crisp Hevy / original-pack anatomical illustration shader with on-body 2K UV shorts,
+def build_anatomical_skin_material(normal_img, detail_img, mask_imgs, shorts_img, weights):
+    """Build crisp anatomical illustration shader with on-body 2K UV shorts,
     rich deep red highlights, pronounced 360px-legible creases/fibers, and subtle graphic rim contour.
     Preserves render_bench.py's exact 17-muscle MIX_RGB + upstream Map Range API!
     """
@@ -1481,9 +1481,9 @@ def main():
         print("3/5 Baking 2K normal, crease/fiber/tendon pack, 2K UV shorts mask & 1K 17-muscle masks...")
         normal_img, detail_img, mask_imgs, shorts_img = bake_diego_anatomy(skin, base, args.diego.resolve(), joints, preview_dir)
 
-    print("4/5 Building high-contrast Hevy/original-pack skin shader & updating scenes...")
+    print("4/5 Building high-contrast anatomical skin shader & updating scenes...")
     weights = catalog_weights(bench_scene["exercise_key"])
-    skin_mat = build_hevy_skin_material(normal_img, detail_img, mask_imgs, shorts_img, weights)
+    skin_mat = build_anatomical_skin_material(normal_img, detail_img, mask_imgs, shorts_img, weights)
     skin.data.materials.clear()
     skin.data.materials.append(skin_mat)
     skin.hide_render = False
