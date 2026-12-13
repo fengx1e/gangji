@@ -7,6 +7,8 @@
   const BY_KEY = Object.create(null);
   let localMedia = new Set();
   let customMedia = {};
+  /** The custom exercise whose picture or clip the phone is converting and saving, or ''. */
+  let customMediaBusy = '';
   const CUSTOM_MEDIA = 'https://appassets.androidplatform.net/custom-media/';
   for (let i = 0; i < LIST.length; i++) BY_KEY[LIST[i].k] = LIST[i];
 
@@ -190,6 +192,10 @@
 
   function customStage(ex) {
     const has = !!customMedia[ex.k];
+    if (customMediaBusy === ex.k) {
+      return '<div class="detail-stage"><div class="gif-box gif-lg gif-empty media-busy"><span class="media-spinner"></span>' +
+        '<span>正在处理…</span><small>视频会统一转成 MP4，可能要几十秒</small></div></div>';
+    }
     return '<div class="detail-stage">' +
       (has ? gifHtml(ex.k, 'gif-lg')
         : '<button type="button" class="gif-box gif-lg gif-empty media-add" data-act="customMediaOpen" data-key="' + esc(ex.k) + '">' +
@@ -206,8 +212,10 @@
     }
     const poster = media.poster ? CUSTOM_MEDIA + media.poster : '';
     if (sizeClass === 'gif-lg') {
-      return '<div class="gif-box ' + sizeClass + '"><video src="' + esc(src) + '"' + (poster ? ' poster="' + esc(poster) + '"' : '') +
-        ' autoplay loop muted playsinline preload="auto" aria-label="' + esc(name) + '"></video></div>';
+      return '<div class="gif-box media-clip ' + sizeClass + '" data-act="mediaToggle" data-state="加载中"><video src="' + esc(src) + '"' +
+        (poster ? ' poster="' + esc(poster) + '"' : '') +
+        ' autoplay loop muted playsinline disableremoteplayback preload="auto" aria-label="' + esc(name) + '"></video>' +
+        '<span class="media-play" aria-hidden="true"></span></div>';
     }
     return '<div class="gif-box media-video ' + sizeClass + '">' +
       (poster ? '<img src="' + esc(poster) + '" alt="' + esc(name) + '" loading="lazy">'
@@ -678,12 +686,18 @@
       '<button type="button" class="btn btn-sm btn-accent-soft" data-act="newCustomEx">＋ 自定义动作</button></div>';
   }
 
+  /** First thing under 全部: add an exercise the catalog does not have. */
+  function customTopHtml() {
+    return '<button type="button" class="custom-top" data-act="newCustomEx"><b>＋</b>' +
+      '<span><span class="custom-top-title">添加自定义动作</span><small>动作库里没有的，自己命名、选部位和器械</small></span></button>';
+  }
+
   function buildGroupedListHtml(part, query, limit, itemAct) {
     const { matched, groups } = groupedMatches(part, query);
     if (!matched.length) return customEntryHtml(query, true);
 
     let rendered = 0;
-    let html = '';
+    let html = part === '全部' && !(query || '').trim() ? customTopHtml() : '';
     for (let i = 0; i < EQUIPS.length; i++) {
       const eq = EQUIPS[i];
       const items = groups[eq];
@@ -1333,17 +1347,20 @@
       const seg = (act, list, value) => '<div class="custom-seg">' + list.map(item =>
         '<button type="button" class="chip-btn' + (item === value ? ' on' : '') + '" aria-pressed="' + (item === value) +
         '" data-act="' + act + '" data-val="' + item + '">' + item + '</button>').join('') + '</div>';
+      const returns = ov.back || ov.detail;
       overlayEl.innerHTML =
-        '<div class="overlay-backdrop" data-act="' + (ov.back ? 'customBack' : 'closeOverlay') + '"></div>' +
+        '<div class="overlay-backdrop" data-act="' + (returns ? 'customBack' : 'closeOverlay') + '"></div>' +
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
-          '<div class="sheet-head"><h3 class="sheet-title">自定义动作</h3>' +
-            '<button type="button" class="icon-btn" data-act="' + (ov.back ? 'customBack' : 'closeOverlay') + '" aria-label="返回">✕</button></div>' +
+          '<div class="sheet-head"><h3 class="sheet-title">' + (ov.edit ? '编辑自定义动作' : '自定义动作') + '</h3>' +
+            (returns ? '<button type="button" class="icon-btn" data-act="customBack" aria-label="返回">‹</button>'
+              : '<button type="button" class="icon-btn" data-act="closeOverlay" aria-label="关闭">✕</button>') + '</div>' +
           '<div class="sheet-body custom-form">' +
             '<label class="profile-field full">动作名称<input id="custom-name" maxlength="30" placeholder="例如：绳索单臂反向飞鸟" value="' + esc(ov.name) + '"></label>' +
             '<div class="custom-label">部位</div>' + seg('customPart', PARTS.slice(1), ov.part) +
             '<div class="custom-label">器械</div>' + seg('customEquip', EQUIPS, ov.equip) +
-            '<p class="profile-note">保存后出现在动作库对应部位和器械分组里，可以加入训练和计划。在动作详情里可以添加图片、动图或视频。</p>' +
+            '<p class="profile-note">' + (ov.edit ? '改名后，计划里的这个动作一起改名；已完成的训练记录保留当时的名字。'
+              : '保存后出现在动作库对应部位和器械分组里，可以加入训练和计划。在动作详情里可以添加图片、动图或视频。') + '</p>' +
             (ov.error ? '<p class="form-error">' + esc(ov.error) + '</p>' : '') +
           '</div>' +
           '<button type="button" class="btn btn-primary btn-wide" data-act="saveCustomEx">' + (ov.back ? '保存并添加' : '保存') + '</button>' +
@@ -1360,15 +1377,15 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div class="sheet-head"><h3 class="sheet-title">' + (has ? '更换' : '添加') + '动作演示</h3>' +
-            '<button type="button" class="icon-btn" data-act="customMediaBack" aria-label="返回">✕</button></div>' +
+            '<button type="button" class="icon-btn" data-act="customMediaBack" aria-label="返回">‹</button></div>' +
           '<div class="sheet-body">' +
             '<div class="media-actions">' +
-              '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPick" data-key="' + esc(ex.k) + '">从相册选择<small>图片、GIF 或 MP4 视频</small></button>' +
+              '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPick" data-key="' + esc(ex.k) + '">从相册选择<small>图片、GIF 或视频</small></button>' +
               '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPhoto" data-key="' + esc(ex.k) + '">拍照</button>' +
               '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaVideo" data-key="' + esc(ex.k) + '">录一段视频<small>最长 30 秒</small></button>' +
               (has ? '<button type="button" class="btn btn-ghost btn-wide" data-act="customMediaRemove" data-key="' + esc(ex.k) + '">移除当前演示</button>' : '') +
             '</div>' +
-            '<p class="profile-note">只保存在这台手机上，不进数据备份，也不会同步到 ChatGPT。照片会去掉拍摄地点等信息。</p>' +
+            '<p class="profile-note">视频和 GIF 会统一转成循环播放的 MP4（最长 30 秒，不带声音），照片存成 JPEG 并去掉拍摄地点等信息。只保存在这台手机上，不进数据备份，也不会同步到 ChatGPT。</p>' +
           '</div>' +
         '</div>';
       return;
@@ -1398,6 +1415,7 @@
           '</div>' +
           (hasHistory(ex.k) ? '<button type="button" class="btn btn-accent-soft btn-wide" data-act="insExercise" data-key="' + esc(ex.k) + '">纪录与变化曲线</button>' : '') +
           (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
+          (ex.custom ? '<button type="button" class="btn btn-wide" data-act="editCustomEx" data-key="' + esc(ex.k) + '">修改名称和类别</button>' : '') +
           (ex.custom && canAdd ? '<button type="button" class="btn btn-ghost btn-wide" data-act="deleteCustomEx" data-key="' + esc(ex.k) + '">删除这个自定义动作</button>' : '') +
         '</div>';
       return;
@@ -2205,6 +2223,21 @@
       return;
     }
     if (act === 'saveCustomEx') { saveCustomExercise(); return; }
+    if (act === 'editCustomEx') {
+      const own = customList.find(c => c.k === btn.dataset.key);
+      if (!own) return;
+      ui.overlay = { type: 'customEx', edit: own.k, name: own.n, part: own.p, equip: own.e, detail: ui.overlay, error: '' };
+      renderOverlay();
+      return;
+    }
+    if (act === 'mediaToggle') {
+      // Like a GIF it just plays; a tap only starts it again if the phone held it back. Test builds can pause it.
+      const video = btn.querySelector('video');
+      if (!video) return;
+      if (video.paused) video.play().catch(err => { btn.classList.add('blocked'); btn.dataset.state = '无法自动播放 · ' + err.name; });
+      else if (document.documentElement.classList.contains('debug-media')) video.pause();
+      return;
+    }
     if (act === 'customMediaOpen') { ui.overlay = { type: 'customMedia', key: btn.dataset.key, back: ui.overlay }; renderOverlay(); return; }
     if (act === 'customMediaBack') { ui.overlay = (ui.overlay && ui.overlay.back) || null; renderOverlay(); return; }
     if (act === 'customMediaSource') {
@@ -2221,7 +2254,7 @@
       return;
     }
     if (act === 'customBack') {
-      const back = ui.overlay && ui.overlay.back;
+      const back = ui.overlay && (ui.overlay.back || ui.overlay.detail);
       ui.overlay = back || null;
       renderOverlay();
       return;
@@ -2323,17 +2356,20 @@
     const ov = ui.overlay;
     const name = document.getElementById('custom-name').value.trim().replace(/\s+/g, ' ');
     ov.name = name;
-    const key = SHARE ? SHARE.customKey(name) : '';
+    // Editing keeps the exercise's key, so its history, notes and demo stay with it.
+    const key = ov.edit || (SHARE ? SHARE.customKey(name) : '');
     const same = name && LIST.find(ex => SHARE.loose(ex.n) === SHARE.loose(name));
+    const twin = name && ov.edit && customList.find(c => c.k !== ov.edit && SHARE.loose(c.n) === SHARE.loose(name));
     ov.error = !name ? '请填写动作名称' : name.length > 30 ? '动作名称最多 30 个字' : !ov.part ? '请选择部位' : !ov.equip ? '请选择器械'
-      : same ? '动作库里已有「' + same.n + '」，可以直接搜索使用' : '';
+      : same ? '动作库里已有「' + same.n + '」，可以直接搜索使用' : twin ? '已经有叫「' + twin.n + '」的自定义动作' : '';
     if (ov.error) { renderOverlay(); return; }
     const entry = { k: key, n: name, p: ov.part, e: ov.equip };
-    syncCustom(customList.filter(c => c.k !== key).concat(entry));
+    const index = customList.findIndex(c => c.k === key);
+    syncCustom(index >= 0 ? customList.map(c => c.k === key ? entry : c) : customList.concat(entry));
     bridgeSend('saveCustomExercise', { exercise: entry });
     const ex = resolveEx(key);
     if (ov.back) { chooseExercise(ov.back, ex); return; }
-    ui.overlay = { type: 'exDetail', key };
+    ui.overlay = ov.edit && ov.detail ? Object.assign({}, ov.detail, { key }) : { type: 'exDetail', key };
     if (ui.mode === 'tabs' && ui.tab === 'library') fillGrouped('lib-right', false);
     renderOverlay();
   }
@@ -2442,9 +2478,12 @@
     if (PHOTOS) PHOTOS.sync();
     if (THEMES) THEMES.apply(frame.personal?.theme);
     localMedia = new Set(frame.exerciseMedia || []);
-    const previousCustomMedia = JSON.stringify(customMedia);
+    const previousCustomMedia = JSON.stringify(customMedia) + customMediaBusy;
     customMedia = frame.customMedia || {};
-    const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia);
+    customMediaBusy = frame.customMediaBusy || '';
+    // Test builds show how custom clips are doing; release builds show them like the catalog's own GIFs.
+    document.documentElement.classList.toggle('debug-media', !!frame.debug);
+    const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia) + customMediaBusy;
     const nowActive = isActive();
 
     if (!ui.booted) {
@@ -2494,6 +2533,35 @@
     ui.lastRev = rev;
     render();
   };
+
+  // Custom exercise clips: media events do not bubble, so listen while they travel down.
+  const clipState = (video, text) => {
+    const box = video.parentElement;
+    if (box && box.classList.contains('media-clip')) box.dataset.state = text;
+  };
+  const ERRORS = { 1: '已中止', 2: '网络/读取错误', 3: '解码失败', 4: '格式不支持' };
+  document.addEventListener('playing', event => {
+    const video = event.target;
+    if (video.tagName !== 'VIDEO') return;
+    video.dataset.playing = '1';
+    video.parentElement.classList.remove('blocked');
+    clipState(video, '播放中 · ' + video.videoWidth + '×' + video.videoHeight + ' · ' + (video.duration || 0).toFixed(1) + ' 秒');
+  }, true);
+  document.addEventListener('pause', event => {
+    if (event.target.tagName !== 'VIDEO') return;
+    delete event.target.dataset.playing;
+    clipState(event.target, '已暂停');
+  }, true);
+  document.addEventListener('waiting', event => {
+    if (event.target.tagName === 'VIDEO') clipState(event.target, '缓冲中');
+  }, true);
+  document.addEventListener('error', event => {
+    const video = event.target;
+    if (video.tagName !== 'VIDEO') return;
+    const code = video.error ? video.error.code : 0;
+    clipState(video, '出错 · ' + (ERRORS[code] || '未知') + (video.error && video.error.message ? ' · ' + video.error.message : ''));
+    if (video.parentElement) video.parentElement.classList.add('failed');
+  }, true);
 
   document.addEventListener('submit', function (event) {
     const form = event.target;

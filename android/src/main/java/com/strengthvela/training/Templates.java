@@ -47,6 +47,19 @@ final class Templates {
     static final int MAX_POSITION = 9999;
 
     /** Plans in the order the user chose; plans never placed come after, oldest first. */
+    /** Renames the moves with this key in `plan`. Returns whether any changed. */
+    static boolean rename(JSONObject plan, String key, String name) {
+        JSONArray moves = plan.optJSONArray("moves");
+        boolean changed = false;
+        for (int i = 0; moves != null && i < moves.length(); i++) {
+            JSONObject move = moves.optJSONObject(i);
+            if (move == null || !key.equals(move.optString("key")) || name.equals(move.optString("name"))) continue;
+            Wire.put(move, "name", name);
+            changed = true;
+        }
+        return changed;
+    }
+
     static List<JSONObject> sorted(JSONArray plans) {
         List<JSONObject> list = new ArrayList<>();
         for (int i = 0; i < plans.length(); i++) if (plans.optJSONObject(i) != null) list.add(plans.optJSONObject(i));

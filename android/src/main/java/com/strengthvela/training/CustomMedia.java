@@ -27,16 +27,37 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One picture, GIF or short video per custom exercise, chosen from the gallery or taken with the camera.
+ * One picture or short clip per custom exercise, chosen from the gallery or taken with the camera.
  * Files live in the app's private files/custom-media folder as {@code <key>-<stamp>.<ext>} (the stamp changes on
- * every replacement, so the WebView's immutable cache never shows an old file). Still pictures are re-encoded
- * without EXIF; GIFs and videos are kept as they are. Like progress photos, they never enter the JSON backup or
- * ChatGPT sync. Videos get a {@code -poster.jpg} frame for the small thumbnails.
+ * every replacement, so the WebView's immutable cache never shows an old file). Whatever comes in ends up in one of
+ * two formats: still pictures as JPEG without EXIF; videos of any kind the phone decodes, and animated GIFs, as
+ * H.264 MP4 (see VideoTranscoder). If a conversion fails, an MP4, WEBM or GIF is kept as it came. Like progress
+ * photos, they never enter the JSON backup or ChatGPT sync. Videos get a {@code -poster.jpg} frame for thumbnails.
  */
 final class CustomMedia {
     interface Source { InputStream open() throws IOException; }
 
-    static final long MAX_GIF = 10L << 20;
+    /** Turns moving pictures into the one stored format; replaced in tests, which run without Android codecs. */
+    interface Converter {
+        void video(File input, File output) throws IOException;
+
+        /** False for a GIF with a single frame. */
+        boolean gif(File input, File output) throws IOException;
+    }
+
+    static final Converter CODECS = new Converter() {
+        @Override public void video(File input, File output) throws IOException { VideoTranscoder.video(input, output); }
+
+        @Override public boolean gif(File input, File output) throws IOException { return VideoTranscoder.gif(input, output); }
+    };
+
+    /** What was kept: its kind, and why it was kept unconverted (null when the conversion worked or none was needed). */
+    record Saved(Kind kind, String unconverted) {}
+
+    static final long MAX_GIF = 20L << 20;
+    /** A source video may be large (a 4K clip); only its first VideoTranscoder.MAX_US are converted. */
+    static final long MAX_SOURCE_VIDEO = 500L << 20;
+    /** An unconverted video kept as it came. */
     static final long MAX_VIDEO = 80L << 20;
     static final long MAX_PICTURE = 30L << 20;
     static final int PICTURE_EDGE = 1280;
@@ -50,10 +71,14 @@ final class CustomMedia {
     enum Kind { GIF, PICTURE, MP4, WEBM }
 
     private final File dir;
+    private final Converter converter;
 
-    CustomMedia(Context context) { dir = new File(context.getFilesDir(), "custom-media"); }
+    CustomMedia(Context context) { this(new File(context.getFilesDir(), "custom-media"), CODECS); }
 
-    CustomMedia(File dir) { this.dir = dir; }
+    CustomMedia(File dir, Converter converter) {
+        this.dir = dir;
+        this.converter = converter;
+    }
 
     static boolean validKey(String key) { return key != null && KEY.matcher(key).matches(); }
 
@@ -108,8 +133,8 @@ final class CustomMedia {
         return out;
     }
 
-    /** Stores what `source` holds for `key`, replacing its earlier file. Returns the kind kept. */
-    Kind save(String key, Source source) throws IOException {
+    /** Stores what `source` holds for `key`, replacing its earlier file. */
+    Saved save(String key, Source source) throws IOException {
         if (!validKey(key)) throw new IOException("bad key");
         byte[] head = new byte[16];
         int read = 0;
@@ -120,18 +145,46 @@ final class CustomMedia {
         if (kind == null) throw new IOException("不支持的格式");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no media folder");
         String stem = key + "-" + String.format(Locale.ROOT, "%013d", System.currentTimeMillis());
-        File target = new File(dir, stem + "." + extension(kind));
-        File temp = new File(dir, stem + ".tmp");
+        File temp = new File(dir, stem + ".tmp"), original = new File(dir, stem + ".src.tmp");
+        Kind kept = kind;
+        String unconverted = null;
         try {
-            if (kind == Kind.PICTURE) writePicture(source, temp);
-            else copy(source, temp, kind == Kind.GIF ? MAX_GIF : MAX_VIDEO);
+            if (kind == Kind.PICTURE) {
+                writePicture(source, temp);
+            } else {
+                copy(source, original, kind == Kind.GIF ? MAX_GIF : MAX_SOURCE_VIDEO);
+                try {
+                    if (kind != Kind.GIF) {
+                        converter.video(original, temp);
+                        kept = Kind.MP4;
+                    } else if (converter.gif(original, temp)) {
+                        kept = Kind.MP4;
+                    } else {
+                        File copy = original;
+                        writePicture(() -> new FileInputStream(copy), temp);
+                        kept = Kind.PICTURE;
+                    }
+                } catch (IOException | RuntimeException failed) {
+                    // Keep what came in when it plays as it is; a video too large to keep whole is refused.
+                    if (kind != Kind.GIF && original.length() > MAX_VIDEO) throw new IOException("这个视频无法转换：" + reason(failed), failed);
+                    unconverted = reason(failed);
+                    kept = kind;
+                    if (!original.renameTo(temp)) throw new IOException("not saved");
+                }
+            }
+            File target = new File(dir, stem + "." + extension(kept));
             if (!temp.renameTo(target)) throw new IOException("not saved");
+            if (kept == Kind.MP4 || kept == Kind.WEBM) writePoster(target, new File(dir, stem + "-poster.jpg"));
         } finally {
             temp.delete();
+            original.delete();
         }
-        if (kind == Kind.MP4 || kind == Kind.WEBM) writePoster(target, new File(dir, stem + "-poster.jpg"));
         removeExcept(key, stem);
-        return kind;
+        return new Saved(kept, unconverted);
+    }
+
+    private static String reason(Throwable failed) {
+        return failed.getMessage() == null ? failed.getClass().getSimpleName() : failed.getMessage();
     }
 
     synchronized void remove(String key) { if (validKey(key)) removeExcept(key, null); }
@@ -142,7 +195,7 @@ final class CustomMedia {
         for (String name : names) {
             Matcher m = FILE.matcher(name);
             boolean stale = m.matches() && m.group(1).equals(key) && (keepStem == null || !name.startsWith(keepStem));
-            boolean leftover = name.startsWith(key + "-") && name.endsWith(".tmp") && (keepStem == null || !name.startsWith(keepStem));
+            boolean leftover = name.startsWith(key + "-") && name.endsWith(".tmp") && (keepStem == null || !name.startsWith(keepStem + "."));
             if (stale || leftover) new File(dir, name).delete();
         }
     }

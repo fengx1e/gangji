@@ -76,6 +76,8 @@ public final class MainActivity extends Activity {
     private JSONArray photoList = new JSONArray();
     private CustomMedia customMedia;
     private JSONObject customMediaList = new JSONObject();
+    /** The custom exercise whose picture or clip is being converted and saved, or "". */
+    private String customMediaBusy = "";
     private String islandStatus = "";
     private String backgroundStatus = "";
     private FrameLayout safeArea;
@@ -105,6 +107,8 @@ public final class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setAllowFileAccess(false);
+        // Exercise clips are muted loops on our own page: let them start without a tap.
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -246,7 +250,8 @@ public final class MainActivity extends Activity {
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
+                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "customMediaBusy", customMediaBusy,
+                "debug", (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
@@ -368,7 +373,13 @@ public final class MainActivity extends Activity {
                 sendState();
                 toast("已导入计划「" + plan.getString("name") + "」");
             }
-            case "saveCustomExercise" -> { personal.saveCustomExercise(command.getJSONObject("exercise")); sendState(); }
+            case "saveCustomExercise" -> {
+                JSONObject exercise = command.getJSONObject("exercise");
+                personal.saveCustomExercise(exercise);
+                // A renamed exercise takes its new name in the plans too; past workouts keep the name they had.
+                training.store.renameInTemplates(exercise.getString("k"), exercise.getString("n").trim());
+                sendState();
+            }
             case "deleteCustomExercise" -> {
                 String key = command.getString("key");
                 personal.deleteCustomExercise(key);
@@ -671,7 +682,7 @@ public final class MainActivity extends Activity {
         if (!CustomMedia.validKey(key)) return;
         pendingMediaKey(key);
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/mp4", "video/webm"});
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
         try {
             startActivityForResult(intent, CUSTOM_MEDIA_PICK);
         } catch (ActivityNotFoundException missing) {
@@ -700,23 +711,27 @@ public final class MainActivity extends Activity {
     }
 
     private void saveCustomMedia(String key, CustomMedia.Source source, Runnable after) {
-        toast("正在保存…");
+        customMediaBusy = key;
+        sendState();
         new Thread(() -> {
             String error = null;
+            CustomMedia.Saved saved = null;
             try {
-                customMedia.save(key, source);
+                saved = customMedia.save(key, source);
             } catch (IOException | RuntimeException | OutOfMemoryError failed) {
                 error = failed.getMessage() == null ? failed.getClass().getSimpleName() : failed.getMessage();
             }
             if (after != null) after.run();
             JSONObject next = customMedia.list();
-            String problem = error;
+            String problem = error, unconverted = saved == null ? null : saved.unconverted();
             runOnUiThread(() -> {
                 if (problem != null) training.log("自定义动作媒体保存失败 · " + problem);
+                if (unconverted != null) training.log("自定义动作媒体未转换，按原文件保存 · " + unconverted);
+                if (key.equals(customMediaBusy)) customMediaBusy = "";
                 if (isDestroyed()) return;
                 customMediaList = next;
                 sendState();
-                toast(problem == null ? "已保存" : "保存失败：" + problem);
+                toast(problem != null ? "保存失败：" + problem : unconverted != null ? "已保存（没能转换格式，按原文件保存）" : "已保存");
             });
         }, "save-custom-media").start();
     }

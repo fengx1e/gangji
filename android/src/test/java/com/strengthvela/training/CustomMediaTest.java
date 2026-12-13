@@ -16,6 +16,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 
 public final class CustomMediaTest {
@@ -61,13 +62,66 @@ public final class CustomMediaTest {
         assertNull(CustomMedia.range(null, 100));
     }
 
+    /** Stands in for the codecs: writes a marker MP4, or fails like a phone that cannot decode the input. */
+    private static final class FakeConverter implements CustomMedia.Converter {
+        boolean fail;
+        int videos, gifs;
+
+        @Override public void video(File input, File output) throws IOException {
+            videos++;
+            if (fail) throw new IOException("decoder missing");
+            Files.write(output.toPath(), MP4);
+        }
+
+        @Override public boolean gif(File input, File output) throws IOException {
+            gifs++;
+            if (fail) throw new IOException("decoder missing");
+            Files.write(output.toPath(), MP4);
+            return true;
+        }
+    }
+
+    @Test public void videosAndGifsAreConvertedToMp4() throws Exception {
+        File dir = folder.newFolder("custom-media");
+        FakeConverter converter = new FakeConverter();
+        CustomMedia media = new CustomMedia(dir, converter);
+        CustomMedia.Saved gif = media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(GIF));
+        assertEquals(CustomMedia.Kind.MP4, gif.kind());
+        assertNull(gif.unconverted());
+        Thread.sleep(2);
+        CustomMedia.Saved webm = media.save("cx_99999999", () -> new ByteArrayInputStream(bytes("\u001a\u0045\u00df\u00a3", 64)));
+        assertEquals(CustomMedia.Kind.MP4, webm.kind());
+        assertEquals(1, converter.videos);
+        assertEquals(1, converter.gifs);
+        for (String name : dir.list()) assertTrue(name, name.matches("cx_[0-9a-f]{8}-\\d{13}\\.mp4"));
+    }
+
+    @Test public void whatCannotBeConvertedIsKeptAsItCame() throws Exception {
+        File dir = folder.newFolder("custom-media");
+        FakeConverter converter = new FakeConverter();
+        converter.fail = true;
+        CustomMedia media = new CustomMedia(dir, converter);
+        CustomMedia.Saved gif = media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(GIF));
+        assertEquals(CustomMedia.Kind.GIF, gif.kind());
+        assertEquals("decoder missing", gif.unconverted());
+        CustomMedia.Saved mp4 = media.save("cx_99999999", () -> new ByteArrayInputStream(MP4));
+        assertEquals(CustomMedia.Kind.MP4, mp4.kind());
+        String[] files = dir.list();
+        Arrays.sort(files);
+        assertEquals(2, files.length);
+        assertTrue(files[0].endsWith(".gif"));
+        assertTrue(files[1].endsWith(".mp4"));
+    }
+
     @Test public void savingReplacesTheEarlierFileAndListsTheNewest() throws Exception {
         File dir = folder.newFolder("custom-media");
-        CustomMedia media = new CustomMedia(dir);
-        assertEquals(CustomMedia.Kind.GIF, media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(GIF)));
+        FakeConverter converter = new FakeConverter();
+        converter.fail = true;
+        CustomMedia media = new CustomMedia(dir, converter);
+        assertEquals(CustomMedia.Kind.GIF, media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(GIF)).kind());
         Thread.sleep(2);
         // A video replaces the GIF. The poster needs the Android media framework, so none is made here.
-        assertEquals(CustomMedia.Kind.MP4, media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(MP4)));
+        assertEquals(CustomMedia.Kind.MP4, media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(MP4)).kind());
         media.save("cx_99999999", () -> new ByteArrayInputStream(GIF));
         String[] files = dir.list();
         Arrays.sort(files);
@@ -84,9 +138,34 @@ public final class CustomMediaTest {
 
     @Test public void unknownFormatsAndBadKeysAreRefusedWithoutLeftovers() throws Exception {
         File dir = folder.newFolder("custom-media");
-        CustomMedia media = new CustomMedia(dir);
+        CustomMedia media = new CustomMedia(dir, new FakeConverter());
         assertThrows(IOException.class, () -> media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(bytes("%PDF-1.7", 64))));
         assertThrows(IOException.class, () -> media.save("../evil", () -> new ByteArrayInputStream(GIF)));
         assertEquals(0, dir.list().length);
+    }
+
+    @Test public void clipsAreScaledToTheCatalogSizeInStepsOf16() {
+        assertArrayEquals(new int[]{720, 400}, VideoTranscoder.outputSize(1920, 1080));
+        assertArrayEquals(new int[]{400, 720}, VideoTranscoder.outputSize(1080, 1920));
+        assertArrayEquals(new int[]{720, 720}, VideoTranscoder.outputSize(1000, 1000));
+        // Small GIFs are not blown up.
+        assertArrayEquals(new int[]{320, 240}, VideoTranscoder.outputSize(320, 240));
+        assertArrayEquals(new int[]{16, 16}, VideoTranscoder.outputSize(3, 3));
+    }
+
+    @Test public void framesAreTurnedClockwiseAsTheVideoAsks() {
+        // Corners: bottom-left, bottom-right, top-left, top-right. Turning 90° clockwise puts the picture's
+        // bottom-right corner at the bottom-left of the output.
+        assertArrayEquals(new float[]{0, 0, 1, 0, 0, 1, 1, 1}, VideoTranscoder.rotatedCorners(0), 0);
+        assertArrayEquals(new float[]{1, 0, 1, 1, 0, 0, 0, 1}, VideoTranscoder.rotatedCorners(90), 0);
+        assertArrayEquals(new float[]{1, 1, 0, 1, 1, 0, 0, 0}, VideoTranscoder.rotatedCorners(180), 0);
+        assertArrayEquals(new float[]{0, 1, 0, 0, 1, 1, 1, 0}, VideoTranscoder.rotatedCorners(-90), 0);
+    }
+
+    @Test public void framesAreThinnedToThirtyASecond() {
+        assertTrue(VideoTranscoder.keepFrame(0, -1));
+        assertFalse(VideoTranscoder.keepFrame(16_667, 0));
+        assertTrue(VideoTranscoder.keepFrame(33_333, 0));
+        assertTrue(VideoTranscoder.keepFrame(33_000, 0));
     }
 }

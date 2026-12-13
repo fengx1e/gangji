@@ -84,6 +84,27 @@ final class WorkoutStore extends SQLiteOpenHelper {
         }
     }
 
+    /** Gives every plan move with this exercise key the new name. Returns how many plans changed. */
+    int renameInTemplates(String key, String name) {
+        SQLiteDatabase db = getWritableDatabase();
+        int changed = 0;
+        db.beginTransaction();
+        try {
+            JSONArray plans = templates(db);
+            for (int i = 0; i < plans.length(); i++) {
+                JSONObject plan = plans.optJSONObject(i);
+                if (plan != null && Templates.rename(plan, key, name)) {
+                    saveTemplate(db, plan);
+                    changed++;
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return changed;
+    }
+
     /** Saves a plan (replacing the one with the same id) and returns its id. */
     long saveTemplate(JSONObject template) { return saveTemplate(getWritableDatabase(), template); }
 
