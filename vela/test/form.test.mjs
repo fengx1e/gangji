@@ -229,3 +229,30 @@ test('edge countdown CSS matches edge.js and clears the rest content', () => {
     assert.ok(px('screen', form, 'padding-top') >= band && px('screen', form, 'padding-bottom') >= band, form + ' padding under the edge')
   }
 })
+
+test('rest view: nothing touches the 14px rest ring on any screen (8px clearance, fonts unchanged)', async () => {
+  const { makeRestLayout, collisions, CLEARANCE } = await import('./rest-layout.mjs')
+  const r = css['.restRing']
+  const n = v => Number(String(v).replace(/px|deg/, ''))
+  const ring = { left: n(r.left), top: n(r.top), centerX: n(r['center-x']), centerY: n(r['center-y']), radius: n(r.radius), stroke: n(r['stroke-width']) }
+  const layout = makeRestLayout(css)
+  // Worst realistic strings: a workout past one hour, a long next set; status and next are ellipsized.
+  const long = { clock: '01:30', status: '', next: '第 12 组 · 102.5 kg × 12 次' }
+  const cases = [
+    ['round', 466, '14:32 · 1:23:41'], ['round', 480 * 466 / 480, '14:32 · 1:23:41'],
+    ['rect', 554, '14:32  ·  1:23:41'], ['compact', 666, '14:32  ·  1:23:41'],
+    ['pill', 1189, '14:32 1:23:41'], ['pill', 1143, '14:32 1:23:41']
+  ]
+  assert.ok(CLEARANCE >= 8)
+  for (const [form, H, meta] of cases) {
+    const texts = Object.assign({}, long, { meta, next: form === 'pill' ? '102.5kg × 12' : long.next })
+    assert.deepEqual(collisions(form, H, layout(form, H, texts), ring), [], `${form} ${H}`)
+  }
+  // The fonts the user reads during rest stay as they were in 0.4.2.
+  assert.equal(px('clock', 'round', 'font-size'), 80)
+  assert.equal(px('next', 'round', 'font-size'), 27)
+  assert.equal(px('smallBtn', 'round', 'font-size'), 27)
+  assert.equal(px('clockText', 'round', 'font-size'), 22)
+  assert.equal(px('clock', 'pill', 'font-size'), 118)
+  assert.equal(px('btn', 'pill', 'font-size'), 46)
+})
