@@ -1,8 +1,8 @@
 {
   "package": "com.strengthvela.training",
   "name": "杠迹",
-  "versionName": "0.4.1",
-  "versionCode": 12,
+  "versionName": "0.4.2",
+  "versionCode": 13,
   "minPlatformVersion": 1200,
   "minAPILevel": 1,
   "icon": "/icon.png",
