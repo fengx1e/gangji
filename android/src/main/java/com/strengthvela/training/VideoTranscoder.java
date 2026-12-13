@@ -31,16 +31,15 @@ import java.nio.FloatBuffer;
 
 /**
  * Turns any video the phone can decode, or an animated GIF, into the one format custom exercise demos are kept in:
- * H.264 in MP4, long edge at most {@link #EDGE}, at most {@link #FPS} frames a second, at most {@link #MAX_US} long,
- * no sound. That matches the catalog's own exercise clips (720 px H.264) and plays in every Android WebView.
+ * H.264 in MP4, cut to the centre square, at most {@link #FPS} frames a second, at most {@link #MAX_US} long, no
+ * sound. The caller picks the side and bit rate: 720 px for the detail view like the catalog's own clips, 360 px for
+ * the lists. Plays in every Android WebView.
  * Only framework codecs are used: the decoder draws into a SurfaceTexture, OpenGL scales and turns the frame
  * upright into the encoder's input surface, and MediaMuxer writes the file.
  */
 final class VideoTranscoder {
-    static final int EDGE = 720;
     static final int FPS = 30;
     static final long MAX_US = 30_000_000L;
-    static final int BIT_RATE = 2_500_000;
     private static final String AVC = MediaFormat.MIMETYPE_VIDEO_AVC;
     private static final long TIMEOUT_US = 10_000;
     /** A conversion that has not finished by then is given up (a stuck codec must not hang the save thread). */
@@ -48,27 +47,37 @@ final class VideoTranscoder {
 
     private VideoTranscoder() {}
 
-    /** Output size for a picture shown at width × height: long edge ≤ EDGE, both sides multiples of 16. */
-    static int[] outputSize(int width, int height) {
+    /** Side of the square output for a picture shown at width × height: its short side, at most `edge`, in 8s. */
+    static int side(int width, int height, int edge) {
         if (width <= 0 || height <= 0) throw new IllegalArgumentException("size");
-        double scale = Math.min(1.0, (double) EDGE / Math.max(width, height));
-        return new int[]{round16(width * scale), round16(height * scale)};
+        return Math.max(16, Math.min(edge, Math.min(width, height)) / 8 * 8);
     }
 
-    private static int round16(double value) { return Math.max(16, (int) Math.round(value / 16.0) * 16); }
-
     /**
-     * Texture coordinates for the quad's corners (bottom-left, bottom-right, top-left, top-right) that show a frame
-     * turned clockwise by `degrees`, as a video's rotation metadata asks. Coordinates have their origin at the
-     * picture's bottom-left, as SurfaceTexture's transform gives them.
+     * Texture coordinates for the quad's corners (bottom-left, bottom-right, top-left, top-right) that show the centre
+     * square of a frame shown at width × height after turning it clockwise by `degrees`, as a video's rotation
+     * metadata asks. Coordinates have their origin at the picture's bottom-left, as SurfaceTexture's transform gives
+     * them; `flipped` is for bitmaps, which are uploaded top row first.
      */
-    static float[] rotatedCorners(int degrees) {
-        return switch (((degrees % 360) + 360) % 360) {
-            case 90 -> new float[]{1, 0, 1, 1, 0, 0, 0, 1};
-            case 180 -> new float[]{1, 1, 0, 1, 1, 0, 0, 0};
-            case 270 -> new float[]{0, 1, 0, 0, 1, 1, 1, 0};
-            default -> new float[]{0, 0, 1, 0, 0, 1, 1, 1};
-        };
+    static float[] squareCorners(int degrees, int width, int height, boolean flipped) {
+        float x0 = 0, x1 = 1, y0 = 0, y1 = 1;
+        if (width > height) { x0 = (1f - (float) height / width) / 2; x1 = 1 - x0; }
+        if (height > width) { y0 = (1f - (float) width / height) / 2; y1 = 1 - y0; }
+        int turn = ((degrees % 360) + 360) % 360;
+        float[] out = new float[8];
+        float[][] corners = {{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}};
+        for (int i = 0; i < 4; i++) {
+            float x = corners[i][0], y = corners[i][1], s, t;
+            switch (turn) {
+                case 90 -> { s = 1 - y; t = x; }
+                case 180 -> { s = 1 - x; t = 1 - y; }
+                case 270 -> { s = y; t = 1 - x; }
+                default -> { s = x; t = y; }
+            }
+            out[i * 2] = s;
+            out[i * 2 + 1] = flipped ? 1 - t : t;
+        }
+        return out;
     }
 
     /** Whether a frame at `pts` is kept when the last kept one was at `last` (−1 for none): at most FPS a second. */
@@ -78,8 +87,8 @@ final class VideoTranscoder {
 
     // ---------------------------------------------------------------- video
 
-    /** Converts a video file. Throws when the phone cannot decode it or no frame came out. */
-    static void video(File input, File output) throws IOException {
+    /** Converts a video file to a `edge`-square clip. Throws when the phone cannot decode it or no frame came out. */
+    static void video(File input, File output, int edge, int bitRate) throws IOException {
         MediaExtractor extractor = new MediaExtractor();
         Encoder encoder = null;
         MediaCodec decoder = null;
@@ -102,9 +111,10 @@ final class VideoTranscoder {
             // The renderer turns the frame itself; the decoder must not.
             format.setInteger(MediaFormat.KEY_ROTATION, 0);
             boolean turned = rotation % 180 != 0;
-            int[] size = outputSize(turned ? height : width, turned ? width : height);
+            int shownWidth = turned ? height : width, shownHeight = turned ? width : height;
+            int side = side(shownWidth, shownHeight, edge);
 
-            encoder = new Encoder(output, size[0], size[1]);
+            encoder = new Encoder(output, side, side, bitRate);
             Renderer renderer = encoder.renderer;
             frames = new HandlerThread("transcode-frames");
             frames.start();
@@ -116,7 +126,7 @@ final class VideoTranscoder {
             decoder.configure(format, decoderSurface, null, 0);
             decoder.start();
 
-            float[] corners = rotatedCorners(rotation), matrix = new float[16];
+            float[] corners = squareCorners(rotation, shownWidth, shownHeight, false), matrix = new float[16];
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             long deadline = System.currentTimeMillis() + DEADLINE_MS, first = -1, last = -1;
             boolean inputDone = false, decoderDone = false;
@@ -191,15 +201,16 @@ final class VideoTranscoder {
      * Returns false for a GIF with a single frame, which the caller keeps as a still picture instead.
      */
     @SuppressWarnings("deprecation")
-    static boolean gif(File input, File output) throws IOException {
+    static boolean gif(File input, File output, int edge, int bitRate) throws IOException {
         android.graphics.Movie movie = android.graphics.Movie.decodeFile(input.getAbsolutePath());
         if (movie == null || movie.width() <= 0 || movie.height() <= 0) throw new IOException("不是可读的 GIF");
         long duration = Math.min(movie.duration(), MAX_US / 1000);
         if (duration <= 0) return false;
         Bitmap frame = Bitmap.createBitmap(movie.width(), movie.height(), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(frame);
-        int[] size = outputSize(movie.width(), movie.height());
-        Encoder encoder = new Encoder(output, size[0], size[1]);
+        int side = side(movie.width(), movie.height(), edge);
+        float[] corners = squareCorners(0, movie.width(), movie.height(), true);
+        Encoder encoder = new Encoder(output, side, side, bitRate);
         try {
             long deadline = System.currentTimeMillis() + DEADLINE_MS;
             long step = 1000L / FPS;
@@ -208,7 +219,7 @@ final class VideoTranscoder {
                 canvas.drawColor(Color.WHITE);
                 movie.setTime((int) ms);
                 movie.draw(canvas, 0, 0);
-                encoder.renderer.drawBitmap(frame);
+                encoder.renderer.drawBitmap(frame, corners);
                 encoder.frame(ms * 1000);
                 encoder.drain(false);
             }
@@ -235,10 +246,10 @@ final class VideoTranscoder {
         private int track = -1;
         private boolean muxing;
 
-        Encoder(File output, int width, int height) throws IOException {
+        Encoder(File output, int width, int height, int bitRate) throws IOException {
             MediaFormat format = MediaFormat.createVideoFormat(AVC, width, height);
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-            format.setInteger(MediaFormat.KEY_BIT_RATE, BIT_RATE);
+            format.setInteger(MediaFormat.KEY_BIT_RATE, bitRate);
             format.setInteger(MediaFormat.KEY_FRAME_RATE, FPS);
             format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
             codec = MediaCodec.createEncoderByType(AVC);
@@ -364,8 +375,6 @@ final class VideoTranscoder {
                 "precision mediump float;\nvarying vec2 vTexCoord;\nuniform sampler2D sTexture;\n"
                 + "void main() { gl_FragColor = texture2D(sTexture, vTexCoord); }\n";
         private static final float[] QUAD = {-1, -1, 1, -1, -1, 1, 1, 1};
-        /** Bitmaps are uploaded top row first, so their corners run the other way up. */
-        private static final float[] BITMAP_CORNERS = {0, 1, 1, 1, 0, 0, 1, 0};
         private static final float[] IDENTITY = new float[16];
         static { android.opengl.Matrix.setIdentityM(IDENTITY, 0); }
 
@@ -390,10 +399,10 @@ final class VideoTranscoder {
             draw(externalProgram, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, externalTexture, texMatrix, corners);
         }
 
-        void drawBitmap(Bitmap bitmap) {
+        void drawBitmap(Bitmap bitmap, float[] corners) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, plainTexture);
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
-            draw(plainProgram, GLES20.GL_TEXTURE_2D, plainTexture, IDENTITY, BITMAP_CORNERS);
+            draw(plainProgram, GLES20.GL_TEXTURE_2D, plainTexture, IDENTITY, corners);
         }
 
         private void draw(int program, int target, int texture, float[] texMatrix, float[] corners) {

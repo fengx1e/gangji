@@ -204,7 +204,8 @@
     '</div>';
   }
 
-  /** A custom exercise's own picture, GIF or video. Videos play only in the large view; lists show the poster. */
+  /** A custom exercise's own picture or clip. Clips loop like the catalog's GIFs: the 720 px one in the detail view,
+   *  the 360 px copy in lists (only while on screen). Clips kept unconverted show their poster in lists. */
   function customMediaHtml(media, name, sizeClass) {
     const src = CUSTOM_MEDIA + media.file;
     if (media.type !== 'video') {
@@ -216,6 +217,10 @@
         (poster ? ' poster="' + esc(poster) + '"' : '') +
         ' autoplay loop muted playsinline disableremoteplayback preload="auto" aria-label="' + esc(name) + '"></video>' +
         '<span class="media-play" aria-hidden="true"></span></div>';
+    }
+    if (media.small) {
+      return '<div class="gif-box ' + sizeClass + '"><video class="clip-thumb" src="' + esc(CUSTOM_MEDIA + media.small) + '"' +
+        (poster ? ' poster="' + esc(poster) + '"' : '') + ' loop muted playsinline disableremoteplayback preload="none" aria-label="' + esc(name) + '"></video></div>';
     }
     return '<div class="gif-box media-video ' + sizeClass + '">' +
       (poster ? '<img src="' + esc(poster) + '" alt="' + esc(name) + '" loading="lazy">'
@@ -2535,6 +2540,23 @@
   };
 
   // Custom exercise clips: media events do not bubble, so listen while they travel down.
+  // List clips play only while at least a quarter of them is on screen, so a long list never runs many decoders.
+  const clipWatcher = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) entry.target.play().catch(() => {});
+      else entry.target.pause();
+    }
+  }, { threshold: 0.25 }) : null;
+  const clipsIn = node => node.nodeType !== 1 ? [] : node.matches('video.clip-thumb') ? [node] : node.querySelectorAll('video.clip-thumb');
+  new MutationObserver(changes => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) for (const video of clipsIn(node)) {
+        if (clipWatcher) clipWatcher.observe(video); else video.play().catch(() => {});
+      }
+      if (clipWatcher) for (const node of change.removedNodes) for (const video of clipsIn(node)) clipWatcher.unobserve(video);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
   const clipState = (video, text) => {
     const box = video.parentElement;
     if (box && box.classList.contains('media-clip')) box.dataset.state = text;

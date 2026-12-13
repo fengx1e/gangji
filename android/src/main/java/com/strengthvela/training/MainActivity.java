@@ -103,6 +103,7 @@ public final class MainActivity extends Activity {
         photoList = photos.list();
         customMedia = new CustomMedia(this);
         customMediaList = customMedia.list();
+        upgradeCustomMedia();
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowContentAccess(false);
@@ -708,6 +709,21 @@ public final class MainActivity extends Activity {
         } catch (ActivityNotFoundException | SecurityException missing) {
             toast("没有找到可用的相机应用");
         }
+    }
+
+    /** Once: demos saved by 0.4.1 become square, converted and get a copy for the lists. */
+    private void upgradeCustomMedia() {
+        new Thread(() -> {
+            int redone = customMedia.upgrade(new File(getFilesDir(), "custom-media-v2.done"));
+            if (redone == 0) return;
+            JSONObject next = customMedia.list();
+            runOnUiThread(() -> {
+                training.log("自定义动作演示已更新为正方形 · " + redone + " 个");
+                if (isDestroyed()) return;
+                customMediaList = next;
+                sendState();
+            });
+        }, "custom-media-upgrade").start();
     }
 
     private void saveCustomMedia(String key, CustomMedia.Source source, Runnable after) {

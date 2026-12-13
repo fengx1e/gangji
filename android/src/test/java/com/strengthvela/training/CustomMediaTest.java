@@ -66,15 +66,18 @@ public final class CustomMediaTest {
     private static final class FakeConverter implements CustomMedia.Converter {
         boolean fail;
         int videos, gifs;
+        final java.util.List<Integer> edges = new java.util.ArrayList<>();
 
-        @Override public void video(File input, File output) throws IOException {
+        @Override public void video(File input, File output, int edge, int bitRate) throws IOException {
             videos++;
+            edges.add(edge);
             if (fail) throw new IOException("decoder missing");
             Files.write(output.toPath(), MP4);
         }
 
-        @Override public boolean gif(File input, File output) throws IOException {
+        @Override public boolean gif(File input, File output, int edge, int bitRate) throws IOException {
             gifs++;
+            edges.add(edge);
             if (fail) throw new IOException("decoder missing");
             Files.write(output.toPath(), MP4);
             return true;
@@ -91,9 +94,14 @@ public final class CustomMediaTest {
         Thread.sleep(2);
         CustomMedia.Saved webm = media.save("cx_99999999", () -> new ByteArrayInputStream(bytes("\u001a\u0045\u00df\u00a3", 64)));
         assertEquals(CustomMedia.Kind.MP4, webm.kind());
-        assertEquals(1, converter.videos);
+        // Each clip once at 720 for the detail view, then its 720 copy again at 360 for the lists.
+        assertEquals(3, converter.videos);
         assertEquals(1, converter.gifs);
-        for (String name : dir.list()) assertTrue(name, name.matches("cx_[0-9a-f]{8}-\\d{13}\\.mp4"));
+        assertEquals(java.util.List.of(720, 360, 720, 360), converter.edges);
+        for (String name : dir.list()) assertTrue(name, name.matches("cx_[0-9a-f]{8}-\\d{13}(-small)?\\.mp4"));
+        JSONObject item = media.list().getJSONObject("cx_1a2b3c4d");
+        assertEquals("video", item.getString("type"));
+        assertTrue(item.getString("small").startsWith(item.getString("file").replace(".mp4", "")));
     }
 
     @Test public void whatCannotBeConvertedIsKeptAsItCame() throws Exception {
@@ -106,6 +114,8 @@ public final class CustomMediaTest {
         assertEquals("decoder missing", gif.unconverted());
         CustomMedia.Saved mp4 = media.save("cx_99999999", () -> new ByteArrayInputStream(MP4));
         assertEquals(CustomMedia.Kind.MP4, mp4.kind());
+        // Nothing converted, so no list copy: lists show the poster.
+        assertFalse(media.list().getJSONObject("cx_99999999").has("small"));
         String[] files = dir.list();
         Arrays.sort(files);
         assertEquals(2, files.length);
@@ -144,22 +154,34 @@ public final class CustomMediaTest {
         assertEquals(0, dir.list().length);
     }
 
-    @Test public void clipsAreScaledToTheCatalogSizeInStepsOf16() {
-        assertArrayEquals(new int[]{720, 400}, VideoTranscoder.outputSize(1920, 1080));
-        assertArrayEquals(new int[]{400, 720}, VideoTranscoder.outputSize(1080, 1920));
-        assertArrayEquals(new int[]{720, 720}, VideoTranscoder.outputSize(1000, 1000));
+    @Test public void clipsAreSquareAtTheirShortSideAtMostTheEdge() {
+        assertEquals(720, VideoTranscoder.side(1920, 1080, 720));
+        assertEquals(720, VideoTranscoder.side(1080, 1920, 720));
+        assertEquals(360, VideoTranscoder.side(1080, 1920, 360));
         // Small GIFs are not blown up.
-        assertArrayEquals(new int[]{320, 240}, VideoTranscoder.outputSize(320, 240));
-        assertArrayEquals(new int[]{16, 16}, VideoTranscoder.outputSize(3, 3));
+        assertEquals(240, VideoTranscoder.side(320, 240, 720));
+        assertEquals(16, VideoTranscoder.side(3, 3, 720));
     }
 
     @Test public void framesAreTurnedClockwiseAsTheVideoAsks() {
         // Corners: bottom-left, bottom-right, top-left, top-right. Turning 90° clockwise puts the picture's
         // bottom-right corner at the bottom-left of the output.
-        assertArrayEquals(new float[]{0, 0, 1, 0, 0, 1, 1, 1}, VideoTranscoder.rotatedCorners(0), 0);
-        assertArrayEquals(new float[]{1, 0, 1, 1, 0, 0, 0, 1}, VideoTranscoder.rotatedCorners(90), 0);
-        assertArrayEquals(new float[]{1, 1, 0, 1, 1, 0, 0, 0}, VideoTranscoder.rotatedCorners(180), 0);
-        assertArrayEquals(new float[]{0, 1, 0, 0, 1, 1, 1, 0}, VideoTranscoder.rotatedCorners(-90), 0);
+        assertArrayEquals(new float[]{0, 0, 1, 0, 0, 1, 1, 1}, VideoTranscoder.squareCorners(0, 10, 10, false), 0);
+        assertArrayEquals(new float[]{1, 0, 1, 1, 0, 0, 0, 1}, VideoTranscoder.squareCorners(90, 10, 10, false), 0);
+        assertArrayEquals(new float[]{1, 1, 0, 1, 1, 0, 0, 0}, VideoTranscoder.squareCorners(180, 10, 10, false), 0);
+        assertArrayEquals(new float[]{0, 1, 0, 0, 1, 1, 1, 0}, VideoTranscoder.squareCorners(-90, 10, 10, false), 0);
+    }
+
+    @Test public void theCentreSquareIsCutAfterTurning() {
+        // Landscape: the middle 1080 of 1920 columns.
+        assertArrayEquals(new float[]{0.21875f, 0, 0.78125f, 0, 0.21875f, 1, 0.78125f, 1},
+                VideoTranscoder.squareCorners(0, 1920, 1080, false), 1e-6f);
+        // A phone held upright: stored 1920×1080 turned 90°, shown 1080×1920, the middle rows of the picture.
+        assertArrayEquals(new float[]{0.78125f, 0, 0.78125f, 1, 0.21875f, 0, 0.21875f, 1},
+                VideoTranscoder.squareCorners(90, 1080, 1920, false), 1e-6f);
+        // Bitmaps run top row first: the bottom-left corner samples the last row.
+        assertArrayEquals(new float[]{0.125f, 1, 0.875f, 1, 0.125f, 0, 0.875f, 0},
+                VideoTranscoder.squareCorners(0, 400, 300, true), 1e-6f);
     }
 
     @Test public void framesAreThinnedToThirtyASecond() {

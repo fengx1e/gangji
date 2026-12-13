@@ -29,27 +29,40 @@ import java.util.regex.Pattern;
 /**
  * One picture or short clip per custom exercise, chosen from the gallery or taken with the camera.
  * Files live in the app's private files/custom-media folder as {@code <key>-<stamp>.<ext>} (the stamp changes on
- * every replacement, so the WebView's immutable cache never shows an old file). Whatever comes in ends up in one of
- * two formats: still pictures as JPEG without EXIF; videos of any kind the phone decodes, and animated GIFs, as
- * H.264 MP4 (see VideoTranscoder). If a conversion fails, an MP4, WEBM or GIF is kept as it came. Like progress
- * photos, they never enter the JSON backup or ChatGPT sync. Videos get a {@code -poster.jpg} frame for thumbnails.
+ * every replacement, so the WebView's immutable cache never shows an old file). Whatever comes in ends up square, in
+ * one of two formats: still pictures as a 720 px JPEG without EXIF; videos of any kind the phone decodes, and animated
+ * GIFs, as a 720 px H.264 MP4 for the detail view plus a 360 px {@code -small.mp4} that plays in the lists (see
+ * VideoTranscoder), both with the index first so they start at once. If a conversion fails, an MP4, WEBM or GIF is
+ * kept as it came. Like progress photos, they never enter the JSON backup or ChatGPT sync. Videos get a
+ * {@code -poster.jpg} frame shown until they play.
  */
 final class CustomMedia {
     interface Source { InputStream open() throws IOException; }
 
     /** Turns moving pictures into the one stored format; replaced in tests, which run without Android codecs. */
     interface Converter {
-        void video(File input, File output) throws IOException;
+        void video(File input, File output, int edge, int bitRate) throws IOException;
 
         /** False for a GIF with a single frame. */
-        boolean gif(File input, File output) throws IOException;
+        boolean gif(File input, File output, int edge, int bitRate) throws IOException;
     }
 
     static final Converter CODECS = new Converter() {
-        @Override public void video(File input, File output) throws IOException { VideoTranscoder.video(input, output); }
+        @Override public void video(File input, File output, int edge, int bitRate) throws IOException {
+            VideoTranscoder.video(input, output, edge, bitRate);
+        }
 
-        @Override public boolean gif(File input, File output) throws IOException { return VideoTranscoder.gif(input, output); }
+        @Override public boolean gif(File input, File output, int edge, int bitRate) throws IOException {
+            return VideoTranscoder.gif(input, output, edge, bitRate);
+        }
     };
+
+    /** The detail view's clip: the catalog's size, at a rate that keeps 30 s near 4.5 MB. */
+    static final int EDGE = 720;
+    static final int BIT_RATE = 1_200_000;
+    /** The lists' clip: small enough for several to play at once. */
+    static final int SMALL_EDGE = 360;
+    static final int SMALL_BIT_RATE = 400_000;
 
     /** What was kept: its kind, and why it was kept unconverted (null when the conversion worked or none was needed). */
     record Saved(Kind kind, String unconverted) {}
@@ -60,12 +73,11 @@ final class CustomMedia {
     /** An unconverted video kept as it came. */
     static final long MAX_VIDEO = 80L << 20;
     static final long MAX_PICTURE = 30L << 20;
-    static final int PICTURE_EDGE = 1280;
-    static final int POSTER_EDGE = 480;
+    static final int POSTER_EDGE = 360;
     private static final String HOST = "appassets.androidplatform.net";
     static final String PATH = "/custom-media/";
     private static final Pattern KEY = Pattern.compile("cx_[0-9a-f]{8}");
-    static final Pattern FILE = Pattern.compile("(cx_[0-9a-f]{8})-([0-9]{13})(-poster)?\\.(jpg|gif|mp4|webm)");
+    static final Pattern FILE = Pattern.compile("(cx_[0-9a-f]{8})-([0-9]{13})(-poster|-small)?\\.(jpg|gif|mp4|webm)");
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 
     enum Kind { GIF, PICTURE, MP4, WEBM }
@@ -107,16 +119,17 @@ final class CustomMedia {
         return switch (ext) { case "gif" -> "image/gif"; case "mp4" -> "video/mp4"; case "webm" -> "video/webm"; default -> "image/jpeg"; };
     }
 
-    /** {@code {key: {file, type: image|video, poster?}}}, newest file per key. */
+    /** {@code {key: {file, type: image|video, poster?, small?}}}, newest file per key. */
     synchronized JSONObject list() {
-        Map<String, String> main = new HashMap<>(), posters = new HashMap<>();
+        Map<String, String> main = new HashMap<>(), posters = new HashMap<>(), smalls = new HashMap<>();
         String[] names = dir.list();
         if (names != null) {
             Arrays.sort(names);
             for (String name : names) {
                 Matcher m = FILE.matcher(name);
                 if (!m.matches()) continue;
-                (m.group(3) != null ? posters : main).put(m.group(1), name);
+                String extra = m.group(3);
+                (extra == null ? main : extra.equals("-poster") ? posters : smalls).put(m.group(1), name);
             }
         }
         JSONObject out = new JSONObject();
@@ -126,7 +139,9 @@ final class CustomMedia {
                 boolean video = ext.equals("mp4") || ext.equals("webm");
                 JSONObject item = Wire.object("file", file, "type", video ? "video" : "image");
                 String poster = posters.get(entry.getKey());
-                if (video && poster != null && poster.startsWith(file.substring(0, file.lastIndexOf('.')))) Wire.put(item, "poster", poster);
+                String stem = file.substring(0, file.lastIndexOf('.')), small = smalls.get(entry.getKey());
+                if (video && poster != null && poster.startsWith(stem)) Wire.put(item, "poster", poster);
+                if (video && small != null && small.startsWith(stem)) Wire.put(item, "small", small);
                 out.put(entry.getKey(), item);
             }
         } catch (JSONException ignored) { /* Keys are validated above. */ }
@@ -145,7 +160,7 @@ final class CustomMedia {
         if (kind == null) throw new IOException("不支持的格式");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no media folder");
         String stem = key + "-" + String.format(Locale.ROOT, "%013d", System.currentTimeMillis());
-        File temp = new File(dir, stem + ".tmp"), original = new File(dir, stem + ".src.tmp");
+        File temp = new File(dir, stem + ".tmp"), original = new File(dir, stem + ".src.tmp"), small = new File(dir, stem + ".small.tmp");
         Kind kept = kind;
         String unconverted = null;
         try {
@@ -155,9 +170,9 @@ final class CustomMedia {
                 copy(source, original, kind == Kind.GIF ? MAX_GIF : MAX_SOURCE_VIDEO);
                 try {
                     if (kind != Kind.GIF) {
-                        converter.video(original, temp);
+                        converter.video(original, temp, EDGE, BIT_RATE);
                         kept = Kind.MP4;
-                    } else if (converter.gif(original, temp)) {
+                    } else if (converter.gif(original, temp, EDGE, BIT_RATE)) {
                         kept = Kind.MP4;
                     } else {
                         File copy = original;
@@ -172,15 +187,69 @@ final class CustomMedia {
                     if (!original.renameTo(temp)) throw new IOException("not saved");
                 }
             }
+            if (kept == Kind.MP4) faststart(temp);
             File target = new File(dir, stem + "." + extension(kept));
             if (!temp.renameTo(target)) throw new IOException("not saved");
-            if (kept == Kind.MP4 || kept == Kind.WEBM) writePoster(target, new File(dir, stem + "-poster.jpg"));
+            File list = new File(dir, stem + "-small.mp4");
+            if (kept == Kind.MP4 && unconverted == null) writeSmall(target, list, small);
+            if (kept == Kind.MP4 || kept == Kind.WEBM) writePoster(list.isFile() ? list : target, new File(dir, stem + "-poster.jpg"));
         } finally {
             temp.delete();
             original.delete();
+            small.delete();
         }
         removeExcept(key, stem);
         return new Saved(kept, unconverted);
+    }
+
+    /** The lists' copy of a converted clip; without it the lists show the poster. */
+    private void writeSmall(File clip, File target, File temp) {
+        try {
+            converter.video(clip, temp, SMALL_EDGE, SMALL_BIT_RATE);
+            faststart(temp);
+            if (!temp.renameTo(target)) target.delete();
+        } catch (IOException | RuntimeException ignored) {
+            temp.delete();
+        }
+    }
+
+    /** Index first; a file it cannot rearrange still plays, after reading its end. */
+    private static void faststart(File clip) {
+        try { FastStart.apply(clip); } catch (IOException | RuntimeException ignored) { /* Plays as it is. */ }
+    }
+
+    /**
+     * Brings demos saved by older versions to the current form (square, converted, with a list copy). Runs once;
+     * a demo that cannot be converted stays as it is. Returns how many were redone.
+     */
+    int upgrade(File marker) {
+        if (marker.isFile()) return 0;
+        int redone = 0;
+        JSONObject items = list();
+        for (java.util.Iterator<String> keys = items.keys(); keys.hasNext(); ) {
+            String key = keys.next();
+            JSONObject item = items.optJSONObject(key);
+            if (item == null || !needsUpgrade(item)) continue;
+            File file = new File(dir, item.optString("file"));
+            try {
+                save(key, () -> new FileInputStream(file));
+                redone++;
+            } catch (IOException | RuntimeException | OutOfMemoryError ignored) { /* Kept as it was. */ }
+        }
+        try {
+            if (!dir.isDirectory()) dir.mkdirs();
+            new FileOutputStream(marker).close();
+        } catch (IOException ignored) { /* Tried again next start. */ }
+        return redone;
+    }
+
+    private boolean needsUpgrade(JSONObject item) {
+        String file = item.optString("file");
+        if (!file.endsWith(".jpg")) return !(file.endsWith(".mp4") && item.has("small"));
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(new File(dir, file).getPath(), bounds);
+        return bounds.outWidth != bounds.outHeight || bounds.outWidth > EDGE;
     }
 
     private static String reason(Throwable failed) {
@@ -213,7 +282,7 @@ final class CustomMedia {
         }
     }
 
-    /** Decodes, turns upright, scales to PICTURE_EDGE and writes a JPEG: drops EXIF, location included. */
+    /** Decodes, turns upright, cuts the centre square, scales it to at most EDGE and writes a JPEG without EXIF. */
     private static void writePicture(Source source, File target) throws IOException {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
@@ -232,17 +301,26 @@ final class CustomMedia {
             orientation = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
         } catch (IOException | RuntimeException noExif) { /* Keep upright as is. */ }
         BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = ProgressPhotos.sampleSize(bounds.outWidth, bounds.outHeight, PICTURE_EDGE);
+        int shortSide = Math.min(bounds.outWidth, bounds.outHeight);
+        options.inSampleSize = ProgressPhotos.sampleSize(shortSide, shortSide, EDGE);
         Bitmap decoded;
         try (InputStream in = source.open()) { decoded = BitmapFactory.decodeStream(in, null, options); }
         if (decoded == null) throw new IOException("不是可读的图片");
-        Bitmap picture = ProgressPhotos.upright(ProgressPhotos.scaled(decoded, PICTURE_EDGE, true), orientation);
+        Bitmap picture = ProgressPhotos.scaled(centreSquare(ProgressPhotos.upright(decoded, orientation)), EDGE, true);
         try (FileOutputStream out = new FileOutputStream(target)) {
             if (!picture.compress(Bitmap.CompressFormat.JPEG, 88, out)) throw new IOException("encode failed");
             out.getFD().sync();
         } finally {
             picture.recycle();
         }
+    }
+
+    private static Bitmap centreSquare(Bitmap source) {
+        int side = Math.min(source.getWidth(), source.getHeight());
+        if (source.getWidth() == side && source.getHeight() == side) return source;
+        Bitmap square = Bitmap.createBitmap(source, (source.getWidth() - side) / 2, (source.getHeight() - side) / 2, side, side);
+        if (square != source) source.recycle();
+        return square;
     }
 
     /** A still frame for thumbnails; a video without one still plays in the detail view. */
