@@ -165,13 +165,15 @@ import sync from '../../common/sync.js'
 import { active, current } from '../../common/protocol.js'
 import { DEFAULT_FORM, detectForm } from '../../common/form.js'
 import { paletteSignature, resolveWatchTheme } from '../../common/theme.js'
-import { ScrollTracker, nearestSlot, rowsKey, snapSlot, wheelRows, wheelSize } from '../../common/wheel.js'
+import { ScrollTracker, restPlan, rowsKey, wheelRows, wheelSize } from '../../common/wheel.js'
 
 const BUZZ_FROM = 4
 const FINAL_BUZZ_GAP_MS = 450
 // The wheel settles once scroll events stop for this long; a held finger never gets pulled.
 const WHEEL_REST_MS = 160
 const TOUCH_STALE_MS = 2000
+// After a glide to a slot, enlarge it even if no scroll event reports the arrival.
+const SETTLE_MS = 400
 
 // Class names of the large middle slot and the small ones around it, for one screen form.
 function wheelClasses(form) {
@@ -307,13 +309,14 @@ export default {
   wheel() {
     if (!wheelState) {
       wheelState = { tracker: new ScrollTracker(wheelSize(this.form).slot), anchor: 0, last: 0,
-        timer: null, touching: false, touchAt: 0 }
+        timer: null, settleTimer: null, touching: false, touchAt: 0 }
     }
     return wheelState
   },
 
   resetWheel() {
     if (wheelState && wheelState.timer) clearTimeout(wheelState.timer)
+    if (wheelState && wheelState.settleTimer) clearTimeout(wheelState.settleTimer)
     wheelState = null
     this.focus = 0
   },
@@ -322,11 +325,10 @@ export default {
     if (this.focus !== index) this.focus = index
   },
 
+  // Only bookkeeping while the wheel moves: no reactive change, so nothing re-renders mid-scroll.
   wheelScroll(evt) {
     const w = this.wheel()
-    const size = wheelSize(this.form)
-    const y = w.tracker.feed(evt && evt.scrollY)
-    this.setFocus(nearestSlot(y, size.slot, this.wheelRows.length))
+    w.tracker.feed(evt && evt.scrollY)
     w.last = Date.now()
     if (!w.timer) w.timer = setTimeout(() => this.wheelRest(), WHEEL_REST_MS)
   },
@@ -340,23 +342,23 @@ export default {
       return
     }
     if (w.touching && now - w.touchAt < TOUCH_STALE_MS) return
-    if (!w.tracker.sure || this.view !== 'overview') return
-    const size = wheelSize(this.form)
-    const y = w.tracker.y()
-    const index = snapSlot(y, w.anchor, size.slot, this.wheelRows.length)
-    this.wheelTo(index, y)
-  },
-
-  wheelTo(index, fromY) {
-    const w = this.wheel()
-    const top = index * wheelSize(this.form).slot
-    w.anchor = top
-    this.setFocus(index)
-    if (Math.abs(top - fromY) <= 2) return
-    const el = this.$element('wheel')
-    if (!el || !el.scrollTo) return
-    if (w.tracker.mode === 'delta') w.tracker.moved(top)
-    el.scrollTo({ top, behavior: 'smooth' })
+    if (this.view !== 'overview') return
+    const plan = restPlan(w.tracker.y(), w.anchor, wheelSize(this.form).slot, this.wheelRows.length, w.tracker.sure)
+    if (w.tracker.sure) w.anchor = plan.top
+    const el = plan.scroll ? this.$element('wheel') : null
+    if (!el || !el.scrollTo) {
+      this.setFocus(plan.index)
+      return
+    }
+    // Glide first, enlarge on arrival: the next rest (or SETTLE_MS) sets the highlight.
+    if (w.tracker.mode === 'delta') w.tracker.moved(plan.top)
+    el.scrollTo({ top: plan.top, behavior: 'smooth' })
+    if (w.settleTimer) clearTimeout(w.settleTimer)
+    w.settleTimer = setTimeout(() => {
+      if (wheelState !== w) return
+      w.settleTimer = null
+      if (this.view === 'overview') this.setFocus(plan.index)
+    }, SETTLE_MS)
   },
 
   wheelTouchStart() {
@@ -1086,12 +1088,15 @@ export default {
 }
 
 /* Every slot is a capsule: radius = half the height, so the left and right ends are half circles. */
+/* Vela keeps a property from the old class when the new class does not set it, so the large slot must
+   set opacity back to 1 itself: every property of an On/Off pair is declared on both sides. */
 .wCardOn {
   width: 392px;
   height: 98px;
   border-radius: 49px;
   padding-left: 26px;
   padding-right: 24px;
+  opacity: 1;
 }
 
 .wCardOff {
@@ -1149,6 +1154,7 @@ export default {
   height: 98px;
   border-radius: 49px;
   font-size: 38px;
+  opacity: 1;
 }
 
 .wBtnOff {

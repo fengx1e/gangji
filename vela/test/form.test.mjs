@@ -175,6 +175,15 @@ test('overview wheel: CSS matches the slot table, slots fit the panel, and on/of
       }
     }
   }
+  // Vela does not reset a property the new class leaves out: On and Off must declare the same properties,
+  // or a slot that was dimmed once stays dim after it scrolls back to the middle.
+  for (const pair of ['wCard', 'wName', 'wCount', 'wBtn']) {
+    for (const suffix of ['', '-rect', '-compact', '-pill']) {
+      const on = Object.keys(css['.' + pair + 'On' + suffix] || {}).sort()
+      const off = Object.keys(css['.' + pair + 'Off' + suffix] || {}).sort()
+      assert.deepEqual(on, off, `.${pair}On${suffix} and .${pair}Off${suffix} declare different properties`)
+    }
+  }
   // Round: the small slots above and below the middle must fit the circle.
   const r = 233
   const dy = WHEEL.round.slot + px('wCardOff', 'round', 'height') / 2
