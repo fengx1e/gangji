@@ -1562,6 +1562,27 @@
       return;
     }
 
+    if (ov.type === 'watchFinished') {
+      const w = (ui.model.history || []).find(r => r.session === ov.session);
+      if (!w) { ui.overlay = null; renderOverlay(); return; }
+      const c = calcCounts(w);
+      const changed = hasTemplateChanged(w);
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="watchDone" data-skip="1"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div style="text-align:center;padding:4px 0;">' +
+            '<div style="font-size:12px;font-weight:800;color:var(--accent);">手表已结束训练</div>' +
+            '<h3 class="sheet-title" style="margin-top:4px;">「' + esc(w.name) + '」已保存</h3>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur((w.endedAt || Date.now()) - w.startedAt) + '</div>' +
+          '</div>' +
+          (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="watchDone" data-upd="1">同步更新模板并查看小结</button>' : '') +
+          '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="watchDone" data-upd="0">' + (changed ? '不更新模板，查看小结' : '训练小结与分享图') + '</button>' +
+          '<button type="button" class="btn btn-ghost btn-wide" data-act="watchDone" data-skip="1">稍后再看</button>' +
+        '</div>';
+      return;
+    }
+
     if (ov.type === 'discard') {
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
@@ -2093,6 +2114,17 @@
       render();
       return;
     }
+    if (act === 'watchDone') {
+      const session = ui.overlay && ui.overlay.session;
+      ui.overlay = null;
+      if (!session) { render(); return; }
+      ui.watchSeen = session;
+      if (btn.dataset.upd === '1') bridgeSend('updatePlanFrom', { session: session });
+      bridgeSend('watchFinishedSeen', { session: session });
+      if (btn.dataset.skip !== '1' && INS) { INS.reset(); INS.open({ page: 'summary', session: session }); return; }
+      render();
+      return;
+    }
     if (act === 'openDiscard') { ui.overlay = { type: 'discard' }; renderOverlay(); return; }
     if (act === 'doDiscard') {
       bridgeSend('discard', { session: ui.model.workout.session });
@@ -2501,6 +2533,24 @@
       ui.mode = 'tabs';
       ui.tab = 'train';
       ui.overlay = null;
+    }
+    // Saved on the watch: offer the same plan update and summary/share as finishing on the phone.
+    const watchDone = frame.watchFinished || '';
+    if (watchDone && watchDone !== ui.watchSeen && !(ui.overlay && ui.overlay.type === 'watchFinished')) {
+      const record = (frame.history || []).find(r => r.session === watchDone);
+      if (!record) {
+        ui.watchSeen = watchDone;
+        bridgeSend('watchFinishedSeen', { session: watchDone });
+      } else {
+        ui.mode = 'tabs';
+        ui.tab = 'history';
+        const day = new Date(record.endedAt || Date.now());
+        ui.calYear = day.getFullYear();
+        ui.calMonth = day.getMonth() + 1;
+        ui.selDate = dateKey(day);
+        if (INS && INS.active()) INS.reset();
+        ui.overlay = { type: 'watchFinished', session: watchDone };
+      }
     }
 
     // Avoid tearing down an open keypad or picker when background heartbeat/status arrives

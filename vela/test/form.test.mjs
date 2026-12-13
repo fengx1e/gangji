@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { DEFAULT_FORM, FORMS, detectForm } from '../src/common/form.js'
+import { WHEEL, wheelPad } from '../src/common/wheel.js'
 
 const ux = readFileSync(new URL('../src/pages/index/index.ux', import.meta.url), 'utf8')
 const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'))
@@ -65,7 +66,8 @@ test('style uses only flat Vela single-class selectors (zero descendant combinat
 
 test('every static and form-suffixed class in template is styled, and handlers/bindings exist', () => {
   for (const [, raw] of template.matchAll(/class="([^"]+)"/g)) {
-    const normalized = raw.replace(/\{\{\s*form\s*\}\}/g, '{FORM}')
+    // Whole-binding classes (the wheel's on/off slots) are checked in the wheel test below.
+    const normalized = raw.replace(/\{\{\s*form\s*\}\}/g, '{FORM}').replace(/\{\{[^}]*\}\}/g, '')
     for (const token of normalized.split(/\s+/)) {
       if (!token) continue
       if (token.includes('{FORM}')) {
@@ -136,4 +138,60 @@ test('rest panel content fits its panel on every form', () => {
     const panel = px('panel', form, 'height')
     assert.ok(used <= panel, `${form} rest view needs ${used}px but the panel is ${panel}px`)
   }
+})
+
+test('overview wheel: CSS matches the slot table, slots fit the panel, and on/off classes exist', () => {
+  for (const form of FORMS) {
+    const w = WHEEL[form]
+    assert.equal(px('slot', form, 'height'), w.slot, form + ' slot height')
+    assert.equal(px('wheel', form, 'height'), w.view, form + ' wheel height')
+    assert.equal(px('wheelPad', form, 'height'), wheelPad(form), form + ' wheel pad')
+    const title = form === 'round' ? 0 : px('planTitle', form, 'height')
+    assert.ok(title + w.view <= px('panel', form, 'height'), form + ' wheel overflows its panel')
+    assert.ok(px('wheel', form, 'width') <= px('panel', form, 'width'), form + ' wheel wider than panel')
+    for (const on of ['wCardOn', 'wBtnOn']) {
+      assert.ok(px(on, form, 'height') <= w.slot, `${form} ${on} taller than its slot`)
+      assert.ok(px(on, form, 'width') <= px('wheel', form, 'width'), `${form} ${on} wider than the wheel`)
+    }
+    // The middle slot is visibly larger than its neighbours.
+    assert.ok(px('wCardOff', form, 'height') < px('wCardOn', form, 'height'))
+    assert.ok(px('wNameOff', form, 'font-size') < px('wNameOn', form, 'font-size'))
+    for (const base of ['wCard', 'wCardOn', 'wCardOff', 'wName', 'wNameOn', 'wNameOff', 'wCount', 'wCountOn', 'wCountOff', 'wBtn', 'wBtnOn', 'wBtnOff']) {
+      assert.ok(css['.' + base], 'missing .' + base)
+      if (form !== 'round') assert.ok(css['.' + base + '-' + form], `missing .${base}-${form}`)
+      assert.ok(script.includes("cls('" + base + "')"), 'wheelClasses does not build ' + base)
+    }
+  }
+  for (const form of FORMS) {
+    // Capsules: every card and button has half-circle ends.
+    for (const b of ['wCardOn', 'wCardOff', 'wBtnOn', 'wBtnOff']) {
+      assert.equal(px(b, form, 'border-radius'), px(b, form, 'height') / 2, `${form} .${b} is not a capsule`)
+    }
+    // Row cards: name + count fit between the paddings and the 3px border.
+    if (form !== 'pill') {
+      for (const [card, name, count] of [['wCardOn', 'wNameOn', 'wCountOn'], ['wCardOff', 'wNameOff', 'wCountOff']]) {
+        const inner = px(card, form, 'width') - px(card, form, 'padding-left') - px(card, form, 'padding-right') - 6
+        assert.ok(px(name, form, 'width') + px(count, form, 'width') <= inner, `${form} ${card} content overflows`)
+      }
+    }
+  }
+  // Round: the small slots above and below the middle must fit the circle.
+  const r = 233
+  const dy = WHEEL.round.slot + px('wCardOff', 'round', 'height') / 2
+  const chord = 2 * Math.sqrt(r * r - dy * dy)
+  assert.ok(px('wCardOff', 'round', 'width') <= chord, `round side slot ${px('wCardOff', 'round', 'width')} > chord ${chord.toFixed(0)}`)
+})
+
+test('overview list is a natively scrolled <scroll>, so the crown can turn it', () => {
+  assert.match(template, /<scroll id="wheel"[^>]*scroll-y="true"[^>]*onscroll="wheelScroll"/)
+  assert.doesNotMatch(template, /<list[ >]/)
+  assert.match(script, /\n  tapSlot\(index\)/)
+})
+
+test('group view keeps its content inside the round panel', () => {
+  const box = (base, form) => px(base, form, 'height') +
+    Number(String(css['.' + base]['margin-top'] || '0').replace('px', '')) +
+    Number(String(css['.' + base]['margin-bottom'] || '0').replace('px', ''))
+  const used = box('heading', 'round') + box('subLabel', 'round') + box('metrics', 'round') + box('actions', 'round')
+  assert.ok(used <= px('panel', 'round', 'height'), `round group view needs ${used}px`)
 })
