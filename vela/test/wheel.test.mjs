@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NUDGE, ScrollTracker, nearestSlot, rowsKey, snapSlot, wheelRows } from '../src/common/wheel.js'
+import { NUDGE, ScrollTracker, nearestSlot, restPlan, rowsKey, snapSlot, wheelRows } from '../src/common/wheel.js'
+import { readFileSync } from 'node:fs'
 
 const slot = 104
 
@@ -77,4 +78,21 @@ test('rowsKey only changes when what the wheel shows changes (no re-render every
   const next = JSON.parse(JSON.stringify(state))
   next.moves[2].sets[0][3] = 1
   assert.notEqual(rowsKey(wheelRows(state, true)), rowsKey(wheelRows(next, true)))
+})
+
+test('restPlan: glide to the slot first, enlarge it once there', () => {
+  // Stopped between slots after a crown notch: glide to slot 1, highlight follows on arrival.
+  assert.deepEqual(restPlan(24, 0, slot, 5, true), { index: 1, top: slot, scroll: true })
+  // Arrived (or already aligned): no glide, just the highlight.
+  assert.deepEqual(restPlan(slot + 1, slot, slot, 5, true), { index: 1, top: slot, scroll: false })
+  // Unsure how to read scrollY: highlight the slot under the middle, never move the wheel.
+  assert.deepEqual(restPlan(160, 0, slot, 5, false), { index: 2, top: 2 * slot, scroll: false })
+})
+
+test('scrolling only does bookkeeping: the highlight is set at rest, not per scroll event', () => {
+  const ux = readFileSync(new URL('../src/pages/index/index.ux', import.meta.url), 'utf8')
+  const handler = ux.match(/\n  wheelScroll\(evt\) \{([\s\S]*?)\n  \},/)[1]
+  assert.doesNotMatch(handler, /setFocus|this\.focus/)
+  const rest = ux.match(/\n  wheelRest\(\) \{([\s\S]*?)\n  \},/)[1]
+  assert.match(rest, /setFocus\(plan\.index\)/)
 })

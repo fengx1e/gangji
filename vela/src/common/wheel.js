@@ -41,6 +41,22 @@ export function snapSlot(y, anchorY, slot, count) {
 }
 
 /**
+ * What a wheel that stopped should do. The middle slot is only enlarged once the wheel is at rest
+ * (`index`), never while it moves: each change re-renders every slot, which can make scrolling stutter.
+ * `scroll` asks to glide to `top` first; the highlight follows when it gets there.
+ */
+export function restPlan(y, anchorY, slot, count, sure) {
+  if (!sure) {
+    // Unsure how to read scrollY: highlight what is under the middle, but do not move the wheel.
+    const index = nearestSlot(y, slot, count)
+    return { index, top: index * slot, scroll: false }
+  }
+  const index = snapSlot(y, anchorY, slot, count)
+  const top = index * slot
+  return { index, top, scroll: Math.abs(top - y) > 2 }
+}
+
+/**
  * Turns `scroll` events into an offset. The Vela docs do not say whether scrollY is the offset or the
  * change since the last event, so both readings are kept until one is ruled out: a negative value is
  * only possible as a change, a value larger than any one frame's move only as an offset.
