@@ -1,0 +1,210 @@
+"""Run one exercise or each member of a handoff batch."""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from time import perf_counter
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / "motion-v1"))
+from deliver import webp
+from inputs import Handoff, stem
+from PIL import Image, ImageDraw
+
+
+def encode(folder, key):
+    images = [
+        Image.open(folder / "frames" / f"{f:03}.png").convert("RGB")
+        for f in range(1, 91)
+    ]
+    assert all(i.size == (720, 720) for i in images)
+    assert images[0].tobytes() == images[-1].tobytes() != images[30].tobytes()
+    video = folder / (key + "-720.mp4")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-framerate",
+            "30",
+            "-start_number",
+            "1",
+            "-i",
+            str(folder / "frames/%03d.png"),
+            "-frames:v",
+            "90",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "15",
+            "-preset",
+            "fast",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            str(video),
+        ],
+        check=True,
+    )
+    data = json.loads(
+        subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-count_frames",
+                "-show_streams",
+                "-of",
+                "json",
+                str(video),
+            ]
+        )
+    )["streams"][0]
+    assert (
+        data["width"],
+        data["height"],
+        data["codec_name"],
+        data["avg_frame_rate"],
+    ) == (720, 720, "h264", "30/1")
+    assert int(data["nb_read_frames"]) == 90 and float(data["duration"]) == 3
+    for size in (720, 360):
+        webp(images, folder / f"{key}-{size}.webp", size)
+
+
+def sheet(folder, records, filename, title):
+    from deliver import font
+
+    background = "#F9F8F6"
+    ink = "#202C34"
+    tile = 384
+    block = tile + 52
+    image = Image.new("RGB", (tile * 3, 94 + block * len(records)), background)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, image.width, 60), fill=ink)
+    draw.text((22, 14), title, fill="white", font=font(26, True))
+    for col, label in enumerate(("起点", "中点", "完成点")):
+        draw.text((tile * col + 18, 65), label, fill=ink, font=font(20))
+    for i, r in enumerate(records):
+        y = 94 + i * block
+        draw.rectangle((0, y, image.width, y + 44), fill="#E4E8E8")
+        draw.text(
+            (18, y + 10),
+            f"{r['name']}   ·   {r['exercise']}",
+            fill=ink,
+            font=font(21, True),
+        )
+        key = stem(r["exercise"])
+        for col, label in enumerate(("start", "middle", "end")):
+            with Image.open(folder / key / f"{key}-{label}.png") as frame:
+                image.paste(
+                    frame.resize((tile, tile), Image.Resampling.LANCZOS),
+                    (tile * col, y + 46),
+                )
+    image.save(folder / filename, optimize=True)
+
+
+def background_sheet(folder):
+    from deliver import font
+
+    source = Image.open(folder / "background-before.png")
+    target = Image.open(folder / "background-after.png")
+    w = 680
+    image = Image.new("RGB", (w * 2, w + 55), "#202C34")
+    draw = ImageDraw.Draw(image)
+    for i, (im, label) in enumerate(
+        ((source, "原底色 · #F2F1EE"), (target, "提亮后 · #F9F8F6"))
+    ):
+        draw.text((i * w + 20, 12), label, fill="white", font=font(22, True))
+        image.paste(im.resize((w, w), Image.Resampling.LANCZOS), (w * i, 55))
+    image.save(folder / "background-comparison.png", optimize=True)
+
+
+def run(key, args):
+    stem_key = stem(key)
+    command = [
+        args.blender,
+        "-b",
+        "-t",
+        "6",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        str(HERE / "run_blender.py"),
+        "--",
+        "--key",
+        key,
+        "--data",
+        str(args.data),
+        "--body",
+        str(args.body),
+        "--out",
+        str(args.out),
+    ]
+    if args.check_only:
+        command.append("--check-only")
+    subprocess.run(command, check=True)
+    folder = args.out / stem_key
+    path = folder / "qa-report.json"
+    report = json.loads(path.read_text(encoding="utf8"))
+    if args.check_only:
+        return report
+    start = perf_counter()
+    encode(folder, stem_key)
+    if (folder / "background-before.png").exists():
+        background_sheet(folder)
+    report["encode_seconds"] = round(perf_counter() - start, 2)
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8")
+    return report
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    select = cli.add_mutually_exclusive_group(required=True)
+    select.add_argument("--key")
+    select.add_argument("--batch", type=int)
+    for path in ("data", "body", "out"):
+        cli.add_argument("--" + path, required=True, type=Path)
+    cli.add_argument("--blender", default="blender")
+    cli.add_argument("--check-only", action="store_true")
+    args = cli.parse_args()
+    args.out = args.out.resolve()
+    if args.out.is_relative_to(HERE.parents[2]):
+        cli.error("Output must be outside the checkout")
+    data = Handoff(args.data)
+    keys = data.batch(args.batch) if args.batch is not None else [args.key]
+    records, failures = [], []
+    for key in keys:
+        try:
+            data.exercise(key)
+            records.append(run(key, args))
+        except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+            failures.append({"key": key, "error": str(error)})
+            print(f"{key}: {error}", file=sys.stderr)
+    if args.batch is not None:
+        name = f"batch-{args.batch:03}"
+        args.out.mkdir(parents=True, exist_ok=True)
+        summary = {
+            "batch": args.batch,
+            "passed": [r["exercise"] for r in records],
+            "failures": failures,
+        }
+        (args.out / (name + ".json")).write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf8"
+        )
+        if records and not args.check_only:
+            sheet(args.out, records, name + ".png", f"杠迹 · 第 {args.batch:03} 批")
+    if failures:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
