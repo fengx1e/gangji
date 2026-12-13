@@ -3,6 +3,13 @@
        stick out below it and make the page scrollable. -->
   <div class="root">
     <progress if="{{ view === 'rest' && isRound }}" class="restRing" style="color: {{ tRest }}; layer-color: {{ tRestTrack }};" type="arc" percent="{{ restPercent }}"></progress>
+    <!-- Other screens: the countdown runs along the screen edge (bars + corner arcs, see edge.js).
+         Everything here is drawn before .screen, which has no background, so it shows through. -->
+    <div if="{{ view === 'rest' && !isRound }}" class="edgeLayer">
+      <div for="{{ edgeTracks }}" class="edgeBar" style="left: {{ $item.x }}px; top: {{ $item.y }}px; width: {{ $item.w }}px; height: {{ $item.h }}px; background-color: {{ tRestTrack }};"></div>
+      <div for="{{ edgeFills }}" class="edgeBar" style="left: {{ $item.x }}px; top: {{ $item.y }}px; width: {{ $item.w }}px; height: {{ $item.h }}px; background-color: {{ tRest }};"></div>
+      <progress for="{{ edgeArcs }}" type="arc" class="{{ $item.cls }}" style="left: {{ $item.x }}px; top: {{ $item.y }}px; color: {{ tRest }}; layer-color: {{ tRestTrack }};" percent="{{ $item.percent }}"></progress>
+    </div>
     <div class="screen screen-{{ form }}">
     <!-- Top safe header: current clock + total workout duration -->
     <div if="{{ view !== 'pad' }}" class="topMeta topMeta-{{ form }}">
@@ -13,7 +20,6 @@
     <div if="{{ view === 'rest' }}" class="panel panel-{{ form }}">
       <text class="restBadge restBadge-{{ form }}" style="background-color: {{ tRestBg }}; color: {{ tRest }};">组间休息</text>
       <text class="clock clock-{{ form }}">{{ timer }}</text>
-      <progress if="{{ !isRound }}" class="restBar restBar-{{ form }}" style="color: {{ tRest }}; layer-color: {{ tRestTrack }};" type="horizontal" percent="{{ restPercent }}"></progress>
       <text class="next next-{{ form }}">下一组 · {{ title }}</text>
       <text class="subLabel subLabel-{{ form }}">{{ nextSet }}</text>
       <div if="{{ isPill }}" class="restActionsPill">
@@ -166,6 +172,7 @@ import { active, current } from '../../common/protocol.js'
 import { DEFAULT_FORM, detectForm } from '../../common/form.js'
 import { paletteSignature, resolveWatchTheme } from '../../common/theme.js'
 import { ScrollTracker, restPlan, rowsKey, wheelRows, wheelSize } from '../../common/wheel.js'
+import { DEFAULT_HEIGHT, edgeDraw, edgeGeometry, screenHeight } from '../../common/edge.js'
 
 const BUZZ_FROM = 4
 const FINAL_BUZZ_GAP_MS = 450
@@ -186,6 +193,12 @@ function wheelClasses(form) {
   }
 }
 const ROUND_WHEEL = wheelClasses('round')
+// Steps of the edge countdown: fine enough to look continuous, coarse enough to skip most repaints.
+const EDGE_STEPS = 200
+const ARC_CLASS = { tr: 'edgeArcTr', br: 'edgeArcBr', bl: 'edgeArcBl', tl: 'edgeArcTl' }
+// Edge geometry for the current screen; recomputed when the form or height changes.
+let edgeShape = null
+
 // Scroll bookkeeping changes every frame, so it lives outside the page's reactive state: one page only.
 let wheelState = null
 
@@ -234,6 +247,11 @@ export default {
     btnOn: ROUND_WHEEL.btnOn,
     btnOff: ROUND_WHEEL.btnOff,
     lastView: '',
+    screenH: 466,
+    edgeTracks: [],
+    edgeFills: [],
+    edgeArcs: [],
+    edgeKey: -1,
     hasCurrent: false,
     finishSupported: false,
     saveOnFinish: true,
@@ -278,7 +296,10 @@ export default {
   detectScreenForm() {
     try {
       device.getInfo({
-        success: info => this.applyForm(detectForm(info)),
+        success: info => {
+          const form = detectForm(info)
+          this.applyForm(form, screenHeight(info, form))
+        },
         fail: (data, code) => {
           console.warn('device.getInfo failed: ' + String(code))
         }
@@ -288,8 +309,14 @@ export default {
     }
   },
 
-  applyForm(next) {
-    if (!next || this.form === next) return
+  applyForm(next, height) {
+    if (!next) return
+    const h = height || DEFAULT_HEIGHT[next] || 466
+    if (this.form === next && this.screenH === h) return
+    this.screenH = h
+    edgeShape = null
+    this.edgeKey = -1
+    if (this.form === next) return
     this.form = next
     this.isRound = next === 'round'
     this.isPill = next === 'pill'
@@ -535,6 +562,7 @@ export default {
       const totalMs = Math.max(1000, state.restUntil - (state.restStarted || (state.restUntil - (state.restSeconds || 90) * 1000)))
       const ratio = Math.max(0, Math.min(1, remainMs / totalMs))
       this.restPercent = Math.ceil(100 * ratio)
+      if (!this.isRound) this.paintEdge(ratio)
     }
 
     if (this.view === 'overview') {
@@ -552,6 +580,18 @@ export default {
     this.lastView = this.view
 
     this.timer = pad2(Math.floor(seconds / 60)) + ':' + pad2(seconds % 60)
+  },
+
+  paintEdge(ratio) {
+    const key = Math.ceil(EDGE_STEPS * ratio)
+    if (key === this.edgeKey) return
+    if (!edgeShape) edgeShape = edgeGeometry(this.form, this.screenH)
+    const draw = edgeDraw(edgeShape, key / EDGE_STEPS)
+    const formClass = 'edgeArc edgeArc-' + this.form + ' '
+    if (this.edgeKey === -1) this.edgeTracks = draw.tracks
+    this.edgeKey = key
+    this.edgeFills = draw.fills
+    this.edgeArcs = draw.arcs.map(a => ({ cls: formClass + ARC_CLASS[a.corner], x: a.x, y: a.y, percent: a.percent }))
   },
 
   refresh() { sync.lastHello = 0; sync.pulse() },
@@ -685,10 +725,10 @@ export default {
   background-color: #000000;
 }
 
+/* No background: the rest ring / edge countdown is drawn on .root before .screen and must show through. */
 .screen {
   width: 100%;
   height: 100%;
-  background-color: #000000;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
@@ -863,20 +903,34 @@ export default {
   radius: 215px;
   color: #FF9F0A;
   layer-color: #30220D;
-  stroke-width: 8px;
+  stroke-width: 14px;
   start-angle: 0deg;
   total-angle: 360deg;
 }
 
-.restBar {
-  width: 388px;
-  height: 14px;
-  margin-top: 6px;
-  margin-bottom: 18px;
-  color: #FF9F0A;
-  layer-color: #30220D;
-  stroke-width: 14px;
+/* Edge countdown (rect / compact / pill): positions come from edge.js; stroke = EDGE.stroke. */
+.edgeLayer {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 100%;
+  height: 100%;
 }
+
+.edgeBar {
+  position: absolute;
+}
+
+.edgeArc {
+  position: absolute;
+  stroke-width: 14px;
+  total-angle: 90deg;
+}
+
+.edgeArcTr { start-angle: 0deg; }
+.edgeArcBr { start-angle: 90deg; }
+.edgeArcBl { start-angle: 180deg; }
+.edgeArcTl { start-angle: 270deg; }
 
 .next {
   width: 315px;
@@ -1200,7 +1254,7 @@ export default {
 .btn-rect { width: 200px; height: 74px; border-radius: 32px; font-size: 32px; }
 .restBadge-rect { width: 172px; height: 42px; border-radius: 19px; font-size: 26px; }
 .clock-rect { width: 410px; height: 120px; font-size: 102px; }
-.restBar-rect { width: 388px; height: 14px; stroke-width: 14px; }
+.edgeArc-rect { width: 232px; height: 232px; center-x: 116px; center-y: 116px; radius: 116px; }
 .next-rect { width: 410px; height: 44px; font-size: 31px; }
 .restActions-rect { width: 420px; height: 78px; margin-top: 10px; }
 .smallBtn-rect { width: 130px; height: 74px; border-radius: 30px; font-size: 31px; }
@@ -1251,7 +1305,7 @@ export default {
 .btn-compact { width: 202px; height: 84px; border-radius: 36px; font-size: 36px; }
 .restBadge-compact { width: 180px; height: 48px; border-radius: 21px; font-size: 28px; }
 .clock-compact { width: 416px; height: 124px; font-size: 106px; }
-.restBar-compact { width: 390px; height: 14px; stroke-width: 14px; }
+.edgeArc-compact { width: 232px; height: 232px; center-x: 116px; center-y: 116px; radius: 116px; }
 .next-compact { width: 416px; height: 48px; font-size: 33px; }
 .restActions-compact { width: 422px; height: 88px; margin-top: 12px; }
 .smallBtn-compact { width: 128px; height: 84px; border-radius: 34px; font-size: 34px; }
@@ -1302,7 +1356,7 @@ export default {
 .btn-pill { width: 416px; height: 98px; border-radius: 49px; font-size: 46px; }
 .restBadge-pill { width: 220px; height: 62px; border-radius: 31px; font-size: 42px; }
 .clock-pill { width: 416px; height: 140px; font-size: 118px; }
-.restBar-pill { width: 400px; height: 20px; margin-top: 14px; margin-bottom: 24px; stroke-width: 20px; }
+.edgeArc-pill { width: 458px; height: 458px; center-x: 229px; center-y: 229px; radius: 229px; }
 .next-pill { width: 416px; height: 64px; font-size: 46px; }
 .editTag-pill { width: 416px; height: 56px; font-size: 40px; }
 .stepper-pill { width: 416px; height: 150px; margin-top: 24px; margin-bottom: 30px; }
