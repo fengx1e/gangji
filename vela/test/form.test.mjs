@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { DEFAULT_FORM, FORMS, detectForm } from '../src/common/form.js'
 import { WHEEL, wheelPad } from '../src/common/wheel.js'
+import { DEFAULT_HEIGHT, EDGE, edgeGeometry } from '../src/common/edge.js'
 
 const ux = readFileSync(new URL('../src/pages/index/index.ux', import.meta.url), 'utf8')
 const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'))
@@ -132,8 +133,8 @@ test('rest panel content fits its panel on every form', () => {
   }
   const box = (base, form) => m(base, form, 'height') + m(base, form, 'margin-top') + m(base, form, 'margin-bottom')
   for (const form of FORMS) {
-    let used = box('restBadge', form) + box('clock', form) + box('next', form) + box('subLabel', form)
-    if (form !== 'round') used += box('restBar', form)
+    const used0 = box('restBadge', form) + box('clock', form) + box('next', form) + box('subLabel', form)
+    let used = used0
     used += form === 'pill' ? box('restActionsPill', form) : box('restActions', form)
     const panel = px('panel', form, 'height')
     assert.ok(used <= panel, `${form} rest view needs ${used}px but the panel is ${panel}px`)
@@ -203,4 +204,28 @@ test('group view keeps its content inside the round panel', () => {
     Number(String(css['.' + base]['margin-bottom'] || '0').replace('px', ''))
   const used = box('heading', 'round') + box('subLabel', 'round') + box('metrics', 'round') + box('actions', 'round')
   assert.ok(used <= px('panel', 'round', 'height'), `round group view needs ${used}px`)
+})
+
+test('rest ring and edge countdown are not hidden behind .screen', () => {
+  // 0.4.1 put the ring before .screen, whose black background then covered it on the watch.
+  assert.equal(css['.screen']['background-color'], undefined, '.screen must stay transparent')
+  assert.equal(css['.root']['background-color'], '#000000')
+  const body = template.match(/<div class="root">([\s\S]*?)<div class="screen/)[1]
+  assert.match(body, /class="restRing"/)
+  assert.match(body, /class="edgeLayer"/)
+  assert.ok(px('restRing', 'round', 'stroke-width') >= 12, 'round ring should be thicker')
+})
+
+test('edge countdown CSS matches edge.js and clears the rest content', () => {
+  assert.equal(px('edgeArc', 'round', 'stroke-width'), EDGE.stroke)
+  const band = EDGE.inset + EDGE.stroke
+  for (const form of ['rect', 'compact', 'pill']) {
+    const R = edgeGeometry(form, DEFAULT_HEIGHT[form]).radius
+    assert.equal(px('edgeArc', form, 'radius'), R, form + ' arc radius')
+    assert.equal(px('edgeArc', form, 'width'), 2 * R)
+    assert.equal(px('edgeArc', form, 'center-x'), R)
+    // Rest content stays inside the band, top and bottom too.
+    for (const base of ['clock', 'next', 'subLabel']) assert.ok(px(base, form, 'width') <= 466 - 2 * band, `${form} .${base} under the edge`)
+    assert.ok(px('screen', form, 'padding-top') >= band && px('screen', form, 'padding-bottom') >= band, form + ' padding under the edge')
+  }
 })
