@@ -1086,12 +1086,15 @@ export default {
 }
 
 /* Every slot is a capsule: radius = half the height, so the left and right ends are half circles. */
+/* Vela keeps a property from the old class when the new class does not set it, so the large slot must
+   set opacity back to 1 itself: every property of an On/Off pair is declared on both sides. */
 .wCardOn {
   width: 392px;
   height: 98px;
   border-radius: 49px;
   padding-left: 26px;
   padding-right: 24px;
+  opacity: 1;
 }
 
 .wCardOff {
@@ -1149,6 +1152,7 @@ export default {
   height: 98px;
   border-radius: 49px;
   font-size: 38px;
+  opacity: 1;
 }
 
 .wBtnOff {
