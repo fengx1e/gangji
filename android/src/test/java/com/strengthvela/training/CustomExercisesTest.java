@@ -53,4 +53,15 @@ public class CustomExercisesTest {
                 () -> CustomExercises.put(full, CustomExercises.entry(item("cx_ffffffff", "再一个", "胸部", "其他"))));
         assertEquals(0, CustomExercises.merge(list, new JSONArray().put(item("cx_ffffffff", "再一个", "胸部", "其他"))));
     }
+
+    @Test public void renamingMovesAPlanMoveOnlyForThatKey() throws Exception {
+        org.json.JSONObject plan = new org.json.JSONObject("{\"name\":\"推\",\"moves\":["
+                + "{\"key\":\"cx_1a2b3c4d\",\"name\":\"旧名字\",\"sets\":[]},"
+                + "{\"key\":\"ex_0025\",\"name\":\"杠铃卧推\",\"sets\":[]}]}");
+        org.junit.Assert.assertTrue(Templates.rename(plan, "cx_1a2b3c4d", "新名字"));
+        org.junit.Assert.assertEquals("新名字", plan.getJSONArray("moves").getJSONObject(0).getString("name"));
+        org.junit.Assert.assertEquals("杠铃卧推", plan.getJSONArray("moves").getJSONObject(1).getString("name"));
+        // Nothing to do the second time.
+        org.junit.Assert.assertFalse(Templates.rename(plan, "cx_1a2b3c4d", "新名字"));
+    }
 }
