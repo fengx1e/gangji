@@ -36,6 +36,9 @@ def item_row(r):
 
 def report(root, name, records, notes, p1):
     average = statistics.mean(seconds(x) for x in records)
+    check_render = statistics.mean(
+        x["check_seconds"] + x["render_seconds"] for x in records
+    )
     lines = [
         f"# 杠迹 Blender {name}验收",
         "",
@@ -55,7 +58,7 @@ def report(root, name, records, notes, p1):
         "",
         "## 用时与估算",
         "",
-        f"本阶段样本平均 {average:.1f} 秒/动作，包含搭建检查场景、90 帧检查、渲染和编码。按相同成本串行出 {p1} 个 P1 约 {average * p1 / 3600:.1f} 小时。未计新增器械、模板开发、人工检查和返工。并行样本的单动作耗时含资源竞争。",
+        f"检查和渲染平均 {check_render:.1f} 秒/动作，含编码为 {average:.1f} 秒/动作。按相同成本串行出 {p1} 个 P1 约 {average * p1 / 3600:.1f} 小时。未计新增器械、模板开发、人工检查和返工。并行样本的单动作耗时含资源竞争。",
         "",
         "## 待人工确认",
         "",
