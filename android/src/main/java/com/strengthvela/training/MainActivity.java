@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
-            "importPlan", "saveCustomExercise", "deleteCustomExercise");
+            "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom");
     /** Shared plans carry this mark; see share.js. */
     private static final String PLAN_MARK = "GANGJI-PLAN-1:";
     private static final int MAX_CLIP_CHARS = 60_000;
@@ -247,7 +247,8 @@ public final class MainActivity extends Activity {
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
                 "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
-                "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot());
+                "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot(),
+                "watchFinished", training.watchFinished());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
         lastFrame = json;
@@ -307,6 +308,16 @@ public final class MainActivity extends Activity {
             case "start" -> { training.start(Templates.parse(command.getJSONObject("template"), true)); changeService(true); }
             case "finish" -> { if (current(command)) training.end(true, command.optBoolean("update")); }
             case "discard" -> { if (current(command)) training.end(false, false); }
+            case "watchFinishedSeen" -> { training.watchFinishedSeen(command.optString("session")); sendState(); }
+            case "updatePlanFrom" -> {
+                // Same plan update as "finish" with update=true, for a workout the watch already saved.
+                Workout record = training.store.historyEntry(command.getString("session"));
+                if (record == null) throw new IllegalArgumentException("找不到这条训练记录");
+                if (record.templateId <= 0) throw new IllegalArgumentException("这次训练不是从计划开始的");
+                training.store.saveTemplate(record.template());
+                toast("计划已更新");
+                sendState();
+            }
             case "deleteHistory" -> {
                 if (training.store.deleteHistory(command.getString("session"))) toast("训练记录已删除");
                 sendState();

@@ -33,6 +33,8 @@ final class Training implements XiaomiLink.Listener {
     private final WorkoutNotification notification;
     private final PersonalData personalData;
     private final SharedPreferences diagnostics;
+    /** A workout the watch saved, waiting for the phone to offer "update plan / share" (session, or absent). */
+    private final SharedPreferences review;
     private final Runnable persistLogs = this::writeLogs;
     private final Runnable stopAfterFinish = this::stopFinishedService;
     private final Runnable restTick = this::refreshNotification;
@@ -66,6 +68,7 @@ final class Training implements XiaomiLink.Listener {
         link = new XiaomiLink(app, main, this);
         repairListener = link::repairSilentListener;
         diagnostics = app.getSharedPreferences("diagnostics", Context.MODE_PRIVATE);
+        review = app.getSharedPreferences("review", Context.MODE_PRIVATE);
         String savedLogs = diagnostics.getString("entries", "[]");
         try {
             JSONArray history = new JSONArray(savedLogs);
@@ -144,6 +147,13 @@ final class Training implements XiaomiLink.Listener {
             finishCommitted();
             publish(null);
         }
+    }
+
+    /** Session of a workout the watch saved that the phone has not shown yet, or "". */
+    String watchFinished() { return review.getString("watchFinished", ""); }
+
+    void watchFinishedSeen(String session) {
+        if (!session.isEmpty() && session.equals(watchFinished())) review.edit().remove("watchFinished").apply();
     }
 
     private void finishCommitted() {
@@ -277,6 +287,8 @@ final class Training implements XiaomiLink.Listener {
             boolean archive = ended && frame.optInt("value") == 1;
             if (!persist(next, client, new WorkoutStore.Receipt(seq, result), archive)) return;
             if (ended) finishCommitted();
+            // The watch only saves; the phone then asks whether to update the plan and opens the summary.
+            if (archive) review.edit().putString("watchFinished", next.session).apply();
             long now = System.currentTimeMillis();
             long lag = Math.max(0, now - frame.optLong("at", now)) / 1000;
             String rest = state.restUntil > now ? " · 休息剩余 " + (state.restUntil - now + 999) / 1000 + " 秒" : "";
