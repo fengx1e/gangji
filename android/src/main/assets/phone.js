@@ -539,19 +539,22 @@
 
           return (
             '<section class="ex-card">' +
+              // The tools sit on the name's row, so the lines under it (parts, volume against last time) get the full width.
               '<div class="ex-head">' +
                 '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
                   gifHtml(g.key, 'gif-sm') +
-                  '<div style="min-width:0;">' +
-                    '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                  '<div class="ex-text">' +
+                    '<div class="ex-title-row">' +
+                      '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                      '<div class="ex-tools">' +
+                        '<button type="button" class="tool-chip" data-act="openPicker" data-mode="replace" data-gi="' + gi + '">换</button>' +
+                        '<button type="button" class="tool-chip" data-act="toggleFold" data-gi="' + gi + '">收起</button>' +
+                        '<button type="button" class="tool-chip danger" data-act="removeMove" data-gi="' + gi + '">✕</button>' +
+                      '</div>' +
+                    '</div>' +
                     '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
                     exVsLine(vs.byKey[g.key]) +
                   '</div>' +
-                '</div>' +
-                '<div class="ex-tools">' +
-                  '<button type="button" class="tool-chip" data-act="openPicker" data-mode="replace" data-gi="' + gi + '">换</button>' +
-                  '<button type="button" class="tool-chip" data-act="toggleFold" data-gi="' + gi + '">收起</button>' +
-                  '<button type="button" class="tool-chip danger" data-act="removeMove" data-gi="' + gi + '">✕</button>' +
                 '</div>' +
               '</div>' +
               '<div class="set-head"><span>组</span><span>重量 (kg)</span><span>次数</span><span>完成</span></div>' +

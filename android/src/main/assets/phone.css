@@ -471,6 +471,10 @@ button {
 }
 
 .tool-chip.danger { color: var(--danger); }
+.ex-text { min-width: 0; flex: 1; }
+.ex-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ex-title-row .ex-name { min-width: 0; }
+.ex-title-row .tool-chip { padding: 3px 8px; }
 .section-tools { display: inline-flex; align-items: center; gap: 8px; }
 .drag-hint { font-weight: 600; color: var(--muted); opacity: 0.8; }
 .editor-hint { font-size: 12px; text-align: center; margin: -2px 0 -4px; }
