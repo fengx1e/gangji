@@ -515,7 +515,7 @@ export default {
     this.keep(this.shown && isAct)
 
     if (isAct && state.startedAt) {
-      this.metaText = clockStr + (this.isPill ? ' ' : '  ·  ') + formatElapsed(nowPhone - state.startedAt)
+      this.metaText = clockStr + (this.isPill ? ' ' : this.isRound ? ' · ' : '  ·  ') + formatElapsed(nowPhone - state.startedAt)
     } else {
       this.metaText = clockStr
     }
@@ -718,7 +718,7 @@ export default {
  *   -pill    : Band 9 / 10   (192x490 -> logical 466x1189, 212x520 -> 466x1143)
  * ========================================================================== */
 
-/* ---- BASE (round: 466x466; vertical: 42 + 30 + 304 + 28 + 38 = 442 <= 466) ---- */
+/* ---- BASE (round: 466x466; vertical: 58 + 28 + 304 + 24 + 50 = 464 <= 466; padding keeps rest content inside the 14px ring) ---- */
 .root {
   width: 100%;
   height: 100%;
@@ -732,13 +732,13 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding-top: 42px;
-  padding-bottom: 38px;
+  padding-top: 58px;
+  padding-bottom: 50px;
 }
 
 .topMeta {
   width: 248px;
-  height: 30px;
+  height: 28px;
   justify-content: center;
   align-items: center;
 }
@@ -884,7 +884,7 @@ export default {
 
 .clock {
   width: 305px;
-  height: 95px;
+  height: 88px;
   margin-top: 4px;
   text-align: center;
   font-size: 80px;
@@ -944,16 +944,16 @@ export default {
 }
 
 .restActions {
-  width: 284px;
+  width: 262px;
   height: 62px;
-  margin-top: 9px;
+  margin-top: 6px;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
 }
 
 .smallBtn {
-  width: 87px;
+  width: 80px;
   height: 58px;
   border-radius: 25px;
   background-color: #1C212A;
@@ -964,14 +964,14 @@ export default {
 }
 
 .restPrimary {
-  width: 93px;
+  width: 86px;
   background-color: #FF9F0A;
   color: #0A0C0E;
 }
 
 /* Pill-only rest controls: full-width skip on top, -10/+10 below */
 .restActionsPill {
-  width: 416px;
+  width: 410px;
   height: 224px;
   margin-top: 22px;
   flex-direction: column;
@@ -980,7 +980,7 @@ export default {
 }
 
 .pillSkipBtn {
-  width: 416px;
+  width: 410px;
   height: 102px;
   border-radius: 51px;
   background-color: #FF9F0A;
@@ -991,7 +991,7 @@ export default {
 }
 
 .pillAdjRow {
-  width: 416px;
+  width: 410px;
   height: 98px;
   flex-direction: row;
   align-items: center;
@@ -999,7 +999,7 @@ export default {
 }
 
 .pillAdjBtn {
-  width: 198px;
+  width: 196px;
   height: 98px;
   border-radius: 49px;
   background-color: #1C212A;
@@ -1050,10 +1050,10 @@ export default {
   font-weight: bold;
 }
 
-/* Keypad View: 48 + 4*62 + 64 = 360 <= 386 */
+/* Keypad View: 48 + 4*62 + 62 = 358 (58 + 358 + 50 = 466) */
 .padPanel {
   width: 300px;
-  height: 360px;
+  height: 358px;
   flex-direction: column;
   align-items: center;
 }
@@ -1087,7 +1087,7 @@ export default {
 
 .padActions {
   width: 252px;
-  height: 64px;
+  height: 62px;
   flex-direction: row;
   justify-content: space-between;
   align-items: flex-end;
@@ -1228,8 +1228,8 @@ export default {
 }
 
 .status {
-  width: 216px;
-  height: 28px;
+  width: 130px;
+  height: 24px;
   text-align: center;
   font-size: 18px;
   color: #6B7688;
@@ -1256,9 +1256,9 @@ export default {
 .clock-rect { width: 410px; height: 120px; font-size: 102px; }
 .edgeArc-rect { width: 232px; height: 232px; center-x: 116px; center-y: 116px; radius: 116px; }
 .next-rect { width: 410px; height: 44px; font-size: 31px; }
-.restActions-rect { width: 420px; height: 78px; margin-top: 10px; }
-.smallBtn-rect { width: 130px; height: 74px; border-radius: 30px; font-size: 31px; }
-.restPrimary-rect { width: 142px; }
+.restActions-rect { width: 404px; height: 78px; margin-top: 10px; }
+.smallBtn-rect { width: 124px; height: 74px; border-radius: 30px; font-size: 31px; }
+.restPrimary-rect { width: 136px; }
 .editTag-rect { width: 324px; height: 34px; font-size: 25px; }
 .stepper-rect { width: 410px; height: 116px; margin-top: 14px; margin-bottom: 18px; }
 .stepBtn-rect { width: 94px; height: 94px; border-radius: 47px; font-size: 46px; }
@@ -1286,7 +1286,7 @@ export default {
 .wCount-rect { text-align: right; }
 .wBtn-rect { text-align: center; }
 .planHint-rect { width: 400px; height: 46px; font-size: 28px; }
-.status-rect { width: 366px; height: 32px; font-size: 22px; }
+.status-rect { width: 250px; height: 32px; font-size: 22px; }
 
 /* ---- COMPACT TIER: Band 9 Pro (336x480 -> logical 466x665; 30+42+520+36+24 = 652 <= 665) ---- */
 .screen-compact { padding-top: 30px; padding-bottom: 24px; }
@@ -1306,10 +1306,10 @@ export default {
 .restBadge-compact { width: 180px; height: 48px; border-radius: 21px; font-size: 28px; }
 .clock-compact { width: 416px; height: 124px; font-size: 106px; }
 .edgeArc-compact { width: 232px; height: 232px; center-x: 116px; center-y: 116px; radius: 116px; }
-.next-compact { width: 416px; height: 48px; font-size: 33px; }
-.restActions-compact { width: 422px; height: 88px; margin-top: 12px; }
-.smallBtn-compact { width: 128px; height: 84px; border-radius: 34px; font-size: 34px; }
-.restPrimary-compact { width: 148px; }
+.next-compact { width: 410px; height: 48px; font-size: 33px; }
+.restActions-compact { width: 410px; height: 88px; margin-top: 12px; }
+.smallBtn-compact { width: 122px; height: 84px; border-radius: 34px; font-size: 34px; }
+.restPrimary-compact { width: 142px; }
 .editTag-compact { width: 360px; height: 38px; font-size: 26px; }
 .stepper-compact { width: 416px; height: 132px; margin-top: 16px; margin-bottom: 20px; }
 .stepBtn-compact { width: 100px; height: 100px; border-radius: 50px; font-size: 50px; }
@@ -1337,10 +1337,10 @@ export default {
 .wCount-compact { text-align: right; }
 .wBtn-compact { text-align: center; }
 .planHint-compact { width: 400px; height: 52px; font-size: 30px; }
-.status-compact { width: 376px; height: 36px; font-size: 24px; }
+.status-compact { width: 270px; height: 36px; font-size: 24px; }
 
 /* ---- PILL TIER: Band 9/10 (192x490 -> 466x1189, 212x520 -> 466x1143; 76+64+840+56+66 = 1102 <= 1143) ---- */
-.screen-pill { padding-top: 76px; padding-bottom: 66px; }
+.screen-pill { padding-top: 82px; padding-bottom: 68px; }
 .topMeta-pill { width: 410px; height: 64px; }
 .clockText-pill { width: 410px; height: 60px; font-size: 44px; }
 .panel-pill { width: 426px; height: 840px; }
@@ -1357,7 +1357,7 @@ export default {
 .restBadge-pill { width: 220px; height: 62px; border-radius: 31px; font-size: 42px; }
 .clock-pill { width: 416px; height: 140px; font-size: 118px; }
 .edgeArc-pill { width: 458px; height: 458px; center-x: 229px; center-y: 229px; radius: 229px; }
-.next-pill { width: 416px; height: 64px; font-size: 46px; }
+.next-pill { width: 410px; height: 64px; font-size: 46px; }
 .editTag-pill { width: 416px; height: 56px; font-size: 40px; }
 .stepper-pill { width: 416px; height: 150px; margin-top: 24px; margin-bottom: 30px; }
 .stepBtn-pill { width: 116px; height: 116px; border-radius: 58px; font-size: 62px; }
@@ -1385,5 +1385,5 @@ export default {
 .wBtnOn-pill { width: 420px; height: 168px; border-radius: 84px; font-size: 54px; }
 .wBtnOff-pill { width: 372px; height: 136px; border-radius: 68px; font-size: 44px; }
 .planHint-pill { width: 416px; height: 64px; font-size: 40px; }
-.status-pill { width: 410px; height: 56px; font-size: 36px; }
+.status-pill { width: 260px; height: 56px; font-size: 36px; }
 </style>
