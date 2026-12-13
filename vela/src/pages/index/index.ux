@@ -1083,12 +1083,13 @@ export default {
   align-items: center;
   justify-content: space-between;
   border-width: 3px;
-  border-radius: 26px;
 }
 
+/* Every slot is a capsule: radius = half the height, so the left and right ends are half circles. */
 .wCardOn {
   width: 392px;
   height: 98px;
+  border-radius: 49px;
   padding-left: 26px;
   padding-right: 24px;
 }
@@ -1096,7 +1097,7 @@ export default {
 .wCardOff {
   width: 300px;
   height: 76px;
-  border-radius: 22px;
+  border-radius: 38px;
   padding-left: 20px;
   padding-right: 18px;
   opacity: 0.55;
@@ -1212,15 +1213,15 @@ export default {
 .wheel-rect { width: 428px; height: 378px; }
 .wheelPad-rect { width: 428px; height: 131px; }
 .slot-rect { width: 428px; height: 116px; }
-.wCardOn-rect { width: 424px; height: 110px; padding-left: 26px; padding-right: 24px; }
-.wCardOff-rect { width: 384px; height: 90px; padding-left: 22px; padding-right: 20px; }
+.wCardOn-rect { width: 424px; height: 110px; border-radius: 55px; padding-left: 26px; padding-right: 24px; }
+.wCardOff-rect { width: 384px; height: 90px; border-radius: 45px; padding-left: 22px; padding-right: 20px; }
 .wNameOn-rect { width: 262px; height: 54px; font-size: 40px; }
 .wNameOff-rect { width: 244px; height: 44px; font-size: 32px; }
 .wCountOn-rect { width: 106px; height: 54px; font-size: 38px; }
 .wCountOff-rect { width: 92px; height: 44px; font-size: 30px; }
 .wBtnOn-rect { width: 424px; height: 110px; border-radius: 55px; font-size: 40px; }
 .wBtnOff-rect { width: 384px; height: 90px; border-radius: 45px; font-size: 32px; }
-.wCard-rect { border-radius: 28px; }
+.wCard-rect { border-width: 3px; }
 .wName-rect { color: #F2F5FA; }
 .wCount-rect { text-align: right; }
 .wBtn-rect { text-align: center; }
@@ -1263,15 +1264,15 @@ export default {
 .wheel-compact { width: 432px; height: 456px; }
 .wheelPad-compact { width: 432px; height: 164px; }
 .slot-compact { width: 432px; height: 128px; }
-.wCardOn-compact { width: 430px; height: 120px; padding-left: 24px; padding-right: 22px; }
-.wCardOff-compact { width: 392px; height: 100px; padding-left: 22px; padding-right: 20px; }
+.wCardOn-compact { width: 430px; height: 120px; border-radius: 60px; padding-left: 24px; padding-right: 22px; }
+.wCardOff-compact { width: 392px; height: 100px; border-radius: 50px; padding-left: 22px; padding-right: 20px; }
 .wNameOn-compact { width: 260px; height: 58px; font-size: 44px; }
 .wNameOff-compact { width: 240px; height: 48px; font-size: 36px; }
 .wCountOn-compact { width: 118px; height: 58px; font-size: 40px; }
 .wCountOff-compact { width: 104px; height: 48px; font-size: 33px; }
 .wBtnOn-compact { width: 430px; height: 120px; border-radius: 60px; font-size: 44px; }
 .wBtnOff-compact { width: 392px; height: 100px; border-radius: 50px; font-size: 36px; }
-.wCard-compact { border-radius: 30px; }
+.wCard-compact { border-width: 3px; }
 .wName-compact { color: #F2F5FA; }
 .wCount-compact { text-align: right; }
 .wBtn-compact { text-align: center; }
@@ -1311,9 +1312,9 @@ export default {
 .wheel-pill { width: 420px; height: 760px; }
 .wheelPad-pill { width: 420px; height: 292px; }
 .slot-pill { width: 420px; height: 176px; }
-.wCard-pill { flex-direction: column; justify-content: center; align-items: center; border-radius: 34px; }
-.wCardOn-pill { width: 420px; height: 168px; padding-left: 16px; padding-right: 16px; }
-.wCardOff-pill { width: 372px; height: 136px; padding-left: 14px; padding-right: 14px; }
+.wCard-pill { flex-direction: column; justify-content: center; align-items: center; }
+.wCardOn-pill { width: 420px; height: 168px; border-radius: 84px; padding-left: 16px; padding-right: 16px; }
+.wCardOff-pill { width: 372px; height: 136px; border-radius: 68px; padding-left: 14px; padding-right: 14px; }
 .wName-pill { text-align: center; }
 .wNameOn-pill { width: 382px; height: 66px; font-size: 50px; }
 .wNameOff-pill { width: 338px; height: 54px; font-size: 40px; }

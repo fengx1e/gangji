@@ -162,6 +162,19 @@ test('overview wheel: CSS matches the slot table, slots fit the panel, and on/of
       assert.ok(script.includes("cls('" + base + "')"), 'wheelClasses does not build ' + base)
     }
   }
+  for (const form of FORMS) {
+    // Capsules: every card and button has half-circle ends.
+    for (const b of ['wCardOn', 'wCardOff', 'wBtnOn', 'wBtnOff']) {
+      assert.equal(px(b, form, 'border-radius'), px(b, form, 'height') / 2, `${form} .${b} is not a capsule`)
+    }
+    // Row cards: name + count fit between the paddings and the 3px border.
+    if (form !== 'pill') {
+      for (const [card, name, count] of [['wCardOn', 'wNameOn', 'wCountOn'], ['wCardOff', 'wNameOff', 'wCountOff']]) {
+        const inner = px(card, form, 'width') - px(card, form, 'padding-left') - px(card, form, 'padding-right') - 6
+        assert.ok(px(name, form, 'width') + px(count, form, 'width') <= inner, `${form} ${card} content overflows`)
+      }
+    }
+  }
   // Round: the small slots above and below the middle must fit the circle.
   const r = 233
   const dy = WHEEL.round.slot + px('wCardOff', 'round', 'height') / 2
