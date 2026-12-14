@@ -333,16 +333,14 @@ class SupportedWrist(UpperDumbbells):
         self.close_feet = self.mode == "bilateral" and self.grip == "supinated"
         for side, s in SIDES:
             self.ankles[side].x = s * (0.062 if self.close_feet else 0.232)
-        self.p.set_pelvis(self.base_xyz, pitch_deg=53.5 if self.close_feet else 46)
+        self.p.set_pelvis(self.base_xyz, pitch_deg=46)
         if self.close_feet:
             for side, s in SIDES:
-                self.p.pose_leg(side, self.ankles[side], (s * 0.48, -1, 0.02), (0, -1, 0))
+                self.p.pose_leg(side, self.ankles[side], (s * 0.17, -1, 0.02), (0, -1, 0))
             return
         self.put_legs(self.ankles)
 
     def arm_path(self, side, s, u):
-        if self.close_feet:
-            return unit(s * 0.035, -0.15, -1), unit(-s * 0.3, -1, -0.15)
         return unit(s * 0.055, -0.15, -1), unit(-s * 0.19, -1, -0.12)
 
     def hand_direction(self, fore, u):
