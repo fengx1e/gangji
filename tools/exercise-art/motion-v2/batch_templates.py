@@ -131,9 +131,11 @@ class Dumbbells:
             for side, s in SIDES:
                 mask = (
                     (xyz[:, 0] * s > 0.03)
-                    & (xyz[:, 2] < 0.25)
+                    & (xyz[:, 2] < max(0.25, self.foot_floor[side] + 0.12))
                     & (abs(xyz[:, 1] - self.ankles[side].y) < 0.24)
                 )
+                if not mask.any():
+                    raise ValueError(f"无法在 {side} 侧踏面定位脚部接触网格")
                 self.ankles[side].z += self.foot_floor[side] - float(xyz[mask, 2].min())
 
     def put_hand(self, side, sign, arm, fore, amount):
@@ -576,6 +578,9 @@ class UpperDumbbells(Dumbbells):
                         "Bench foot " + str(y), (0.43, 0.09, 0.045), (0, y, 0.0225)
                     )
         self.calibrate_feet(lambda: self.place(0))
+        if self.floor_back:
+            for ankle in self.ankles.values():
+                ankle.z += 0.005
 
     def arm_path(self, side, s, u):
         if self.action == "卧姿推举":
