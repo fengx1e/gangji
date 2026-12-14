@@ -161,6 +161,8 @@ class Press(Station):
         angle = (4.641, -5.16, 3.74) if self.flat else (4.413, -5.24, 1.812)
         if self.layout in ("incline", "decline"):
             angle = (3.21, -5.792, 1.207)
+        if self.layout == "incline":
+            angle = (-4.582 if self.one else 4.582, -4.86, 1.31)
         if self.up:
             angle = (2.071, -6.275, 1.853)
         if self.dip:

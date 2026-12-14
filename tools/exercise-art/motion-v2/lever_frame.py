@@ -27,6 +27,10 @@ def machine_template(ex):
         from lever_stand import Ground
 
         return Ground
+    if ex.motion == "肩部平举":
+        from lever_raise import Lateral
+
+        return Lateral
     if ex.motion == "划船":
         from lever_rows import Row, TBar
 
