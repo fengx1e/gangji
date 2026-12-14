@@ -1,3 +1,4 @@
+import * as standalone from './standalone.js'
 import { eventFor, LIMIT, PartReceiver, preview, VERSION } from './protocol.js'
 import { paletteSignature, sanitizeWatchPalette } from './theme.js'
 import * as disk from './cache.js'
@@ -170,6 +171,13 @@ class Sync {
     this.channelError = 0
     const head = this.cache.pending[0]
     const ack = frame.ack
+    if (ack && ack.archive && this.cache.archives && this.cache.archives.length &&
+        this.cache.archives[0].session === ack.archive) {
+      this.cache.archives.shift()
+      this.queueFull=false
+      this.nextEventAt=0
+      changed=true
+    }
     if (head && ack && ack.client === head.client && ack.seq === head.seq) {
       if (ack.result !== 'ok' && ack.result !== 'duplicate') this.reject(head, ack.result)
       this.cache.pending.shift()
@@ -198,8 +206,40 @@ class Sync {
     this.cache.rejected = this.cache.rejected.slice(-LIMIT)
   }
 
+  // Independent sessions never replace the authoritative phone state or its queue.
+  standalone() {
+    const c = this.cache
+    if (!this.loaded || c.solo || c.pending.length || (c.state && c.state.session && !c.state.endedAt)) return
+    if ((c.archives || []).length >= 5) { this.queueFull = true; this.update(); return }
+    const now = this.phoneNow()
+    c.solo = standalone.start(c.client, now)
+    this.dirty()
+    this.update()
+  }
+
+  soloEdit(op,value,rowId) {
+    const c=this.cache, now=this.phoneNow()
+    const event=eventFor(c.solo,c.client,++c.seq,op,value,now,rowId)
+    if(!event)return
+    if(op==='finish'){
+      if(value){
+        const item = standalone.archive(c.solo, now, VERSION)
+        if(!item.moves.length)return
+        c.archives=(c.archives||[]).concat([item])
+      }
+      c.solo=null
+    }else{
+      c.solo=preview(c.solo,[event])
+      c.solo.rev++
+    }
+    this.dirty()
+    this.update()
+  }
+
   mutate(op, value, rowId) {
     if (!this.loaded || this.finishPending()) return
+    if (this.cache.solo) { this.soloEdit(op,value,rowId); return }
+    if (this.cache.state && this.cache.state.pausedAt) return
     if (this.cache.pending.length >= LIMIT) {
       this.queueFull = true
       this.update()
@@ -237,15 +277,16 @@ class Sync {
   }
 
   sendPending() {
-    if (!this.channel || !this.cache.pending.length || this.saved !== this.revision ||
+    const archive=(this.cache.archives||[])[0]
+    if (!this.channel || (!this.cache.pending.length && !archive) || this.saved !== this.revision ||
         Date.now() - this.lastMessage >= ONLINE_MS || Date.now() < this.nextEventAt) return
     this.nextEventAt = Date.now() + ACK_RETRY_MS
-    this.transmit(this.cache.pending[0])
+    this.transmit(this.cache.pending[0] || archive)
   }
 
   phoneNow() { return Date.now() + this.cache.offset }
 
-  state() { return preview(this.cache.state, this.cache.pending) }
+  state() { return this.cache.solo || preview(this.cache.state, this.cache.pending) }
 
   theme() { return this.cache.theme || 'volt' }
 
@@ -264,6 +305,9 @@ class Sync {
     if (!this.loaded) return '读取记录…'
     const online = Date.now() - this.lastMessage < ONLINE_MS
     if (this.cache.pending.length) return (online ? '同步中 · ' : '离线已存 · ') + this.cache.pending.length
+    if (this.cache.solo) return '独立训练 · 本机'
+    if ((this.cache.archives||[]).length) return '待回传 '+this.cache.archives.length+' 次'
+    if (this.cache.state && this.cache.state.pausedAt) return '手机已暂停'
     if (online) return '手机已同步'
     return this.channelError ? '断开 · ' + this.channelError : '等待手机'
   }

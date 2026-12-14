@@ -261,6 +261,7 @@ final class Training implements XiaomiLink.Listener {
                     }
                     if (!frame.optBoolean("receipt")) publish(null);
                 }
+                case "archive" -> acceptIndependent(frame);
                 case "event" -> accept(frame);
                 default -> log("收到未知手表消息");
             }
@@ -269,7 +270,22 @@ final class Training implements XiaomiLink.Listener {
         }
     }
 
-    /** Watch 0.3.2+ reports how many of its taps are still queued; log only when that changes. */
+    private void acceptIndependent(JSONObject frame) throws JSONException {
+        String session=frame.getString("session");
+        if(!session.matches("manual_watch_[a-z0-9_]{5,36}")||frame.has("expected")||frame.has("remove"))return;
+        if(store.historyEntry(session)==null){
+            try {
+                store.journal(new JSONArray().put(frame));
+            } catch (RuntimeException error) {
+                log("独立训练暂未写入，请检查手表时间和存储空间");
+                return; // Keep the watch copy pending until a successful commit.
+            }
+            CloudSync.changed(app);
+            notifyPage(true);
+        }
+        publish(Wire.object("archive",session));
+    }
+
     private void notePending(int pending) {
         if (pending < 0 || pending == watchPending) return;
         if (pending > 0) log("手表有 " + pending + " 条操作待同步");

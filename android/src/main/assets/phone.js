@@ -664,6 +664,13 @@
     const pct = Math.min(100, Math.max(0, (remain / total) * 100));
     const cur = currentFocus(w);
     restBarEl.classList.remove('hidden');
+    // Keep the controls mounted while the timer ticks, including during a long press.
+    if (restBarEl.firstElementChild) {
+      restBarEl.querySelector('.rest-fill').style.width = pct + '%';
+      restBarEl.querySelector('.rest-time').textContent = formatDur(remain * 1000);
+      restBarEl.querySelector('.rest-next').textContent = cur ? '下一组 · ' + cur.group.name + ' 第 ' + (cur.si + 1) + ' 组' : '全部组已完成';
+      return;
+    }
     restBarEl.innerHTML =
       '<div class="rest-card">' +
         '<div class="rest-track"><div class="rest-fill" style="width:' + pct + '%;"></div></div>' +
@@ -3471,7 +3478,7 @@
       if (s.length < 5) s[4] = '';
       s[5] = meters;
     } else if (s.length > 5) {
-      if (s[6]) s[5] = 0;
+      if (s[6] || s[7]) s[5] = 0;
       else s.length = s[4] ? 5 : 4;
     }
   }

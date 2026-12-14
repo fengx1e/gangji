@@ -1,3 +1,4 @@
+import * as standalone from '../src/common/standalone.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -20,9 +21,9 @@ function fixture() {
   }
   const disk = { save: (_cache, done) => done() }
   const sync = new Function('eventFor', 'LIMIT', 'PartReceiver', 'preview', 'VERSION', 'paletteSignature', 'sanitizeWatchPalette',
-    'open', 'send', 'disk', functionBody)(
+    'open', 'send', 'disk', 'standalone', functionBody)(
     protocol.eventFor, protocol.LIMIT, protocol.PartReceiver, protocol.preview, protocol.VERSION,
-    theme.paletteSignature, theme.sanitizeWatchPalette, open, (_channel, frame) => sent.push(frame), disk)
+    theme.paletteSignature, theme.sanitizeWatchPalette, open, (_channel, frame) => sent.push(frame), disk, standalone)
   sync.loaded = true
   sync.connect()
   return { sync, sent, receive: (frame) => incoming(frame), close: () => closed(1006), opens: () => opens }
@@ -110,4 +111,23 @@ test('taps queued while offline reach the phone after reconnect with their origi
   receive({ v: 2, type: 'state', at: Date.now(), state: { ...state, rev: 5 },
     ack: { client: event.client, seq: event.seq, result: 'ok' } })
   assert.equal(sync.cache.pending.length, 0)
+})
+
+test('independent recording survives concurrent phone state and clears only on matching archive receipt',()=>{
+  const {sync,receive,sent}=fixture()
+  sync.standalone()
+  sync.mutate('weight',475,1)
+  sync.mutate('done',1,1)
+  const frame={v:protocol.VERSION,type:'state',at:Date.now(),state:{epoch:'phone',session:'another',rev:2,endedAt:0,moves:[]}}
+  receive(frame)
+  assert.equal(sync.state().moves[0].sets[0][1],475)
+  sync.mutate('finish',1)
+  assert.equal(sync.state().session,'another')
+  const archive=sync.cache.archives[0]
+  assert.equal(archive.moves.length,1)
+  assert.deepEqual(archive.moves[0].sets,[[1,475,10,1]])
+  receive({...frame,ack:{archive:'other'}})
+  assert.equal(sync.cache.archives.length,1)
+  receive({...frame,ack:{archive:archive.session}})
+  assert.equal(sync.cache.archives.length,0)
 })

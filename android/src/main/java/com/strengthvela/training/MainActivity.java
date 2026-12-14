@@ -243,7 +243,10 @@ public final class MainActivity extends Activity {
         openWorkoutFromNotification();
     }
 
+    private HeartLink heart;
+
     @Override public void onDestroy() {
+        if(heart!=null)heart.close();
         web.destroy();
         super.onDestroy();
     }
@@ -351,6 +354,22 @@ public final class MainActivity extends Activity {
             case "deleteHistory" -> {
                 if (training.store.deleteHistory(command.getString("session"))) toast("训练记录已删除");
                 sendState();
+            }
+            case "health" -> {
+                if (Build.VERSION.SDK_INT<34){toast("此设备请继续使用本地记录");return;}
+                Workout record=command.has("session")?training.store.historyEntry(command.getString("session")):null;
+                if(record==null&&command.has("session")){toast("找不到训练");return;}
+                try{HealthLink.execute(this,record,this::toast,this::sendState);}
+                catch(RuntimeException|LinkageError unavailable){toast("此设备暂不可用，请检查系统健康服务");}
+            }
+            case "heart" -> {
+                if(heart==null)heart=new HeartLink(this,value->web.evaluateJavascript("window.strengthPulse("+JSONObject.quote(value)+")",null));
+                try {
+                    if(command.optBoolean("stop"))heart.close();else heart.choose();
+                } catch (RuntimeException unavailable) {
+                    heart.close();
+                    toast("请检查蓝牙连接和授权");
+                }
             }
             case "readCsv" -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),READ_CSV);
@@ -604,6 +623,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if(code==811||code==812){
+            toast(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"授权完成，请再次点按操作":"未授权，仍可离线训练");
+            return;
+        }
         if (code == NOTIFICATIONS) {
             training.refreshNotification();
             updateIslandStatus();

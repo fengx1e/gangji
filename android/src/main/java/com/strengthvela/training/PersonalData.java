@@ -264,6 +264,14 @@ final class PersonalData {
         editor.apply();
     }
 
+    boolean importWeight(String day,double kg) throws JSONException {
+        JSONArray entries=measurements();
+        int i=BodyRecords.find(entries,day);
+        if(i>=0 && entries.getJSONObject(i).optDouble("weight",0)>0)return false;
+        keepLatest(BodyRecords.upsert(entries,day,Wire.object("weight",kg)));
+        return true;
+    }
+
     void editMeasurement(String day, JSONObject values) throws JSONException {
         keepLatest(BodyRecords.edit(measurements(), day, values));
     }

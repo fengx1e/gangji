@@ -154,7 +154,7 @@
     <!-- IDLE VIEW -->
     <div else class="panel panel-{{ form }}">
       <text class="heading heading-{{ form }}">杠迹</text>
-      <text class="subLabel subLabel-{{ form }}">{{ idle }}</text>
+      <text class="subLabel subLabel-{{ form }}" onclick="solo">{{ idle }}</text>
     </div>
 
     <!-- Bottom safe status -->
@@ -523,7 +523,7 @@ export default {
     if (!isAct) {
       this.lastView = 'idle'
       this.view = 'idle'
-      this.idle = state && state.endedAt ? '训练已结束' : '请在手机开始训练'
+      this.idle = '点此独立训练'
       this.screen = 'group'
       this.resetBuzz()
       return
@@ -594,6 +594,7 @@ export default {
     this.edgeArcs = draw.arcs.map(a => ({ cls: formClass + ARC_CLASS[a.corner], x: a.x, y: a.y, percent: a.percent }))
   },
 
+  solo() { sync.standalone() },
   refresh() { sync.lastHello = 0; sync.pulse() },
   overview() { this.screen = 'overview'; sync.update() },
   resume() { this.screen = 'group'; sync.update() },
