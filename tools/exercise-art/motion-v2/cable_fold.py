@@ -45,3 +45,56 @@ def arm_rest(self, body, pose, delta):
             )
     finally:
         body.crazyspace_eval_clear()
+
+
+def elbow_relief(owner, body, pose, correction):
+    """Relax the inside crease across connected surface rings after arm roll."""
+    import bpy
+    from corrective import bend_space, ramp
+
+    graph = bpy.context.evaluated_depsgraph_get()
+    verts = body.data.vertices
+    if not hasattr(owner, "crease_links"):
+        edges = np.empty((len(body.data.edges), 2), np.int32)
+        body.data.edges.foreach_get("vertices", edges.ravel())
+        owner.crease_links = np.concatenate([edges, edges[:, ::-1]]).T
+    src, dst = owner.crease_links
+    posed = np.empty((len(verts), 3), np.float32)
+    body.evaluated_get(graph).data.vertices.foreach_get("co", posed.ravel())
+    weight = np.zeros(len(verts), np.float32)
+    for side in ("L", "R"):
+        joints = [
+            pose.pose[n + "." + side].head
+            for n in ("upperarm01", "lowerarm01", "wrist")
+        ]
+        pivot, basis = bend_space(joints)
+        local = posed - pivot
+        amount = ramp(0.087, 0.046, np.linalg.norm(local, axis=1)) * ramp(
+            0.002, 0.026, local @ basis[0]
+        )
+        weight = np.maximum(weight, amount)
+    region = np.flatnonzero(weight > 0.001)
+    active = weight[src] > 0.001
+    a, b = src[active], dst[active]
+    degree = np.bincount(a, minlength=len(verts))[region, None]
+    body.crazyspace_eval(graph, bpy.context.scene)
+    try:
+        out = posed.copy()
+        for i in np.flatnonzero(np.any(correction != 0, axis=1)):
+            out[i] += body.crazyspace_displacement_to_deformed(
+                vertex_index=int(i), displacement=Vector(correction[i])
+            )
+        for _ in range(6):
+            neighbors = np.zeros_like(posed)
+            np.add.at(neighbors, a, out[b])
+            out[region] += (
+                0.633
+                * weight[region, None]
+                * (neighbors[region] / degree - out[region])
+            )
+        for i in region:
+            correction[i] = body.crazyspace_displacement_to_original(
+                vertex_index=int(i), displacement=Vector(out[i] - posed[i])
+            )
+    finally:
+        body.crazyspace_eval_clear()

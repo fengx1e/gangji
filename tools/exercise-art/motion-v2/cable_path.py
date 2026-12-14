@@ -52,6 +52,12 @@ class ToFace(PulleyBody):
                         patch(self, "foot." + side)[:, 2].min()
                     )
 
+    def correct_fold(self, body, pose, u, delta):
+        if not self.rod and u > 0.32:
+            from cable_fold import elbow_relief
+
+            elbow_relief(self, body, pose, delta)
+
     def place(self, u):
         height = self.z if self.knee or self.sit else 0.826 if self.forward else 0.859
         self.p.set_pelvis((0, 0.048, height))
