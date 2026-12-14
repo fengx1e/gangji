@@ -43,6 +43,10 @@ def machine_template(ex):
         from lever_rotate import Turn
 
         return Turn
+    if ex.motion == "直臂下压":
+        from lever_pullover import Pullover
+
+        return Pullover
     if ex.motion == "划船":
         from lever_rows import Row, TBar
 
