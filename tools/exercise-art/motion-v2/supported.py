@@ -241,7 +241,11 @@ class Side(UpperDumbbells):
         self.hold = self.params.get("cycle") == "hold"
         self.incline = self.params.get("bench_angle_deg") or 0
         self.roll = -90 + (
-            26.86 if self.hold else 14.9 if self.plank else self.incline or (10.13)
+            26.86
+            if self.hold
+            else 14.9
+            if self.plank
+            else self.incline or (16.7 if self.action == "肩袖旋转" else 10.13)
         )
         self.axis = Matrix.Rotation(radians(self.roll), 3, "Y")
         self.h = (
@@ -305,7 +309,7 @@ class Side(UpperDumbbells):
                     (
                         -0.055
                         if self.hold
-                        else (-0.061 if self.action == "肩袖旋转" else -0.048)
+                        else (-0.06 if self.action == "肩袖旋转" else -0.048)
                         if not self.plank and not self.incline
                         else 0.002
                     )
@@ -315,6 +319,8 @@ class Side(UpperDumbbells):
                     -0.809 if self.plank else -0.693,
                 )
             )
+            if self.action == "肩袖旋转":
+                target.z += 0.125 if d < 0 else 0.118
             self.p.pose_leg(
                 s, target, (0, -1, 0), (0, -1, 0), self.axis @ Vector((0, 0, 1))
             )
@@ -355,7 +361,7 @@ class Side(UpperDumbbells):
             side,
             sh
             + (
-                Vector((-0.255, 0.071, 0.179))
+                Vector((-0.255, 0.045, 0.21))
                 if self.action == "肩袖旋转"
                 else Vector(vec)
             ),
@@ -372,7 +378,7 @@ class Side(UpperDumbbells):
         if self.action == "肩袖旋转":
             self.waist_contact = side
             a = radians(-11 + 92 * u)
-            return unit(1, -0.15, -0.215), unit(0.19, -cos(a), sin(a))
+            return unit(1, -0.15, -0.337), unit(0.19, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (118 if self.incline else 76) * u
@@ -402,6 +408,8 @@ class Side(UpperDumbbells):
         m = np.array(body.matrix_world)
         sh = np.array(pose.bone_world_head("upperarm01.L"))
         x, y, z = (co @ m[:3, :3].T + m[:3, 3] - sh).T
+        tilt = radians(6.57)
+        x, z = cos(tilt) * x - sin(tilt) * z, sin(tilt) * x + cos(tilt) * z
         area = (
             ramp(0.01, 0.062, x)
             * ramp(0.30, 0.21, x)
@@ -418,7 +426,9 @@ class Side(UpperDumbbells):
                 0.052,
             )
         )
-        direction = body.matrix_world.inverted().to_3x3() @ Vector((0, 0, 1))
+        direction = body.matrix_world.inverted().to_3x3() @ Vector(
+            (sin(tilt), 0, cos(tilt))
+        )
         body.crazyspace_eval(graph, bpy.context.scene)
         try:
             for i in np.flatnonzero(abs(amount) > 0.00001):
