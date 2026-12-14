@@ -81,7 +81,9 @@ class Twist(FreeBody):
         self.h = 0.067
         for side, s in SIDES:
             self.ankles[side] = Vector((s * 0.122, -0.487, 0.061))
-            spread_hand(self.p, side, s)
+            from hand_grip import apply_anatomical_grip
+
+            apply_anatomical_grip(self.rig, side, 0.011 if s > 0 else 0.017)
         self.place(0)
         self.h += 0.0055 - float(patch(self, "trunk")[:, 2].min())
         for side, s in SIDES:
@@ -105,15 +107,17 @@ class Twist(FreeBody):
 
     def arms(self, u):
         t = abs(u)
-        m = rot(69 * u, "Z") @ rot(104 * t - 26)
-        center = Vector((0.26 * u, -0.101 + 0.1010 * t**1.41, 0.419 - 0.244 * t**1.65))
+        m = rot(69 * u, "Z") @ rot(35 * u, "Y") @ rot(90 * t - 12)
+        center = Vector(
+            (0.266 * u, 0.004 + 0.031 * t, 0.478 - (0.3576 - 0.0051 * u) * t**1.5)
+        )
         for side, s in SIDES:
-            wrist = center + m @ Vector((s * 0.024, 0, 0))
+            wrist = center + m @ Vector((s * 0.0503, -s * 0.006, 0))
             pole = unit(s * 1.21, -0.71, -0.38).lerp(
-                unit(-s * (-0.2), -1, -0.2) if s * u < 0 else unit(s, -0.29, -0.32), t
+                unit(s * 0.2, -1, -0.2) if s * u < 0 else unit(s, -0.29, -0.32), t
             )
             self.palm(
-                side, wrist, pole, m @ unit(-0.055 * s, -1, 0), m @ unit(-s, 0, 0), True
+                side, wrist, pole, m @ unit(-0.142 * s, -1, 0), m @ unit(-s, 0, 0), True
             )
 
     def measure(self, u, p, ids, patches, pen, contact):
@@ -129,7 +133,7 @@ class Twist(FreeBody):
             )
 
     def camera(self, scene):
-        frame_camera(scene, (3.01, -3.957, 3.182), (0, -0.093, 0.382), 3.16, 68)
+        frame_camera(scene, (0.285, -3.957, 4.394), (0, -0.093, 0.361), 3.18, 68)
 
 
 class Mat(FreeBody):

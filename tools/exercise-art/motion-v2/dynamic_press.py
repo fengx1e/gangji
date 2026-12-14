@@ -250,7 +250,8 @@ class Inverted(High):
         self.foot_floor = dict.fromkeys(self.fixed, None)
         self.z = 0.29
         self.place(1.0)
-        self.z += 0.001 - float(patch(self, "head")[:, 2].min())
+        self.mat = self.pf.pad("Head cushion", (0.354, 0.339, 0.042), (0, 0.25, 0.021))
+        self.z += 0.043 - float(patch(self, "head")[:, 2].min())
         self.place(0.0)
         y = float(patch(self, "foot.L")[:, 1].min())
         self.panel = self.pf.box(
@@ -295,7 +296,11 @@ class Inverted(High):
 
     def measure(self, u, p, ids, patches, pen, contact):
         if u > 0.99:
-            contact["head / mat"] = 1000 * abs(float(p[ids["head"], 2].min()))
+            from qa_check import signed
+
+            contact["head / mat"] = 1000 * abs(
+                float(signed(p[ids["head"]], self.mat).min())
+            )
 
     def camera(self, scene):
         frame_camera(scene, (4.51, 3.947, 0.96), (0, 0, 0.936), 4.39, 68)
