@@ -124,7 +124,8 @@ class Handoff:
             if not valid:
                 raise ValueError(f"Invalid {key}.{field}: {value!r}")
         muscle_map = weights["mf"]
-        if not muscle_map or any(
+        # Some reviewed cardio entries deliberately have no highlighted regions.
+        if not isinstance(muscle_map, dict) or any(
             type(v) not in (int, float) or not 0 <= v <= 1 for v in muscle_map.values()
         ):
             raise ValueError(f"Invalid muscle weights for {key}")

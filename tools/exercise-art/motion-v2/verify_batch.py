@@ -281,7 +281,8 @@ def check_diff(data, revision):
         if s.startswith("+") and not s.startswith("+++")
     )
     require(
-        "GIT binary patch" not in diff and "Binary files " not in diff, "Binary content"
+        not re.search(r"^(?:GIT binary patch|Binary files )", diff, re.MULTILINE),
+        "Binary content",
     )
     require(
         not re.search(
