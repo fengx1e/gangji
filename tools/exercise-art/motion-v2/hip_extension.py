@@ -101,7 +101,7 @@ class HipExtension:
                 parent=self.bell,
             )
             anchor = pf.empty(
-                "Bridge palm." + side, (s * 0.106, 0, 0.061), parent=self.bell
+                "Bridge palm." + side, (s * 0.106, 0, 0.068), parent=self.bell
             )
             self.gear.grips[side] = Grip(anchor, head, self.bell)
             _, v, w, c = _palm_frame_in_wrist_local(pose.rig, side)

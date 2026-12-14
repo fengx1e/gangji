@@ -383,7 +383,7 @@ class Push:
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
         if close:
-            self.width = 0.142
+            self.width = 0.168
             self.high_hand = 0.252
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
         self.pad = None
@@ -406,10 +406,10 @@ class Push:
         self.y = self.toe_y - sqrt(self.span**2 - (z_start - self.ankle) ** 2) - 0.05
         if close:
             y = self.y - 0.06
-            self.pf.cyl("Dumbbell foot", 0.084, 0.052, (0, y, 0.026), mat="plate")
+            self.pf.cyl("Dumbbell foot", 0.105, 0.052, (0, y, 0.026), mat="plate")
             self.pf.cyl("Dumbbell stem", RADIUS, 0.148, (0, y, 0.126), mat="steel")
             self.pad = self.pf.cyl(
-                "Dumbbell palm support", 0.084, 0.052, (0, y, 0.226), mat="plate"
+                "Dumbbell palm support", 0.105, 0.052, (0, y, 0.226), mat="plate"
             )
         elif self.high_hand:
             self.pad = self.gear.platform(self.high_hand, self.y - 0.045)
