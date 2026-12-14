@@ -67,7 +67,7 @@ class Roller(Station):
         normal = rot(self.angle) @ unit(0, -1 if self.front else 1, 0)
         shoulder = self.joint("upperarm01", "L")
         ref = Vector((0, shoulder.y, shoulder.z)) + down * (
-            0.077 if self.front else 0.102
+            0.012 if self.front else 0.102
         )
         a = patch(self, "trunk")
         a = a[abs(a[:, 0]) < 0.125] - np.array(ref)
@@ -101,14 +101,14 @@ class Roller(Station):
             self.front_grips(r, a)
         else:
             self.rest_grips()
-        x = -0.455
+        x = -0.527 if self.front else -0.455
         side = Vector((x, 0, 0))
         self.hub(c + side)
         pf.box("Main upright", (0.086, 0.087, c.z), (x - 0.065, c.y, c.z * 0.5))
         pf.box("Foot base", (0.077, 1.297, 0.052), (x - 0.065, -0.013, 0.027))
-        pf.box("Base tie", (0.588, 0.077, 0.041), (-0.263, 0.041, 0.022))
+        pf.box("Base tie", (0.588, 0.077, 0.041), (x * 0.55, 0.041, 0.022))
         if self.front:
-            p = a - c + Vector((-0.134, -0.118, 0))
+            p = a - c + Vector((-0.131, -0.225, -0.117))
             mid = Vector((x, p.y, p.z))
             self.link(r, a - c + Vector((-0.124, 0, 0)), p, 0.021)
             self.link(r, p, mid, 0.027)
@@ -158,7 +158,7 @@ class Roller(Station):
 
     def front_grips(self, r, a):
         for side, s in SIDES:
-            g = a + Vector((s * 0.187, -0.151, 0.073))
+            g = a + Vector((s * 0.187, -0.151, 0.038))
             self.handle(r, side, s, g, unit(0, 0, -1))
             self.link(
                 r,
@@ -187,12 +187,12 @@ class Roller(Station):
         return self.gear.grips[side].target.location, axis, turn, self.pole(s, u)
 
     def pole(self, s, u):
-        return unit(s * 0.719, 0.203, -1) if self.front else unit(s * 0.669, 1, 0)
+        return unit(s * 0.504, 0.264, -1) if self.front else unit(s * 0.669, 1, 0)
 
     def locate(self, u, paths):
         return [self.levers["central"].move(u)]
 
     def camera(self, scene):
         frame_station(
-            scene, (5.135, -2.76 if self.front else 2.22, 1.274), (0, 0, 0.82), 72
+            scene, (5.135, -3.576 if self.front else 2.22, 1.274), (0, 0, 0.82), 72
         )
