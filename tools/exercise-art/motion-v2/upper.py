@@ -397,7 +397,7 @@ class Push:
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
         if close:
-            self.width = 0.151
+            self.width = 0.178
             self.high_hand = 0.252
         self.on_dumbbell = close
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
@@ -420,7 +420,7 @@ class Push:
         )
         self.y = self.toe_y - sqrt(self.span**2 - (z_start - self.ankle) ** 2) - 0.05
         if close:
-            y = self.y - 0.004
+            y = self.y + 0.018
             self.pf.cyl("Dumbbell foot", 0.105, 0.052, (0, y, 0.026), mat="plate")
             self.pf.cyl("Dumbbell stem", RADIUS, 0.148, (0, y, 0.126), mat="steel")
             self.pad = self.pf.cyl(
@@ -448,11 +448,24 @@ class Push:
                     (points[:, 0] * s > (0.0 if close else 0.05))
                     & (points[:, 1] < self.y + 0.055)
                 ]
-                self.hand_raise[side] += (
-                    self.high_hand
-                    + (0.003 if close else 0)
-                    - float(selected[:, 2].min())
-                )
+                if close:
+                    from qa_check import signed
+
+                    lo, hi = -0.08, 0.08
+                    for _ in range(14):
+                        dz = (lo + hi) * 0.5
+                        if (
+                            signed(selected + np.array((0, 0, dz)), self.pad).min()
+                            < 0.0032
+                        ):
+                            lo = dz
+                        else:
+                            hi = dz
+                    self.hand_raise[side] += hi
+                else:
+                    self.hand_raise[side] += self.high_hand - float(
+                        selected[:, 2].min()
+                    )
             self.ankle += self.high_foot - float(points[points[:, 1] > 0.46, 2].min())
         self.sample(0.0)
         self.anchors = {
@@ -497,10 +510,20 @@ class Push:
             )
             if self.on_dumbbell:
                 rotation = (
-                    Matrix.Rotation(radians(9 * s), 3, "Y")
-                    @ Matrix.Rotation(radians(-7), 3, "X")
+                    Matrix.Rotation(radians(6 * s), 3, "Z")
+                    @ Matrix.Rotation(radians(28 * s), 3, "Y")
+                    @ Matrix.Rotation(radians(-9), 3, "X")
                     @ rotation
                 )
+                from mathutils import Euler
+
+                for digit in range(2, 6):
+                    for segment, angle in enumerate((14, 24, 13), 1):
+                        bone = pose.rig.pose.bones[f"finger{digit}-{segment}.{side}"]
+                        bone.rotation_mode = "QUATERNION"
+                        bone.rotation_quaternion = Euler(
+                            (radians(angle), 0, 0)
+                        ).to_quaternion()
             target = self.targets[side].location
             wrist -= shift
             solve(pose, side, wrist, rotation, Vector((s * 0.78, 0.48, 0.02)))
@@ -512,7 +535,7 @@ class Push:
 
     def camera(self, scene):
         if self.on_dumbbell:
-            frame_camera(scene, (2.47, -4.9, 1.06), (0, 0.015, 0.43), 3.64, 67)
+            frame_camera(scene, (4.69, -2.98, 1.18), (0, 0.015, 0.43), 4.27, 67)
             return
         frame_camera(scene, (4.7, -2.4, 1.12), (0, 0.045, 0.43), 3.85, 67)
 

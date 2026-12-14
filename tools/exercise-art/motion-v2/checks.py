@@ -179,9 +179,14 @@ def check(scene, pose, body, control, template, out):
                         abs(signed(hand, g.surface).min()) * 1000
                     )
                 if push:
-                    contact["palm." + side] = float(
-                        abs(hand[:, 2].min() - template.high_hand) * 1000
-                    )
+                    if template.on_dumbbell:
+                        pen["hand.L / hand.R"] = 1000 * patches["hand.L"].overlap(
+                            patches["hand.R"]
+                        )
+                    else:
+                        contact["palm." + side] = float(
+                            abs(hand[:, 2].min() - template.high_hand) * 1000
+                        )
                     if template.on_dumbbell:
                         # Test the base of the palm separately from the fingertips.
                         delta = hand - np.array(h("wrist." + side))
