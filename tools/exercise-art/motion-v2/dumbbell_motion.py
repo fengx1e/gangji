@@ -189,6 +189,7 @@ class DynamicPress(UpperDumbbells):
 
 class SideFlexion(UpperDumbbells):
     def place(self, u):
+        self.reach = u
         super().place(u)
         if self.action == "风车式":
             self.p.set_pelvis(
@@ -210,7 +211,7 @@ class SideFlexion(UpperDumbbells):
         if self.action == "风车式":
             shoulder = self.p.bone_world_head("upperarm01." + side)
             knee = self.p.bone_world_head("lowerleg01." + side)
-            aim = knee + Vector((-sign * 0.088, -0.09, -0.12))
+            aim = knee + Vector((sign * (0.195 - 0.27 * self.reach), -0.14, -0.12))
             point = shoulder + (aim - shoulder).normalized() * 0.544
         self.p.pose_arm_relaxed(side, point, (sign, 0.2, 0))
 
