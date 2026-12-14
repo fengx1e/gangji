@@ -62,7 +62,7 @@ class HipExtension:
             )
         self.fit = []
         # Fit the actual subdivided back patch to the pad through the full arc.
-        for u in np.linspace(0, 1, 6):
+        for u in np.linspace(0, 1, 11):
             self.place(u)
             for _ in range(2):
                 _, pts = geometry(body)
@@ -71,7 +71,7 @@ class HipExtension:
                     patch[:, 2] if self.floor_back else signed(patch, self.chest_pad)
                 )
                 offset = float(contact.min())
-                self.p.rig.location.z -= offset
+                self.p.rig.location.z += 0.0015 - offset
                 update()
             _, pts = geometry(body)
             hip = self.p.bone_world_head("root")
@@ -112,13 +112,13 @@ class HipExtension:
         self.feet = {side: lock(pose, pf, "foot." + side) for side, _ in SIDES}
 
     def place(self, u):
-        pitch = -49 - 41 * u if not self.floor_back else -90 - 22 * u
+        pitch = -36 - 54 * u if not self.floor_back else -90 - 22 * u
         if self.raised and not self.floor_back:
-            pitch -= 14 * u
+            pitch -= 12
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
         self.p.set_spine(head_pitch_deg=10)
-        if len(getattr(self, "fit", [])) == 6:
+        if len(getattr(self, "fit", [])) == 11:
             self.p.rig.location.z = float(np.interp(u, *np.array(self.fit).T[:2]))
             update()
         for side, sign in SIDES:
