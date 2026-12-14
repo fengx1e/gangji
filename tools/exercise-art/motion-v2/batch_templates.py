@@ -766,8 +766,8 @@ class UpperDumbbells(Dumbbells):
                 -s * 0.14, -sin(radians(21 + 75*u)), -cos(radians(21 + 75*u))
             )
         if self.axis == "lateral_lift":
-            angle = radians(15 + 73 * u)
-            fore = radians(9 + 87 * u)
+            angle = radians(16 + 72 * u)
+            fore = radians(19 + 77 * u)
         if self.axis == "anterior_lift":
             return unit(s * 0.38, -sin(angle), -cos(angle)), unit(
                 s * 0.11, -sin(fore), -cos(fore)
