@@ -286,7 +286,7 @@ class SquatHinge(Dumbbells):
                 )
         if self.params.get("support") not in ("none", "step", None):
             raise ValueError("未知脚部支撑")
-        if self.params.get("support") is None and self.ex.motion == "髋铰链":
+        if self.params.get("support") == "step" and self.ex.motion == "髋铰链":
             self.gear.platform(0.10, -0.04, (0.65, 0.53))
             for side, _ in SIDES:
                 self.foot_floor[side] = 0.1

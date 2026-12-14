@@ -332,6 +332,11 @@ class Row(FreeUpper):
     def arm_path(self, u):
         if self.kind == "cable":
             return lean(-66 + 93 * u), lean(-81 - 5 * u)
+        if self.kind == "dumbbell":
+            # Bring the handle back alongside the ribs or hip as the elbow lifts.
+            hip = self.ex.params["target"] == "hip"
+            end = 111 if hip else 101 if self.support == "bench_chest" else 95
+            return lean(6 + (end - 6) * u), lean(-7 + (27 if hip else 14) * u)
         return lean(12 + 59 * u), lean(-21 - 23 * u)
 
 
