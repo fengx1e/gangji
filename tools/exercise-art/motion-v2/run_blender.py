@@ -102,6 +102,7 @@ def main():
             x = min(1.0, abs(travel) / 0.21)
             if (
                 ex.params.get("step_direction") == "walking"
+                or (ex.motion == "踝部屈伸" and ex.params.get("cycle") == "eccentric")
                 or ex.params.get("phase_variant") == "bound"
                 or (
                     ex.motion == "卷腹"

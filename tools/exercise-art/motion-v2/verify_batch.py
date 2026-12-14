@@ -284,6 +284,10 @@ def check_highlights(exercise, report):
             x = min(1.0, abs(row["travel"]) / 0.21)
             if (
                 exercise.params.get("step_direction") == "walking"
+                or (
+                    exercise.motion == "踝部屈伸"
+                    and exercise.params.get("cycle") == "eccentric"
+                )
                 or exercise.params.get("phase_variant") == "bound"
                 or (
                     exercise.motion == "卷腹"
