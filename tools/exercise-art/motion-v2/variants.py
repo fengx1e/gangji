@@ -232,8 +232,8 @@ class Variations(UpperDumbbells):
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
-                a = radians(22 + 125 * u)
-                return unit(s * 0.17, -0.21, -1), unit(-s * 0.48 * u, -sin(a), -cos(a))
+                a = radians(22 + 133 * u)
+                return unit(s * 0.225, -0.24, -1), unit(-s * 0.34 * u, -sin(a), -cos(a))
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
             a = radians(24 + (92 if self.turn else 99) * u)

@@ -59,6 +59,8 @@ class Balance(Dumbbells):
             self.ankles["L"].y = 0.13
             self.ankles["L"].z = 0.137
         if self.kind_of == "swing":
+            for s, d in SIDES:
+                self.ankles[s].x = d * 0.27
             self.poses = (1, 16, 38)
         if self.pistol:
             self.ankles["L"].z = 0.069
@@ -107,7 +109,7 @@ class Balance(Dumbbells):
                 if self.step:
                     a.y -= 0.375 * u**2
                     a.z += self.height * u + (
-                        0.423 * u * u + 0.015 * sin(pi * u)
+                        0.412 * u * u + 0.009 * sin(pi * u)
                         if self.high
                         else 0.211 * sin(pi * u)
                     )
@@ -194,6 +196,8 @@ class Single(Balance):
 
 class Stride(Lunge):
     def setup(self):
+        if self.params.get("step_direction") == "cross":
+            self.action = "squat"
         self.direction = self.params["step_direction"]
         self.front_lift = False
         self.rear_lift = self.params.get("foot_contact") == "rear_on_bench"
@@ -299,7 +303,7 @@ class Stride(Lunge):
         if self.direction in ("cross", "lateral"):
             frame_camera(
                 scene,
-                (0.115, -5.58, 1.34)
+                (-1.04, 5.51, 1.24)
                 if self.direction == "cross"
                 else (1.9, -5.32, 1.05),
                 (0, 0.05, 0.83),

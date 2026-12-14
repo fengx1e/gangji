@@ -79,7 +79,7 @@ class Pinch:
     def sample(self, u):
         p = self.p
         p.set_pelvis((0, 0, self.z), pitch_deg=4 if self.seated else 90)
-        p.set_spine(head_pitch_deg=0 if self.seated else -18)
+        p.set_spine(head_pitch_deg=0 if self.seated else -27)
         if self.seated:
             angle = -24 * u
             a = Vector((0, -0.517, 0.071 + 0.014 * sin(radians(-angle))))
@@ -98,9 +98,9 @@ class Pinch:
             pos = (
                 (0.168 * d, -0.137, -0.376)
                 if self.seated
-                else (-0.029 * d, -0.165, -0.041)
+                else (-0.021 * d, -0.239, -0.06)
                 if self.low
-                else (-0.019 * d, 0.151, -0.091)
+                else (0.071 * d, 0.16, -0.132)
             )
             p.pose_arm_relaxed(s, sh + Vector(pos), (d, 0.32, 0.018))
         rot = pose_matrix(angle)

@@ -132,7 +132,7 @@ class Roman(UpperDumbbells):
             normal = unit(0, 1, 1) if not i else unit(0, -1, -1)
             pts = patch(self, region)
             dist = (pts - np.array(base)) @ np.array(normal)
-            top = base + normal * (float(dist.min()) - 0.034)
+            top = base + normal * (float(dist.min()) - (0.034 if i else 0.0384))
             block = self.pf.pad(
                 name, (0.54, 0.23, 0.068), top, (-45 if not i else 135, 0, 0)
             )
@@ -218,17 +218,19 @@ class Circuit(Plank):
         self.posture = "plank"
         self.poses = (1, 32, 67) if self.rows else (1, 23, 64)
         self.ankles = {s: Vector((d * 0.239, 0.762, 0.158)) for s, d in SIDES}
-        self.place(0)
+        self.place(0 if self.rows else 16 / 89)
         for s, _ in SIDES:
             self.ankles[s].z += 0.001 - float(patch(self, "foot." + s)[:, 2].min())
 
-    def place(self, u):
+    def step_fraction(self, u):
         t = 89 * u
         start = 0 if self.rows else ramp(t / 12)
         jump = ramp((t - (36 if self.rows else 28)) / 10)
-        self.planted = 1 - start + jump
-        if self.rows:
-            self.planted -= ramp((t - 79) / 10)
+        return 1 - start + jump - (ramp((t - 79) / 10) if self.rows else 0)
+
+    def place(self, u):
+        t = 89 * u
+        self.planted = self.step_fraction(u)
         press = pulse(t, 0, 6, 13) if self.rows else pulse(t, 12, 21, 28)
         self.rows_at = (
             {"L": pulse(t, 13, 19, 24), "R": pulse(t, 24, 30, 36)}
@@ -240,24 +242,26 @@ class Circuit(Plank):
         self.p.set_pelvis(
             (
                 0,
-                0.028 + 0.054 * self.planted,
+                0.028 + 0.071 * self.planted,
                 0.453
-                + 0.128 * self.planted
-                - 0.188 * press
-                + 0.268 * self.lift
-                - 0.242 * self.squat,
+                + 0.083 * self.planted
+                - 0.165 * press
+                + 0.322 * self.lift
+                - 0.169 * self.squat,
             ),
-            pitch_deg=62 + 23 * self.planted + 13 * press - 85 * self.lift,
+            pitch_deg=62 + 6 * self.planted + 13 * press - 68 * self.lift,
         )
         self.p.set_spine(head_pitch_deg=-11 * (1 - self.lift))
         for s, d in SIDES:
             a = self.ankles[s].lerp(Vector((d * 0.176, -0.052, 0.069)), self.planted)
-            a.z += 0.129 * sin(pi * self.planted)
-            pole = unit(d * 0.29, -self.planted, -1 + self.planted)
+            a.z += 0.074 * sin(pi * self.planted)
+            pole = unit(d * 0.44, -0.45 - 0.55 * self.planted, -1 + self.planted)
             bent_leg(self.p, s, a, pole, 41 * (1 - self.planted))
 
     def foot_measurements(self, u, side):
-        return self.foot_anchors[side], None if 0.001 < self.planted < 0.999 else 0
+        return self.foot_anchors[side], None if 0.001 < self.step_fraction(
+            u
+        ) < 0.999 else 0
 
     def put_hand(self, side, s, arm, fore, u):
         load = self.lift
@@ -282,11 +286,11 @@ class GetUp(UpperDumbbells):
         self.fixed["R"] = False
         self.ankles = {
             "L": Vector((0.182, -0.398, 0.074)),
-            "R": Vector((-0.178, -0.773, 0.076)),
+            "R": Vector((-0.178, -0.773, 0.089)),
         }
         self.poses = (1, 20, 38)
         self.place(0)
-        self.raise_by = 0.002 - float(patch(self, "trunk")[:, 2].min())
+        self.raise_by = 0.005 - float(patch(self, "trunk")[:, 2].min())
 
     def place(self, u):
         prop = ramp(u / 0.28)
@@ -303,9 +307,11 @@ class GetUp(UpperDumbbells):
                 0.008 - 0.027 * stand,
                 0.126
                 + getattr(self, "raise_by", 0)
-                + 0.196 * bridge
-                + 0.174 * kneel
-                + 0.289 * stand,
+                + 0.011 * prop
+                + 0.241 * bridge
+                + 0.128 * kneel
+                + 0.279 * stand
+                + 0.089 * pulse(u, 0.49, 0.605, 0.751),
             ),
             pitch_deg=-90 + 60 * prop + 30 * kneel,
             roll_deg=-21 * (prop - kneel),
@@ -314,16 +320,16 @@ class GetUp(UpperDumbbells):
             head_pitch_deg=12 * (1 - prop), twist_z_deg=-16 * (prop - kneel)
         )
         bent_leg(self.p, "L", self.ankles["L"], unit(0.12, -prop, 1 - prop), 0)
-        a = self.ankles["R"].lerp(Vector((-0.177, 0.301, 0.107)), sweep)
+        a = self.ankles["R"].lerp(Vector((-0.177, 0.359, 0.117)), sweep)
         a.x -= 0.254 * sin(pi * sweep)
-        a.z += 0.109 * sin(pi * sweep)
+        a.z += 0.115 * sin(pi * sweep) + 0.025 * prop * (1 - sweep)
         bent_leg(
             self.p, "R", a, unit(-0.2, -prop, 1 - prop), -56 * (1 - prop) + 17 * sweep
         )
 
     def idle(self, side, sign):
         sh = self.p.bone_world_head("upperarm01.R")
-        point = Vector((-0.494, 0.24, 0.155 - 0.026 * self.push))
+        point = Vector((-0.494, 0.24, 0.162 + 0.027 * self.push))
         self.p.pose_arm_relaxed(
             side,
             point.lerp(sh + Vector((-0.145, -0.072, -0.4)), self.free),

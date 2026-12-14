@@ -99,7 +99,7 @@ class HipExtension:
                 (
                     u,
                     self.p.rig.location.z,
-                    float(top.max()) + (-0.0001 if self.single else 0.0008),
+                    float(top.max()) + (-0.00041 if self.single else 0.0008),
                 )
             )
         sub.levels = previous
