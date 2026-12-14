@@ -47,6 +47,9 @@ class Lateral(Station):
         pf = self.pf
         if not self.standing:
             self.rest(skin=self.cushion(), length=0.315, width=0.208)
+            if self.params.get("support") == "bench_back":
+                # Compress the upholstery slightly at the shoulder blades.
+                self.chest_pad.location.y -= 0.0034
         pf.box("Foot bar", (1.34, 0.098, 0.063), (0, 0.36, 0.033))
         for side, s in SIDES:
             sh = self.joint("upperarm01", side)
