@@ -39,7 +39,10 @@ final class Training implements XiaomiLink.Listener {
     private final Runnable stopAfterFinish = this::stopFinishedService;
     private final Runnable restTick = this::refreshNotification;
     Workout state;
-    Runnable observer;
+    // Full updates are reserved for data outside the active workout (archive, import, sync).
+    interface Observer { void update(boolean full); }
+    Observer observer;
+    long logRevision;
     boolean serviceRunning;
     long confirmedRevision = -1;
     private int watchPending = -1;
@@ -287,8 +290,6 @@ final class Training implements XiaomiLink.Listener {
             boolean archive = ended && frame.optInt("value") == 1;
             if (!persist(next, client, new WorkoutStore.Receipt(seq, result), archive)) return;
             if (ended) finishCommitted();
-            // The watch only saves; the phone then asks whether to update the plan and opens the summary.
-            if (archive) review.edit().putString("watchFinished", next.session).apply();
             long now = System.currentTimeMillis();
             long lag = Math.max(0, now - frame.optLong("at", now)) / 1000;
             String rest = state.restUntil > now ? " · 休息剩余 " + (state.restUntil - now + 999) / 1000 + " 秒" : "";
@@ -309,11 +310,13 @@ final class Training implements XiaomiLink.Listener {
             log("训练写入失败 · " + error.getClass().getSimpleName());
             return false;
         }
+        // Publish the review marker together with the newly archived row.
+        if (archive && client != null) review.edit().putString("watchFinished", next.session).apply();
         state = next;
         updateLink();
         refreshNotification();
         if (archive) CloudSync.changed(app);
-        changed();
+        notifyPage(archive);
         return true;
     }
 
@@ -354,9 +357,11 @@ final class Training implements XiaomiLink.Listener {
         link.openWatch();
     }
 
-    @Override public void changed() {
+    @Override public void changed() { notifyPage(false); }
+
+    private void notifyPage(boolean full) {
         tryLaunch();
-        if (observer != null) observer.run();
+        if (observer != null) observer.update(full);
     }
 
     @Override public void log(String text) {
@@ -369,6 +374,7 @@ final class Training implements XiaomiLink.Listener {
         String item = text.substring(0, Math.min(text.length(), MAX_LOG_LINE_LENGTH - stamp.length()))
                 .replace('\r', ' ').replace('\n', ' ');
         Log.i("StrengthVela", item);
+        logRevision++;
         logs.addFirst(stamp + item);
         boundedLogs();
         main.removeCallbacks(persistLogs);

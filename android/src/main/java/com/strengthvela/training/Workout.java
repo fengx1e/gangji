@@ -109,10 +109,7 @@ final class Workout {
             for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
                 int id = nextId++;
-                JSONObject mark = new JSONObject();
-                if (row.length() > 4 && isSetType(row.optString(4))) Wire.put(mark, "t", row.optString(4));
-                int dist = row.length() > 5 ? row.optInt(5, 0) : 0;
-                if (dist > 0 && dist <= MAX_DISTANCE) Wire.put(mark, "d", dist);
+                JSONObject mark = PlanSet.marks(row, group);
                 if (mark.length() > 0) Wire.put(marks, String.valueOf(id), mark);
                 rows.put(set(id, row.optInt(1), row.optInt(2), 0));
             }
@@ -179,6 +176,12 @@ final class Workout {
         }
         return first;
     }
+    /** Matches the offline watch preview. Skip only within a left/right pair or before a drop. */
+    private boolean shouldRest(int completed, int next, JSONObject group) {
+        if (next == 0 || restSeconds == 0 || "drop".equals(typeOf(next))) return false;
+        return !("L".equals(sideOf(completed)) && "R".equals(sideOf(next)) && findGroup(next) == group);
+    }
+
     void clearRest() { restUntil = 0; restSet = 0; restToken = 0; restStarted = 0; }
     private static void setValue(JSONArray row, int index, int value) {
         try { row.put(index, value); }
@@ -230,10 +233,7 @@ final class Workout {
                 if (restSet == 0 || completed >= restStarted) {
                     selected = nextIncomplete(id);
                     long deadline = completed + restSeconds * 1000L;
-                    // A drop set or the paired right side (R after L in the same exercise) follows without rest.
-                    boolean pairFollows = "L".equals(sideOf(id)) && selected != 0
-                            && "R".equals(sideOf(selected)) && findGroup(selected) == group;
-                    if (selected != 0 && restSeconds != 0 && deadline > now && !"drop".equals(typeOf(selected)) && !pairFollows) {
+                    if (deadline > now && shouldRest(id, selected, group)) {
                         restSet = id; restUntil = deadline; restStarted = completed;
                         restToken = op.optLong("completionToken", rev + 1);
                     } else clearRest();
@@ -328,12 +328,19 @@ final class Workout {
                 if (rows == null || rows.length() >= MAX_SETS) return INVALID;
                 JSONArray last = rows.optJSONArray(rows.length()-1);
                 int lastDist = distanceOf(last.optInt(0));
-                if (hasSplitSides(rows) && rows.length() + 2 <= MAX_SETS) {
+                if (hasSplitSides(rows)) {
+                    if (rows.length() + 2 > MAX_SETS) return INVALID;
                     for (String side : new String[]{"L", "R"}) {
+                        JSONArray ref = last;
+                        for (int i = rows.length() - 1; i >= 0; i--) {
+                            JSONArray candidate = rows.optJSONArray(i);
+                            if (side.equals(sideOf(candidate.optInt(0)))) { ref = candidate; break; }
+                        }
                         int setId = nextId++;
-                        rows.put(set(setId, last.optInt(1), last.optInt(2), 0));
+                        rows.put(set(setId, ref.optInt(1), ref.optInt(2), 0));
                         JSONObject m = Wire.object("side", side);
-                        if (lastDist > 0) Wire.put(m, "d", lastDist);
+                        int d = distanceOf(ref.optInt(0));
+                        if (d > 0) Wire.put(m, "d", d);
                         Wire.put(marks, String.valueOf(setId), m);
                     }
                 } else {
@@ -347,6 +354,14 @@ final class Workout {
                 boolean enabled = command.optBoolean("enabled", false);
                 JSONArray next = new JSONArray();
                 if (enabled) {
+                    // Refuse the entire split if it would discard trailing rows (including completed sets).
+                    int required = rows.length();
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONArray row = rows.optJSONArray(i);
+                        int id = row.optInt(0);
+                        if (row.optInt(3) == 0 && !"warmup".equals(typeOf(id)) && sideOf(id).isEmpty()) required++;
+                    }
+                    if (required > MAX_SETS) return INVALID;
                     for (int i = 0; i < rows.length(); i++) {
                         JSONArray r = rows.optJSONArray(i);
                         int id = r.optInt(0);
@@ -367,6 +382,7 @@ final class Workout {
                         }
                     }
                 } else {
+                    if (!canMergeSides(rows)) return INVALID;
                     boolean prevIncompleteLeft = false;
                     for (int i = 0; i < rows.length(); i++) {
                         JSONArray r = rows.optJSONArray(i);
@@ -474,6 +490,23 @@ final class Workout {
     String sideOf(int id) {
         JSONObject entry = marks.optJSONObject(String.valueOf(id));
         return entry == null ? "" : entry.optString("side");
+    }
+
+    private boolean canMergeSides(JSONArray rows) {
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray left = rows.optJSONArray(i);
+            int id = left.optInt(0);
+            if (left.optInt(3) == 1 || sideOf(id).isEmpty()) continue;
+            JSONArray right = rows.optJSONArray(++i);
+            if (right == null || right.optInt(3) != 0 || !"L".equals(sideOf(id))) return false;
+            int other = right.optInt(0);
+            if (!"R".equals(sideOf(other)) || left.optInt(1) != right.optInt(1)
+                    || left.optInt(2) != right.optInt(2) || distanceOf(id) != distanceOf(other)
+                    || !typeOf(id).equals(typeOf(other))
+                    || marks.optJSONObject(String.valueOf(id)).optDouble("rpe", 0)
+                    != marks.optJSONObject(String.valueOf(other)).optDouble("rpe", 0)) return false;
+        }
+        return true;
     }
 
     private boolean hasSplitSides(JSONArray rows) {
@@ -584,7 +617,7 @@ final class Workout {
         return false;
     }
 
-    /** Templates remember set types in column 5 and optional distance (meters) in column 6. */
+    /** Templates remember set types in column 5 and optional distance (meters) and side in columns 6 and 7. */
     JSONObject template() {
         JSONArray groups = new JSONArray();
         for (int i = 0; i < moves.length(); i++) {
@@ -592,17 +625,9 @@ final class Workout {
             JSONArray rows = new JSONArray(), sets = group.optJSONArray("sets");
             for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
-                JSONObject entry = marks.optJSONObject(String.valueOf(row.optInt(0)));
-                JSONArray copy = set(row.optInt(0), row.optInt(1), row.optInt(2), row.optInt(3));
-                String t = entry == null ? "" : entry.optString("t");
-                int dist = entry == null ? 0 : entry.optInt("d", 0);
-                if (dist > 0) {
-                    copy.put(isSetType(t) ? t : "");
-                    copy.put(dist);
-                } else if (isSetType(t)) {
-                    copy.put(t);
-                }
-                rows.put(copy);
+                int id = row.optInt(0);
+                rows.put(PlanSet.encode(id, row.optInt(1), row.optInt(2), row.optInt(3),
+                        typeOf(id), distanceOf(id), sideOf(id)));
             }
             JSONObject item = exercise(group.optString("key"), group.optString("name"), rows);
             copyMeta(group, item);
@@ -620,6 +645,7 @@ final class Workout {
     /** Watch v2 wire frame: strictly 4-int set rows and clamped col2; annotates phone-only/assisted names. */
     JSONObject wire() {
         JSONArray safeMoves = new JSONArray();
+        JSONObject hints = new JSONObject();
         for (int i = 0; i < moves.length(); i++) {
             JSONObject group = moves.optJSONObject(i);
             if (group == null) continue;
@@ -630,15 +656,20 @@ final class Workout {
             JSONArray sets = group.optJSONArray("sets"), rows = new JSONArray();
             if (sets != null) for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
+                int id = row.optInt(0);
+                String hint = sideOf(id) + ("drop".equals(typeOf(id)) ? "D" : "");
+                if (!hint.isEmpty()) Wire.put(hints, String.valueOf(id), hint);
                 int col2 = isPhoneOnlyMetrics(log) ? Math.min(Math.max(0, row.optInt(2)), MAX_REPS) : row.optInt(2);
                 rows.put(set(row.optInt(0), row.optInt(1), col2, row.optInt(3)));
             }
             safeMoves.put(exercise(group.optString("key"), label, rows));
         }
-        return Wire.object("epoch", epoch, "rev", rev, "session", session, "startedAt", startedAt,
+        JSONObject frame = Wire.object("epoch", epoch, "rev", rev, "session", session, "startedAt", startedAt,
                 "endedAt", endedAt, "selected", selected, "restUntil", restUntil, "restSet", restSet,
                 "restToken", restToken, "restStarted", restStarted, "restSeconds", restSeconds,
                 "name", name, "moves", safeMoves, "finishSupported", true);
+        if (hints.length() > 0) Wire.put(frame, "restHints", hints);
+        return frame;
     }
     private static String watchName(String name, String suffix) {
         if (name.endsWith(suffix)) return name;

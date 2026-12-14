@@ -23,8 +23,9 @@ for (const file of [
   'test/site.test.mjs', 'worker/admin.js', 'worker/changes.js', 'worker/data-source.js', 'worker/index.js', 'worker/shanghai-date.js',
   'worker/storage.js', 'worker/sync.js',
 ]) copy(file, file);
+copy('../gangji-training/server/format.cjs', 'upstream/format.cjs');
 copy('../gangji-training/server/tools.cjs', 'upstream/tools.cjs');
-for (const file of ['stats.js', 'catalog.json', 'exercises-dataset.txt']) {
+for (const file of ['stats.js', 'catalog.json', 'catalog-v1.json', 'movekit.txt', 'exercises-dataset.txt']) {
   copy('../gangji-training/server/vendor/' + file, 'upstream/' + file);
 }
 

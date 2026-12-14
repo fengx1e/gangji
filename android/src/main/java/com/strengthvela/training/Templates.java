@@ -17,7 +17,7 @@ final class Templates {
                 || entry.getString("name").length() > 64 || !Workout.validOptionalMeta(entry)) throw new IllegalArgumentException("动作无效");
     }
 
-    /** A clean copy of a plan: row ids reset, values in range, optional set type (col 5), distance (col 6) and move meta kept. */
+    /** A clean copy of a plan: row ids reset, values in range, optional set type (col 5), distance (col 6), side (col 7) and move meta kept. */
     static JSONObject parse(JSONObject input, boolean canBeEmpty) throws JSONException {
         String name = input.getString("name").trim();
         int seconds = input.getInt("restSeconds");
@@ -35,17 +35,10 @@ final class Templates {
                 JSONArray row = sets.getJSONArray(j);
                 int weight = row.getInt(1), reps = row.getInt(2);
                 if (weight < 0 || weight > Workout.MAX_WEIGHT || reps < 0 || reps > maxSecond) throw new IllegalArgumentException("重量或次数超出范围");
-                JSONArray copy = Workout.set(0, weight, reps, 0);
                 String type = row.length() > 4 && Workout.isSetType(row.optString(4)) ? row.optString(4) : "";
                 int dist = row.length() > 5 ? row.optInt(5, 0) : 0;
                 if (dist < 0 || dist > Workout.MAX_DISTANCE) throw new IllegalArgumentException("距离超出范围");
-                if (dist > 0) {
-                    copy.put(type);
-                    copy.put(dist);
-                } else if (!type.isEmpty()) {
-                    copy.put(type);
-                }
-                rows.put(copy);
+                rows.put(PlanSet.encode(0, weight, reps, 0, type, dist, PlanSet.side(row, entry)));
             }
             JSONObject move = Workout.exercise(entry.getString("key"), entry.getString("name"), rows);
             Workout.copyMeta(entry, move);

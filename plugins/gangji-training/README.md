@@ -71,4 +71,4 @@ node --test plugins/gangji-training/test/plugin.test.cjs
 node plugins/gangji-training/scripts/sync-android-assets.cjs --check
 ```
 
-安装后的插件从 `server/vendor/stats.js` 直接调用 Android 的 `module.exports`。该文件、精简动作目录和目录许可来自 Android 资产，以便安装缓存独立运行。Android 上游这些资产更新后，运行 `node plugins/gangji-training/scripts/sync-android-assets.cjs` 同步。目录许可随包保存在 `server/vendor/exercises-dataset.txt`。
+安装后的插件从 `server/vendor/stats.js` 直接调用 Android 的 `module.exports`。该文件、精简动作目录和目录许可来自 Android 资产，以便安装缓存独立运行。Android 上游这些资产更新后，运行 `node plugins/gangji-training/scripts/sync-android-assets.cjs` 同步。支持 v1、v2 备份。旧动作目录 `catalog-v1.json` 固定保留给旧客户端，目录许可见 `server/vendor/exercises-dataset.txt` 和 `server/vendor/movekit.txt`。

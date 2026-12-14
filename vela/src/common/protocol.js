@@ -40,6 +40,16 @@ function clearRest(state) {
   state.restStarted = 0
 }
 
+// Optional v2 metadata, keyed by stable row id. The four-value row shape remains unchanged.
+function shouldRest(view, completed, next) {
+  if (!next || !view.restSeconds) return false
+  const hints = view.restHints || {}
+  const before = String(hints[completed.row[0]] || '')
+  const after = String(hints[next.row[0]] || '')
+  return after.indexOf('D') < 0 &&
+    !(completed.group === next.group && before[0] === 'L' && after[0] === 'R')
+}
+
 export function preview(base, pending) {
   if (!base) return null
   const view = Object.assign({}, base, { moves: base.moves.map(group =>
@@ -68,7 +78,7 @@ export function preview(base, pending) {
     if (op.op === 'done' && op.value === 1 && (!view.restSet || op.at >= view.restStarted)) {
       const next = entries.slice(index + 1).find(entry => !entry.row[3]) || entries.find(entry => !entry.row[3])
       view.selected = next ? next.row[0] : 0
-      if (next && view.restSeconds) {
+      if (shouldRest(view, entries[index], next)) {
         view.restSet = op.i
         view.restUntil = op.at + view.restSeconds * 1000
         view.restStarted = op.at

@@ -5,6 +5,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +28,18 @@ final class FastStart {
 
     /** Rewrites `file` with the index first. Returns false (and leaves it alone) when it already is, or is no MP4. */
     static boolean apply(File file) throws IOException {
+        // Keep the original intact on failure. Windows also requires closing the input before replacement.
+        File temp = File.createTempFile("gangji-", ".faststart", file.getAbsoluteFile().getParentFile());
+        try {
+            if (!writeIndexed(file, temp)) return false;
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        } finally {
+            Files.deleteIfExists(temp.toPath());
+        }
+    }
+
+    private static boolean writeIndexed(File file, File temp) throws IOException {
         List<Box> boxes = new ArrayList<>();
         try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
             long length = in.length(), at = 0;
@@ -55,7 +69,6 @@ final class FastStart {
             // Everything from the first mdat up to the moov slides back by the index's size; what follows it stays.
             if (!shiftOffsets(ByteBuffer.wrap(index), 0, index.length, firstData.offset(), moov.offset(), moov.size())) return false;
 
-            File temp = new File(file.getPath() + ".faststart");
             try (FileOutputStream out = new FileOutputStream(temp)) {
                 byte[] buffer = new byte[256 << 10];
                 for (int i = 0; i < boxes.size(); i++) {
@@ -72,10 +85,7 @@ final class FastStart {
                 }
                 out.getFD().sync();
             }
-            if (temp.length() != length || !temp.renameTo(file)) {
-                temp.delete();
-                throw new IOException("faststart not saved");
-            }
+            if (temp.length() != length) throw new IOException("faststart not saved");
             return true;
         }
     }

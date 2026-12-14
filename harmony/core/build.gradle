@@ -10,7 +10,7 @@ dependencies {
 sourceSets.main.java {
     include '**/GymProfiles.java'
     srcDirs = ['src', '../../android/src/main/java']
-    include '**/PhoneCore.java', '**/Workout.java', '**/Templates.java', '**/Wire.java', '**/BodyRecords.java', '**/CustomExercises.java', '**/StarterPlans.java'
+    include '**/PhoneCore.java', '**/Workout.java', '**/Templates.java', '**/PlanSet.java', '**/Wire.java', '**/BodyRecords.java', '**/CustomExercises.java', '**/StarterPlans.java'
 }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'

@@ -81,3 +81,11 @@ test('shared plans preserve 64-char slugs, logging metadata, long durations and 
     { key: 'machine-assisted-pull-up', name: '器械辅助引体向上', log: 'assisted_reps', load: 'assist', sets: [[0, 200, 10, 0]] },
   ]);
 });
+
+test('split prescriptions use a distinct marker and retain unequal weights', () => {
+  const sets = [[0,100,10,0,'',0,'L'], [0,120,8,0,'',0,'R']];
+  const plan = {name:'左右',restSeconds:90,moves:[{key:'row',name:'划船',sides:'single',sets}]};
+  const code = S.encode(plan);
+  assert.match(code, /GANGJI-PLAN-2:/);
+  assert.deepEqual(S.decode(code).moves[0].sets, sets);
+});

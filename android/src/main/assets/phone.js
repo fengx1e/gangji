@@ -220,7 +220,7 @@
 
   function exercisePref(key) {
     const prefs = ui.model.personal && ui.model.personal.exercisePrefs;
-    return (prefs && key && prefs[key]) || {};
+    return (prefs && key && prefs[STATS.storedKey(prefs, key)]) || {};
   }
 
   function defaultMetaFor(ex) {
@@ -423,8 +423,15 @@
   function planVolume(tpl) { return STATS ? STATS.templateVolume(tpl) : 0; }
 
   /** Total and per-exercise volume against last time, for the workout in progress. */
+  // Live Android patches retain the same history. Full reloads and the Harmony host replace it.
+  let reference;
   function liveCompare(w) {
-    return STATS ? STATS.compareVolumes(w, ui.model.history || []) : { total: { pct: null }, byKey: {} };
+    const history = ui.model.history;
+    if (!reference || reference.history !== history || reference.session !== w.session ||
+        reference.name !== w.name || reference.start !== w.startedAt) {
+      reference = { history, session: w.session, name: w.name, start: w.startedAt, base: STATS.comparisonBase(w, history) };
+    }
+    return STATS.compareVolumes(w, history, reference.base);
   }
 
   /**
@@ -474,30 +481,6 @@
     return { vol: Math.round(vol), reps, dur, dist, minAssist };
   }
 
-  function lastExerciseMetric(w, key, log) {
-    const t = w.startedAt || Date.now();
-    const earlier = (ui.model.history || []).filter(x => x && x.session !== w.session && (x.startedAt || x.endedAt || 0) < t)
-      .sort((a, b) => (b.startedAt || b.endedAt || 0) - (a.startedAt || a.endedAt || 0));
-    for (const x of earlier) {
-      const own = STATS ? STATS.working(x).filter(s => s.key === key) : [];
-      if (!own.length) continue;
-      if (log === 'bw_reps' || log === 'reps') {
-        const total = own.reduce((a, s) => a + STATS.setReps(s), 0);
-        if (total > 0) return total;
-      } else if (log === 'assisted_reps') {
-        const vals = own.filter(s => s.weight > 0).map(s => s.weight);
-        if (vals.length) return Math.min.apply(null, vals);
-      } else if (log === 'time' || log === 'weight_time') {
-        const total = own.reduce((a, s) => a + STATS.setDuration(s), 0);
-        if (total > 0) return total;
-      } else if (log === 'distance_time' || log === 'weight_distance') {
-        const total = own.reduce((a, s) => a + STATS.setDistance(s), 0);
-        if (total > 0) return total;
-      }
-    }
-    return 0;
-  }
-
   /** Under an exercise in the workout: this time so far against the last time it was trained. */
   function exVsLine(w, g, v) {
     const meta = moveMeta(g);
@@ -506,7 +489,7 @@
       if (!(v.now > 0)) return '<div class="ex-vs tabular">上次 ' + volText(v.previous) + '</div>';
       return '<div class="ex-vs tabular">' + liveVs(v) + ' · ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
     }
-    const prev = lastExerciseMetric(w, g.key, meta.log);
+    const prev = reference.base.metrics.get(STATS.canonicalKey(g.key) + '/' + meta.log);
     if (!(prev > 0)) return '';
     const cur = groupTotals(w, g);
     if (meta.log === 'bw_reps' || meta.log === 'reps') {
@@ -602,7 +585,7 @@
         if (a[i].sets[j][1] !== b[i].sets[j][1] || a[i].sets[j][2] !== b[i].sets[j][2]) return true;
         const da = a[i].sets[j][5] || 0;
         const db = (marks[b[i].sets[j][0]] && marks[b[i].sets[j][0]].d) || 0;
-        if (da !== db) return true;
+        if (da !== db || (a[i].sets[j][6] || '') !== (marks[b[i].sets[j][0]]?.side || '')) return true;
       }
     }
     return false;
@@ -1059,7 +1042,8 @@
       const meta = moveMeta(g);
       const showTW = hasTimeWeight(g, meta);
       const gridCls = setGridClass(meta, true, showTW);
-      const labels = setLabels(g.sets, s => s[4]);
+      const split = g.sets.some(s => s[6]);
+      const labels = setLabels(g.sets, s => s[4], s => s[6]);
       const rows = g.sets.map((s, si) => {
         const dist = s[5] || 0;
         let cells = '';
@@ -1106,8 +1090,8 @@
               '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
             '</div>' +
           '</div>' +
-          metaBadgesHtml(meta, false) +
-          setHeadHtml(meta, true, showTW, false) +
+          metaBadgesHtml(meta, split) +
+          setHeadHtml(meta, true, showTW, split) +
           rows +
           '<div class="add-set-row">' +
             (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
@@ -1976,12 +1960,13 @@
       const ex = resolveEx(g.key);
       const meta = moveMeta(g);
       const pref = exercisePref(g.key);
-      const splitNow = isDraft ? !!pref.splitSides : isSplitGroup(w, g);
+      const splitNow = isDraft ? g.sets.some(s => s[6]) : isSplitGroup(w, g);
       const showLoad = canToggleLoad(ex, meta);
       const showSplit = meta.sides === 'single';
       const showTimeW = meta.log === 'time' && ((ex && ex.ld === 'added') || meta.load === 'added');
       const twOn = hasTimeWeight(g, meta);
-      const note = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[g.key]) || '';
+      const notes = ui.model.personal?.notes || {};
+      const note = notes[STATS.storedKey(notes, g.key)] || '';
       const loadOptA = ex && ex.ld === 'one'
         ? { val: 'one', title: '单只重量', sub: '单手使用一只（容量×1）' }
         : { val: 'per_hand', title: '每只重量', sub: '记录单手重量（容量×2）' };
@@ -2408,6 +2393,21 @@
     return values;
   }
 
+  function showSheetError(message) {
+    const sheet = overlayEl.querySelector('.sheet') || overlayEl.firstElementChild;
+    if (!sheet) return;
+    let error = sheet.querySelector('[data-sheet-error]');
+    if (!error) {
+      error = document.createElement('p');
+      error.dataset.sheetError = 'true';
+      error.className = 'form-error';
+      error.setAttribute('role', 'alert');
+      sheet.prepend(error);
+    }
+    error.textContent = message;
+    error.scrollIntoView({block:'nearest'});
+  }
+
   function closeOverlay() {
     ui.overlay = null;
     if (ui.pendingShare && ui.mode !== 'editor') { ui.overlay = ui.pendingShare; ui.pendingShare = null; }
@@ -2767,7 +2767,13 @@
       if (g && g.sets.length < 30) {
         const last = g.sets[g.sets.length - 1] || [0, 200, 10, 0];
         const dist = last[5] || 0;
-        g.sets.push(dist > 0 ? [0, last[1], last[2], 0, '', dist] : [0, last[1], last[2], 0]);
+        if (last[6]) {
+          if (g.sets.length > 28) return;
+          for (const side of ['L', 'R']) {
+            const ref = g.sets.slice().reverse().find(row => row[6] === side) || last;
+            g.sets.push([0, ref[1], ref[2], 0, '', ref[5] || 0, side]);
+          }
+        } else g.sets.push(dist > 0 ? [0, last[1], last[2], 0, '', dist] : [0, last[1], last[2], 0]);
         render();
       }
       return;
@@ -3001,6 +3007,17 @@
       const w = isDraft ? null : ui.model.workout;
       const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
       if (!g) return;
+      if (isDraft) {
+        const rows = STATS.splitPlanRows(g.sets, enabled);
+        if (!rows) { showSheetError('分记后超过 30 组或左右数据不同，请先调整组数和数值。'); return; }
+        g.sets = rows;
+      } else if (!enabled && !STATS.canMergeSides(g.sets, w.marks || {})) {
+        showSheetError('请先完成正在进行的左右组，或将未完成的左右组调整为相同数值。');
+        return;
+      } else if (enabled && g.sets.length + g.sets.filter(s => !s[3] && !w.marks?.[s[0]]?.side && w.marks?.[s[0]]?.t !== 'warmup').length > 30) {
+        showSheetError('左右分记后超过 30 组，请先减少组数。');
+        return;
+      }
       const nextPref = Object.assign({}, exercisePref(g.key), { splitSides: enabled });
       if (!enabled) delete nextPref.splitSides;
       if (ui.model.personal) {
@@ -3013,6 +3030,7 @@
         bridgeSend('splitSides', { session: w.session, index: ov.gi, enabled });
       }
       closeOverlay();
+      if (isDraft) render();
       return;
     }
     if (act === 'moveSetTimeWeight' && ui.overlay?.type === 'moveMenu') {
@@ -3026,7 +3044,7 @@
       return;
     }
     if (act === 'moveOpenNote') {
-      const key = btn.dataset.key;
+      const key = STATS.storedKey(ui.model.personal?.notes, btn.dataset.key);
       const text = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[key]) || '';
       ui.overlay = { type: 'note', key, text };
       renderOverlay();
@@ -3169,7 +3187,7 @@
         render();
       } else {
         const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
-        const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: [mk(), mk(), mk(), mk()] }, meta);
+        const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: STATS.splitPlanRows([mk(), mk(), mk(), mk()], splitSides) }, meta);
         ui.overlay = null;
         ui.mode = 'active';
         bridgeSend('start', { template: { id: 0, name: ex.n.slice(0, 28), restSeconds: defaultRest(), moves: [move] } });
@@ -3337,7 +3355,8 @@
     const defs = defaultValuesFor(ex, meta);
     const isRep = ov.mode === 'replace' || ov.mode === 'draftReplace';
     // When replacing, prefill the replacement exercise's own last-used values rather than carrying over the old exercise's weight.
-    const prev = isRep && STATS && STATS.lastUsedSet ? STATS.lastUsedSet(ui.model.history || [], ex.k) : null;
+    const last = isRep ? STATS.lastUsedSet(ui.model.history || [], ex.k) : null;
+    const prev = last && last.load === meta.load && last.sides === meta.sides ? last : null;
     const initWeight = prev && prev.log === meta.log ? Math.max(0, Math.min(5000, Math.round((prev.weight || 0) * 10))) : defs.weight;
     const initReps = prev && prev.log === meta.log && prev.reps > 0 ? prev.reps : defs.reps;
     const initDist = prev && prev.log === meta.log && prev.distance > 0 ? prev.distance : defs.distance;
@@ -3361,16 +3380,18 @@
     } else if (ov.mode === 'draftAdd') {
       if (ui.draft.moves.length < 24) {
         const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
-        ui.draft.moves.push(attachMeta({ key: ex.k, name: safeName, sets: [mk(), mk(), mk(), mk()] }, meta));
+        ui.draft.moves.push(attachMeta({ key: ex.k, name: safeName, sets: STATS.splitPlanRows([mk(), mk(), mk(), mk()], splitSides) }, meta));
       }
     } else if (ov.mode === 'draftReplace') {
       const old = ui.draft.moves[ov.gi];
-      const count = old ? old.sets.length : 4;
+      const count = old ? Math.max(1, old.sets.filter(s => s[6] !== 'R').length) : 4;
       const sets = [];
       for (let i = 0; i < count; i++) {
         sets.push(initDist > 0 ? [0, initWeight, initReps, 0, '', initDist] : [0, initWeight, initReps, 0]);
       }
-      ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets }, meta);
+      const rows = STATS.splitPlanRows(sets, splitSides);
+      if (!rows) { showSheetError('左右分记后超过 30 组，请先减少组数。'); return; }
+      ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets: rows }, meta);
     }
     closeOverlay();
     if (ov.mode === 'draftAdd' || ov.mode === 'draftReplace') render();
@@ -3415,7 +3436,8 @@
       if (s.length < 5) s[4] = '';
       s[5] = meters;
     } else if (s.length > 5) {
-      s.length = s[4] ? 5 : 4;
+      if (s[6]) s[5] = 0;
+      else s.length = s[4] ? 5 : 4;
     }
   }
 
@@ -3537,12 +3559,40 @@
   }
 
   // ==================== ANDROID WEBVIEW BRIDGE ====================
+  // Android deltas retain the history reference. The Harmony host also supports full snapshots.
+  window.strengthPatch = function (delta) {
+    if (!ui.booted) { window.Strength.ready(); return; }
+    if (delta.workout) {
+      if (delta.workout.epoch === ui.model.workout?.epoch && delta.workout.rev < ui.model.workout.rev) return;
+      const wasActive = isActive();
+      if (!wasActive || delta.workout.endedAt || delta.workout.session !== ui.model.workout.session) {
+        return window.strengthUpdate(Object.assign({}, ui.model, delta));
+      }
+    }
+    Object.assign(ui.model, delta);
+    if (delta.workout) {
+      ui.lastRev = delta.workout.rev;
+      render();
+      return;
+    }
+    const pill = document.querySelector('.watch-pill');
+    if (pill) {
+      pill.classList.toggle('online', !!ui.model.online);
+      pill.classList.toggle('offline', !ui.model.online);
+    }
+    const status = document.getElementById('diagnostic-status');
+    if (status) status.textContent = ui.model.status;
+    const logs = document.getElementById('diagnostic-logs');
+    if (logs && delta.logs) logs.innerHTML = profileLogs();
+  };
+
   window.strengthUpdate = function (frame) {
     if (!frame) return;
     const wasActive = isActive();
     const previousPersonal = ui.model.personal;
     const previousPhotos = JSON.stringify(ui.model.photos || []);
     const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [], ui.model.exerciseMedia || []]);
+    if (reference && reference.history !== frame.history) reference = null;
     ui.model = frame;
     syncCustom(frame.personal?.customExercises);
     if (PHOTOS) PHOTOS.sync();

@@ -147,7 +147,7 @@ test('directory mode selects newest exportedAt and rejects a newer unsupported b
   await save(directory, '杠迹-备份-not-a-backup.json', { format: 'other', exportedAt: sample.exportedAt + 10 });
   const config = { env: { GANGJI_BACKUP: directory } };
   assert.equal((await callTool('get_overview', {}, config)).workouts, 6);
-  await save(directory, '杠迹-备份-future-version.json', { ...sample, version: 2, exportedAt: sample.exportedAt + 1 });
+  await save(directory, '杠迹-备份-future-version.json', { ...sample, version: 3, exportedAt: sample.exportedAt + 1 });
   await assert.rejects(callTool('get_overview', {}, config), { code: 'UNSUPPORTED_VERSION' });
 });
 
@@ -160,7 +160,7 @@ test('config and env paths work, and format, version, missing and malformed file
   assert.equal((await callTool('get_overview', {}, config)).workouts, 6);
   const badPaths = [
     [await save(directory, 'wrong.json', { ...sample, format: 'other' }), 'INVALID_FORMAT'],
-    [await save(directory, 'version.json', { ...sample, version: 2 }), 'UNSUPPORTED_VERSION'],
+    [await save(directory, 'version.json', { ...sample, version: 3 }), 'UNSUPPORTED_VERSION'],
     [await save(directory, 'invalid.json', { ...sample, history: [null] }), 'INVALID_BACKUP'],
     [path.join(directory, 'nonexistent.json'), 'BACKUP_NOT_FOUND'],
   ];
@@ -231,4 +231,21 @@ test('manifest entrypoint supports MCP discovery and all six calls without loggi
   assert.equal(replies[8].result.isError, true);
   assert.equal(replies[8].result.structuredContent.error.code, 'WORKOUT_NOT_FOUND');
   assert.deepEqual(await fs.readFile(fixture), before);
+});
+
+test('v2 timed workouts report seconds and meters, and v1 stays readable', async t => {
+  const dir = await temp(t);
+  const w = {...sample.history[0], kept:[], marks:{1:{d:4600}},
+    moves:[{key:'rowing-machine-steady-state',name:'划船',log:'distance_time',sets:[[1,0,1500,1]]}]};
+  const file = await save(dir,'test.json',{ ...sample, version:2, history:[w] });
+  const cfg = {now,env:{GANGJI_BACKUP:file}};
+  const row = (await callTool('get_workout',{session:w.session},cfg)).rows[0];
+  assert.equal(row.durationSeconds,1500);
+  assert.equal(row.distanceMeters,4600);
+  assert.equal(row.reps,undefined);
+  const result = await callTool('get_exercise_history',{key:w.moves[0].key},cfg);
+  assert.equal(result.workouts.items[0].durationSeconds,1500);
+  assert.equal(result.workouts.items[0].reps,0);
+  assert.equal(result.estimated1RM,null);
+  assert.ok((await call('get_exercise_history',{key:'ex_0025'})).workouts.items.length);
 });

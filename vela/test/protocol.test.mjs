@@ -83,3 +83,16 @@ test('select jumps to another unfinished exercise and keeps a running rest', () 
   assert.equal(eventFor(view, 'watch-test', 3, 'select', 1, now, 5), null)
   assert.equal(eventFor(view, 'watch-test', 3, 'select', 1, now, 1), null)
 })
+
+test('offline preview honours side and drop hints but rests between independent exercises', () => {
+  const base = state()
+  base.restHints = {1: 'L', 2: 'R', 3: 'D', 4: 'L', 5: 'R'}
+  let view = base
+  for (let id = 1; id <= 4; id++) {
+    const at = now + id * 1000
+    const op = eventFor(view, 'watch-test', id, 'done', 1, at, id)
+    view = preview(view, [op])
+    assert.equal(view.selected, id + 1)
+    assert.equal(view.restUntil, id < 3 ? 0 : at + 90000)
+  }
+})

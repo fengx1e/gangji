@@ -143,7 +143,7 @@ public final class SyncJobService extends JobService {
 
     /** Lets an open page show the new sync status. */
     private static void refresh(Training training) {
-        if (training.observer != null) training.observer.run();
+        if (training.observer != null) training.observer.update(true);
     }
 
     @Override public boolean onStopJob(JobParameters params) {

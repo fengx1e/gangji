@@ -2,7 +2,7 @@
 
 /**
  * Plans shared as text: a readable summary for the chat app, then one line the app reads back.
- *   GANGJI-PLAN-1:<base64url of UTF-8 JSON>
+ *   GANGJI-PLAN-1: (or GANGJI-PLAN-2: for split rows) <base64url of UTF-8 JSON>
  * JSON: {n: name, r: rest seconds, m: [[key, name, [[weight×10, reps(, type)], …]], …], c: [[key, name, part, equipment], …]}
  * `c` carries the sender's own exercises the plan uses, so they appear in the receiver's library.
  * Also the key for those exercises: "cx_" + FNV-1a of the loose name, the same as the ChatGPT plugin.
@@ -10,7 +10,7 @@
  */
 (function (root) {
   const MARK = 'GANGJI-PLAN-1:';
-  const PATTERN = /GANGJI-PLAN-1:([A-Za-z0-9_-]{8,60000})/;
+  const PATTERN = /GANGJI-PLAN-[12]:([A-Za-z0-9_-]{8,60000})/;
   const KEY = /^[a-z][a-z0-9_-]{0,63}$/;
   const CUSTOM_KEY = /^cx_[0-9a-f]{8}$/;
   const PARTS = ['胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
@@ -88,7 +88,9 @@
     const rows = work.length ? work : move.sets;
     const same = rows.every(s => s[1] === rows[0][1] && s[2] === rows[0][2] && (s[5] || 0) === (rows[0][5] || 0));
     let sets;
-    if (log === 'weight_reps') {
+    if (rows.some(s => s[6])) {
+      sets = rows.map(s => (s[6] === 'L' ? '左 ' : s[6] === 'R' ? '右 ' : '') + setBrief(log, s)).join(' / ');
+    } else if (log === 'weight_reps') {
       sets = same
         ? rows.length + '×' + rows[0][2] + (rows[0][1] > 0 ? ' ' + kgText(rows[0][1]) + 'kg' : '')
         : rows.map(s => (s[1] > 0 ? kgText(s[1]) + 'kg×' : '') + s[2]).join(' / ');
@@ -117,6 +119,7 @@
       const sets = m.sets.map(s => {
         const type = TYPES.includes(s[4]) ? s[4] : null;
         const dist = int(s[5], 1, MAX_DISTANCE) ? s[5] : 0;
+        if (s[6]) return [s[1], s[2], type || '', dist, s[6]];
         if (dist > 0) return [s[1], s[2], type || '', dist];
         return type ? [s[1], s[2], type] : [s[1], s[2]];
       });
@@ -138,7 +141,7 @@
       plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 组间休息 ' + (plan.restSeconds ? plan.restSeconds + ' 秒' : '关闭') + '\n' +
       plan.moves.map(moveLine).join('\n') + '\n\n' +
       '复制整段文字后打开杠迹，即可导入这个计划。\n' +
-      MARK + toBase64Url(JSON.stringify(payload));
+      (plan.moves.some(m => m.sets.some(s => s[6])) ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
   }
 
   function int(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
@@ -168,7 +171,10 @@
         const type = TYPES.includes(s[2]) ? s[2] : '';
         const dist = s.length > 3 ? s[3] : 0;
         if (s.length > 3 && !int(dist, 0, MAX_DISTANCE)) return null;
-        if (dist > 0) sets.push([0, s[0], s[1], 0, type, dist]);
+        if (s.length > 4) {
+          if (meta?.sd !== 'single' || !['L', 'R'].includes(s[4])) return null;
+          sets.push([0, s[0], s[1], 0, type, dist, s[4]]);
+        } else if (dist > 0) sets.push([0, s[0], s[1], 0, type, dist]);
         else sets.push(type ? [0, s[0], s[1], 0, type] : [0, s[0], s[1], 0]);
       }
       const move = { key: m[0], name: m[1].trim(), sets };

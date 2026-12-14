@@ -12,22 +12,115 @@
   const MILESTONE_TONNES = [10, 50, 100, 250, 500, 1000];
   const REP_MAX = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
   const MAX_E1RM_REPS = 12;
+  const MIN_PACE_DISTANCE = 400;
   const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const LOG_TYPES = new Set(['weight_reps', 'bw_reps', 'assisted_reps', 'reps', 'time', 'weight_time', 'distance_time', 'weight_distance']);
+  const SIDES_TYPES = new Set(['both', 'single', 'alternating']);
+  const LOAD_TYPES = new Set(['total', 'per_hand', 'one', 'added', 'assist', 'none']);
 
   // ---- catalog ---------------------------------------------------------------
 
+  // Lookup aliases never rewrite stored history, names, template keys or load snapshots.
+  let aliases = root.LEGACY_EXERCISE_KEYS || {};
+  function setAliases(map) { aliases = map || {}; catalogCache = null; }
+  function canonicalKey(key) {
+    return Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : key;
+  }
+  function storedKey(items, key) {
+    if (!items) return key;
+    if (Object.hasOwn(items, key)) return key;
+    const primary = canonicalKey(key);
+    if (Object.hasOwn(items, primary)) return primary;
+    return Object.keys(items).find(k => canonicalKey(k) === primary) || primary;
+  }
+
   let catalogCache = null;
-  /** Map key -> {p: part, m: {slug: weight}} from an array (EXERCISE_LIST), a map, or the page's catalog. */
+  let customEntries = [];
+  /** The user's own exercises ({k, p, log?, sides?, load?}), counted under their chosen body part. */
+  function setCustom(list) {
+    customEntries = Array.isArray(list) ? list.filter(item => item && item.k) : [];
+    catalogCache = null;
+  }
+  /** Map key -> {p: part, m: {slug: weight}, lt?, sd?, ld?, al?, rc?} from an array (EXERCISE_LIST), a map, or the page's catalog. */
   function catalogMap(catalog) {
     if (catalog && !Array.isArray(catalog)) return catalog;
     const list = catalog || (typeof root.EXERCISE_LIST !== 'undefined' ? root.EXERCISE_LIST : []);
     if (!catalog && catalogCache) return catalogCache;
     const map = Object.create(null);
     for (const item of list) map[item.k] = item;
+    if (!catalog && root.RETIRED_EXERCISES) for (const item of root.RETIRED_EXERCISES) if (!map[item.k]) map[item.k] = item;
     const legacy = !catalog && root.LEGACY_EXERCISE_KEYS ? root.LEGACY_EXERCISE_KEYS : {};
     for (const old in legacy) if (map[legacy[old]]) map[old] = map[legacy[old]];
+    if (!catalog) for (const item of customEntries) if (!map[item.k]) {
+      const entry = { k: item.k, n: item.n, p: item.p, m: {} };
+      const lt = item.log || item.lt, sd = item.sides || item.sd, ld = item.load || item.ld;
+      if (lt && LOG_TYPES.has(lt)) entry.lt = lt;
+      if (sd && SIDES_TYPES.has(sd)) entry.sd = sd;
+      if (ld && LOAD_TYPES.has(ld)) entry.ld = ld;
+      if (item.rc || item.recovery) entry.rc = 1;
+      map[item.k] = entry;
+    }
     if (!catalog) catalogCache = map;
     return map;
+  }
+
+  /** Whether an exercise is a recovery/stretch/mobility move (excluded from muscle heatmaps and resistance set counts). */
+  function isRecovery(key, map) {
+    const item = map && map[key];
+    return Boolean(item && (item.rc || item.recovery));
+  }
+
+  /** Resolve a workout/template move's logging snapshot. Missing fields always default to legacy weight_reps + both + total. */
+  function groupMeta(g) {
+    const log = g && LOG_TYPES.has(g.log) ? g.log : 'weight_reps';
+    const sides = g && SIDES_TYPES.has(g.sides) ? g.sides : 'both';
+    const load = g && LOAD_TYPES.has(g.load) ? g.load : 'total';
+    return { log, sides, load };
+  }
+
+  function loadFactor(load) { return load === 'per_hand' ? 2 : 1; }
+  function sideFactor(sides, side) { return (sides === 'both' || side) ? 1 : 2; }
+
+  /** Mechanical working volume (kg) for a single set object. */
+  function setVolume(s) {
+    if (!s) return 0;
+    const log = s.log || 'weight_reps';
+    const sf = sideFactor(s.sides || 'both', s.side || '');
+    if (log === 'weight_reps') return s.weight * loadFactor(s.load || 'total') * s.reps * sf;
+    if (log === 'bw_reps') return s.weight > 0 ? s.weight * s.reps * sf : 0;
+    return 0;
+  }
+
+  /** Effective rep count for rep-based sets (0 for timed/distance-only sets so seconds are never counted as reps). */
+  function setReps(s) {
+    if (!s) return 0;
+    const log = s.log || 'weight_reps';
+    if (log === 'weight_reps' || log === 'bw_reps' || log === 'assisted_reps' || log === 'reps') {
+      return s.reps * sideFactor(s.sides || 'both', s.side || '');
+    }
+    return 0;
+  }
+
+  /** Duration in seconds for timed sets, 0 otherwise. */
+  function setDuration(s) {
+    if (!s) return 0;
+    const log = s.log || 'weight_reps';
+    return (log === 'time' || log === 'weight_time' || log === 'distance_time') ? (s.reps || 0) : 0;
+  }
+
+  /** Distance in meters for distance sets, 0 otherwise. */
+  function setDistance(s) {
+    if (!s) return 0;
+    const log = s.log || 'weight_reps';
+    return (log === 'distance_time' || log === 'weight_distance') ? (s.distance || 0) : 0;
+  }
+
+  /** Pace in seconds per km for distance_time sets with at least 400 m covered; 0 otherwise. */
+  function setPace(s) {
+    if (!s || s.log !== 'distance_time') return 0;
+    const dist = s.distance || 0, sec = s.reps || 0;
+    if (dist < MIN_PACE_DISTANCE || !(sec > 0)) return 0;
+    return round1(sec / (dist / 1000));
   }
 
   // ---- dates -----------------------------------------------------------------
@@ -72,16 +165,21 @@
 
   function markOf(w, id) { return (w.marks && w.marks[String(id)]) || {}; }
 
-  /** Completed sets of a workout, current and replaced exercises alike, with type and RPE. */
+  /** Completed sets of a workout, current and replaced exercises alike, with type, RPE, logging metadata and distance. */
   function sets(w) {
     const out = [];
     const groups = (w.kept || []).concat(w.moves || []);
     for (const g of groups) {
+      const meta = groupMeta(g);
       for (const row of g.sets || []) {
         if (row[3] !== 1) continue;
         const mark = markOf(w, row[0]);
-        out.push({ id: row[0], key: g.key, name: g.name, weight: row[1] / 10, reps: row[2],
-          type: mark.t || '', rpe: mark.rpe || 0 });
+        out.push({
+          id: row[0], key: canonicalKey(g.key), name: g.name, weight: row[1] / 10, reps: row[2],
+          type: mark.t || '', rpe: mark.rpe || 0,
+          log: meta.log, sides: meta.sides, load: meta.load,
+          distance: mark.d || 0, side: mark.side || '',
+        });
       }
     }
     return out;
@@ -93,14 +191,24 @@
     const out = [], byKey = Object.create(null);
     for (const s of sets(w)) {
       let ex = byKey[s.key];
-      if (!ex) { ex = byKey[s.key] = { key: s.key, name: s.name, sets: [], working: 0 }; out.push(ex); }
-      ex.sets.push({ weight: s.weight, reps: s.reps, type: s.type });
+      if (!ex) {
+        ex = byKey[s.key] = { key: s.key, name: s.name, sets: [], working: 0 };
+        if (s.log !== 'weight_reps') ex.log = s.log;
+        if (s.sides !== 'both') ex.sides = s.sides;
+        if (s.load !== 'total') ex.load = s.load;
+        out.push(ex);
+      }
+      const item = { weight: s.weight, reps: s.reps, type: s.type };
+      if (s.distance > 0) item.distance = s.distance;
+      if (s.side) item.side = s.side;
+      ex.sets.push(item);
       if (s.type !== 'warmup') ex.working++;
     }
     return out;
   }
 
-  function e1rm(weight, reps) {
+  function e1rm(weight, reps, log) {
+    if (log && log !== 'weight_reps') return 0;
     if (!(weight > 0) || !(reps >= 1) || reps > MAX_E1RM_REPS) return 0;
     return reps === 1 ? weight : round1(weight * (1 + reps / 30));
   }
@@ -108,12 +216,16 @@
 
   // ---- one workout -----------------------------------------------------------
 
-  /** Weighted working sets per body-map muscle: target 1, helpers 0.5. */
+  // Keep raw logged rows in set counts. Muscle and body-part load use paired equivalents.
+  function muscleSets(s) { return s.sides === 'single' && s.side ? 0.5 : 1; }
+
+  /** Weighted working sets per body-map muscle: target 1, helpers 0.5. Recovery/stretch/mobility exercises are excluded. */
   function muscleLoad(w, catalog) {
     const map = catalogMap(catalog), load = {};
     for (const s of working(w)) {
+      if (isRecovery(s.key, map)) continue;
       const m = (map[s.key] && map[s.key].m) || {};
-      for (const slug in m) load[slug] = (load[slug] || 0) + m[slug];
+      for (const slug in m) load[slug] = (load[slug] || 0) + m[slug] * muscleSets(s);
     }
     for (const slug in load) load[slug] = round1(load[slug]);
     return load;
@@ -134,67 +246,233 @@
     const all = sets(w), work = all.filter(s => s.type !== 'warmup');
     const map = catalogMap(catalog);
     const exercises = [], byKey = Object.create(null), parts = {};
-    let volume = 0, reps = 0, best = null;
+    let volume = 0, reps = 0, resistanceSets = 0, recoverySets = 0, best = null;
     for (const s of work) {
-      volume += s.weight * s.reps;
-      reps += s.reps;
+      const vol = setVolume(s), r = setReps(s), rec = isRecovery(s.key, map);
+      volume += vol;
+      reps += r;
+      if (rec) recoverySets++;
+      else resistanceSets++;
       let ex = byKey[s.key];
       if (!ex) {
-        ex = byKey[s.key] = { key: s.key, name: s.name, sets: 0, volume: 0, top: null };
+        ex = byKey[s.key] = { key: s.key, name: s.name, log: s.log, sides: s.sides, load: s.load, sets: 0, volume: 0, top: null };
         exercises.push(ex);
       }
       ex.sets++;
-      ex.volume += s.weight * s.reps;
-      if (!ex.top || s.weight > ex.top.weight || (s.weight === ex.top.weight && s.reps > ex.top.reps)) ex.top = { weight: s.weight, reps: s.reps };
-      const part = (map[s.key] && map[s.key].p) || '其他';
-      parts[part] = (parts[part] || 0) + 1;
-      if (!best || e1rm(s.weight, s.reps) > best.e1rm) best = { key: s.key, name: s.name, weight: s.weight, reps: s.reps, e1rm: e1rm(s.weight, s.reps) };
+      ex.volume += vol;
+      const betterTop = !ex.top || (s.log === 'assisted_reps'
+        ? (s.weight > 0 && (!(ex.top.weight > 0) || s.weight < ex.top.weight)) || (s.weight === ex.top.weight && s.reps > ex.top.reps)
+        : s.log === 'distance_time'
+          ? (s.distance > (ex.top.distance || 0)) || (s.distance === (ex.top.distance || 0) && s.reps > ex.top.reps)
+          : s.log === 'weight_distance'
+            ? s.weight > ex.top.weight || (s.weight === ex.top.weight && s.distance > (ex.top.distance || 0))
+            : s.weight > ex.top.weight || (s.weight === ex.top.weight && s.reps > ex.top.reps));
+      if (betterTop) {
+        ex.top = s.distance > 0 ? { weight: s.weight, reps: s.reps, distance: s.distance } : { weight: s.weight, reps: s.reps };
+      }
+      if (!rec) {
+        const part = (map[s.key] && map[s.key].p) || '其他';
+        parts[part] = (parts[part] || 0) + muscleSets(s);
+      }
+      const est = e1rm(s.weight, s.reps, s.log);
+      if (est > 0 && (!best || est > best.e1rm)) best = { key: s.key, name: s.name, weight: s.weight, reps: s.reps, e1rm: est };
     }
     for (const ex of exercises) ex.volume = Math.round(ex.volume);
     const load = muscleLoad(w, map);
     return {
       session: w.session, name: w.name, startedAt: w.startedAt, endedAt: w.endedAt,
       duration: Math.max(0, (w.endedAt || w.startedAt) - w.startedAt),
-      sets: work.length, warmups: all.length - work.length, reps, volume: Math.round(volume),
+      sets: resistanceSets, recoverySets, warmups: all.length - work.length, reps, volume: Math.round(volume),
       exercises, parts, muscles: load, levels: muscleLevels(load), best: best && best.e1rm ? best : null,
     };
   }
 
+  // ---- volume compared with last time ----------------------------------------
+
+  /** Working-set volume (kg) of each exercise in `w`, warm-ups left out. */
+  function exerciseVolumes(w) {
+    const out = Object.create(null);
+    for (const s of working(w)) out[s.key] = (out[s.key] || 0) + setVolume(s);
+    for (const k in out) out[k] = Math.round(out[k]);
+    return out;
+  }
+
+  /** Whole percent change from `before` to `now`; null when there is nothing to compare with. */
+  function percent(now, before) {
+    return before > 0 ? Math.round((now - before) / before * 100) : null;
+  }
+
+  /**
+   * How `w` compares with earlier workouts in `list`. The total is against the last workout with the same name
+   * (the same plan); each exercise is against the last workout, of any plan, in which it had working volume.
+   * Works for a workout still in progress: it then compares what is done so far.
+   */
+  function comparisonBase(w, list) {
+    const t = when(w), metrics = new Map(), volumes = new Map();
+    let sameTotal = 0, found = false;
+    const earlier = (list || []).filter(x => x && x.session !== w.session && when(x) < t).sort((a,b) => when(b) - when(a));
+    for (const x of earlier) {
+      const sums = new Map(), byKey = Object.create(null);
+      for (const s of working(x)) {
+        const id = s.key + '/' + s.log;
+        byKey[s.key] = (byKey[s.key] || 0) + setVolume(s);
+        if (metrics.has(id)) continue;
+        const n = sums.get(id) || 0;
+        if (s.log === 'assisted_reps') {
+          if (s.weight > 0) sums.set(id, n ? Math.min(n, s.weight) : s.weight);
+        } else if (s.log !== 'weight_reps') {
+          sums.set(id, n + (s.log === 'distance_time' || s.log === 'weight_distance'
+            ? setDistance(s) : setDuration(s) || setReps(s)));
+        }
+      }
+      for (const [id, value] of sums) if (value > 0) metrics.set(id, value);
+      for (const key in byKey) {
+        const value = Math.round(byKey[key]);
+        if (value > 0 && !volumes.has(key)) volumes.set(key, { value, at: when(x) });
+      }
+      if (!found && x.name === w.name) {
+        sameTotal = Object.values(byKey).reduce((sum, v) => sum + Math.round(v), 0);
+        found = true;
+      }
+    }
+    return { sameTotal, metrics, volumes };
+  }
+
+  function compareVolumes(w, list, base = comparisonBase(w, list)) {
+    const nowBy = exerciseVolumes(w), byKey = Object.create(null);
+    const total = Object.values(nowBy).reduce((a,b) => a + b, 0);
+    for (const g of (w.kept || []).concat(w.moves || [])) {
+      if (!g || !g.key) continue;
+      const key = canonicalKey(g.key), last = base.volumes.get(key);
+      const previous = last?.value || 0, now = nowBy[key] || 0;
+      byKey[g.key] = byKey[key] = { now, previous, at: last?.at || 0, pct: percent(now, previous) };
+    }
+    const previous = base.sameTotal;
+    return { total: { now: total, previous, pct: percent(total, previous) }, byKey };
+  }
+
+  // Do not erase an unmatched or different right-side prescription when collapsing live rows.
+  function canMergeSides(rows, marks) {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i], m = marks[row[0]];
+      if (row[3] || !m?.side) continue;
+      const r = rows[++i], n = r && marks[r[0]];
+      if (m.side !== 'L' || !r || r[3] || n?.side !== 'R' || row[1] !== r[1] || row[2] !== r[2] ||
+          m.t !== n.t || m.d !== n.d || m.rpe !== n.rpe) return false;
+    }
+    return true;
+  }
+
+  // A single plan row denotes both sides. Never collapse unequal or unpaired prescriptions.
+  function splitPlanRows(rows, enabled) {
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (enabled && !row[6] && row[4] !== 'warmup') {
+        for (const side of ['L', 'R']) out.push([0, row[1], row[2], 0, row[4] || '', row[5] || 0, side]);
+      } else if (!enabled && row[6]) {
+        const next = rows[++i];
+        if (row[6] !== 'L' || next?.[6] !== 'R' || [1, 2, 4, 5].some(k => row[k] !== next[k])) return null;
+        out.push(row.slice(0, row[5] ? 6 : row[4] ? 5 : 4));
+      } else out.push(row);
+    }
+    return out.length <= 30 ? out : null;
+  }
+
+  /** Planned working volume of a template: respects log, load (per_hand ×2) and sides (single/alternating ×2); warm-ups left out. */
+  function templateVolume(tpl) {
+    let v = 0;
+    for (const g of (tpl && tpl.moves) || []) {
+      const meta = groupMeta(g);
+      for (const row of g.sets || []) {
+        if (row.length > 4 && row[4] === 'warmup') continue;
+        v += setVolume({ weight: row[1] / 10, reps: row[2], log: meta.log, sides: meta.sides, load: meta.load, side: row[6] || '' });
+      }
+    }
+    return Math.round(v);
+  }
+
   // ---- records ---------------------------------------------------------------
 
-  function emptyRecord(key, name) {
-    return { key, name, sessions: 0, first: 0, last: 0, maxWeight: null, e1rm: null, bestSet: null,
-      bestSession: null, maxReps: null, repMax: {} };
+  function emptyRecord(key, name, log) {
+    return {
+      key, name, log: log || 'weight_reps', sides: 'both', load: 'total', sessions: 0, first: 0, last: 0,
+      maxWeight: null, e1rm: null, bestSet: null, bestSession: null, maxReps: null, repMax: {},
+      maxAdded: null, bestTotalReps: null, minAssist: null,
+      maxTime: null, bestSessionTime: null, maxDistance: null, bestPace: null,
+    };
   }
 
   function better(current, value) { return !current || value > current.value; }
+  function betterLower(current, value) { return !current || value < current.value; }
 
   function addToRecords(records, w) {
     const t = when(w), touched = Object.create(null);
     for (const s of working(w)) {
-      const r = records[s.key] || (records[s.key] = emptyRecord(s.key, s.name));
+      const r = records[s.key] || (records[s.key] = emptyRecord(s.key, s.name, s.log));
       r.name = s.name;
+      r.log = s.log;
+      r.sides = s.sides || 'both';
+      r.load = s.load || 'total';
       if (!touched[s.key]) {
-        touched[s.key] = { volume: 0 };
+        touched[s.key] = { log: s.log, volume: 0, totalReps: 0, totalTime: 0, totalDistance: 0 };
         r.sessions++;
         if (!r.first || t < r.first) r.first = t;
         if (t > r.last) r.last = t;
       }
-      touched[s.key].volume += s.weight * s.reps;
+      const vol = setVolume(s), effReps = setReps(s), dur = setDuration(s), dist = setDistance(s);
+      touched[s.key].volume += vol;
+      touched[s.key].totalReps += effReps;
+      touched[s.key].totalTime += dur;
+      touched[s.key].totalDistance += dist;
       const at = { session: w.session, date: t };
-      if (s.weight > 0 && better(r.maxWeight, s.weight)) r.maxWeight = Object.assign({ value: s.weight, reps: s.reps }, at);
-      const est = e1rm(s.weight, s.reps);
-      if (est > 0 && better(r.e1rm, est)) r.e1rm = Object.assign({ value: est, weight: s.weight, reps: s.reps }, at);
-      const setVolume = round1(s.weight * s.reps);
-      if (setVolume > 0 && better(r.bestSet, setVolume)) r.bestSet = Object.assign({ value: setVolume, weight: s.weight, reps: s.reps }, at);
-      if (s.reps > 0 && better(r.maxReps, s.reps)) r.maxReps = Object.assign({ value: s.reps, weight: s.weight }, at);
-      if (s.weight > 0) for (const n of REP_MAX) {
-        if (s.reps >= n && better(r.repMax[n], s.weight)) r.repMax[n] = Object.assign({ value: s.weight, reps: s.reps }, at);
+
+      if (s.log === 'weight_reps') {
+        if (s.weight > 0 && better(r.maxWeight, s.weight)) r.maxWeight = Object.assign({ value: s.weight, reps: s.reps }, at);
+        const est = e1rm(s.weight, s.reps, s.log);
+        if (est > 0 && better(r.e1rm, est)) r.e1rm = Object.assign({ value: est, weight: s.weight, reps: s.reps }, at);
+        const setVol = round1(vol);
+        if (setVol > 0 && better(r.bestSet, setVol)) r.bestSet = Object.assign({ value: setVol, weight: s.weight, reps: s.reps }, at);
+        if (s.reps > 0 && better(r.maxReps, s.reps)) r.maxReps = Object.assign({ value: s.reps, weight: s.weight }, at);
+        if (s.weight > 0) for (const n of REP_MAX) {
+          if (s.reps >= n && better(r.repMax[n], s.weight)) r.repMax[n] = Object.assign({ value: s.weight, reps: s.reps }, at);
+        }
+      } else if (s.log === 'bw_reps') {
+        if (s.weight > 0 && better(r.maxAdded, s.weight)) r.maxAdded = Object.assign({ value: s.weight, reps: s.reps }, at);
+        if (s.reps > 0 && better(r.maxReps, s.reps)) r.maxReps = Object.assign({ value: s.reps, weight: s.weight }, at);
+      } else if (s.log === 'assisted_reps') {
+        if (s.weight > 0 && betterLower(r.minAssist, s.weight)) r.minAssist = Object.assign({ value: s.weight, reps: s.reps }, at);
+        if (s.reps > 0 && better(r.maxReps, s.reps)) r.maxReps = Object.assign({ value: s.reps, weight: s.weight }, at);
+      } else if (s.log === 'reps') {
+        if (s.reps > 0 && better(r.maxReps, s.reps)) r.maxReps = Object.assign({ value: s.reps, weight: 0 }, at);
+      } else if (s.log === 'time') {
+        if (dur > 0 && better(r.maxTime, dur)) r.maxTime = Object.assign({ value: dur, weight: s.weight }, at);
+      } else if (s.log === 'weight_time') {
+        if (s.weight > 0 && better(r.maxWeight, s.weight)) r.maxWeight = Object.assign({ value: s.weight, duration: dur }, at);
+        if (dur > 0 && better(r.maxTime, dur)) r.maxTime = Object.assign({ value: dur, weight: s.weight }, at);
+      } else if (s.log === 'distance_time') {
+        const pace = setPace(s);
+        if (pace > 0 && betterLower(r.bestPace, pace)) r.bestPace = Object.assign({ value: pace, distance: dist, duration: dur }, at);
+      } else if (s.log === 'weight_distance') {
+        if (s.weight > 0 && better(r.maxWeight, s.weight)) r.maxWeight = Object.assign({ value: s.weight, distance: dist }, at);
+        if (dist > 0 && better(r.maxDistance, dist)) r.maxDistance = Object.assign({ value: dist, weight: s.weight }, at);
       }
     }
     for (const key in touched) {
-      const v = Math.round(touched[key].volume), r = records[key];
-      if (v > 0 && better(r.bestSession, v)) r.bestSession = { value: v, session: w.session, date: t };
+      const acc = touched[key], r = records[key];
+      const v = Math.round(acc.volume);
+      if (acc.log === 'weight_reps' && v > 0 && better(r.bestSession, v)) {
+        r.bestSession = { value: v, session: w.session, date: t };
+      }
+      if ((acc.log === 'bw_reps' || acc.log === 'reps') && acc.totalReps > 0 && better(r.bestTotalReps, acc.totalReps)) {
+        r.bestTotalReps = { value: acc.totalReps, session: w.session, date: t };
+      }
+      if (acc.log === 'time' && acc.totalTime > 0 && better(r.bestSessionTime, acc.totalTime)) {
+        r.bestSessionTime = { value: acc.totalTime, session: w.session, date: t };
+      }
+      if (acc.log === 'distance_time' && acc.totalDistance > 0 && better(r.maxDistance, acc.totalDistance)) {
+        r.maxDistance = { value: acc.totalDistance, session: w.session, date: t };
+      }
     }
   }
 
@@ -208,10 +486,20 @@
   }
 
   const PR_KINDS = [['maxWeight', '最大重量'], ['e1rm', '估算 1RM'], ['bestSet', '单组容量'], ['bestSession', '单次容量']];
+  const PR_BY_LOG = {
+    weight_reps: [['maxWeight', '最大重量', false], ['e1rm', '估算 1RM', false], ['bestSet', '单组容量', false], ['bestSession', '单次容量', false]],
+    bw_reps: [['maxAdded', '最大附加负重', false], ['maxReps', '最多次数', false], ['bestTotalReps', '单次总次数', false]],
+    assisted_reps: [['minAssist', '最少辅助', true], ['maxReps', '最多次数', false]],
+    reps: [['maxReps', '最多次数', false], ['bestTotalReps', '单次总次数', false]],
+    time: [['maxTime', '最长时间', false], ['bestSessionTime', '累计时长', false]],
+    weight_time: [['maxWeight', '最大负重', false], ['maxTime', '最长时间', false]],
+    distance_time: [['maxDistance', '最远距离', false], ['bestPace', '最快配速', true]],
+    weight_distance: [['maxWeight', '最大负重', false], ['maxDistance', '最远距离', false]],
+  };
 
   /**
    * Records `w` set against the workouts before it. An exercise done for the first time sets no record,
-   * so the list stays meaningful. Bodyweight work (weight 0) counts its reps instead.
+   * so the list stays meaningful. Legacy bodyweight work (weight 0) counts its reps instead.
    */
   function newRecords(w, history) {
     const before = history.filter(h => h.session !== w.session && when(h) < when(w));
@@ -235,35 +523,55 @@
     for (const key in now) {
       const prev = old[key], cur = now[key];
       if (!prev) continue;
-      for (const [kind, label] of PR_KINDS) {
-        if (cur[kind] && prev[kind] && cur[kind].value > prev[kind].value) {
-          out.push({ key, name: cur.name, kind, label, value: cur[kind].value, previous: prev[kind].value,
-            weight: cur[kind].weight, reps: cur[kind].reps });
+      const rules = PR_BY_LOG[cur.log] || PR_BY_LOG.weight_reps;
+      for (const [kind, label, lower] of rules) {
+        if (!cur[kind] || !prev[kind]) continue;
+        const improved = lower ? cur[kind].value < prev[kind].value : cur[kind].value > prev[kind].value;
+        if (improved) {
+          const item = { key, name: cur.name, kind, label, value: cur[kind].value, previous: prev[kind].value,
+            weight: cur[kind].weight, reps: cur[kind].reps };
+          if (cur.load && cur.load !== 'total') item.load = cur.load;
+          if (cur.sides && cur.sides !== 'both') item.sides = cur.sides;
+          out.push(item);
         }
       }
-      if (!cur.maxWeight && !prev.maxWeight && cur.maxReps && prev.maxReps && cur.maxReps.value > prev.maxReps.value) {
+      if (cur.log === 'weight_reps' && !cur.maxWeight && !prev.maxWeight && cur.maxReps && prev.maxReps && cur.maxReps.value > prev.maxReps.value) {
         out.push({ key, name: cur.name, kind: 'maxReps', label: '最多次数', value: cur.maxReps.value, previous: prev.maxReps.value });
       }
     }
     return out;
   }
 
-  /** One exercise over time: a point per workout (top set, best e1RM, volume) plus its records. */
+  /** One exercise over time: a point per workout (top set, best e1RM, volume, duration, distance, pace) plus its records. */
   function exerciseHistory(history, key) {
+    key = canonicalKey(key);
     const points = [];
     for (const w of chronological(history)) {
       const own = working(w).filter(s => s.key === key);
       if (!own.length) continue;
-      let top = own[0], best = 0, volume = 0, reps = 0;
+      let top = own[0], best = 0, volume = 0, reps = 0, duration = 0, distance = 0, bestPace = 0, minAssist = 0;
       for (const s of own) {
         if (s.weight > top.weight || (s.weight === top.weight && s.reps > top.reps)) top = s;
-        best = Math.max(best, e1rm(s.weight, s.reps));
-        volume += s.weight * s.reps;
-        reps += s.reps;
+        best = Math.max(best, e1rm(s.weight, s.reps, s.log));
+        volume += setVolume(s);
+        reps += setReps(s);
+        duration += setDuration(s);
+        distance += setDistance(s);
+        const p = setPace(s);
+        if (p > 0 && (!bestPace || p < bestPace)) bestPace = p;
+        if (s.log === 'assisted_reps' && s.weight > 0 && (!minAssist || s.weight < minAssist)) minAssist = s.weight;
       }
-      points.push({ session: w.session, date: when(w), sets: own.length, reps, volume: Math.round(volume),
+      points.push({
+        session: w.session, date: when(w), log: own[0].log, sets: own.length, reps, volume: Math.round(volume),
+        duration, distance, bestPace, minAssist,
         top: { weight: top.weight, reps: top.reps }, e1rm: best,
-        detail: sets(w).filter(s => s.key === key).map(s => ({ weight: s.weight, reps: s.reps, type: s.type, rpe: s.rpe })) });
+        detail: sets(w).filter(s => s.key === key).map(s => {
+          const d = { weight: s.weight, reps: s.reps, type: s.type, rpe: s.rpe };
+          if (s.distance > 0) d.distance = s.distance;
+          if (s.side) d.side = s.side;
+          return d;
+        }),
+      });
     }
     return { key, points, records: records(history)[key] || null };
   }
@@ -273,27 +581,32 @@
   function totals(list, catalog) {
     const map = catalogMap(catalog);
     const days = Object.create(null), parts = {}, muscles = {}, exercises = Object.create(null);
-    let volume = 0, setsDone = 0, reps = 0, duration = 0;
+    let volume = 0, setsDone = 0, recoverySets = 0, reps = 0, duration = 0;
     for (const w of list) {
       days[dayKey(when(w))] = true;
       duration += Math.max(0, (w.endedAt || w.startedAt) - w.startedAt);
       for (const s of working(w)) {
-        volume += s.weight * s.reps;
-        setsDone++;
-        reps += s.reps;
-        const item = map[s.key];
-        const part = (item && item.p) || '其他';
-        parts[part] = (parts[part] || 0) + 1;
-        const m = (item && item.m) || {};
-        for (const slug in m) muscles[slug] = round1((muscles[slug] || 0) + m[slug]);
+        const vol = setVolume(s), r = setReps(s), rec = isRecovery(s.key, map);
+        volume += vol;
+        reps += r;
+        if (rec) {
+          recoverySets++;
+        } else {
+          setsDone++;
+          const item = map[s.key];
+          const part = (item && item.p) || '其他';
+          parts[part] = (parts[part] || 0) + muscleSets(s);
+          const m = (item && item.m) || {};
+          for (const slug in m) muscles[slug] = round1((muscles[slug] || 0) + m[slug] * muscleSets(s));
+        }
         const ex = exercises[s.key] || (exercises[s.key] = { key: s.key, name: s.name, sets: 0, volume: 0 });
         ex.sets++;
-        ex.volume += s.weight * s.reps;
+        ex.volume += vol;
       }
     }
     const top = Object.keys(exercises).map(k => exercises[k]).sort((a, b) => b.sets - a.sets || b.volume - a.volume);
     for (const ex of top) ex.volume = Math.round(ex.volume);
-    return { workouts: list.length, days: Object.keys(days).length, volume: Math.round(volume), sets: setsDone,
+    return { workouts: list.length, days: Object.keys(days).length, volume: Math.round(volume), sets: setsDone, recoverySets,
       reps, duration, parts, muscles, topExercises: top.slice(0, 5) };
   }
 
@@ -425,7 +738,10 @@
       if (!earliest || minutes < earliest.minutes) earliest = { minutes, date: when(w) };
       if (!latest || minutes > latest.minutes) latest = { minutes, date: when(w) };
       for (const s of working(w)) {
-        if (s.weight > 0 && (!heaviest || s.weight > heaviest.weight)) heaviest = { key: s.key, name: s.name, weight: s.weight, reps: s.reps, date: when(w) };
+        const weighted = s.log === 'weight_reps' || s.log === 'weight_time' || s.log === 'weight_distance';
+        if (weighted && s.weight > 0 && (!heaviest || s.weight > heaviest.weight)) {
+          heaviest = { key: s.key, name: s.name, weight: s.weight, reps: s.reps, date: when(w) };
+        }
       }
       for (const pr of bySession[w.session] || []) prs.push(Object.assign({ date: when(w), session: w.session }, pr));
     }
@@ -553,7 +869,7 @@
     let count = 0, tonnes = 0, wi = 0, ti = 0;
     for (const w of chronological(history)) {
       count++;
-      for (const s of working(w)) tonnes += s.weight * s.reps / 1000;
+      for (const s of working(w)) tonnes += setVolume(s) / 1000;
       while (wi < MILESTONE_WORKOUTS.length && count >= MILESTONE_WORKOUTS[wi]) {
         reached.push({ kind: 'workouts', value: MILESTONE_WORKOUTS[wi++], session: w.session, date: when(w) });
       }
@@ -612,11 +928,129 @@
     return { perSide, achieved: round1(o.bar + loaded * 2), remainder: round1(Math.max(0, target - o.bar - loaded * 2)) };
   }
 
+  // ---- smart replacement recommendations -------------------------------------
+
+  /** Latest completed working set for `key` across `history`, used to prefill weight/reps/distance on replace. */
+  function lastUsedSet(history, key) {
+    key = canonicalKey(key);
+    if (!key || !Array.isArray(history) || !history.length) return null;
+    const ordered = history.slice().sort((a, b) => when(b) - when(a));
+    for (const w of ordered) {
+      const own = working(w).filter(s => s.key === key);
+      if (!own.length) continue;
+      // Prefer the heaviest / last working set as representative reference
+      const s = own[own.length - 1];
+      return {
+        date: when(w), weight: s.weight, reps: s.reps, distance: s.distance || 0,
+        log: s.log, load: s.load, sides: s.sides,
+      };
+    }
+    return null;
+  }
+
+  function muscleOverlap(a, b) {
+    const ma = (a && a.m) || {}, mb = (b && b.m) || {};
+    let dot = 0, na = 0, nb = 0;
+    for (const k in ma) { na += ma[k] * ma[k]; if (mb[k]) dot += ma[k] * mb[k]; }
+    for (const k in mb) nb += mb[k] * mb[k];
+    return na > 0 && nb > 0 ? dot / Math.sqrt(na * nb) : 0;
+  }
+
+  /**
+   * Smart replacement recommendations for `sourceKey`.
+   * Ranks catalog `al` alternatives (with muscle/part fallback), boosts exercises trained within 90 days,
+   * filters by `equipFilter` ('' | 'other' | equipment name), and excludes/demotes exercises already in `excludeKeys`.
+   */
+  function recommendReplacements(sourceKey, opts) {
+    const o = opts || {};
+    const list = Array.isArray(o.catalog) ? o.catalog : (typeof root.EXERCISE_LIST !== 'undefined' ? root.EXERCISE_LIST : []);
+    const map = catalogMap(o.catalog);
+    const source = map[sourceKey];
+    const now = o.now || Date.now();
+    const cutoff = now - 90 * DAY;
+    const exclude = new Set(Array.from(o.excludeKeys || [], canonicalKey));
+    const equipFilter = o.equipFilter || '';
+    const limit = o.limit || 12;
+
+    const recent90 = Object.create(null);
+    const lastByKey = Object.create(null);
+    const orderedHist = Array.isArray(o.history) ? o.history.slice().sort((a, b) => when(b) - when(a)) : [];
+    for (const w of orderedHist) {
+      const t = when(w);
+      for (const s of working(w)) {
+        if (!lastByKey[s.key]) {
+          lastByKey[s.key] = { date: t, weight: s.weight, reps: s.reps, distance: s.distance || 0, log: s.log, load: s.load, sides: s.sides };
+        }
+        if (t >= cutoff) recent90[s.key] = (recent90[s.key] || 0) + 1;
+      }
+    }
+
+    const matchesEquip = ex => {
+      if (!equipFilter) return true;
+      if (equipFilter === 'other') return !source || ex.e !== source.e;
+      return ex.e === equipFilter;
+    };
+
+    const scored = [];
+    const seen = new Set();
+    if (source) seen.add(source.k);
+    seen.add(sourceKey);
+
+    const addCandidate = (ex, baseScore, fromCurated) => {
+      if (!ex || !ex.k || seen.has(ex.k)) return;
+      if (!matchesEquip(ex)) return;
+      seen.add(ex.k);
+      const isExcluded = exclude.has(ex.k);
+      const isRecent = !!recent90[ex.k];
+      const score = baseScore + (isRecent ? 25 : 0) + (isExcluded ? -120 : 0);
+      const reasons = [];
+      if (fromCurated) reasons.push(source && ex.t && source.t === ex.t ? '主练' + ex.t : '同模式替代');
+      else if (source && ex.t && source.t === ex.t) reasons.push('主练' + ex.t);
+      else if (source && ex.p === source.p) reasons.push('同为' + ex.p + '动作');
+      if (source && ex.e && ex.e !== source.e) reasons.push('换用' + ex.e);
+      else if (ex.e) reasons.push(ex.e);
+      scored.push({
+        key: ex.k, ex, score, curated: fromCurated, recent: isRecent, excluded: isExcluded,
+        reason: reasons.join(' · '), last: lastByKey[ex.k] || null,
+      });
+    };
+
+    // 1. Curated alternatives from catalog.js `al`
+    const al = (source && Array.isArray(source.al)) ? source.al : [];
+    for (let i = 0; i < al.length; i++) {
+      const cand = map[al[i]];
+      if (cand) addCandidate(cand, 100 - i * 4, true);
+    }
+
+    // 2. Fallback / supplement when curated candidates are sparse (custom exercise or strict equipment filter)
+    const activeCount = () => scored.filter(c => !c.excluded).length;
+    if (activeCount() < Math.min(6, limit)) {
+      const fallback = [];
+      for (const ex of list) {
+        if (!ex || !ex.k || seen.has(ex.k) || !matchesEquip(ex)) continue;
+        if (source && source.p && ex.p !== source.p) continue;
+        const sim = source ? muscleOverlap(source, ex) : 0;
+        const sameTarget = source && source.t && ex.t === source.t ? 15 : 0;
+        fallback.push({ ex, base: Math.round(sim * 45) + sameTarget + (source && ex.e !== source.e ? 5 : 0) });
+      }
+      fallback.sort((a, b) => b.base - a.base);
+      for (const f of fallback.slice(0, 24)) addCandidate(f.ex, f.base, false);
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const nonExcluded = scored.filter(c => !c.excluded);
+    const pool = nonExcluded.length > 0 ? nonExcluded : scored;
+    return pool.slice(0, limit);
+  }
+
   const api = {
-    sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
+    canonicalKey, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
-    anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek,
-    MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX,
+    anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
+    exerciseVolumes, compareVolumes, templateVolume, splitPlanRows, canMergeSides,
+    groupMeta, setVolume, setReps, setDuration, setDistance, setPace, isRecovery,
+    lastUsedSet, recommendReplacements,
+    MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX, PR_KINDS, PR_BY_LOG,
   };
   root.GangjiStats = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

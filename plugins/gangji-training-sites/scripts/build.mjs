@@ -16,7 +16,7 @@ function upstream(name) {
   // Sites gets a self-contained source checkout. In the GitHub checkout use the nearby shared files.
   const staged = file('../upstream/' + name);
   if (existsSync(staged)) return readFileSync(staged, 'utf8');
-  return read('../../gangji-training/server/' + (name === 'tools.cjs' ? '' : 'vendor/') + name);
+  return read('../../gangji-training/server/' + (name.endsWith('.cjs') ? '' : 'vendor/') + name);
 }
 
 const stats = commonJS(upstream('stats.js'), ['Date', 'globalThis'], ['ShanghaiDate', '{}']);
@@ -25,8 +25,10 @@ const tools = commonJS(upstream('tools.cjs'), ['require', 'Date'], ['importGangj
 const parts = ['storage', 'sync', 'changes', 'admin', 'index'];
 const output = [
   read('../worker/shanghai-date.js'),
+  'const format = ' + commonJS(upstream('format.cjs'), [], []) + ';',
   'const stats = ' + stats + ';',
   'const catalog = ' + JSON.stringify(catalog) + ';',
+  'const catalogV1 = ' + upstream('catalog-v1.json') + ';',
   read('../worker/data-source.js'),
   'const engine = ' + tools + ';',
   ...parts.map(name => read('../worker/' + name + '.js')),
