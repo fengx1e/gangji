@@ -383,7 +383,7 @@ class Push:
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
         if close:
-            self.width = 0.116
+            self.width = 0.142
             self.high_hand = 0.252
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
         self.pad = None
@@ -430,7 +430,8 @@ class Push:
             _, points = geometry(body)
             for side, s in SIDES:
                 selected = points[
-                    (points[:, 0] * s > 0.05) & (points[:, 1] < self.y + 0.055)
+                    (points[:, 0] * s > (0.0 if close else 0.05))
+                    & (points[:, 1] < self.y + 0.055)
                 ]
                 self.hand_raise[side] += self.high_hand - float(selected[:, 2].min())
             self.ankle += self.high_foot - float(points[points[:, 1] > 0.46, 2].min())
