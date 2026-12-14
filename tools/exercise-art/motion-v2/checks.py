@@ -87,6 +87,11 @@ def check(scene, pose, body, control, template, out):
             patches = {k: Patch(p, v) for k, v in parts.items()}
             contact = {}
             drift = 0.0
+            if getattr(template, "sequence", []) == ["front_raise", "pullover"] and abs(travel) < 1e-6:
+                for side in grips:
+                    thigh = p[ids["leg." + side]]
+                    weights = [o for o in solids if o.parent == grips[side].carrier]
+                    contact["bell / thigh." + side] = abs(min(float(signed(thigh, o).min()) for o in weights)) * 1000
             if hasattr(template, "pivot") and hasattr(template, "bell"):
                 load = [obj for obj in solids if obj.parent == template.bell]
                 zones = ("trunk", "leg.L") if template.single else ("trunk", "leg.L", "leg.R")

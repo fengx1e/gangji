@@ -176,7 +176,7 @@ class DynamicPress(UpperDumbbells):
         if self.action == "负重姿势保持":
             return lockout(s)
         if self.posture == "supine":
-            a = radians(36 + 122 * u)
+            a = radians(32.25 + 125.75 * u)
             return unit(s * (0.143 + 0.107 * u), -cos(a), sin(a)), unit(
                 s * (-0.157 + 0.247 * u), -cos(a + 0.12), sin(a + 0.12)
             )
@@ -333,10 +333,10 @@ class SupportedWrist(UpperDumbbells):
         self.close_feet = self.mode == "bilateral" and self.grip == "supinated"
         for side, s in SIDES:
             self.ankles[side].x = s * (0.062 if self.close_feet else 0.232)
-        self.p.set_pelvis(self.base_xyz, pitch_deg=46)
+        self.p.set_pelvis(self.base_xyz, pitch_deg=43.5 if self.close_feet else 46)
         if self.close_feet:
             for side, s in SIDES:
-                self.p.pose_leg(side, self.ankles[side], (s * 0.17, -1, 0.02), (0, -1, 0))
+                self.p.pose_leg(side, self.ankles[side], (s * 0.24, -1, 0.02), (0, -1, 0))
             return
         self.put_legs(self.ankles)
 
