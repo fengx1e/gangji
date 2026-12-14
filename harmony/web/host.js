@@ -1,0 +1,169 @@
+'use strict';
+
+// The same adapter drives the local ArkWeb page and the isolated desktop demo.
+// The page receives a copy: phone.js also modifies its own view model optimistically.
+function createPhone(core, disk, now, render, demo) {
+  const copy = value => JSON.parse(JSON.stringify(value));
+  const unpack = raw => {
+    const result = JSON.parse(raw);
+    if (result.error) throw new Error(result.error);
+    return result;
+  };
+  function workout(record, command) {
+    return unpack(core.reduceWorkout(record ? JSON.stringify(record) : '', JSON.stringify(command), now()));
+  }
+
+  let state, wire;
+  function publish() {
+    render(copy({
+      ...state, app: { localPreview: true, platform: demo ? '浏览器联动演示' : 'HarmonyOS', version: '0.1.0 预览版' },
+      online: false, hasNode: false, status: demo ? '本地表型预览' : '尚未接入设备',
+      logs: [], exerciseMedia: [], photos: [], customMedia: {}
+    }), copy(wire));
+  }
+
+  function ready() {
+    const raw = disk.read();
+    if (typeof raw !== 'string') throw new Error('未能读取训练数据');
+    if (raw === '') {
+      const templates = workout(null, { action: 'presets' }).plans.map((plan, i) => ({ ...plan, id: i + 1 }));
+      state = { schema: 1, templates, nextId: templates.length + 1, history: [],
+        personal: { name: '', theme: 'volt', bodySex: 'male', measurements: [], latest: {}, fields: [],
+          customExercises: [], notes: {}, exercisePrefs: {} } };
+    } else {
+      state = JSON.parse(raw);
+      if (state?.schema !== 1 || !state.workout?.epoch || !Array.isArray(state.templates) ||
+          !Array.isArray(state.history) || !state.personal) throw new Error('记录版本或格式异常');
+    }
+    const result = workout(state.workout, { action: 'initial' });
+    state.workout = result.workout;
+    wire = result.wire;
+    publish();
+  }
+
+  function apply(cmd) {
+    const next = copy(state), p = next.personal;
+    let nextWire = wire;
+    const index = next.history.findIndex(item => item.session === cmd.session);
+    function savePlan(plan) {
+      if (!plan.id) plan.id = next.nextId++;
+      const i = next.templates.findIndex(t => t.id === plan.id);
+      if (i === -1) next.templates.push(plan);
+      else next.templates[i] = plan;
+    }
+    switch (cmd.action) {
+      case 'saveTemplate':
+        savePlan(workout(null, { action: 'plan', template: cmd.template }).plan);
+        break;
+      case 'deleteTemplate':
+        next.templates = next.templates.filter(t => t.id !== cmd.id);
+        break;
+      case 'orderTemplates': {
+        const ids = [...new Set(cmd.ids)];
+        const order = t => ids.includes(t.id) ? ids.indexOf(t.id) : ids.length;
+        next.templates.sort((a, b) => order(a) - order(b));
+        break;
+      }
+      case 'deleteHistory':
+        if (index >= 0) {
+          next.history.splice(index, 1);
+          if (next.workout.session === cmd.session && next.workout.endedAt) {
+            const cleared = workout(null, { action: 'initial' });
+            next.workout = cleared.workout;
+            nextWire = cleared.wire;
+          }
+        }
+        break;
+      case 'editHistory':
+        if (index < 0) throw new Error('找不到训练记录');
+        next.history[index] = workout(next.history[index], cmd).workout;
+        break;
+      case 'saveTheme': p.theme = cmd.theme; break;
+      case 'setBodySex': p.bodySex = cmd.sex; break;
+      case 'pinNote':
+      case 'saveExercisePref': {
+        const map = cmd.action === 'pinNote' ? p.notes : p.exercisePrefs;
+        if (!/^[a-z][a-z0-9_-]{0,63}$/.test(cmd.key)) throw new Error('动作无效');
+        const value = cmd.action === 'pinNote' ? cmd.text.trim() : cmd.pref;
+        if (value) map[cmd.key] = value;
+        else delete map[cmd.key];
+        break;
+      }
+      case 'saveProfile': case 'editMeasurement': case 'deleteMeasurement':
+      case 'saveBodyFields': case 'saveCustomExercise': case 'deleteCustomExercise': {
+        const date = new Date(now());
+        const day = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        next.personal = unpack(core.updatePersonal(JSON.stringify(p), JSON.stringify(cmd), day)).personal;
+        if (cmd.action === 'saveCustomExercise') {
+          for (const t of next.templates) for (const move of t.moves)
+            if (move.key === cmd.exercise.k) move.name = cmd.exercise.n.trim();
+        }
+        break;
+      }
+      case 'start': case 'finish': case 'discard': case 'edit': case 'setRest':
+      case 'addMove': case 'replace': case 'removeMove': case 'addSet': case 'removeSet':
+      case 'addWarmup': case 'select': case 'markSet': case 'moveNote': case 'setMoveMeta':
+      case 'splitSides': case 'previewEvent': {
+        if (cmd.action === 'previewEvent' && !demo) throw new Error('未接入手表');
+        const result = workout(next.workout, cmd);
+        next.workout = result.workout;
+        nextWire = result.wire;
+        if (cmd.action === 'finish') {
+          next.history.unshift(copy(next.workout));
+          if (result.plan) savePlan(result.plan);
+        }
+        break;
+      }
+      default: throw new Error('此功能暂未接入预览版');
+    }
+    if (!disk.commit(JSON.stringify(next))) throw new Error('写入失败，已保留上次记录');
+    state = next;
+    wire = nextWire;
+    publish();
+  }
+  return { ready, apply };
+}
+
+if (typeof module !== 'undefined') module.exports = createPhone;
+else {
+  const demo = document.documentElement.hasAttribute('data-demo');
+  const key = 'gangji.browser.demo.v1';
+  const storage = demo ? {
+    read: () => localStorage.getItem(key) ?? '',
+    commit: data => { localStorage.setItem(key, data); return true; }
+  } : window.GangjiDisk;
+  function notice(message, fatal = false) {
+    const box = document.getElementById('notice');
+    box.textContent = message;
+    box.hidden = false;
+    clearTimeout(notice.timer);
+    if (!fatal) notice.timer = setTimeout(() => { box.hidden = true; }, 3500);
+  }
+  const host = createPhone(window, storage, Date.now, (frame, wire) => {
+    window.strengthUpdate(frame);
+    if (demo && parent !== window) parent.displayWatch(wire, frame.personal.theme);
+  }, demo);
+  let loaded = false;
+  window.Strength = {
+    ready() {
+      try { host.ready(); loaded = true; }
+      catch (error) { console.error(error); notice('无法加载本机记录，已暂停写入。请检查存储后重启。', true); }
+    },
+    send(raw) {
+      if (!loaded || raw.length > 70000) return;
+      const cmd = JSON.parse(raw);
+      if (cmd.action === 'uiError') { console.error(cmd.message); return; }
+      // Allow the originating click handler to finish navigating before replacing its model.
+      queueMicrotask(() => {
+        try {
+          host.apply(cmd);
+          if (cmd.action === 'saveProfile') notice('今日记录已保存');
+        } catch (error) {
+          notice(error.message || '操作未保存');
+          if (cmd.action === 'finish' || cmd.action === 'discard') window.strengthShowWorkout();
+        }
+      });
+    },
+    image() { notice('预览版暂不支持系统分享'); }
+  };
+}

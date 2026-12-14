@@ -1,0 +1,26 @@
+plugins { id 'java' }
+
+repositories { mavenCentral() }
+configurations { compiler }
+dependencies {
+    implementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+    compileOnly 'org.teavm:teavm-jso:0.14.1'
+    compiler 'org.teavm:teavm-cli:0.14.1'
+}
+sourceSets.main.java {
+    srcDirs = ['src', '../../android/src/main/java']
+    include '**/PhoneCore.java', '**/Workout.java', '**/Templates.java', '**/Wire.java', '**/BodyRecords.java', '**/CustomExercises.java', '**/StarterPlans.java'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+tasks.register('webCore', JavaExec) {
+    dependsOn classes
+    classpath = configurations.compiler + sourceSets.main.runtimeClasspath
+    mainClass = 'org.teavm.cli.TeaVMRunner'
+    inputs.files(sourceSets.main.runtimeClasspath)
+    outputs.file(layout.buildDirectory.file('web/core.js'))
+    args '-d', layout.buildDirectory.dir('web').get().asFile.absolutePath, '-f', 'core.js',
+        '-m', '--js-module-type', 'umd', 'com.strengthvela.training.PhoneCore'
+}

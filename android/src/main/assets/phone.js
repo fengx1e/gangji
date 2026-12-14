@@ -1425,6 +1425,16 @@
 
   function renderAboutPage() {
     const app = ui.model.app || {};
+    if (app.localPreview) {
+      bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
+        '<section class="card profile-card info-list">' +
+        infoRow('杠迹', app.version) + infoRow('运行环境', app.platform) +
+        infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
+        infoRow('手表', ui.model.status) + infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
+        infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') +
+        '</section><p class="profile-note">预览版暂不提供备份、系统通知、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
+      return;
+    }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
       '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '杠') + '</div><div><div class="about-name">杠迹</div>' +
       '<div class="page-sub">StrengthVela · 力量训练记录</div>' +
@@ -1578,12 +1588,12 @@
       (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
         '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
         '<span class="profile-note">暂无身体记录</span>') + '</section>' +
-      photoWallRow() +
+      (app.localPreview ? '' : photoWallRow()) +
       '<section class="card menu-card">' +
       '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
       '<span class="menu-detail">' + (THEMES ? THEMES.swatchBadge(currentTheme()) : '') + '</span>' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>' +
-      cloudSyncRow() +
+      (app.localPreview ? '' : cloudSyncRow()) +
       menuRow('openAbout', '关于杠迹', app.version ? 'v' + app.version : '') + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
