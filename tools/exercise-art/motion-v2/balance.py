@@ -160,7 +160,9 @@ class Balance(Dumbbells):
                 -0.17 - 0.49 * u, -0.50 + 0.36 * u, -1
             )
         if self.kick:
-            return unit(0.45, -0.22 + 0.2 * u, -1), unit(0.12, -0.38 + 0.47 * u, -1)
+            return unit(0.32 - 0.18 * u, -0.22 + 0.22 * u, -1), unit(
+                0.08 - 0.53 * u, -0.32 + 0.42 * u, -1
+            )
         if self.sidebend:
             return unit(0.34 - 0.12 * u, -0.082, -1), unit(0.12 - 0.08 * u, -0.12, -1)
         return unit(s * 0.3, -0.15 + 0.18 * u, -1), unit(s * 0.06, -0.31 + 0.43 * u, -1)

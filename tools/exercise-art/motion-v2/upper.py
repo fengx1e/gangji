@@ -397,7 +397,7 @@ class Push:
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
         if close:
-            self.width = 0.168
+            self.width = 0.124
             self.high_hand = 0.252
         self.on_dumbbell = close
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
@@ -502,7 +502,7 @@ class Push:
 
     def camera(self, scene):
         if self.on_dumbbell:
-            frame_camera(scene, (3.5, -4.3, 1.36), (0, 0.015, 0.43), 3.64, 67)
+            frame_camera(scene, (2.47, -4.9, 1.06), (0, 0.015, 0.43), 3.64, 67)
             return
         frame_camera(scene, (4.7, -2.4, 1.12), (0, 0.045, 0.43), 3.85, 67)
 

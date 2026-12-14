@@ -272,7 +272,7 @@ class Variations(UpperDumbbells):
 
                 return reach(radians(20 + 70 * rise)), reach(radians(8 + 78 * rise))
             if "press_to_tilt" in self.params.get("modifiers", []):
-                a = radians(8 + 82 * u)
+                a = radians(8 + 91 * u)
                 return unit(s * sin(a), -0.24, -cos(a)), unit(
                     s * sin(a - 0.11), -0.34, -cos(a - 0.11)
                 )

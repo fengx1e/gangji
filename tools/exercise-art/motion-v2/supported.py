@@ -241,11 +241,7 @@ class Side(UpperDumbbells):
         self.hold = self.params.get("cycle") == "hold"
         self.incline = self.params.get("bench_angle_deg") or 0
         self.roll = -90 + (
-            26.86
-            if self.hold
-            else 14.9
-            if self.plank
-            else self.incline or (10.13 if self.action == "肩袖旋转" else 7.67)
+            26.86 if self.hold else 14.9 if self.plank else self.incline or (10.13)
         )
         self.axis = Matrix.Rotation(radians(self.roll), 3, "Y")
         self.h = (
@@ -310,7 +306,7 @@ class Side(UpperDumbbells):
                         -0.055
                         if self.hold
                         else -0.048
-                        if self.action == "肩袖旋转"
+                        if not self.plank and not self.incline
                         else 0.002
                     )
                     * d
@@ -365,8 +361,8 @@ class Side(UpperDumbbells):
         if self.hold:
             return unit(0.14, -0.18, 1), unit(-0.01, 0.03, 1)
         if self.action == "肩袖旋转":
-            a = radians(-18 + 90 * u)
-            return unit(1, -0.46, 0.45), unit(-0.02, -cos(a), sin(a))
+            a = radians(-10 + 79 * u)
+            return unit(1, -0.28, 0.22), unit(-0.16, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (118 if self.incline else 76) * u

@@ -247,7 +247,7 @@ class Dumbbells:
                 self.shared_path(shoulders, u)
             elif self.params.get("load_position") == "between_legs":
                 self.bell.location = shoulders + Vector(
-                    (0, -0.321, -0.441)
+                    (0, -0.345, -0.423)
                     if self.params.get("stance") == "sumo"
                     else (0, -0.385, -0.624)
                 )
@@ -874,7 +874,7 @@ class UpperDumbbells(Dumbbells):
                         s * 0.026, -sin(angle), -cos(angle)
                     )
                 angle = radians(21 + 113 * u)
-                return unit(s * 0.29, 0.025, -1), unit(
+                return unit(s * 0.385, -0.083, -1), unit(
                     -s * 0.08, -sin(angle), -cos(angle)
                 )
             return unit(s * 0.34, -0.09, -1), unit(
@@ -929,7 +929,7 @@ class UpperDumbbells(Dumbbells):
             frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
         elif self.posture == "seated":
             view = (
-                (0.96, -5.44, 1.23)
+                (0.26, -5.44, 1.22)
                 if self.action == "弯举" and self.angle < -20
                 else (3.45, -4.15, 1)
             )
