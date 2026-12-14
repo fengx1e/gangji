@@ -96,8 +96,8 @@ class SupportedRow(UpperDumbbells):
 
     def arm_path(self, side, s, u):
         if self.flat:
-            return unit(s * (0.37 + 0.74 * u), 0.025 + 0.23 * u, -1 + 1.95 * u), unit(
-                s * 0.28, -0.125 - 0.24 * u, -1
+            return unit(s * (0.37 + 0.59 * u), 0.025 + 0.23 * u, -1 + 2.33 * u), unit(
+                s * (0.28 + 0.49 * u), -0.125 - 0.68 * u, -1
             )
         return unit(s * 0.34, 0.05 + 0.63 * u, -1 + 1.55 * u), unit(
             s * 0.035, -0.09 + 0.31 * u, -1
@@ -163,13 +163,13 @@ class Floor(UpperDumbbells):
         )
         self.p.set_pelvis((0, 0, z), pitch_deg=angle)
         self.p.set_spine(
-            twist_z_deg=u * 26 if self.variant == "russian_twist" else 0,
+            twist_z_deg=u * 19 if self.variant == "russian_twist" else 0,
             head_pitch_deg=8 if angle < 0 else -8 if self.prone else 0,
         )
         for side, s in SIDES:
             hip = self.p.bone_world_head("upperleg01." + side)
             tilt = -58
-            pole = unit(0.055 * s, -0.18, 1)
+            pole = unit(0.108 * s, -0.28, 1)
             if self.zpress or self.variant in ("sit_up", "russian_twist"):
                 bent = self.variant == "russian_twist"
                 if self.ankles[side].y > -0.2:
@@ -189,8 +189,9 @@ class Floor(UpperDumbbells):
                 pole = unit(0.05 * s, 0.1, -1)
             else:
                 amount = max(0, -s * u)
+                pole = unit(0.045 * s, -0.16, 1)
                 a = hip + Vector(
-                    (s * 0.054, -0.402 - 0.366 * amount, 0.39 - 0.402 * amount)
+                    (s * 0.054, -0.402 - 0.363 * amount, 0.39 - 0.402 * amount)
                 )
             bent_leg(self.p, side, a, pole, tilt)
 
@@ -218,7 +219,7 @@ class FloorLoad(Floor):
 
     def shared_path(self, sh, u):
         if self.variant == "russian_twist":
-            self.bell.location = sh + Vector((0.171 * sin(0.99 * u), -0.26, 0.19))
+            self.bell.location = sh + Vector((0.149 * sin(0.99 * u), -0.279, 0.195))
         else:
             self.bell.rotation_mode = "QUATERNION"
             self.bell.rotation_quaternion = pose_matrix(0).to_quaternion()
@@ -226,7 +227,7 @@ class FloorLoad(Floor):
 
     def cup_pole(self, s):
         return (
-            (s * 1.37, -0.34, -1)
+            (s * 1.45, -0.15, -1)
             if self.variant == "russian_twist"
             else (s * 1.2, 0.27, -0.41)
         )
@@ -240,7 +241,7 @@ class Side(UpperDumbbells):
         self.hold = self.params.get("cycle") == "hold"
         self.incline = self.params.get("bench_angle_deg") or 0
         self.roll = -90 + (
-            24.83 if self.hold else 14.23 if self.plank else self.incline or 7.67
+            26.86 if self.hold else 14.23 if self.plank else self.incline or 7.67
         )
         self.axis = Matrix.Rotation(radians(self.roll), 3, "Y")
         self.h = (
@@ -289,7 +290,8 @@ class Side(UpperDumbbells):
             hip = self.p.bone_world_head("upperleg01." + s)
             target = hip + self.axis @ Vector(
                 (
-                    0.002 * d,
+                    (-0.055 if self.hold else 0.002) * d
+                    + (0.09 if self.incline else 0),
                     0.027 if self.plank else 0.179,
                     -0.809 if self.plank else -0.693,
                 )
@@ -314,11 +316,14 @@ class Side(UpperDumbbells):
             )
             return
         vec = (
-            (-0.044, -0.077, -0.466)
-            if self.hold
-            else (0.016, -0.246, -0.225)
+            (0.016, -0.246, -0.225)
             if self.plank
-            else self.axis @ Vector((0.038, -0.141, 0.233))
+            else self.axis
+            @ Vector(
+                (0.038, -0.141, 0.233)
+                if self.incline or self.action == "肩袖旋转"
+                else (0.045, -0.082, 0.18)
+            )
         )
         self.p.pose_arm_relaxed(
             side,
@@ -330,8 +335,8 @@ class Side(UpperDumbbells):
         if self.hold:
             return unit(0.14, -0.18, 1), unit(-0.01, 0.03, 1)
         if self.action == "肩袖旋转":
-            a = radians(-7 + 68 * u)
-            return unit(1, -0.31, 0.235), unit(-0.06, -cos(a), sin(a))
+            a = radians(-20 + 45 * u)
+            return unit(1, -0.266, 0.358), unit(-0.02, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (94 if self.incline else 76) * u

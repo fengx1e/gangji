@@ -60,7 +60,7 @@ class Balance(Dumbbells):
             self.ankles["L"].z = 0.137
         if self.kind_of == "swing":
             for s, d in SIDES:
-                self.ankles[s].x = d * 0.27
+                self.ankles[s].x = d * 0.321
             self.poses = (1, 16, 38)
         if self.pistol:
             self.ankles["L"].z = 0.069
@@ -75,7 +75,7 @@ class Balance(Dumbbells):
             x, y, z = 0.069 * u, 0.017 - 0.37 * u, 0.839 + self.height * u
             tilt = 16 * sin(pi * u)
         elif self.pistol:
-            x, y, z = 0.044, 0.022 + 0.186 * u, 0.866 - 0.444 * u
+            x, y, z = 0.044, 0.022 + 0.186 * u, 0.866 - 0.508 * u
             tilt = 24 * u
         elif self.sidebend:
             x, y, z = 0, 0.037, 0.868
@@ -109,7 +109,7 @@ class Balance(Dumbbells):
                 if self.step:
                     a.y -= 0.375 * u**2
                     a.z += self.height * u + (
-                        0.412 * u * u + 0.009 * sin(pi * u)
+                        0.406 * u * u + 0.006 * sin(pi * u)
                         if self.high
                         else 0.211 * sin(pi * u)
                     )
@@ -173,7 +173,13 @@ class Balance(Dumbbells):
                 side,
                 hip
                 + (pose_matrix(0) if self.sidebend else pose_matrix(77 * self.phase))
-                @ Vector((sign * 0.135, -0.066, 0.168)),
+                @ Vector(
+                    (
+                        sign * (0.138 if self.kick else 0.135),
+                        0.007 if self.kick else -0.066,
+                        0.097 if self.kick else 0.168,
+                    )
+                ),
                 (sign, 0.36, 0),
             )
         else:

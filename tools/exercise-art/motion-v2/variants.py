@@ -188,6 +188,20 @@ class Variations(UpperDumbbells):
             (angle, 0, 0),
         )
         self.extra_contacts["elbow pad"] = (region, pad)
+        if preacher:
+            back = top + Vector((0.037, -0.242, -0.309))
+            self.pf.pad("Incline back", (0.229, 0.776, 0.061), back, (45, 0, 0))
+            self.pf.pad(
+                "Seat", (0.225, 0.299, 0.065), (back.x, back.y - 0.419, back.z - 0.277)
+            )
+            self.pf.box("Feet", (0.339, 0.808, 0.043), (back.x, back.y - 0.17, 0.0215))
+            for dy, dz in ((-0.42, -0.30), (0.12, 0.06)):
+                self.pf.box(
+                    "Brace",
+                    (0.062, 0.063, back.z + dz),
+                    (back.x, back.y + dy, (back.z + dz) / 2),
+                )
+            return
         self.pf.box(
             "Support column",
             (0.075, 0.085, top.z - 0.04),

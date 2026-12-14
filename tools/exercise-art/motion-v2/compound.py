@@ -132,7 +132,7 @@ class Roman(UpperDumbbells):
             normal = unit(0, 1, 1) if not i else unit(0, -1, -1)
             pts = patch(self, region)
             dist = (pts - np.array(base)) @ np.array(normal)
-            top = base + normal * (float(dist.min()) - (0.034 if i else 0.0384))
+            top = base + normal * (float(dist.min()) - (0.034 if i else 0.03748))
             block = self.pf.pad(
                 name, (0.54, 0.23, 0.068), top, (-45 if not i else 135, 0, 0)
             )
@@ -177,6 +177,15 @@ class Decline(UpperDumbbells):
         for d in (-1, 1):
             z = center.z - 0.112 * d - 0.041
             self.pf.box("Strut", (0.068, 0.078, z), (0, center.y + 0.42 * d, z * 0.5))
+        for s in [-1, 1]:
+            self.pf.box(
+                "Bolster riser", (0.034, 0.042, 0.738), (s * 0.231, -0.59, 0.369)
+            )
+            self.pf.box(
+                "Bolster base", (0.039, 0.465, 0.041), (s * 0.231, -0.42, 0.021)
+            )
+        self.pf.box("Cross beam", (0.49, 0.088, 0.044), (0, -0.252, 0.022))
+        self.pf.box("Bench rail", (0.085, 0.74, 0.08), (0, 0.012, 0.524), (-15, 0, 0))
         self.pf.cyl(
             "Ankle bolster", 0.058, 0.51, (0, -0.59, 0.738), (0, 90, 0), mat="pad"
         )
@@ -322,14 +331,18 @@ class GetUp(UpperDumbbells):
         bent_leg(self.p, "L", self.ankles["L"], unit(0.12, -prop, 1 - prop), 0)
         a = self.ankles["R"].lerp(Vector((-0.177, 0.359, 0.117)), sweep)
         a.x -= 0.254 * sin(pi * sweep)
-        a.z += 0.115 * sin(pi * sweep) + 0.025 * prop * (1 - sweep)
+        a.z += 0.105 * sin(pi * sweep) + 0.044 * prop * (1 - sweep)
         bent_leg(
-            self.p, "R", a, unit(-0.2, -prop, 1 - prop), -56 * (1 - prop) + 17 * sweep
+            self.p,
+            "R",
+            a,
+            unit(-0.21, -0.37 * prop, 1 - prop + 0.24),
+            -56 * (1 - prop) + 17 * sweep,
         )
 
     def idle(self, side, sign):
         sh = self.p.bone_world_head("upperarm01.R")
-        point = Vector((-0.494, 0.24, 0.162 + 0.027 * self.push))
+        point = Vector((-0.598, 0.355, 0.177 + 0.025 * self.push))
         self.p.pose_arm_relaxed(
             side,
             point.lerp(sh + Vector((-0.145, -0.072, -0.4)), self.free),

@@ -26,7 +26,7 @@ class HipExtension:
         self.single = ex.params["limb_mode"] == "unilateral"
         # Clear the flexing thigh so it cannot carry the plate off the pelvis.
         self.load_offset = (
-            0.061
+            0.068
             if self.crossed
             else 0.012
             if self.single
@@ -151,7 +151,7 @@ class HipExtension:
         pitch = -36 - 54 * u if not self.floor_back else -90 - 22 * u
         if self.raised and not self.floor_back:
             # The elevated knees call for a mild upslope at lockout.
-            pitch -= 12 * (1 - u) + 5 * u
+            pitch -= (42 if self.crossed else 12) * (1 - u) + 5 * u
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
         self.p.set_spine(head_pitch_deg=10 + 30 * u if self.floor_back else 10)
@@ -166,9 +166,9 @@ class HipExtension:
             if side == "R" and self.single:
                 if self.crossed:
                     ankle = self.p.bone_world_head("lowerleg01.L") + Vector(
-                        (-0.16, 0.055, 0.126)
+                        (-0.006, 0.13, 0.096)
                     )
-                    bent_leg(self.p, side, ankle, unit(-1, 0, 0.46), -44)
+                    bent_leg(self.p, side, ankle, unit(-1, -0.04, 0.16), -34)
                     continue
                 ankle = Vector((-0.257, -0.514, 0.294))
             bent_leg(self.p, side, ankle, unit(0.08 * sign, -0.12, 1), 0)

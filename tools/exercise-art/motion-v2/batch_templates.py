@@ -408,11 +408,16 @@ class SquatHinge(Dumbbells):
         else:
             frame_camera(scene, (4.7, -2.75, 1.42), (0, 0.02, 0.86), 3.94, 65)
 
+    def hand_direction(self, fore, amount):
+        if self.params.get("load_position") == "front_rack":
+            return unit(fore.x, 0.56, 0.81)
+        return fore.normalized()
+
     def arm_path(self, side, s, u):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
-            return unit(s * 0.53, -1, -1.14), unit(-s * 0.18, 0.08, 1)
+            return unit(s * 0.51, -1, -0.87), unit(-s * 0.087, 0.112, 1)
         if self.action != "squat":
             if self.grip == "pronated":
                 return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(
