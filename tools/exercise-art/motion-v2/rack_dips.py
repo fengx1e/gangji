@@ -95,7 +95,7 @@ class Dips(Rack):
             self.reach(
                 side,
                 unit(
-                    s * (0.69 if self.straight else 0.16 if self.is_hold else 0.571),
+                    s * (0.69 if self.straight else 0.338 if self.is_hold else 0.571),
                     1,
                     -0.077,
                 ),

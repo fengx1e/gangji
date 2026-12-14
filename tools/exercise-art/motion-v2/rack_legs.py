@@ -19,6 +19,7 @@ class Elevation(Rack):
         self.ell = p.get("core_variant") == "l_sit"
         self.touch = p.get("target") == "bar"
         self.pike = p.get("core_variant") == "pike" or self.touch
+        self.high = self.hanging and not (self.pike or self.ell or self.knees)
         if self.ell or any("停1秒" in text for text in self.ex.steps):
             self.balanced = tuple(
                 window(i, 0, 26 if not self.ell else 20, 56 if not self.ell else 69, 89)
@@ -28,7 +29,7 @@ class Elevation(Rack):
         if self.hanging:
             self.gap = 0.967
             self.compact = True
-        if self.pike:
+        if self.pike or self.high:
             self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
         if self.chair:
             self.captain()
@@ -132,12 +133,30 @@ class Elevation(Rack):
             self.align(0, 0.012, 1.452)
         elif self.hanging:
             pitch = (
-                -29 if self.touch else -48 if self.pike else -21 if not self.ell else -7
+                -29
+                if self.touch
+                else -48
+                if self.pike
+                else -35
+                if self.high
+                else -21
+                if not self.ell
+                else -7
             )
             self.trunk(-2 + pitch * u * u, 1, -4, -0.82 * pitch * u * u, 8 * u)
             y = (
                 0.051
-                + (0.3011 if self.touch else 0.366 if self.pike else 0.046) * u * u
+                + (
+                    0.3011
+                    if self.touch
+                    else 0.366
+                    if self.pike
+                    else 0.296
+                    if self.high
+                    else 0.046
+                )
+                * u
+                * u
             )
             self.align(0, y, self.height_for(0, y, reach=0.484))
         else:
@@ -148,6 +167,8 @@ class Elevation(Rack):
             self.legs(2 + 89 * u, 4, 0.054, 5)
         elif self.touch:
             self.legs(3 + 151 * u, 8, 0.058, 16 - 33 * u * u)
+        elif self.high:
+            self.legs(3 + 146 * u, 4, 0.057, 14 - 21 * u * u)
         elif self.pike:
             self.legs(3 + 155 * u, 4, 0.058, 32)
         else:
@@ -173,11 +194,16 @@ class Elevation(Rack):
     def measure(self, u, p, ids, patches, pen, contact):
         from qa_check import signed
 
-        if self.pike:
+        if self.pike or self.high:
             for side, s in SIDES:
                 for part in ("leg", "foot"):
                     k = part + "." + side
                     pen[k + " / head"] = 1000 * patches[k].overlap(patches["head"])
+                if self.high and u > 0.99999:
+                    gap = 1000 * signed(p[ids["foot." + side]], self.rail).min()
+                    contact["foot outside upper zone." + side] = max(
+                        0, gap - 88, 19 - gap
+                    )
                 if self.touch and u > 0.99999:
                     import numpy as np
 
@@ -199,7 +225,7 @@ class Elevation(Rack):
             frame_camera(
                 scene,
                 (4.411, -6.827, 1.164),
-                (0, -0.081, 1.218 if self.pike else 1.12),
+                (0, -0.081, 1.218 if self.pike or self.high else 1.12),
                 6.331,
                 68,
             )
