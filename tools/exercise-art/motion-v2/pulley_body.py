@@ -220,7 +220,7 @@ class PulleyBody(FreeBody):
     def camera(self, scene):
         frame_camera(scene, (5.23, 3.53, 1.56), (0, -0.486, 0.914), 4.34, 68)
 
-    def post_grip(self, side, pos, mast, axis=None):
+    def post_grip(self, side, pos, mast, axis=None, upright=False):
         """Mount a vertical support bar and constrain the bracing hand to it."""
         from assemblies import Grip
 
@@ -232,7 +232,20 @@ class PulleyBody(FreeBody):
         )
         self.gear.grips[side] = Grip(holder, grip, holder)
         self.goals[side] = wrist_goal(self.p, self.pf, side, holder)
-        for dz in (-0.184, 0.184):
+        if upright:
+            for z0, z1 in ((0.025, pos.z - 0.178), (pos.z + 0.178, 1.752)):
+                self.pf.box(
+                    "Front upright",
+                    (0.052, 0.065, z1 - z0),
+                    (pos.x, pos.y, (z0 + z1) * 0.5),
+                )
+            self.pf.box(
+                "Post base",
+                (0.102, 0.246, 0.05),
+                (pos.x, pos.y, 0.026),
+                mat="frame_mid",
+            )
+        for dz in (0.059 - pos.z, 1.695 - pos.z) if upright else (-0.184, 0.184):
             base = pos + Vector((0, 0, dz))
             self.pf.place_frame_bar(
                 "Stabilizer mount", base, (mast[0], mast[1], base.z), 0.017, mat="frame"

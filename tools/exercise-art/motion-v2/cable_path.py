@@ -24,6 +24,8 @@ class ToFace(PulleyBody):
         self.rope_length = 0.329
         self.forward = not self.rod and not self.sit and not self.knee
         if self.forward:
+            self.rope_length = 0.158
+            self.rope_side = 1
             self.balanced = tuple(
                 0.5 - 0.5 * cos(pi * max(0, min((f - 1) / 23, 1, (89 - f) / 34)))
                 for f in range(1, 91)
@@ -88,9 +90,9 @@ class ToFace(PulleyBody):
 
     def path(self, side, s, u):
         sh = self.joint("upperarm01", side)
-        x = 0.255 if self.rod else 0.135 + 0.068 * u
+        x = 0.255 if self.rod else 0.135 + (0.046 if self.forward else 0.068) * u
         delta = 0.119 if self.rod else 0.132
-        z = sh.z + delta + (0.095 if self.rod else 0.054) * u
+        z = sh.z + delta + (0.095 if self.rod else 0.035 if self.forward else 0.054) * u
         if self.sit:
             z += 0.039 * (1 - u)
         d = sqrt(0.48**2 - (s * x - sh.x) ** 2 - (z - sh.z) ** 2)
@@ -99,24 +101,45 @@ class ToFace(PulleyBody):
                 s * x,
                 sh.y
                 - d * (1 - u)
-                - (0.176 if self.rod else 0.188 if self.forward else 0.212) * u,
+                - (0.176 if self.rod else 0.073 if self.forward else 0.212) * u,
                 z,
             )
         )
         pole = unit(
-            s, 0.623, 1.768 if self.forward else 0.951 if not self.rod else 0.531
+            s, 0.623, 1.326 if self.forward else 0.951 if not self.rod else 0.531
         )
         elbow = solve_two_bone_ik(
             sh, wrist, self.p.upper_arm_len, self.p.lower_arm_len, pole
         )
         finger = (wrist - elbow).normalized()
         axis = unit(s, 0, 0) if self.rod else unit(s * 0.406, 0.449, -1)
+        if self.forward:
+            from hand_grip import _palm_frame_in_wrist_local
+            from rigging import palm_rotation
+
+            start = palm_rotation(
+                self.rig,
+                side,
+                unit(-s * 0.351, -0.551, -1),
+                unit(-s * 0.19, -1, 0.223),
+                s,
+            )
+            end = palm_rotation(
+                self.rig,
+                side,
+                unit(-s * 0.517, -0.95, 0.143),
+                unit(-s * 0.93, -0.375, 0.925),
+                s,
+            )
+            turn = start.to_quaternion().slerp(end.to_quaternion(), u).to_matrix()
+            axis = turn @ _palm_frame_in_wrist_local(self.rig, side)[0]
+            return wrist + turn @ self.offsets[side], axis, turn, pole
         return self.hand_pose(side, s, wrist, pole, finger, axis)
 
     def camera(self, scene):
         frame_camera(
             scene,
-            (5.273, 4.671, 1.729),
+            (5.91, 2.94, 1.612) if self.forward else (5.273, 4.671, 1.729),
             (0, -0.679, 0.589 if self.sit else 0.795 if self.knee else 0.874),
             4.891 if self.sit else 5.064,
             70,

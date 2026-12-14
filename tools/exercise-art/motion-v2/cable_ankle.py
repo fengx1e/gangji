@@ -220,7 +220,10 @@ class Kick(Cuff):
             self.posts = []
             for side, s in SIDES:
                 self.post_grip(
-                    side, (s * 0.221, -0.678, 1.093), (0.14 + s * 0.159, -0.965)
+                    side,
+                    (s * 0.221, -0.678, 1.093),
+                    (0.14 + s * 0.159, -0.965),
+                    upright=True,
                 )
                 self.posts.append(self.brace)
 
