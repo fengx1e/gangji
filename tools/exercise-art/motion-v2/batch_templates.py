@@ -583,7 +583,7 @@ class UpperDumbbells(Dumbbells):
             self.put_legs(self.ankles)
 
     def idle(self, side, sign):
-        if self.ex.motion == "三头伸展" and self.posture == "standing":
+        if self.ex.motion in ("三头伸展", "过头推举") and self.posture == "standing":
             hip = self.p.bone_world_head("upperleg01." + side)
             self.p.pose_arm_relaxed(
                 side, hip + Vector((sign * 0.136, -0.064, 0.145)), (sign, 0.3, 0)
