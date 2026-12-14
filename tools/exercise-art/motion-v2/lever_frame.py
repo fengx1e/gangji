@@ -35,6 +35,10 @@ def machine_template(ex):
         from lever_fly import Butterfly
 
         return Butterfly
+    if ex.motion in ("卷腹", "背伸"):
+        from lever_trunk import Roller
+
+        return Roller
     if ex.motion == "划船":
         from lever_rows import Row, TBar
 
@@ -120,11 +124,13 @@ class Station(PulleyBody):
     def link(self, r, a, b, radius=0.024, material="frame"):
         return self.pf.place_frame_bar("Drive link", a, b, radius, material, r.root)
 
-    def effort(self, key, s, plate, eye, outlet, away, rad=0.152, tower=None):
+    def effort(
+        self, key, s, plate, eye, outlet, away, rad=0.152, tower=None, origin=(0, 0, 0)
+    ):
         pf = self.pf
         r = self.levers[key]
         end = Vector(plate if self.plate else eye)
-        self.link(r, (0, 0, 0), end, 0.03, "frame_mid")
+        self.link(r, origin, end, 0.03, "frame_mid")
         if self.plate:
             r.plate(end, s, rad)
         else:
