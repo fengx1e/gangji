@@ -1,6 +1,8 @@
 /* System-only actions are unavailable in the offline phone preview. */
-[data-cmd="reconnect"], [data-cmd="readClipboard"], [data-act="customMediaOpen"],
+[data-cmd="reconnect"], [data-act="customMediaOpen"],
 [data-act="shareTpl"], .ins-preview-actions { display: none !important; }
+.launch { margin: auto; color: var(--muted); }
+#plan-text { user-select: text; -webkit-user-select: text; }
 #notice {
   position: fixed; bottom: 90px; left: 8%; right: 8%; z-index: 9999; padding: 14px;
   border-radius: 16px; background: var(--surface-2); color: var(--ink); text-align: center;

@@ -24,4 +24,9 @@ export function makeDemo(markup, resources, output) {
     .replace('/*APP*/', () => JSON.stringify(app).replaceAll('<','\\u003c'));
   mkdirSync(output, {recursive:true});
   writeFileSync(join(output, 'Gangji-Demo.html'), html);
+  // A single-file phone preview has its own storage and no simulated watch.
+  const phone = app.replace('<html data-demo ', '<html data-phone-preview ')
+    .replace('</head>', '<style>body{max-width:460px;margin:auto} .app-shell{position:relative}</style></head>')
+    .replace('</body>', () => '<template>' + licenses.replaceAll('&','&amp;').replaceAll('<','&lt;') + '</template></body>');
+  writeFileSync(join(output, 'Gangji-Phone.html'), phone);
 }

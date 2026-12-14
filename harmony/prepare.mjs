@@ -22,10 +22,16 @@ copyFileSync(join(root,'core/build/web/core.js'),join(out,'core.js'));
 const markup = source
   .replace(/<meta http-equiv="Content-Security-Policy"[^>]+>/,
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' resource:; style-src 'self' 'unsafe-inline' resource:; img-src data: resource:; base-uri 'none'">`)
+  .replace('<main id="body" class="app-body"></main>',
+    '<main id="body" class="app-body"><p class="launch">正在加载杠迹…</p></main>')
   .replace('</head>', '<link rel="stylesheet" href="phone-local.css"></head>')
   .replace('<script src="phone.js">', '<aside hidden role="status" id="notice"></aside>\n  <script src="core.js"></script>\n  <script src="host.js"></script>\n  <script src="phone.js">');
 write(join(out,'phone.html'),markup);
 console.log('Staged phone UI from',files.length,'assets in',out);
+if (process.argv.includes('--project')) {
+  const { packProject } = await import('./project.mjs');
+  packProject(root, files);
+}
 if (process.argv.includes('--demo')) {
   const { makeDemo } = await import('./preview/build.mjs');
   makeDemo(markup, out, resolve(root,'../build'));

@@ -14,11 +14,18 @@ function createPhone(core, disk, now, render, demo) {
   }
 
   let state, wire;
+  const logs = [];
+  function record(message) {
+    const date = new Date(now());
+    logs.unshift(date.toTimeString().slice(0, 8) + '  ' + message);
+    logs.length = Math.min(logs.length, 20);
+  }
   function publish() {
     render(copy({
-      ...state, app: { localPreview: true, platform: demo ? '浏览器联动演示' : 'HarmonyOS', version: '0.1.0 预览版' },
+      ...state, app: { localOnly: true, manualPlan: true, platform: demo ? '浏览器演示' : 'HarmonyOS',
+        version: demo ? '0.1.0 预览版' : '0.1.0 测试版' },
       online: false, hasNode: false, status: demo ? '本地表型预览' : '尚未接入设备',
-      logs: [], exerciseMedia: [], photos: [], customMedia: {}
+      logs, exerciseMedia: [], photos: [], customMedia: {}
     }), copy(wire));
   }
 
@@ -38,6 +45,7 @@ function createPhone(core, disk, now, render, demo) {
     const result = workout(state.workout, { action: 'initial' });
     state.workout = result.workout;
     wire = result.wire;
+    record(raw === '' ? '已加载初始计划' : '已读取本地记录');
     publish();
   }
 
@@ -52,6 +60,13 @@ function createPhone(core, disk, now, render, demo) {
       else next.templates[i] = plan;
     }
     switch (cmd.action) {
+      case 'importPlan': {
+        const template = { ...cmd.template, id: 0 };
+        const plan = workout(null, { action: 'plan', template }).plan;
+        next.personal = unpack(core.updatePersonal(JSON.stringify(p), JSON.stringify(cmd), '')).personal;
+        savePlan(plan);
+        break;
+      }
       case 'saveTemplate':
         savePlan(workout(null, { action: 'plan', template: cmd.template }).plan);
         break;
@@ -114,21 +129,28 @@ function createPhone(core, disk, now, render, demo) {
         }
         break;
       }
-      default: throw new Error('此功能暂未接入预览版');
+      default: throw new Error('此功能暂未开放');
     }
-    if (!disk.commit(JSON.stringify(next))) throw new Error('写入失败，已保留上次记录');
+    let saved = false;
+    try { saved = disk.commit(JSON.stringify(next)); } catch { /* Report the same failure for all storage errors. */ }
+    if (!saved) {
+      record('写入失败');
+      throw new Error('写入失败，已保留上次记录');
+    }
+    record('已写入本地记录');
     state = next;
     wire = nextWire;
     publish();
   }
-  return { ready, apply };
+  return { ready, apply, publish };
 }
 
 if (typeof module !== 'undefined') module.exports = createPhone;
 else {
   const demo = document.documentElement.hasAttribute('data-demo');
-  const key = 'gangji.browser.demo.v1';
-  const storage = demo ? {
+  const phonePreview = document.documentElement.hasAttribute('data-phone-preview');
+  const key = phonePreview ? 'gangji.browser.phone.v1' : 'gangji.browser.demo.v1';
+  const storage = demo || phonePreview ? {
     read: () => localStorage.getItem(key) ?? '',
     commit: data => { localStorage.setItem(key, data); return true; }
   } : window.GangjiDisk;
@@ -142,7 +164,7 @@ else {
   const host = createPhone(window, storage, Date.now, (frame, wire) => {
     window.strengthUpdate(frame);
     if (demo && parent !== window) parent.displayWatch(wire, frame.personal.theme);
-  }, demo);
+  }, demo || phonePreview);
   let loaded = false;
   window.Strength = {
     ready() {
@@ -150,7 +172,8 @@ else {
       catch (error) { console.error(error); notice('无法加载本机记录，已暂停写入。请检查存储后重启。', true); }
     },
     send(raw) {
-      if (!loaded || raw.length > 70000) return;
+      if (!loaded) return;
+      if (raw.length > 70000) { notice('内容太长，未保存'); return; }
       const cmd = JSON.parse(raw);
       if (cmd.action === 'uiError') { console.error(cmd.message); return; }
       // Allow the originating click handler to finish navigating before replacing its model.
@@ -158,7 +181,9 @@ else {
         try {
           host.apply(cmd);
           if (cmd.action === 'saveProfile') notice('今日记录已保存');
+          if (cmd.action === 'importPlan') notice('已导入计划「' + cmd.template.name + '」');
         } catch (error) {
+          host.publish(); // Undo optimistic UI edits after validation or storage failure.
           notice(error.message || '操作未保存');
           if (cmd.action === 'finish' || cmd.action === 'discard') window.strengthShowWorkout();
         }

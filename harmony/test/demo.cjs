@@ -3,6 +3,22 @@ const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+
+// Optionally read the resources directly from a built HAP. No phone or signing keys are needed.
+function phoneAssets(hap) {
+  if (!hap) return name => ({path:resolve(__dirname, '../entry/src/main/resources/rawfile/phone', name)});
+  const read = name => execFileSync('tar', ['-xOf',resolve(hap),name], { maxBuffer:4*1024*1024 });
+  const { app, module } = JSON.parse(read('module.json').toString());
+  assert.equal(app.bundleName,'com.strengthvela.training');
+  assert.deepEqual(module.deviceTypes,['phone']);
+  assert.deepEqual(module.requestPermissions || [],[]);
+  const api = JSON.parse(read('pack.info').toString()).summary.modules[0].apiVersion;
+  assert.equal(api.compatible,12);
+  assert.ok(read('ets/modules.abc').length);
+  const mime = { html:'text/html',css:'text/css',js:'text/javascript' };
+  return name => ({body:read('resources/rawfile/phone/'+name), contentType:mime[name.split('.').pop()]+'; charset=utf-8'});
+}
 
 (async () => {
   const browser = await chromium.launch({channel: 'chrome', headless: true});
@@ -64,6 +80,7 @@ const assert = require('node:assert/strict');
     assert.equal((await snapshot()).history.length,1);
     // Test the actual staged resources with a stand-in for the native file bridge.
     // HTTPS mocks a local resource origin so Chromium enforces the production CSP.
+    const assets = phoneAssets(process.argv[2]);
     const packaged = await browser.newPage({viewport:{width:390,height:840}});
     packaged.on('pageerror', error => errors.push(error.message));
     packaged.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -80,15 +97,65 @@ const assert = require('node:assert/strict');
         errors.push(uri.href);
         return route.abort();
       }
-      return route.fulfill({path:resolve(__dirname, '../entry/src/main/resources/rawfile/phone',uri.pathname.slice(1))});
+      return route.fulfill(assets(uri.pathname.slice(1)));
     });
     await packaged.goto('https://local.invalid/phone.html');
+    const plan = await packaged.evaluate(() => GangjiShare.encode({
+      name:'推举练习', restSeconds:30, moves:[{ key:'ex_0025', name:'推举', sets:[[0,150,8,0]] }]
+    }, () => null));
+    const paste = async text => {
+      await packaged.locator('[data-cmd=readClipboard]').click();
+      await packaged.locator('#plan-text').fill(text);
+      await packaged.locator('[data-act=previewPlan]').click();
+    };
+    await paste('不完整的计划');
+    await packaged.getByText('无法导入').waitFor();
+    assert.equal(await packaged.evaluate(() => strengthBack()),true);
+    await paste(plan);
+    await packaged.locator('[data-act=importPlan]').click();
+    await packaged.reload();
+    assert.equal(await packaged.locator('[data-act=startTpl]').count(),4);
+    await packaged.setViewportSize({width:360,height:740});
+    await packaged.locator('[data-tab=profile]').click();
+    await packaged.locator('[data-form=profile] input[data-metric=weight]').fill('72.5');
+    await packaged.locator('[data-form=profile] button[type=submit]').click();
+    assert.equal(await packaged.evaluate(() => JSON.parse(localStorage.sandbox).personal.latest.weight),72.5);
+    assert.equal(await packaged.evaluate(() => strengthBack()),true);
+    await packaged.locator('[data-act=startTpl]').first().click();
+    for (const [field, number] of [['weight','52.5'],['reps','8']]) {
+      await packaged.locator('[data-act=openPad][data-id="1"][data-field="'+field+'"]').click();
+      for (const digit of number) await packaged.locator('[data-act=padKey][data-val="'+digit+'"]').click();
+      await packaged.locator('[data-act=padCommit]').click();
+    }
+    await packaged.locator('[data-act=toggleDone]').first().click();
+    await packaged.reload();
+    await packaged.locator('[data-act=toggleDone].checked').first().waitFor();
+    assert.deepEqual(await packaged.evaluate(() => JSON.parse(localStorage.sandbox).workout.moves[0].sets[0]),[1,525,8,1]);
+    assert.equal(await packaged.locator('[data-cmd=reconnect]').isVisible(),false);
+    await packaged.evaluate(() => { GangjiDisk.commit = () => false; });
+    const finish = async () => {
+      await packaged.locator('[data-act=openFinish]').click();
+      await packaged.locator('[data-act=doFinish][data-upd="0"]').click();
+    };
+    await finish();
+    await packaged.getByText('写入失败，已保留上次记录').waitFor();
+    await packaged.locator('[data-act=toggleDone].checked').first().waitFor();
+    await packaged.reload();
+    await finish();
+    await packaged.reload();
+    assert.equal(await packaged.evaluate(() => JSON.parse(localStorage.sandbox).history.length),1);
+    await packaged.unrouteAll();
+    await packaged.goto(pathToFileURL(resolve(out,'Gangji-Phone.html')).href);
+    await packaged.locator('[data-act=startTpl]').first().waitFor();
+    assert.equal(await packaged.locator('iframe').count(),0);
+    await packaged.screenshot({path:resolve(out,'phone.png')});
     await packaged.locator('[data-act=startTpl]').first().click();
     await packaged.locator('[data-act=toggleDone]').first().click();
     await packaged.reload();
     await packaged.locator('[data-act=toggleDone].checked').first().waitFor();
-    assert.equal(await packaged.locator('[data-cmd=reconnect]').isVisible(),false);
+    await packaged.screenshot({path:resolve(out,'phone-rest.png')});
     assert.deepEqual(errors,[]);
-    console.log('Desktop phone + five watch previews, restart, save, discard, four tabs and offline check passed.');
+    console.log('Phone UI checks passed using ' + (process.argv[2] ? 'HAP resources' : 'staged resources') +
+      ' with a simulated file bridge. Offline preview checks passed.');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode=1; });

@@ -81,6 +81,7 @@ public final class PhoneCore {
                 case "editMeasurement" -> history = BodyRecords.edit(history, c.getString("day"), c.getJSONObject("values"));
                 case "deleteMeasurement" -> history = BodyRecords.remove(history, c.getString("day"));
                 case "saveBodyFields" -> p.put("fields", BodyRecords.fields(c.getJSONArray("fields")));
+                case "importPlan" -> CustomExercises.merge(custom, c.getJSONArray("custom"));
                 case "saveCustomExercise" -> custom = CustomExercises.put(custom, CustomExercises.entry(c.getJSONObject("exercise")));
                 case "deleteCustomExercise" -> custom = CustomExercises.remove(custom, c.getString("key"));
                 default -> { return error("不支持的操作"); }

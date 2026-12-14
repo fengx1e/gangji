@@ -21,6 +21,24 @@ function phone(demo = true) {
   };
 }
 
+test('phone imports a plan and new custom exercises together, never replacing existing data', () => {
+  const p = phone(false);
+  const own = { k:'cx_12345678', n:'自定义推举', p:'肩部', e:'哑铃' };
+  const template = { id:1, name:'推举', restSeconds:30, moves:[{key:own.k,name:own.n,sets:[[0,120,10,0]]}] };
+  const original = p.frame.templates[0];
+  p.send('importPlan',{template,custom:[own]});
+  p.boot();
+  assert.deepEqual(p.frame.personal.customExercises,[own]);
+  assert.deepEqual(p.frame.templates[0],original);
+  assert.equal(p.frame.templates[3].id,4);
+  p.send('importPlan',{template,custom:[{...own,n:'重复动作'}]});
+  assert.deepEqual(p.frame.personal.customExercises,[own]);
+  assert.throws(() => p.send('importPlan',{template:{...template,moves:[]},custom:[{...own,k:'cx_12345679'}]}));
+  p.boot();
+  assert.equal(p.frame.templates.length,5);
+  assert.deepEqual(p.frame.personal.customExercises,[own]);
+});
+
 test('original plans, restart during rest, skip, archive, delete and re-open', () => {
   const p = phone();
   assert.equal(p.frame.templates.length, 3);
@@ -92,6 +110,16 @@ test('persistence failure and conflicting edits never publish speculative data',
   assert.equal(p.frame.workout.endedAt,0);
   p.disk.read = () => '{"schema":9}';
   assert.throws(p.boot);
+});
+
+test('diagnostics stay in memory, bounded and free of input data', () => {
+  const p = phone(false);
+  for (let i=0; i<22; ++i) p.send('saveProfile',{name:'模拟昵称',weight:72.5});
+  assert.equal(p.frame.logs.length,20);
+  assert.doesNotMatch(p.frame.logs.join(''),/模拟昵称|72\.5/);
+  assert.equal(JSON.parse(p.disk.read()).logs,undefined);
+  p.boot();
+  assert.equal(p.frame.logs.length,1);
 });
 
 test('custom plans, body records, settings and custom exercises use local data only', () => {

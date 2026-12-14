@@ -1425,14 +1425,17 @@
 
   function renderAboutPage() {
     const app = ui.model.app || {};
-    if (app.localPreview) {
+    if (app.localOnly) {
       bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
         '<section class="card profile-card info-list">' +
         infoRow('杠迹', app.version) + infoRow('运行环境', app.platform) +
         infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
         infoRow('手表', ui.model.status) + infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
         infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') +
-        '</section><p class="profile-note">预览版暂不提供备份、系统通知、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
+        '</section><section class="card profile-card"><h2>本次运行日志</h2>' +
+        '<div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
+        '<p class="profile-note">仅显示最近 20 条读写状态，重启后清空。</p>' +
+        '</section><p class="profile-note">本版本暂不提供备份、系统通知、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
       return;
     }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
@@ -1588,12 +1591,12 @@
       (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
         '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
         '<span class="profile-note">暂无身体记录</span>') + '</section>' +
-      (app.localPreview ? '' : photoWallRow()) +
+      (app.localOnly ? '' : photoWallRow()) +
       '<section class="card menu-card">' +
       '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
       '<span class="menu-detail">' + (THEMES ? THEMES.swatchBadge(currentTheme()) : '') + '</span>' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>' +
-      (app.localPreview ? '' : cloudSyncRow()) +
+      (app.localOnly ? '' : cloudSyncRow()) +
       menuRow('openAbout', '关于杠迹', app.version ? 'v' + app.version : '') + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
@@ -2183,6 +2186,18 @@
       return;
     }
 
+    if (ov.type === 'pastePlan') {
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet"><div class="sheet-handle"></div>' +
+        '<div class="sheet-head"><h3 class="sheet-title">导入训练计划</h3>' +
+        '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+        '<div class="sheet-body"><p class="profile-note">从杠迹复制计划，在下方长按粘贴完整文字，包括最后一行计划码。</p>' +
+        '<textarea id="plan-text" class="note-input" rows="4" maxlength="70000" aria-label="计划文字" placeholder="粘贴计划文字"></textarea></div>' +
+        '<button type="button" class="btn btn-primary btn-wide" data-act="previewPlan">预览计划</button></div>';
+      return;
+    }
+
     if (ov.type === 'importPlan') {
       const plan = ov.plan;
       if (!plan) {
@@ -2528,6 +2543,15 @@
     }
     if (act === 'resumeActive') { ui.mode = 'active'; ui.overlay = null; render(); return; }
     if (act === 'minimizeActive') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return; }
+    if (act === 'bridge' && btn.dataset.cmd === 'readClipboard' && ui.model.app?.manualPlan) {
+      ui.overlay = { type: 'pastePlan' };
+      renderOverlay();
+      return;
+    }
+    if (act === 'previewPlan') {
+      window.strengthClipboard(document.getElementById('plan-text').value, true);
+      return;
+    }
     if (act === 'bridge') { bridgeSend(btn.dataset.cmd); return; }
     if (act === 'openAbout' || act === 'openDiagnostics' || act === 'openCloudPage') {
       ui.profilePage = act === 'openAbout' ? 'about' : act === 'openCloudPage' ? 'cloud' : 'diagnostics';
@@ -2637,7 +2661,7 @@
       const plan = ui.overlay.plan;
       const name = SHARE.freeName(plan.name, (ui.model.templates || []).map(t => t.name));
       const custom = plan.custom.filter(c => !BY_KEY[c.k]);
-      syncCustom(customList.concat(custom.filter(c => !CUSTOM[c.k])));
+      if (!ui.model.app?.manualPlan) syncCustom(customList.concat(custom.filter(c => !CUSTOM[c.k])));
       bridgeSend('importPlan', { template: { id: 0, name, restSeconds: plan.restSeconds, moves: plan.moves }, custom });
       closeOverlay();
       if (ui.mode === 'tabs') { ui.tab = 'train'; ui.profilePage = null; if (INS) INS.reset(); render(); }

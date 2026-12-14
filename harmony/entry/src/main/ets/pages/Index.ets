@@ -11,10 +11,14 @@ class SnapshotStore {
   }
 
   read(): string {
-    if (!fs.accessSync(this.path)) return '';
-    // Reserve the empty string for first launch only. Fail closed for a damaged file.
-    const raw = fs.readTextSync(this.path);
-    return raw.length > 0 ? raw : 'null';
+    try {
+      if (!fs.accessSync(this.path)) return '';
+      // Reserve the empty string for first launch only. Fail closed for a damaged file.
+      const raw = fs.readTextSync(this.path);
+      return raw.length > 0 ? raw : 'null';
+    } catch {
+      return 'null';
+    }
   }
 
   commit(data: string): boolean {
@@ -41,20 +45,21 @@ class SnapshotStore {
 @Component
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
-  private context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
-  private store: SnapshotStore = new SnapshotStore(this.context.filesDir);
+  private ability: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+  private store: SnapshotStore = new SnapshotStore(this.ability.filesDir);
 
   onBackPress(): boolean {
     this.controller.runJavaScript('typeof strengthBack === "function" && strengthBack()')
       .then((used: string) => {
-        if (used !== 'true') this.context.moveAbilityToBackground();
-      }).catch(() => { this.context.moveAbilityToBackground(); });
+        if (used !== 'true') this.ability.moveAbilityToBackground();
+      }).catch(() => { this.ability.moveAbilityToBackground(); });
     return true;
   }
 
   build() {
     Column() {
       Web({ src: $rawfile('phone/phone.html'), controller: this.controller })
+        .backgroundColor('#050608')
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .fileAccess(false)

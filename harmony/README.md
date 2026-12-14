@@ -2,23 +2,41 @@
 
 目标为 HarmonyOS 5.0（API 12）起的手机。采用 Stage、ArkTS、ArkWeb 和应用私有文件，直接加载打包的本地页面，不运行 APK。演示只使用模拟数据，请勿把它当作真实训练的唯一副本。
 
-## 构建与体验
+## 在手机上试用
+
+用 DevEco Studio 打开解压后的 `Gangji-DevEco.zip` 根目录，里面已包含手机资源，无需再准备 Android 工程。只连接目标手机并开启 USB 调试，在 File → Project Structure → Project → Signing Configs 中使用自己的华为开发者账号[自动签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)，然后选中 entry 和目标手机运行。未签名的 HAP 不能直接安装。测试包沿用 `com.strengthvela.training`，遇到已有同名应用或签名冲突时请保留原应用与数据。
+
+建议先用测试数据验证以下流程。
+
+1. 在「训练」选择预设模板，或从安卓版复制计划，在「粘贴导入」手动粘贴整段计划码。检查预览后确认，导入生成新模板。已有同编号的自定义动作保留本地版本。
+2. 点重量改成 52.5 kg、次数改成 8，完成第一组。在休息中返回桌面再进应用，核对已完成组和剩余秒数。跳过休息，结束并保存，检查小结和历史。
+3. 新开空白训练后放弃，历史应无新增。试用「我的」里的体重记录、主题和「关于杠迹」里的本次读写状态。日志只在内存里保留最近 20 条。
+4. 关闭应用后重进，确认模板、历史、主题、身体记录仍在。不要卸载或清除数据来模拟重启。
+
+## 从源码构建与体验
 
 在仓库根目录使用 JDK 21、Gradle Wrapper 和 Node.js 24。首次构建需从 Maven Central 取得 TeaVM 和 android-json。此独立构建不依赖 Android SDK、小米 SDK 或签名。
 
 ~~~powershell
 .\gradlew.bat -p harmony/core webCore
-node harmony/prepare.mjs --demo
+node harmony/prepare.mjs --project --demo
 node --test harmony/test/host.test.mjs
 ~~~
 
-用 Chrome 或 Edge 打开生成的 `build/Gangji-Demo.html`。点击手机模板中的「开始」或表上的「开始体验」。在表上点重量、次数进行调整，点「完成组」进入休息。切换表款不会丢失当前组。在手机点「结束」保存，或滚到训练页底部放弃。数据保存在当前浏览器本地，移动文件或清除存储可能影响恢复。演示文件内含许可文本，无需服务器。
+用 Chrome 或 Edge 可打开独立手机版预览 `build/Gangji-Phone.html`，或打开生成的 `build/Gangji-Demo.html`。点击手机模板中的「开始」或表上的「开始体验」。在表上点重量、次数进行调整，点「完成组」进入休息。切换表款不会丢失当前组。在手机点「结束」保存，或滚到训练页底部放弃。数据保存在当前浏览器本地，移动文件或清除存储可能影响恢复。演示文件内含许可文本，无需服务器。
 
 可选的页面回归需要 Playwright 和 Chrome，执行 `node harmony/test/demo.cjs`。它用临时浏览器环境在 `build/` 输出圆表和方表截图，另以模拟文件桥测试手机资源的加载和刷新恢复。
 
-只准备手机工程时省略 `--demo`。运行前两条命令后在 DevEco Studio 中打开本目录，配置 HarmonyOS SDK 和个人调试签名，选择手机目标。更新 Android 前端、Java 规则或图标后重新生成。不要提交 IDE 写入的签名信息。原有 Android、Vela 签名与绑定不变。
+`--project` 按清单打包独立工程到 `build/Gangji-DevEco.zip`，从未配置个人签名的源码生成。只准备手机工程时省略 `--demo`。运行前两条命令后在 DevEco Studio 中打开本目录，配置 HarmonyOS SDK 和个人调试签名，选择手机目标。更新 Android 前端、Java 规则或图标后重新生成。不要提交 IDE 写入的签名信息。原有 Android、Vela 签名与绑定不变。
 
-本机没有 DevEco Studio / Hvigor / HarmonyOS SDK。**未完成 HAP 编译、签名、鸿蒙模拟器或真机验收**。还需核验 SDK 配置、ArkWeb 本地资源与 JS 代理、输入法和安全区、返回手势、熄屏恢复、覆盖安装和进程回收后的文件恢复。
+已用 Windows Command Line Tools 6.1.1.280（SDK 6.1.1.125，Hvigor 6.24.2）从解压的独立工程编译 debug HAP。配置好[命令行工具](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-commandline-get/)后，在解压目录执行以下命令。未配置本地调试签名时会提示缺少 signingConfig，生成 `entry/build/default/outputs/default/entry-default-unsigned.hap`。
+
+~~~powershell
+ohpm.bat install
+hvigorw.bat --mode module -p product=default -p module=entry@default -p buildMode=debug assembleHap --no-daemon
+~~~
+
+可在仓库根目录用 `node harmony/test/demo.cjs <HAP路径>` 核对内置的包名、设备类型、最低 API、权限和 ArkTS 字节码，并在 Chrome 中从包内直接读取页面资源执行用例。需要系统 tar、上面生成的两份浏览器演示文件和 Playwright。文件接口由测试模拟。**未完成签名、鸿蒙模拟器或真机验收**。还需核验 ArkWeb 本地资源与 JS 代理、输入法和安全区、返回手势、熄屏恢复、覆盖安装和进程回收后的文件恢复。
 
 ## 复用边界
 
@@ -29,12 +47,12 @@ node --test harmony/test/host.test.mjs
 | 状态与存储 | 沿用 Strength.ready、send、strengthUpdate 和 strengthBack。手机持有权威状态，重量单位 0.1 kg，休息使用毫秒截止时间 | [host.js](web/host.js) 在副本上处理命令，提交成功后才发布。[Index.ets](entry/src/main/ets/pages/Index.ets) 暴露固定路径的读取与提交，写临时文件并核对完整内容后替换。桌面演示使用独立 localStorage |
 | 表型实验 | [Vela 分类函数、事件生成与主题](../vela/src/common) 和 Workout.wire() | [watch.js](preview/watch.js) 按屏幕比例切换圆形与矩形。浏览器内直接传递事件，手机工程拒绝演示事件，不打入表型面板 |
 
-Android 只将三套预设抽到 StarterPlans，共享页面为本地预览隐藏特定系统入口。Android 数据库、备份格式和 v2 通信不变。鸿蒙预览使用独立 schema 1 快照，不能直接覆盖 Android 备份。
+Android 将三套预设抽到 StarterPlans，共享页面为鸿蒙和演示隐藏特定系统入口，增加手动粘贴计划的分支。Android 数据库、备份格式和 v2 通信不变。鸿蒙测试版使用独立 schema 1 快照，不能直接覆盖 Android 备份。
 
 ## 当前限制
 
 - 当前整份序列化快照并同步写文件。正式版应先测试千次训练的负载，按会话分行存储历史，将保存与结束训练置于同一事务。后台通知不能依赖网页持续运行。
-- 未接入系统休息通知、媒体与照片、备份迁移、系统分享、剪贴板导入、云同步或实际手表通信。原生层将来需处理消息回执、重复投递和离线恢复。
+- 未接入系统休息通知、媒体与照片、备份迁移、系统分享、自动读取剪贴板、云同步或实际手表通信。原生层将来需处理消息回执、重复投递和离线恢复。
 - 五个选项对应两种几何形态，按比例缩放。圆形 466 × 466 参考 [华为 WATCH 5](https://consumer.huawei.com/cn/wearables/watch-5/specs/)、[GT 5](https://consumer.huawei.com/sg/wearables/watch-gt5/specs/)、[vivo WATCH 3](https://www.vivo.com.cn/vivo/param/vivowatch3) 和 [WATCH 5](https://www.vivo.com.cn/vivo/param/vivowatch5)。竖向矩形 408 × 480 参考 [FIT 4](https://consumer.huawei.com/cn/wearables/watch-fit4/specs/)。演示不验证原生安装、蓝牙、锁屏、振动、功耗或 vivo 与鸿蒙的连接能力。
 - 官方参考包括 [Web 组件](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/arkts-basic-components-web/)、[JS 代理](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/arkts-basic-components-web-attributes/) 和 [文件接口](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-references/js-apis-file-fs/)。
 - 核心依赖 TeaVM 与 Android Open Source Project 的 android-json，按 [Apache 2.0](web/Apache-2.0.txt) 附带许可。其他资料见[项目声明](../THIRD_PARTY_NOTICES.md)与 [assets/licenses](../android/src/main/assets/licenses)。
