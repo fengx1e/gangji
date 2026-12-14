@@ -171,11 +171,18 @@ def check_media(out, key, report):
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
     for row in report["frames"]:
-        if (
-            report.get("asset_group") == "cables"
-            and report["params"].get("equipment") == "cable"
-        ):
+        if report.get("asset_group") == "cables" and report["params"].get(
+            "equipment"
+        ) in {"cable", "lever"}:
             lines = row.get("lines_mm", {})
+            if report["params"].get("equipment") == "lever":
+                measured = {"rocker.L", "rocker.R"}
+                if report["params"]["resistance"] == "cable_stack":
+                    measured.update(("L", "R"))
+                require(
+                    set(lines) == measured,
+                    f"Missing lever or suspended weight measurement frame {row['frame']}",
+                )
             require(
                 not row.get("cable_skin_hits"),
                 f"Cable through skin frame {row['frame']}",

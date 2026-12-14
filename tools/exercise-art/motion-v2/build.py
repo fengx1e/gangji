@@ -294,6 +294,8 @@ def run(key, args, data=None):
         "--out",
         str(args.out),
     ]
+    if getattr(args, "loading", None):
+        command.extend(["--loading", args.loading])
     if args.check_only:
         command.append("--check-only")
     subprocess.run(command, check=True)
@@ -323,7 +325,14 @@ def main():
     cli.add_argument("--review-dir", type=Path)
     cli.add_argument("--base", default="main")
     cli.add_argument("--check-only", action="store_true")
+    cli.add_argument(
+        "--loading",
+        choices=("plate_loaded", "cable_stack"),
+        help="Supplementary equipment render for an unqualified machine; use a separate output directory",
+    )
     args = cli.parse_args()
+    if args.loading and args.key is None:
+        cli.error("--loading requires --key")
     args.out = args.out.resolve()
     production = args.batch is not None and not args.check_only
     if production and not args.review_dir:

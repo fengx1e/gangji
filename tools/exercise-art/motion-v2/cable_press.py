@@ -95,6 +95,18 @@ class Front(PulleyBody):
             self.back_panel(q)
         super().construct()
 
+    def locate(self, u, paths):
+        if self.one or self.fly or self.seated:
+            return super().locate(u, paths)
+        from assemblies import orient_prop
+
+        objs = []
+        for side, (center, axis, _, _) in paths.items():
+            obj = self.gear.grips[side].carrier
+            orient_prop(obj, center, axis, unit(0, 0.61, 1.091))
+            objs.append(obj)
+        return objs
+
     def outlet(self, side):
         s = 1 if side == "L" else -1
         z = {"low": 0.139, "high": 1.803, "chest": 1.143}[self.zone]
@@ -102,6 +114,8 @@ class Front(PulleyBody):
             return (1.08, 0.134, z), (1, 0, 0)
         if self.seated:
             return (s * 0.836, 0.682, z), (s, 0, 0)
+        if not self.fly and not self.one:
+            return (s * 1.012, 0.558, 1.205), (s, 0, 0)
         return (
             s * (1.142 if self.fly else 1.018),
             0.106 if self.fly else 0.381,
@@ -118,7 +132,7 @@ class Front(PulleyBody):
             )
             a = radians(
                 (-4 if not self.one else 3)
-                + (108 if self.one else 97 if self.grip == "pronated" else 101) * u
+                + (96 if self.one else 97 if self.grip == "pronated" else 101) * u
             )
             b = a + (0.406 - 0.143 * u if low else 0.251)
 
@@ -139,6 +153,8 @@ class Front(PulleyBody):
 
         sh = self.joint("upperarm01", side)
         start = Vector((s * 0.085, -0.118, -0.053))
+        if not self.one and not self.seated:
+            start = Vector((s * 0.082, -0.122, -0.074))
         end = (
             unit(
                 -s * (0.093 if self.one else 0.209),
@@ -148,11 +164,21 @@ class Front(PulleyBody):
             * 0.479
         )
         wrist = sh + start.lerp(end, u)
-        pole = unit(s, 0.294, -0.528)
+        pole = (
+            unit(s, 0.294, -0.528)
+            if self.one or self.seated
+            else unit(s, 0.415, -0.303)
+        )
         elbow = solve_two_bone_ik(
             sh, wrist, self.p.upper_arm_len, self.p.lower_arm_len, pole
         )
-        axis = unit(s, -0.249, -0.425) if self.seated else unit(s, 0.033, -0.549)
+        axis = (
+            unit(s, -0.249, -0.425)
+            if self.seated
+            else unit(
+                s, 0.033 if self.one else -0.108, 0.057 if not self.one else -0.549
+            )
+        )
         return self.hand_pose(side, s, wrist, pole, (wrist - elbow).normalized(), axis)
 
     def camera(self, scene):
@@ -166,7 +192,7 @@ class Front(PulleyBody):
             )
         if self.one:
             return frame_camera(
-                scene, (2.078, -5.692, 1.472), (0.5, 0.167, 0.89), 4.878, 69
+                scene, (0.56, -5.879, 2.19), (0.5, 0.167, 0.89), 4.878, 69
             )
         frame_camera(
             scene,

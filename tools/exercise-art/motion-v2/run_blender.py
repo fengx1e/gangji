@@ -23,10 +23,21 @@ def main():
     for path in ("data", "body", "out"):
         cli.add_argument("--" + path, required=True, type=Path)
     cli.add_argument("--check-only", action="store_true")
+    cli.add_argument("--loading", choices=("plate_loaded", "cable_stack"))
     args = cli.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.out.resolve().is_relative_to(HERE.parents[2]):
         raise ValueError("Output must be outside the checkout")
     ex = Handoff(args.data).exercise(args.key)
+    if args.loading:
+        from dataclasses import replace
+
+        if ex.params.get("equipment") not in ("lever",) or ex.params.get(
+            "resistance"
+        ) not in ("plate_loaded", "cable_stack"):
+            raise ValueError(
+                "Only dual-loading fixed machines support a second resistance assembly"
+            )
+        ex = replace(ex, params={**ex.params, "resistance": args.loading})
     out = args.out.resolve() / stem(ex.key)
     out.mkdir(parents=True, exist_ok=True)
     start = perf_counter()

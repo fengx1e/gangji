@@ -43,6 +43,8 @@ class Shoulder(PulleyBody):
         for side, s in self.hands:
             if self.shrug:
                 self.p.set_clavicle(side, -8 + 36 * u, 4 - 13 * u)
+            elif self.cross:
+                self.p.set_clavicle(side, -3 + 7 * u, 33 * (1 - u) ** 2)
             else:
                 self.p.set_clavicle(side, 1 + 7 * u, 2)
         update()
@@ -96,16 +98,12 @@ class Shoulder(PulleyBody):
                 side, s, unit(s * 0.713, 0.005, -1), unit(s * 0.452, -0.192, -1)
             )
         if self.cross:
-            az = radians(-13 + 146 * u)
-            a = unit(
-                s * sin(az) + (-0.102 if s < 0 else 0) * (1 - u) ** 2,
-                -0.955 - s * 0.143 + 0.319 * u,
-                -cos(az),
-            )
+            az = radians(-26 + 166 * u)
+            a = unit(s * sin(az), -0.671 - (0.414 + s * 0.167) * (1 - u) ** 3, -cos(az))
             b = unit(
-                s * (sin(az) - 1.899 + 1.8 * u),
-                -0.672 - s * 0.219 - 0.402 * u,
-                -cos(az) + 0.173,
+                s * sin(az - 0.498 + 0.223 * u),
+                -0.832 - s * 0.488 * (1 - u) ** 3,
+                -cos(az - 0.498 + 0.223 * u),
             )
             return self.segments(side, s, a, b, unit(s * cos(az), -0.051, sin(az)))
         if self.horizontal:
