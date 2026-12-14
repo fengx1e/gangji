@@ -171,6 +171,14 @@ def check_media(out, key, report):
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
     for row in report["frames"]:
+        if report.get("asset_group") == "smith_rack":
+            lines = row.get("lines_mm", {})
+            require(
+                set(lines) == {"guide.L", "guide.R", "level", "stops"}
+                and all(0 <= v < 1 for v in lines.values())
+                and row["sync_mm"] == max(lines.values()),
+                f"Unverified Smith carriage frame {row['frame']}",
+            )
         if report.get("asset_group") in {"cables", "lever_station"} and report[
             "params"
         ].get("equipment") in {"cable", "lever"}:

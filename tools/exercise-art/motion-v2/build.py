@@ -182,7 +182,9 @@ def teaching_clip(folder, key, report, steps=()):
     elif report["motion"] == "引体向上" and params.get("cycle") == "paused":
         peak, release, finish = 23, 56, 90
         durations = (34, 60, 75, 0)
-    elif report["asset_group"] == "lever_station" and report["poses"] == [1, 13, 38]:
+    elif report["asset_group"] in ("lever_station", "smith_rack") and report[
+        "poses"
+    ] == [1, 13, 38]:
         peak, release, finish = 25, 55, 89
         durations = prescribed_seconds(steps)
         if sum(durations) <= 90:
@@ -301,7 +303,14 @@ def run(key, args, data=None):
     ex = (data or Handoff(args.data)).exercise(key)
     transfer = (
         ex.asset_group
-        in ("barbells", "studio", "benches", "bodyweight_rack", "lever_station")
+        in (
+            "barbells",
+            "studio",
+            "benches",
+            "bodyweight_rack",
+            "lever_station",
+            "smith_rack",
+        )
         or ex.params.get("cycle") in ("sequence", "gait")
         or ex.motion
         in ("土耳其起立", "臀推/桥", "挺举", "借力推举", "举重提拉", "跪姿展腹", "耸肩")

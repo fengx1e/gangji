@@ -546,7 +546,11 @@ def build(scene, pose, body, exercise, out):
     from variants import variant_for
 
     variant = variant_for(exercise) if exercise.asset_group == "dumbbells" else None
-    if exercise.asset_group == "lever_station":
+    if exercise.asset_group == "smith_rack":
+        from smith_frame import smith_template
+
+        constructor = smith_template(exercise)
+    elif exercise.asset_group == "lever_station":
         from lever_frame import machine_template
 
         constructor = machine_template(exercise)
