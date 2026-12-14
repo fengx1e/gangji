@@ -19,6 +19,10 @@ def machine_template(ex):
         from lever_elbow import Elbow
 
         return Elbow
+    if ex.motion in ("髋铰链", "耸肩"):
+        from lever_stand import Ground
+
+        return Ground
     if ex.motion == "划船":
         from lever_rows import Row, TBar
 
