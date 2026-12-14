@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import createWatch from '../../build/wear/engine.mjs'
-import {createProbe} from '../../build/wear/probe.mjs'
+import {createProbe} from '../../build/wear/demo.mjs'
 
 function bench(){
   const b={raw:'',out:[],fail:false}
@@ -25,7 +25,7 @@ function bench(){
   return b
 }
 
-test('HarmonyOS synthetic peer: phone edit, watch edit, duplicate delivery and restore',()=>{
+test('Preview synthetic peer: phone edit, watch edit, duplicate delivery and restore',()=>{
   const b=bench()
   b.phone.adjust()
   b.w.receive(b.phone.snapshot())
@@ -48,7 +48,7 @@ test('HarmonyOS synthetic peer: phone edit, watch edit, duplicate delivery and r
   assert.ok(b.exchange().state.endedAt)
   assert.equal(b.face.title,'训练已结束')
 })
-test('HarmonyOS synthetic peer: no confirmation on storage failure, stale edits rejected',()=>{
+test('Preview synthetic peer: no confirmation on storage failure, stale edits rejected',()=>{
   const b=bench()
   b.w.tap('right')
   b.fail=true

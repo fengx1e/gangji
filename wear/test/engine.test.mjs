@@ -171,3 +171,16 @@ test('a phone-side revision cancels the stale edit before any watch event can be
   assert.equal(f.page.weight,'47.5')
   assert.equal(f.read().queue.length,0)
 })
+
+test('paused phone sessions cannot be edited from the wrist, including after reconnect',()=>{
+  const f=fixture({peer:true})
+  const frame=state()
+  frame.state.pausedAt=Date.now()
+  f.w.receive(frame)
+  f.w.connected()
+  f.tap('weight','right','main','plan')
+  assert.equal(f.page.title,'训练已暂停')
+  assert.ok(!f.out.some(p=>p.type==='event'))
+  f.tap('foot')
+  assert.equal(f.page.main,'腕上开始')
+})

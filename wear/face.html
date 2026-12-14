@@ -296,7 +296,7 @@ root.onclick=e=>{
   if(id==='main'&&linked&&target.textContent==='重新连接')bridge.connect()
   watch.tap(id)
 }
-function connected(){watch.tick()}
+function connected(){watch.connected()}
 function receive(data){watch.receive(data)}
 watch.tick()
 if(demo) {

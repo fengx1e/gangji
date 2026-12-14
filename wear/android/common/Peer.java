@@ -19,7 +19,6 @@ import java.io.Closeable;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,6 +29,7 @@ import java.util.function.Consumer;
  * Neither end scans, pairs, changes a bond or falls back to an insecure socket.
  * Pairing authenticates the device, not the other application. Use synthetic data. */
 public final class Peer {
+    public static final int REQUEST_CONNECT = 61;
     private static final UUID SERVICE = UUID.fromString("25415a22-878d-4dbd-8e1c-e0a8aafcdc71");
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ArrayBlockingQueue<List<String>> queue = new ArrayBlockingQueue<>(12);
@@ -47,7 +47,7 @@ public final class Peer {
     public static void choose(Activity context, Consumer<BluetoothDevice> selected, Runnable cancel) {
         if (Build.VERSION.SDK_INT >= 31 &&
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            context.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 61);
+            context.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQUEST_CONNECT);
             return;
         }
         BluetoothManager manager = context.getSystemService(BluetoothManager.class);
@@ -76,8 +76,11 @@ public final class Peer {
             try {
                 if (target.getBondState()!=BluetoothDevice.BOND_BONDED || closed) return;
                 if (server) {
-                    BluetoothAdapter adapter=context.getSystemService(BluetoothManager.class).getAdapter();
+                    BluetoothManager manager=context.getSystemService(BluetoothManager.class);
+                    BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
+                    if (adapter==null || !adapter.isEnabled()) return;
                     try (BluetoothServerSocket acceptor=adapter.listenUsingRfcommWithServiceRecord("Gangji lab", SERVICE)) {
+                        if (acceptor==null) return;
                         listener=acceptor;
                         if (closed) return;
                         socket=acceptor.accept(30000);
@@ -96,11 +99,7 @@ public final class Peer {
                 ready=true;
                 main.post(()->{if (!closed) events.connected();});
                 while (!closed) {
-                    int size=input.readUnsignedShort();
-                    if (size<2 || size>4096) break;
-                    byte[] bytes=new byte[size];
-                    input.readFully(bytes);
-                    String raw=new String(bytes,StandardCharsets.UTF_8);
+                    String raw=WristFrames.read(input);
                     main.post(()->{if(!closed) events.packet(raw);});
                 }
             } catch (IOException | SecurityException | IllegalStateException ignored) {
@@ -118,10 +117,7 @@ public final class Peer {
         try {
             while (!closed) {
                 for (String packet:queue.take()) {
-                    byte[] bytes=packet.getBytes(StandardCharsets.UTF_8);
-                    if (bytes.length>4096) throw new IOException("frame size");
-                    out.writeShort(bytes.length);
-                    out.write(bytes);
+                    WristFrames.write(out, packet);
                 }
                 out.flush();
             }

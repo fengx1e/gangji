@@ -14,6 +14,8 @@ android {
         versionName = '0.4.3'
     }
 
+    sourceSets.main.java.srcDir '../wear/android/common'
+
     signingConfigs {
         localTest {
             storeFile = rootProject.file('.keys/training.p12')

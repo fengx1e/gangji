@@ -26,7 +26,7 @@ final class Training implements XiaomiLink.Listener {
     private static final int MAX_LOG_BYTES = 64 * 1024;
     private static Training instance;
     final WorkoutStore store;
-    final XiaomiLink link;
+    final WatchLink link;
     final ArrayDeque<String> logs = new ArrayDeque<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Context app;
@@ -65,7 +65,7 @@ final class Training implements XiaomiLink.Listener {
         notification = new WorkoutNotification(app);
         store = new WorkoutStore(app);
         state = store.load();
-        link = new XiaomiLink(app, main, this);
+        link = new WatchLink(app, main, this);
         repairListener = link::repairSilentListener;
         diagnostics = app.getSharedPreferences("diagnostics", Context.MODE_PRIVATE);
         review = app.getSharedPreferences("review", Context.MODE_PRIVATE);
@@ -166,6 +166,13 @@ final class Training implements XiaomiLink.Listener {
     private void stopFinishedService() {
         main.removeCallbacks(stopAfterFinish);
         if (serviceRunning && !state.active()) app.stopService(new Intent(app, TrainingService.class));
+    }
+
+    void selectWatch(android.bluetooth.BluetoothDevice device) {
+        if (reconnectResult != null) finishReconnect(false, "正在切换手表");
+        watchPending = -1;
+        link.select(device);
+        updateLink();
     }
 
     void reconnect(Consumer<Boolean> result) {

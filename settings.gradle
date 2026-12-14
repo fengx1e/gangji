@@ -14,3 +14,9 @@ dependencyResolutionManagement {
 }
 rootProject.name = "StrengthVela"
 include(":android")
+
+// Build both signed test APKs on demand without adding a Node requirement to phone builds.
+if (providers.gradleProperty("androidWatch").isPresent()) {
+    include(":wrist")
+    project(":wrist").projectDir = file("wear/android/watch")
+}

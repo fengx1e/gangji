@@ -1,5 +1,3 @@
-// Vela remains the only design file. Extract its numeric controls for ArkUI,
-// convert to viewport units for WebView, and retain design px on HML/UX.
 import { FORMS } from '../vela/src/common/form.js'
 
 const names=['status','clockText','heading','headingSmall','subLabel','metrics','metric','caption','value',
@@ -18,19 +16,6 @@ export function readLayout(ux) {
     if (!rules[name]) throw Error('Missing Vela style .'+name)
     return [name,{...rules[name],...rules[name+'-'+form]}]
   }))]))
-}
-export function arkLayout(layout) {
-  const model=Object.entries(layout.round).map(([name,box])=>{
-    const props=Object.keys(box).map(key=>({key,field:name+({'width':'W','height':'H','font-size':'Font','border-radius':'R','margin-top':'Top','margin-bottom':'Bottom'})[key]}))
-    return {name,props}
-  })
-  const fields=model.flatMap(m=>m.props.map(p=>'  '+p.field+': number;')).join('\n')
-  const forms=FORMS.map(form=>{
-    const values=model.flatMap(m=>m.props.map(p=>p.field+': '+layout[form][m.name][p.key])).join(',\n  ')
-    return 'const '+form+': Layout = {\n  '+values+'\n};'
-  }).join('\n')
-  return 'export interface Layout {\n'+fields+'\n}\n'+forms+
-    "\nexport function layoutFor(form:string): Layout {\n  if(form==='pill') return pill;\n  if(form==='compact') return compact;\n  if(form==='rect') return rect;\n  return round;\n}\n"
 }
 const web={
   '#status':'status','#confirm header':'heading','#confirm small':'subLabel',
@@ -51,14 +36,4 @@ export function webLayout(layout){
     const style=Object.entries(layout[form][name]).map(([k,v])=>k+':'+(100*v/466).toFixed(3)+'vw').join(';')
     return 'html[data-form="'+form+'"] '+selector+'{'+style+'}'
   }).join('\n')).join('\n')
-}
-export function lightLayout(css,layout) {
-  const alias={meta:'clockText',title:'heading',sub:'subLabel',number:'value',timer:'clock',badge:'restBadge',
-    small:'smallBtn',draft:'editVal',keys:'padRow',typed:'padValue',key:'padKey'}
-  return css.replace(/\.(\w+) \{([^}]+)\}/g,(all,name,body)=>{
-    const box=layout.round[alias[name]||name]
-    if(!box || ['value','unit'].includes(name))return all
-    return '.'+name+' {'+body.replace(/([\w-]+): (\d+)px/g,(prop,key)=>
-      box[key]===undefined || key.startsWith('margin')?prop:key+': '+box[key]+'px')+'}'
-  })
 }

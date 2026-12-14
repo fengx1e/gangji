@@ -95,6 +95,8 @@ export default function createWatch(raw, save, transmit, render) {
       page = panel('杠迹  ·  单项训练',presets[index],'3 组','‹',transmit?'查看记录':'换动作','›','腕上开始',
         transmit ? '连接手机' : '查看记录')
 
+    } else if (remote && active(s) && s.pausedAt) {
+      page=panel(status,'训练已暂停','Ⅱ','','请在手机继续','','刷新',data.queue.length?'':'返回')
     } else if (menu==='wheel') {
       page=panel(status,s.name,summary(s),'‹','训练总览','›','选择','返回')
       page.kind='wheel'
@@ -248,6 +250,12 @@ export default function createWatch(raw, save, transmit, render) {
   }
   function tap(key) {
     if (broken || writing || !page) return
+    if (mode==='phone' && data.phone && data.phone.pausedAt && active(data.phone)) {
+      if (key==='foot' && !data.queue.length) {mode='home';index=0;menu=''}
+      else nextPing=0
+      tick()
+      return
+    }
     if ((key==='plan' && (page.kind==='group'||page.kind==='rest')) ||
         (key==='foot' && page.running && !menu && page.kind==='panel' && page.foot)) {
       menu='wheel';focus=0;message='';show();return
@@ -364,5 +372,6 @@ export default function createWatch(raw, save, transmit, render) {
     } else if (main) menu='finish'
     tick()
   }
-  return {tap, tick, receive}
+  function connected() { nextPing=0; retry=0; tick() }
+  return {tap, tick, receive, connected}
 }

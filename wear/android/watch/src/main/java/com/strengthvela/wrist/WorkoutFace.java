@@ -18,6 +18,13 @@ public final class WorkoutFace extends Activity {
     private boolean picking;
     @Override protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        if (WebView.getCurrentWebViewPackage()==null) {
+            android.widget.TextView message=new android.widget.TextView(this);
+            message.setGravity(android.view.Gravity.CENTER);
+            message.setText("此设备缺少可用的系统 WebView，无法运行杠迹腕上");
+            setContentView(message);
+            return;
+        }
         web=new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
@@ -57,12 +64,12 @@ public final class WorkoutFace extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] perms,int[] grants) {
         super.onRequestPermissionsResult(code,perms,grants);
         picking=false;
-        if(code==61 && grants.length>0 && grants[0]==0) select();
+        if(code==Peer.REQUEST_CONNECT && grants.length>0 && grants[0]==0) select();
     }
     @Override protected void onDestroy(){
         if(peer!=null)peer.close();
         peer=null;
-        web.destroy();
+        if(web!=null)web.destroy();
         super.onDestroy();
     }
     public final class Bridge {

@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { globSync } from 'node:fs'
+import { globSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter } from 'node:path'
 import assert from 'node:assert/strict'
@@ -11,8 +11,9 @@ const jar=globSync('caches/modules-2/files-2.1/com.vaadin.external.google/androi
 assert.ok(jar,'Run :android:testDebugUnitTest first to cache android-json.')
 const cp=jar.parentPath+'/'+jar.name
 const dest='build/wear/jvm'
-const files=['Workout','Wire'].map(n=>'android/src/main/java/com/strengthvela/training/'+n+'.java')
-execFileSync('javac',['-encoding','UTF-8','-cp',cp,'-d',dest,...files,'wear/test/Phone.java'])
+const files=['Workout','Wire','PlanSet','TrainingOrder','SessionTools']
+  .map(n=>'android/src/main/java/com/strengthvela/training/'+n+'.java').filter(f=>existsSync(f))
+execFileSync('javac',['-encoding','UTF-8','-cp',cp,'-d',dest,...files,'wear/android/common/WristFrames.java','wear/test/Phone.java'])
 const java=spawn('java',['-Dstdout.encoding=UTF-8','-cp',cp+delimiter+dest,'com.strengthvela.training.Phone'],
   {stdio:['pipe','pipe','inherit']})
 try {
@@ -37,23 +38,27 @@ try {
   watch.tap('foot')
   await exchange()
   assert.equal(page.title,'杠铃卧推')
+  watch.tap('weight')
   watch.tap('right')
+  watch.tap('main')
   await exchange('weight')
   assert.equal(page.value,'40.5 kg')
-  watch.tap('unit')
+  watch.tap('count')
   watch.tap('left')
+  watch.tap('main')
   await exchange('reps')
   watch.tap('main')
   await exchange('done')
   assert.equal(page.title,'组间休息')
   watch.tap('main')
   await exchange('rest')
-  watch.tap('foot')
+  watch.tap('plan')
+  watch.tap('slot11')
   watch.tap('right')
   watch.tap('main')
   await exchange('select')
-  watch.tap('foot')
-  watch.tap('foot')
+  watch.tap('plan')
+  watch.tap('slot12')
   watch.tap('main')
   await exchange('finish')
   assert.ok(cache.phone.endedAt)
