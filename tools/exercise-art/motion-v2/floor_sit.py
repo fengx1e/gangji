@@ -26,7 +26,7 @@ class Wiper(FreeBody):
             spread_hand(self.p, side, s)
 
     def place(self, u):
-        a = 80 * u
+        a = 76 * u
         lift = abs(sin(radians(a)))
         self.p.set_pelvis(
             (0.026 * u, 0, 0.036 + 0.101 * lift), pitch_deg=-90, roll_deg=a
@@ -40,12 +40,12 @@ class Wiper(FreeBody):
         self.rig.location += Vector((0, 0.4263, 0.107 - 0.008 * min(1, lift * 3))) - mid
         update()
         self.ankle_targets = {}
-        m = rot(a, "Y")
+        m = rot(-15 * lift) @ rot(a, "Y")
         for side, s in SIDES:
             hip = self.joint("upperleg01", side)
-            ankle = hip + m @ unit(-s * 0.04, -0.175, 1) * 0.807
+            ankle = hip + m @ unit(-s * 0.078, -0.112, 1) * 0.807
             self.ankle_targets[side] = ankle
-            bent_leg(self.p, side, ankle, unit(0, 1, 0), -152, 0.03)
+            bent_leg(self.p, side, ankle, m @ unit(0.187 * s, 1, 0), -152, 0.016)
             from lateral_floor import tilt_sole
 
             tilt_sole(self, side, m)
@@ -65,6 +65,9 @@ class Wiper(FreeBody):
     def measure(self, u, p, ids, patches, pen, contact):
         for k in ("foot", "leg"):
             pen[k] = 1000 * patches[k + ".L"].overlap(patches[k + ".R"])
+        contact["feet together"] = 1000 * min(
+            patches["foot.R"].bvh.find_nearest(v)[3] for v in p[ids["foot.L"]][::10]
+        )
 
     def camera(self, scene):
         frame_camera(scene, (0.42, -5.15, 4.01), (0, 0.203, 0.353), 4.38, 68)
@@ -89,25 +92,25 @@ class Twist(FreeBody):
     def place(self, u):
         self.p.set_pelvis((0, 0, self.h), pitch_deg=-45)
         self.p.set_spine(
-            flex_x_deg=34 * abs(u),
-            twist_z_deg=89 * u,
-            side_y_deg=-26 * u,
+            flex_x_deg=11 * abs(u),
+            twist_z_deg=90 * u,
+            side_y_deg=-1 * u,
             head_pitch_deg=14,
         )
         for side, s in SIDES:
             self.p.set_clavicle(
-                side, forward_deg=-14 * max(0, -s * u), lift_deg=3 * max(0, -s * u)
+                side, forward_deg=8 * max(0, -s * u), lift_deg=5 * max(0, -s * u)
             )
             bent_leg(self.p, side, self.ankles[side], unit(0.062 * s, 0, 1), -31, 0.07)
 
     def arms(self, u):
         t = abs(u)
         m = rot(69 * u, "Z") @ rot(104 * t - 26)
-        center = Vector((0.33 * u, -0.101 + 0.0210 * t, 0.416 - 0.240 * t))
+        center = Vector((0.26 * u, -0.101 + 0.1010 * t**1.41, 0.419 - 0.244 * t**1.65))
         for side, s in SIDES:
             wrist = center + m @ Vector((s * 0.024, 0, 0))
             pole = unit(s * 1.21, -0.71, -0.38).lerp(
-                unit(0.3 * s, -1, 0.4) if s * u < 0 else unit(s, -0.29, -0.32), t
+                unit(-s * (-0.2), -1, -0.2) if s * u < 0 else unit(s, -0.29, -0.32), t
             )
             self.palm(
                 side, wrist, pole, m @ unit(-0.055 * s, -1, 0), m @ unit(-s, 0, 0), True
@@ -126,7 +129,7 @@ class Twist(FreeBody):
             )
 
     def camera(self, scene):
-        frame_camera(scene, (1.36, -5.14, 2.34), (0, -0.093, 0.407), 2.89, 68)
+        frame_camera(scene, (3.01, -3.957, 3.182), (0, -0.093, 0.382), 3.16, 68)
 
 
 class Mat(FreeBody):

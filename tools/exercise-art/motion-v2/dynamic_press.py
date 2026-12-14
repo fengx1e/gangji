@@ -25,7 +25,12 @@ class Launch(Press):
         self.correction_times = tuple(i / 42 for i in range(1, 42))
         super().setup()
         if not self.clap:
-            self.bottom = 0.187
+            self.bottom = 0.18
+            self.pole = 1.14
+
+    def correct_fold(self, body, pose, u, delta):
+        if not self.clap:
+            delta *= 1.28
 
     def air(self, u):
         return (
@@ -334,6 +339,20 @@ class Knees(Folded):
                 )
             )
             bent_leg(self.p, side, a, -t, 178, 0.015)
+
+    def arms(self, u):
+        center = (self.joint("upperarm01", "L") + self.joint("upperarm01", "R")) * 0.5
+        m = self.rig.matrix_world.to_3x3().normalized()
+        for side, s in SIDES:
+            self.palm(
+                side,
+                center
+                + m @ Vector((-0.024 * s, -0.192 + 0.049 * s, -0.086 + 0.044 * s)),
+                m @ unit(0.94 * s, -0.56, -1),
+                m @ unit(-s, 0.076, -0.025 - 0.107 * s),
+                m @ unit(0.27 * s, 1, 0),
+                True,
+            )
 
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)

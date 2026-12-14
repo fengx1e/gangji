@@ -233,6 +233,10 @@ def floor_constructor(ex):
         from dynamic_press import Knees
 
         return Knees
+    if ex.motion == "波比跳":
+        from floor_sequence import Thrust
+
+        return Thrust
     if ex.motion == "深蹲":
         from free_squats import squat
 
