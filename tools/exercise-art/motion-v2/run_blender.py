@@ -75,6 +75,8 @@ def main():
         nonlocal current
         if ex.params.get("phase_variant") == "bound":
             disc.location.x = poser.bone_world_head("root").x
+        if ex.params.get("step_direction") == "forward" and ex.motion == "蹬地跳跃":
+            disc.location.y = poser.bone_world_head("root").y - 0.041
         which = side_at(frame)
         if current != which:
             old = body.data.materials[0]

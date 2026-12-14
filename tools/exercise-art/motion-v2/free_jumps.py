@@ -46,6 +46,7 @@ class Leap(FreeBody):
         self.ticks = []
         if self.broad:
             self.ruler(1.26)
+            self.poses = (1, 22, 50)
         if self.catch:
             self.poses = (1, 12, 24)
         if self.split:
@@ -67,15 +68,23 @@ class Leap(FreeBody):
 
     def sample(self, u):
         objects = super().sample(u)
+        if self.ticks:
+            dy = self.shift_y(u)
+            self.rig.location.y += dy
+            for a in self.foot_anchors.values():
+                a.location.y += dy
         for i, o in enumerate(self.ticks):
-            o.location.y = self.period * (i - 11) + self.distance(u)
+            o.location.y = self.period * (i - 11) + self.distance(u) + self.shift_y(u)
             o.scale.x = o.scale.y = max(
-                0.00001, ramp((1.045 - abs(o.location.y)) / 0.533)
+                0.00001, ramp((1.26 - abs(o.location.y)) / 0.477)
             )
         return objects + self.ticks
 
+    def shift_y(self, u):
+        return 0.63 - self.distance(u) + 1.26 * ramp((u - 0.745) / 0.25)
+
     def distance(self, u):
-        return 1.26 * ramp((u - 0.296) / 0.407)
+        return 1.26 * ramp((u - 0.355) / 0.291)
 
     def phase(self, u):
         if self.catch:
@@ -118,7 +127,8 @@ class Leap(FreeBody):
             )
         else:
             lean = (
-                -sin(2 * pi * u) * window(u, 0.232, 0.357, 0.645, 0.733)
+                window(u, 0.452, 0.57, 0.649, 0.761)
+                - window(u, 0.245, 0.35, 0.386, 0.511)
                 if self.broad
                 else 0
             )
@@ -128,7 +138,9 @@ class Leap(FreeBody):
                     0.023 + y + 0.184 * dip + 0.182 * lean,
                     0.859 - 0.384 * dip + z + h + 0.014 * k - 0.041 * lean**2,
                 ),
-                pitch_deg=38 * dip + 16 * k + (-12 * lean if self.broad else 0),
+                pitch_deg=38 * dip
+                + 16 * k
+                + (15 * arc(u, 0.353, 0.65) - 7 * lean if self.broad else 0),
             )
         for side, s in SIDES:
             a = Vector((s * self.width, -0.033 + y, 0.067 + z + h))
@@ -144,6 +156,9 @@ class Leap(FreeBody):
                             0.067 + rise(angle) + h,
                         )
                     )
+            if self.broad:
+                a.y -= 0.192 * arc(u, 0.41, 0.645)
+                a.z += 0.169 * arc(u, 0.357, 0.645)
             if self.tuck:
                 a.y -= 0.189 * k
                 a.z += 0.529 * k
@@ -151,7 +166,9 @@ class Leap(FreeBody):
             bent_leg(self.p, side, a, unit(0.155 * s, -1, 0), angle, 0.09)
 
     def foot_measurements(self, u, side):
-        return self.foot_anchors[side], self.phase(u)[1] + self.phase(u)[4] * 0.529
+        return self.foot_anchors[side], self.phase(u)[1] + self.phase(u)[4] * 0.529 + (
+            0.169 * arc(u, 0.357, 0.645) if self.broad else 0
+        )
 
     def swing(self, side, s, a, lateral=0.249, length=0.471):
         sh = self.joint("upperarm01", side)
@@ -172,7 +189,11 @@ class Leap(FreeBody):
         high = not (self.tuck or self.split)
         frame_camera(
             scene,
-            (5.6, -2.67, 1.07),
+            (5.96, 0.775, 0.306)
+            if self.split
+            else (5.6, -1.38, 1.48)
+            if self.broad
+            else (5.6, -2.67, 1.07),
             (0, -0.027, 1.23 if high else 1.0),
             5.37 if high else 4.56,
             67,
@@ -289,6 +310,10 @@ class Hop(Leap):
             for b in ("leg.R", "foot.R"):
                 pen[f"{a} / {b}"] = 1000 * patches[a].overlap(patches[b])
 
+    def shift_y(self, u):
+        t = 2 * u % 1
+        return -0.34 + 0.68 * (ramp(t / 0.405) - ramp((t - 0.506) / 0.488))
+
     def distance(self, u):
         return 0.68 * (ramp((u - 0.253) / 0.244) + ramp((u - 0.753) / 0.244))
 
@@ -367,10 +392,10 @@ class Hop(Leap):
             scene,
             (0.82, -5.63, 1.51)
             if self.skate
-            else (3.53, -4.16, 1.49)
+            else (4.42, -3.09, 1.345)
             if self.alternating
             else (5.43, -2.02, 1.31),
-            (0, -0.021, 0.974),
-            4.36,
+            (0, -0.021, 0.931),
+            4.78 if self.forward and self.alternating else 4.36,
             67,
         )

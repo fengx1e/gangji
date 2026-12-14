@@ -195,6 +195,7 @@ def teaching_clip(folder, key, report, steps=()):
     timeline += [release + round(i * (finish - release) / down) for i in range(down)]
     timeline += [90] * rest
     if finish == 45:
+        timeline = [*range(1, 11), *([11] * 30), *range(15, 46)]
         timeline += [v + 45 for v in timeline]
         assert timeline[-1] == 90
     out = folder.parent
