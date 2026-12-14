@@ -29,10 +29,7 @@ class Heel(FreeBody):
         self.knots = np.linspace(0, 1, 9)
         self.extra_contacts = {}
         if self.alternating:
-            self.balanced = tuple(
-                (f - 1) / 44 if f < 46 else -(f - 46) / 44 if f < 90 else 0.0
-                for f in range(1, 91)
-            )
+            self.balanced = tuple(i / 89 if i < 89 else 0.0 for i in range(90))
             self.poses = (1, 14, 30)
             pos = (-0.395, -0.297, 1.19)
             PulleyBody.post_grip(self, "R", pos, (-0.432, -0.317), upright=True)
@@ -71,7 +68,7 @@ class Heel(FreeBody):
         base = 0.842 if self.bent else 0.913 if self.donkey else 0.868
         y = 0.01 - 0.051 * h
         self.p.set_pelvis(
-            (0.087 * shift, y, base + 0.103 + rise),
+            (0.078 * shift, y, base + 0.103 + rise),
             pitch_deg=79 if self.donkey else 6 if self.bent else 0,
         )
         self.p.set_spine(head_pitch_deg=-23 if self.donkey else 0)
@@ -93,8 +90,8 @@ class Heel(FreeBody):
 
     def place(self, u):
         if self.alternating:
-            t = abs(u)
-            s = 1 if u > 0 else -1
+            t = 2 * u % 1
+            s = 1 if u < 0.5 else -1
             self.unloaded = s * (ramp(t, 0.285, 0.409) - ramp(t, 0.878, 1))
             self.pose(
                 ramp(t, 0, 0.276) - ramp(t, 0.392, 0.899),
@@ -124,9 +121,9 @@ class Heel(FreeBody):
             )
 
     def measure(self, u, p, ids, patches, pen, contact):
-        t = abs(u)
+        t = 2 * u % 1
         for side, s in SIDES:
-            if self.alternating and u * s < 0 and 0.285 < t < 1:
+            if self.alternating and (1 if u < 0.5 else -1) * s < 0 and 0.285 < t < 1:
                 continue
             foot = p[ids["foot." + side]]
             contact["step." + side] = 1000 * abs(float(signed(foot, self.step).min()))

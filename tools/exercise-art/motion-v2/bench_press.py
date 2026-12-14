@@ -74,7 +74,15 @@ class Elevated(Press):
             if self.grip == "wide" or self.depth
             else 0.239
         )
-        self.pole = 0.562 if self.narrow else 1.26 if self.depth else 0.906
+        self.pole = (
+            0.562
+            if self.narrow
+            else 1.26
+            if self.depth
+            else 1.247
+            if self.grip == "wide"
+            else 0.906
+        )
         self.offset = (
             -0.066
             if self.narrow
