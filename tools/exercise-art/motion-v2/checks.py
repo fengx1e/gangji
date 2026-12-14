@@ -163,6 +163,12 @@ def check(scene, pose, body, control, template, out):
                     contact["support palm"] = abs(float(hand[:, 2].min())) * 1000
                 if side in grips:
                     g = grips[side]
+                    if template.kind == "barbell":
+                        # A copied hand transform alone can mask an unreachable target.
+                        span = (h("wrist." + side) - h("lowerarm01." + side)).length
+                        contact["forearm length." + side] = (
+                            abs(span - pose.lower_arm_len) * 1000
+                        )
                     _, v, w, c = _palm_frame_in_wrist_local(rig, side)
                     offset = getattr(template, "grip_offsets", {}).get(
                         side, c + v * 0.004 + w * (RADIUS + THICKNESS)
@@ -273,7 +279,7 @@ def check(scene, pose, body, control, template, out):
         rows.append(dict(row, rotation_step_deg=rotations))
         for test, limit in (("penetration_mm", 5), ("contact_mm", 10)):
             for part, depth in row[test].items():
-                if depth > limit:
+                if depth > (1.0 if part.startswith("forearm length.") else limit):
                     err(f, test, part, depth)
         if row["drift_mm"] > 1:
             err(f, "drift_mm", "feet", row["drift_mm"])

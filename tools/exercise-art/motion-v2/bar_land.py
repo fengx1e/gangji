@@ -78,7 +78,7 @@ class Landmine(BarRig):
         if not self.press:
             self.place(u)
         z = (
-            (1.214 + 0.289 * u if self.both else 1.255 + 0.264 * u)
+            (1.214 + 0.224 * u if self.both else 1.255 + 0.256 * u)
             if self.press
             else 1.214 - 0.391 * u
         )

@@ -415,8 +415,10 @@ class LeverRow(BarRig):
     def sample(self, u):
         from mathutils import Matrix
 
-        start = 14.7 if self.pair else 15.8
-        angle = start + (10.4 if self.pair else 16.8) * u
+        start = (
+            14.7 if self.pair else 17.05 if self.params.get("target") == "hip" else 15.8
+        )
+        angle = start + (10.4 if self.pair else 32.6 - start) * u
         self.bar.rotation_quaternion = (
             self.yaw @ Matrix.Rotation(radians(-angle), 3, "X")
         ).to_quaternion()
@@ -523,6 +525,12 @@ def bar_constructor(ex):
         from bar_special import SpecialSquat
 
         return SpecialSquat
+    if ex.motion in ("三头伸展", "过头推举", "肩部平举"):
+        from bar_overhead import Extension, Raise, Vertical
+
+        return {"三头伸展": Extension, "过头推举": Vertical, "肩部平举": Raise}[
+            ex.motion
+        ]
     if ex.motion == "卧姿推举":
         from bar_press import Bench
 
