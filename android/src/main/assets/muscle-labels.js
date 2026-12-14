@@ -17,6 +17,31 @@
     前锯肌: 'obliques', 肩胛提肌: 'trapezius'
   });
 
+  // Text-only emphasis, curated against the catalog instructions. For push-ups
+  // feet elevated and hands elevated reverse the corresponding bench angles.
+  // Avoid inferring a focus from a name, e.g. near-upright presses (60°).
+  // Keep the original chest region for statistics, replacement ranking and maps.
+  const chestFocus = new Map();
+  for (const key of [
+    'barbell-incline-bench-press', 'dumbbell-incline-bench-press', 'smith-machine-incline-bench-press',
+    'kettlebell-incline-bench-press', 'cable-incline-bench-press', 'gj_0259', 'gj_0260',
+    'lever-incline-single-arm-chest-press', 'incline-machine-chest-press',
+    'dumbbell-incline-chest-fly', 'incline-dumbbell-fly-with-twist', 'cable-low-to-high-fly',
+    'decline-push-up', 'incline-push-up-depth-jump', 'stability-ball-feet-elevated-push-up',
+    'suspension-feet-elevated-push-up'
+  ]) chestFocus.set(key, '上胸');
+  for (const key of [
+    'decline-barbell-bench-press', 'dumbbell-decline-bench-press', 'smith-machine-decline-bench-press',
+    'cable-decline-bench-press', 'gj_0261', 'decline-machine-chest-press',
+    'dumbbell-decline-chest-fly', 'cable-high-to-low-fly', 'incline-push-up',
+    'wide-incline-push-up', 'close-grip-incline-push-up', 'reverse-grip-incline-push-up'
+  ]) chestFocus.set(key, '下胸');
+
+  function emphasis(ex) {
+    if (!ex || ex.custom || ex.rc || ex.recovery || ex.p === '有氧' || !ex.m?.chest) return '';
+    return chestFocus.get(ex.k) || '';
+  }
+
   // Catalog weights describe the app's grouping, not measured muscle activation.
   function describe(ex) {
     if (!ex || ex.custom || !ex.t) return [];
@@ -42,14 +67,25 @@
   function html(ex, esc) {
     const groups = rows(ex);
     if (!groups.length) return '';
+    const focus = emphasis(ex);
+    function label(name) {
+      const suffix = name === names.chest && focus
+        ? '<span class="muscle-focus">（偏' + focus + '）</span>' : '';
+      return '<span class="muscle-name">' + esc(name) + suffix + '</span>';
+    }
     return '<span class="muscle-labels">' + groups.map(([role, muscles]) =>
       '<span class="muscle-role"><b>' + role + '</b><span>' +
-      muscles.map(name => '<span class="muscle-name">' + esc(name) + '</span>').join('、') +
+      muscles.map(label).join('、') +
       '</span></span>').join('') + '</span>';
   }
 
   function matches(ex, query) {
-    return rows(ex).some(([, muscles]) => muscles.some(name => name.includes(query)));
+    if (rows(ex).some(([, muscles]) => muscles.some(name => name.includes(query)))) return true;
+    const focus = emphasis(ex);
+    if (!focus) return false;
+    const side = focus[0];
+    return ('胸大肌（偏' + focus + '）').includes(query) || query === focus + '肌' ||
+      query === '胸大肌' + side + '部' || query === '胸肌' + side + '部';
   }
 
   const api = { rows, html, matches };

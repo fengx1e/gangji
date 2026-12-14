@@ -44,3 +44,33 @@ test('the catalog and retired entries never show duplicate or empty labels', () 
     if (ex.rc || ex.p === '有氧') assert.ok(!labels.some(([role]) => role === '主练'), ex.k);
   }
 });
+
+test('chest emphasis follows the movement, including opposite push-up and bench angles', () => {
+  for (const [upper, lower] of [
+    ['barbell-incline-bench-press', 'decline-barbell-bench-press'],
+    ['decline-push-up', 'incline-push-up'],
+    ['cable-low-to-high-fly', 'cable-high-to-low-fly'],
+    ['dumbbell-incline-chest-fly', 'dumbbell-decline-chest-fly']
+  ]) {
+    for (const [key, focus, opposite] of [[upper, '上胸', '下胸'], [lower, '下胸', '上胸']]) {
+      const ex = byKey(key);
+      assert.ok(html(ex, String).includes('偏' + focus), key);
+      assert.ok(matches(ex, focus) && matches(ex, '胸大肌'), key);
+      assert.ok(!matches(ex, opposite), key);
+    }
+  }
+  assert.ok(matches(byKey(window.LEGACY_EXERCISE_KEYS.ex_0047), '胸大肌上部'));
+  assert.ok(matches(byKey('decline-machine-chest-press'), '下胸肌'));
+});
+
+test('emphasis stays attached to the chest label without reclassifying the muscles', () => {
+  const narrow = byKey('gj_0260');
+  assert.deepEqual(rows(narrow), [['主练', ['肱三头肌']], ['辅助', ['胸大肌', '三角肌']]]);
+  const text = html(narrow, String).replace(/<[^>]+>/g, '');
+  assert.equal(text, '主练肱三头肌辅助胸大肌（偏上胸）、三角肌');
+  for (const ex of [byKey('barbell-bench-press'), byKey('push-up'), byKey('cable-pec-fly'),
+    { ...narrow, custom: true }, { ...narrow, rc: 1 }, { ...narrow, k: 'unknown', n: '上斜卧推' }]) {
+    assert.ok(!html(ex, String).includes('muscle-focus'));
+    assert.ok(!matches(ex, '上胸') && !matches(ex, '下胸'));
+  }
+});

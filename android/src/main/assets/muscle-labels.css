@@ -12,13 +12,15 @@
 
 .muscle-role {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 5px;
   min-width: 0;
 }
 .muscle-role b { flex: none; color: var(--accent); font-weight: 700; }
 .muscle-role + .muscle-role, .muscle-role + .muscle-role b { color: var(--muted); }
 .muscle-name { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+
+.muscle-focus { display: inline-block; }
 
 .lib-grid .lib-item-name { min-height: 0; }
 .lib-grid .muscle-labels {
