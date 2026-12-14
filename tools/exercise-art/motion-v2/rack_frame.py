@@ -12,6 +12,14 @@ from studio import frame_camera, update
 
 
 def rack_template(ex):
+    if (
+        ex.motion == "悬垂/撑架举腿"
+        or ex.params.get("core_variant") == "l_sit"
+        and ex.motion == "撑架/团身保持"
+    ):
+        from rack_legs import Elevation
+
+        return Elevation
     if ex.motion == "引体向上":
         from rack_pull import Pull
 
@@ -113,6 +121,41 @@ class Rack(FreeBody):
         turn = palm_rotation(self.rig, side, axis, aim, s)
         self.handles[side] = pos, axis, offset, turn
 
+    def dip_frame(self):
+        pf = self.pf
+        self.height = 1.313
+        self.span = 0.258
+        for side, s in SIDES:
+            x = self.span * s
+            pf.box("Base", (0.086, 1.162, 0.062), (x, 0.005, 0.031))
+            for y in (-0.394, 0.394):
+                pf.box(
+                    "Post",
+                    (0.056, 0.054, self.height - 0.049),
+                    (x, y, self.height * 0.5 + 0.015),
+                )
+                pf.cyl(
+                    "Ferrule",
+                    0.024,
+                    0.068,
+                    (x, y, self.height),
+                    (90, 0, 0),
+                    mat="frame_mid",
+                )
+                pf.box("Shoe", (0.099, 0.083, 0.068), (x, y * 1.371, 0.034), mat="pad")
+            rail = pf.cyl(
+                "Parallel rail", RADIUS, 0.85, (x, 0, self.height), rot=(90, 0, 0)
+            )
+            self.anchor(
+                side,
+                (x, 0, self.height),
+                rail,
+                unit(0, 1, 0),
+                unit(-s * 0.978, 0, -1.0),
+            )
+        pf.box("Base tie", (0.535, 0.06, 0.047), (0, 0.395, 0.034))
+        update()
+
     def overhead(self):
         if getattr(self, "seated", False):
             self.gap = 0.565
@@ -150,7 +193,11 @@ class Rack(FreeBody):
                 )
             self.gap += 0.071
         else:
-            self.frame(0.093 if getattr(self, "ell", False) else 0.485)
+            self.frame(
+                0.093
+                if getattr(self, "ell", False) or getattr(self, "compact", False)
+                else 0.485
+            )
         self.rail = self.pf.cyl(
             "Pull-up bar",
             RADIUS,

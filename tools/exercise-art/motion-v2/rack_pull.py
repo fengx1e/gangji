@@ -83,6 +83,13 @@ class Pull(Rack):
 
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)
+        if self.neutral and not self.commando:
+            # The elbow can travel forwards, but cannot flare far out from the ribcage.
+            for side, s in SIDES:
+                dx = (self.joint("lowerarm01", side) - self.joint("upperarm01", side)).x
+                contact["lateral elbow overrun." + side] = 1000 * max(
+                    0, abs(dx) - 0.071
+                )
         if self.negative and u < 0.00001:
             from qa_check import signed
 
@@ -203,7 +210,7 @@ class Pull(Rack):
             pole = (
                 unit(s * (0.28 + 0.7 * max(0, 1 - 2 * u)), -0.833, -1)
                 if self.chin or self.span < 0.17
-                else unit(s * 0.542, 0.338, -1)
+                else unit(s * (0.341 + 0.5 * max(0, 1 - 5 * u)), -1.26, -1)
                 if self.neutral
                 else unit(
                     s, -0.36 if self.back else 0.11, -0.55 if self.back else -1.381
