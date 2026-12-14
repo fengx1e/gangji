@@ -479,3 +479,15 @@ test('smart replacement ranks curated al with 90d history boost, excludes curren
   assert.equal(lastM.weight, 50);
   assert.equal(lastM.reps, 12);
 });
+
+test('paired rows preserve total load, template volume and muscle equivalents', () => {
+  const sets = S.splitPlanRows([[0,100,10,0]], true);
+  const g = {key:'ex_0025',name:'测试',sides:'single',load:'one',sets};
+  assert.equal(S.templateVolume({moves:[g]}), 200);
+  assert.deepEqual(S.splitPlanRows(sets,false), [[0,100,10,0]]);
+  sets[1][1] = 120;
+  assert.equal(S.splitPlanRows(sets,false), null);
+  const rec = {moves:[{...g,sets:[[1,100,10,1],[2,120,10,1]]}],marks:{1:{side:'L'},2:{side:'R'}}};
+  assert.equal(S.muscleLoad(rec, {ex_0025:{m:{chest:1}}}).chest,1);
+  assert.equal(S.templateVolume({moves:[g]}),S.exerciseVolumes(rec).ex_0025);
+});

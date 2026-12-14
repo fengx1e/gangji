@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
             "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom", "saveExercisePref");
     /** Shared plans carry this mark; see share.js. */
-    private static final String PLAN_MARK = "GANGJI-PLAN-1:";
+    private static final String PLAN_MARK = "GANGJI-PLAN-";
     private static final int MAX_CLIP_CHARS = 60_000;
     private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";

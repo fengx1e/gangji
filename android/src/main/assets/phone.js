@@ -601,7 +601,7 @@
         if (a[i].sets[j][1] !== b[i].sets[j][1] || a[i].sets[j][2] !== b[i].sets[j][2]) return true;
         const da = a[i].sets[j][5] || 0;
         const db = (marks[b[i].sets[j][0]] && marks[b[i].sets[j][0]].d) || 0;
-        if (da !== db) return true;
+        if (da !== db || (a[i].sets[j][6] || '') !== (marks[b[i].sets[j][0]]?.side || '')) return true;
       }
     }
     return false;
@@ -1058,7 +1058,8 @@
       const meta = moveMeta(g);
       const showTW = hasTimeWeight(g, meta);
       const gridCls = setGridClass(meta, true, showTW);
-      const labels = setLabels(g.sets, s => s[4]);
+      const split = g.sets.some(s => s[6]);
+      const labels = setLabels(g.sets, s => s[4], s => s[6]);
       const rows = g.sets.map((s, si) => {
         const dist = s[5] || 0;
         let cells = '';
@@ -1105,8 +1106,8 @@
               '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
             '</div>' +
           '</div>' +
-          metaBadgesHtml(meta, false) +
-          setHeadHtml(meta, true, showTW, false) +
+          metaBadgesHtml(meta, split) +
+          setHeadHtml(meta, true, showTW, split) +
           rows +
           '<div class="add-set-row">' +
             (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
@@ -1949,7 +1950,7 @@
       const ex = resolveEx(g.key);
       const meta = moveMeta(g);
       const pref = exercisePref(g.key);
-      const splitNow = isDraft ? !!pref.splitSides : isSplitGroup(w, g);
+      const splitNow = isDraft ? g.sets.some(s => s[6]) : isSplitGroup(w, g);
       const showLoad = canToggleLoad(ex, meta);
       const showSplit = meta.sides === 'single';
       const showTimeW = meta.log === 'time' && ((ex && ex.ld === 'added') || meta.load === 'added');
@@ -2710,7 +2711,13 @@
       if (g && g.sets.length < 30) {
         const last = g.sets[g.sets.length - 1] || [0, 200, 10, 0];
         const dist = last[5] || 0;
-        g.sets.push(dist > 0 ? [0, last[1], last[2], 0, '', dist] : [0, last[1], last[2], 0]);
+        if (last[6]) {
+          if (g.sets.length > 28) return;
+          for (const side of ['L', 'R']) {
+            const ref = g.sets.slice().reverse().find(row => row[6] === side) || last;
+            g.sets.push([0, ref[1], ref[2], 0, '', ref[5] || 0, side]);
+          }
+        } else g.sets.push(dist > 0 ? [0, last[1], last[2], 0, '', dist] : [0, last[1], last[2], 0]);
         render();
       }
       return;
@@ -2944,6 +2951,14 @@
       const w = isDraft ? null : ui.model.workout;
       const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
       if (!g) return;
+      if (isDraft) {
+        const rows = STATS.splitPlanRows(g.sets, enabled);
+        if (!rows) { alert('分记后超过 30 组或左右数据不同，请先调整组数和数值。'); return; }
+        g.sets = rows;
+      } else if (enabled && g.sets.length + g.sets.filter(s => !s[3] && !w.marks?.[s[0]]?.side && w.marks?.[s[0]]?.t !== 'warmup').length > 30) {
+        alert('左右分记后超过 30 组，请先减少组数。');
+        return;
+      }
       const nextPref = Object.assign({}, exercisePref(g.key), { splitSides: enabled });
       if (!enabled) delete nextPref.splitSides;
       if (ui.model.personal) {
@@ -2956,6 +2971,7 @@
         bridgeSend('splitSides', { session: w.session, index: ov.gi, enabled });
       }
       closeOverlay();
+      if (isDraft) render();
       return;
     }
     if (act === 'moveSetTimeWeight' && ui.overlay?.type === 'moveMenu') {
@@ -3112,7 +3128,7 @@
         render();
       } else {
         const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
-        const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: [mk(), mk(), mk(), mk()] }, meta);
+        const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: STATS.splitPlanRows([mk(), mk(), mk(), mk()], splitSides) }, meta);
         ui.overlay = null;
         ui.mode = 'active';
         bridgeSend('start', { template: { id: 0, name: ex.n.slice(0, 28), restSeconds: defaultRest(), moves: [move] } });
@@ -3304,16 +3320,18 @@
     } else if (ov.mode === 'draftAdd') {
       if (ui.draft.moves.length < 24) {
         const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
-        ui.draft.moves.push(attachMeta({ key: ex.k, name: safeName, sets: [mk(), mk(), mk(), mk()] }, meta));
+        ui.draft.moves.push(attachMeta({ key: ex.k, name: safeName, sets: STATS.splitPlanRows([mk(), mk(), mk(), mk()], splitSides) }, meta));
       }
     } else if (ov.mode === 'draftReplace') {
       const old = ui.draft.moves[ov.gi];
-      const count = old ? old.sets.length : 4;
+      const count = old ? Math.max(1, old.sets.filter(s => s[6] !== 'R').length) : 4;
       const sets = [];
       for (let i = 0; i < count; i++) {
         sets.push(initDist > 0 ? [0, initWeight, initReps, 0, '', initDist] : [0, initWeight, initReps, 0]);
       }
-      ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets }, meta);
+      const rows = STATS.splitPlanRows(sets, splitSides);
+      if (!rows) { alert('左右分记后超过 30 组，请先减少组数。'); return; }
+      ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets: rows }, meta);
     }
     closeOverlay();
     if (ov.mode === 'draftAdd' || ov.mode === 'draftReplace') render();
@@ -3358,7 +3376,8 @@
       if (s.length < 5) s[4] = '';
       s[5] = meters;
     } else if (s.length > 5) {
-      s.length = s[4] ? 5 : 4;
+      if (s[6]) s[5] = 0;
+      else s.length = s[4] ? 5 : 4;
     }
   }
 

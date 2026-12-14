@@ -202,13 +202,16 @@
 
   // ---- one workout -----------------------------------------------------------
 
+  // Keep raw logged rows in set counts. Muscle and body-part load use paired equivalents.
+  function muscleSets(s) { return s.sides === 'single' && s.side ? 0.5 : 1; }
+
   /** Weighted working sets per body-map muscle: target 1, helpers 0.5. Recovery/stretch/mobility exercises are excluded. */
   function muscleLoad(w, catalog) {
     const map = catalogMap(catalog), load = {};
     for (const s of working(w)) {
       if (isRecovery(s.key, map)) continue;
       const m = (map[s.key] && map[s.key].m) || {};
-      for (const slug in m) load[slug] = (load[slug] || 0) + m[slug];
+      for (const slug in m) load[slug] = (load[slug] || 0) + m[slug] * muscleSets(s);
     }
     for (const slug in load) load[slug] = round1(load[slug]);
     return load;
@@ -255,7 +258,7 @@
       }
       if (!rec) {
         const part = (map[s.key] && map[s.key].p) || '其他';
-        parts[part] = (parts[part] || 0) + 1;
+        parts[part] = (parts[part] || 0) + muscleSets(s);
       }
       const est = e1rm(s.weight, s.reps, s.log);
       if (est > 0 && (!best || est > best.e1rm)) best = { key: s.key, name: s.name, weight: s.weight, reps: s.reps, e1rm: est };
@@ -313,6 +316,22 @@
     return { total: { now: total, previous: sameTotal, at: same ? when(same) : 0, pct: percent(total, sameTotal) }, byKey };
   }
 
+  // A single plan row denotes both sides. Never collapse unequal or unpaired prescriptions.
+  function splitPlanRows(rows, enabled) {
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (enabled && !row[6] && row[4] !== 'warmup') {
+        for (const side of ['L', 'R']) out.push([0, row[1], row[2], 0, row[4] || '', row[5] || 0, side]);
+      } else if (!enabled && row[6]) {
+        const next = rows[++i];
+        if (row[6] !== 'L' || next?.[6] !== 'R' || [1, 2, 4, 5].some(k => row[k] !== next[k])) return null;
+        out.push(row.slice(0, row[5] ? 6 : row[4] ? 5 : 4));
+      } else out.push(row);
+    }
+    return out.length <= 30 ? out : null;
+  }
+
   /** Planned working volume of a template: respects log, load (per_hand ×2) and sides (single/alternating ×2); warm-ups left out. */
   function templateVolume(tpl) {
     let v = 0;
@@ -320,7 +339,7 @@
       const meta = groupMeta(g);
       for (const row of g.sets || []) {
         if (row.length > 4 && row[4] === 'warmup') continue;
-        v += setVolume({ weight: row[1] / 10, reps: row[2], log: meta.log, sides: meta.sides, load: meta.load, side: '' });
+        v += setVolume({ weight: row[1] / 10, reps: row[2], log: meta.log, sides: meta.sides, load: meta.load, side: row[6] || '' });
       }
     }
     return Math.round(v);
@@ -528,9 +547,9 @@
           setsDone++;
           const item = map[s.key];
           const part = (item && item.p) || '其他';
-          parts[part] = (parts[part] || 0) + 1;
+          parts[part] = (parts[part] || 0) + muscleSets(s);
           const m = (item && item.m) || {};
-          for (const slug in m) muscles[slug] = round1((muscles[slug] || 0) + m[slug]);
+          for (const slug in m) muscles[slug] = round1((muscles[slug] || 0) + m[slug] * muscleSets(s));
         }
         const ex = exercises[s.key] || (exercises[s.key] = { key: s.key, name: s.name, sets: 0, volume: 0 });
         ex.sets++;
@@ -979,7 +998,7 @@
     sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
-    exerciseVolumes, compareVolumes, templateVolume,
+    exerciseVolumes, compareVolumes, templateVolume, splitPlanRows,
     groupMeta, setVolume, setReps, setDuration, setDistance, setPace, isRecovery,
     lastUsedSet, recommendReplacements,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX, PR_KINDS, PR_BY_LOG,
