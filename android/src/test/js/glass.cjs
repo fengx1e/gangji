@@ -60,6 +60,19 @@ const { resolve } = require('node:path');
       await touch(cancel ? 'touchCancel' : 'touchEnd');
     }
     await checkEnd('.tab-bar', 'left');
+    const selection = first('.tab-bar .glass-lens');
+    const resting = await selection.evaluate(el => {
+      const s = getComputedStyle(el);
+      return [s.backgroundImage, s.boxShadow, s.borderTopWidth, s.backgroundColor];
+    });
+    assert.deepEqual(resting.slice(0,3), ['none','none','0px']);
+    await first('[data-tab=train]').hover();
+    await page.mouse.down();
+    await page.waitForFunction(color =>
+      getComputedStyle(document.querySelector('.tab-bar .glass-lens')).backgroundColor !== color, resting[3]);
+    await page.mouse.up();
+    await page.waitForFunction(color =>
+      getComputedStyle(document.querySelector('.tab-bar .glass-lens')).backgroundColor === color, resting[3]);
     await swipe('[data-tab=train]', '[data-tab=profile]', true);
     await aligned('.tab-bar');
     assert.equal(await first('.tab-btn.active').getAttribute('data-tab'), 'train');
@@ -81,6 +94,7 @@ const { resolve } = require('node:path');
     await click('button[data-act=closeOverlay]');
     await click('[data-tab=history]');
     await click('[data-act=insStats]');
+    assert.equal(await first('.ins-seg').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
     await click('[data-kind=year]');
     assert.ok(await page.evaluate(() => document.querySelector('.ins-seg .glass-lens').getAnimations().length));
     await aligned('.ins-seg');
@@ -125,6 +139,6 @@ const { resolve } = require('node:path');
     await click('[data-act=openPad][data-field=distance]');
     await aligned('.keypad-unit-seg');
     assert.deepEqual(errors, []);
-    console.log('Glass controls passed: touch, cancellation, remount, reduced motion and all 11 layouts.');
+    console.log('Glass controls passed: surface, press, touch, cancellation, remount, reduced motion and all 11 layouts.');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -6,16 +6,18 @@
   /* Concentric corners: subtract the entire inset from the outer radius.
      Capsule radii clamp to half the short side of each box. */
   --glass-inner-radius: calc(var(--glass-radius) - var(--glass-stroke) - var(--glass-pad));
-  --glass-rim: var(--border-strong);
-  --glass-shine: var(--border-strong);
+  /* The theme's translucent selection surface is lighter in light themes.
+     Keep the accent on text and symbols, even when the selection moves. */
   --glass-fill: var(--surface-2);
-  --glass-lens: var(--accent-soft);
+  --glass-rim: transparent;
+  --glass-lens: var(--val-done-bg);
+  --glass-pressed: var(--glass-lens);
   position: relative;
   isolation: isolate;
   border: var(--glass-stroke) solid var(--glass-rim);
   border-radius: var(--glass-radius);
-  background: linear-gradient(155deg, var(--border-subtle), transparent 52%), var(--glass-fill);
-  box-shadow: inset 0 1px 0 var(--border), inset 0 -1px 0 var(--border-subtle);
+  background: var(--glass-fill);
+  box-shadow: none;
   padding: var(--glass-pad);
   gap: 2px;
   touch-action: pan-y;
@@ -24,17 +26,24 @@
 .glass-track::-webkit-scrollbar { display: none; }
 @supports (color: color-mix(in srgb, red, blue)) {
   .glass-track {
-    --glass-fill: color-mix(in srgb, var(--surface) 64%, var(--surface-2));
-    --glass-lens: color-mix(in srgb, var(--accent) 13%, var(--surface-2));
-    --glass-rim: color-mix(in srgb, var(--ink) 14%, transparent);
-    --glass-shine: color-mix(in srgb, var(--ink-strong) 20%, transparent);
+    --glass-lens: color-mix(in srgb, var(--val-done-bg) 95%, white);
+    --glass-label: color-mix(in srgb, var(--accent) 92%, var(--ink-strong));
+    --glass-pressed: color-mix(in srgb, var(--glass-lens) 95%, white);
   }
+  .glass-track:active, .glass-track.glass-dragging {
+    --glass-label: color-mix(in srgb, var(--accent) 73%, var(--ink-strong));
+  }
+}
+/* Only navigation floats above the content. Inline groups use a quiet solid track. */
+.glass-track:is(.tab-bar, .muscle-rail, .equip-index) {
+  --glass-rim: var(--border);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .09);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, red, blue)) {
   .glass-track:is(.tab-bar, .muscle-rail, .equip-index) {
-    --glass-fill: color-mix(in srgb, var(--surface) 64%, var(--surface-2) 23%);
-    -webkit-backdrop-filter: blur(20px) saturate(120%);
-    backdrop-filter: blur(20px) saturate(120%);
+    --glass-fill: color-mix(in srgb, var(--surface-2) 86%, transparent);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
   }
 }
 .glass-track > button {
@@ -48,7 +57,7 @@
   cursor: pointer;
 }
 .glass-track > button:is(.on, .active, .btn-primary, .btn-amber), .glass-track > button.glass-hover {
-  color: var(--accent);
+  color: var(--glass-label, var(--accent));
   background: transparent;
   border-color: transparent;
   box-shadow: none;
@@ -63,20 +72,18 @@
   left: 0;
   top: 0;
   border-radius: var(--glass-inner-radius);
-  border: 1px solid var(--accent-border);
-  background:
-    radial-gradient(ellipse at 26% 0%, var(--glass-shine), transparent 52%),
-    linear-gradient(165deg, var(--border-subtle), transparent 38%, transparent 72%, var(--border)),
-    var(--glass-lens);
-  box-shadow: inset 0 1px 0 var(--border-strong), inset 0 -2px 5px var(--accent-soft), 0 2px 6px var(--border);
+  background: var(--glass-lens);
+  transition: background-color 160ms ease;
 }
-.glass-track.glass-dragging .glass-lens { box-shadow: inset 0 1px 0 var(--border-strong), 0 0 12px var(--accent-glow); }
+.glass-track:active .glass-lens, .glass-track.glass-dragging .glass-lens {
+  background-color: var(--glass-pressed);
+  transition-duration: 75ms;
+}
 .glass-track.glass-dragging > button:not(.glass-hover) { color: var(--ink-soft); }
 
 .tab-bar.glass-track {
   margin: 5px 12px max(9px, env(safe-area-inset-bottom, 0px));
   --glass-pad: 5px;
-  box-shadow: inset 0 1px 0 var(--border), 0 5px 18px var(--border);
   touch-action: none;
 }
 .tab-bar.glass-track > button { padding: 5px 0; gap: 2px; font-size: 12px; }
@@ -90,7 +97,6 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  box-shadow: inset 0 1px 0 var(--border), 0 4px 12px var(--border-subtle);
   touch-action: none;
 }
 .muscle-rail.glass-track { width: 55px; margin-left: 5px; overflow-x: hidden; }
@@ -106,19 +112,17 @@
 .glass-track:is(.custom-seg, .move-menu-opts, .trend-filters, .rest-grid) { --glass-radius: 15px; }
 .rest-grid.glass-track {
   --accent: var(--rest);
-  --accent-soft: var(--rest-soft);
-  --accent-border: var(--rest-border);
 }
 .glass-track > .btn:active { transform: none; }
 .custom-seg.glass-track > button { padding: 8px 10px; }
 .replace-chips.glass-track { touch-action: pan-x; }
 .inline-timer-modes.glass-track, .keypad-unit-seg.glass-track { --glass-pad: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .glass-track > button { transition: none; }
+  .glass-track > button, .glass-track .glass-lens { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass-track:is(.tab-bar, .muscle-rail, .equip-index) {
-    --glass-fill: var(--surface);
+    --glass-fill: var(--surface-2);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
