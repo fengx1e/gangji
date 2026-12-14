@@ -471,7 +471,7 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
-            case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote", "setMoveMeta" -> training.structure(command);
+            case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote", "setMoveMeta", "splitSides" -> training.structure(command);
             case "addMove", "replace" -> {
                 Templates.validateMove(command);
                 int maxSecond = Workout.maxCol2(Workout.logOf(command));

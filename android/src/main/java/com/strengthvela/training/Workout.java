@@ -280,10 +280,23 @@ final class Workout {
                     copyMeta(group, saved);
                     kept.put(saved);
                 }
+                boolean split = command.optBoolean("splitSides", false) && "single".equals(sidesOf(command));
+                int maxCount = split ? MAX_SETS / 2 : MAX_SETS;
+                if (count > maxCount) count = maxCount;
                 for (int i = 0; i < count; i++) {
-                    int setId = nextId++;
-                    next.put(set(setId, weight, reps, 0));
-                    if (dist > 0) Wire.put(marks, String.valueOf(setId), Wire.object("d", dist));
+                    if (split) {
+                        for (String side : new String[]{"L", "R"}) {
+                            int setId = nextId++;
+                            next.put(set(setId, weight, reps, 0));
+                            JSONObject m = Wire.object("side", side);
+                            if (dist > 0) Wire.put(m, "d", dist);
+                            Wire.put(marks, String.valueOf(setId), m);
+                        }
+                    } else {
+                        int setId = nextId++;
+                        next.put(set(setId, weight, reps, 0));
+                        if (dist > 0) Wire.put(marks, String.valueOf(setId), Wire.object("d", dist));
+                    }
                 }
                 JSONObject move = exercise(command.optString("key"), command.optString("name"), next);
                 copyMeta(command, move);
@@ -314,10 +327,67 @@ final class Workout {
             case "addSet" -> {
                 if (rows == null || rows.length() >= MAX_SETS) return INVALID;
                 JSONArray last = rows.optJSONArray(rows.length()-1);
-                int setId = nextId++;
-                rows.put(set(setId, last.optInt(1), last.optInt(2), 0));
                 int lastDist = distanceOf(last.optInt(0));
-                if (lastDist > 0) Wire.put(marks, String.valueOf(setId), Wire.object("d", lastDist));
+                if (hasSplitSides(rows) && rows.length() + 2 <= MAX_SETS) {
+                    for (String side : new String[]{"L", "R"}) {
+                        int setId = nextId++;
+                        rows.put(set(setId, last.optInt(1), last.optInt(2), 0));
+                        JSONObject m = Wire.object("side", side);
+                        if (lastDist > 0) Wire.put(m, "d", lastDist);
+                        Wire.put(marks, String.valueOf(setId), m);
+                    }
+                } else {
+                    int setId = nextId++;
+                    rows.put(set(setId, last.optInt(1), last.optInt(2), 0));
+                    if (lastDist > 0) Wire.put(marks, String.valueOf(setId), Wire.object("d", lastDist));
+                }
+            }
+            case "splitSides" -> {
+                if (group == null || rows == null || !"single".equals(sidesOf(group))) return INVALID;
+                boolean enabled = command.optBoolean("enabled", false);
+                JSONArray next = new JSONArray();
+                if (enabled) {
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONArray r = rows.optJSONArray(i);
+                        int id = r.optInt(0);
+                        String type = typeOf(id);
+                        String side = sideOf(id);
+                        if (r.optInt(3) == 0 && !"warmup".equals(type) && side.isEmpty() && next.length() + 2 <= MAX_SETS) {
+                            setSideMark(id, "L");
+                            next.put(r);
+                            int rId = nextId++;
+                            next.put(set(rId, r.optInt(1), r.optInt(2), 0));
+                            JSONObject rm = Wire.object("side", "R");
+                            int d = distanceOf(id);
+                            if (d > 0) Wire.put(rm, "d", d);
+                            if (!type.isEmpty()) Wire.put(rm, "t", type);
+                            Wire.put(marks, String.valueOf(rId), rm);
+                        } else if (next.length() < MAX_SETS) {
+                            next.put(r);
+                        }
+                    }
+                } else {
+                    boolean prevIncompleteLeft = false;
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONArray r = rows.optJSONArray(i);
+                        int id = r.optInt(0);
+                        String side = sideOf(id);
+                        if (r.optInt(3) == 0 && "R".equals(side) && prevIncompleteLeft) {
+                            if (id == restSet) clearRest();
+                            marks.remove(String.valueOf(id));
+                            prevIncompleteLeft = false;
+                            continue;
+                        }
+                        if (r.optInt(3) == 0 && !side.isEmpty()) {
+                            prevIncompleteLeft = "L".equals(side);
+                            setSideMark(id, "");
+                        } else {
+                            prevIncompleteLeft = false;
+                        }
+                        next.put(r);
+                    }
+                }
+                if (next.length() > 0) Wire.put(group, "sets", next);
             }
             case "setMoveMeta" -> {
                 if (group == null || !validOptionalMeta(command)) return INVALID;
@@ -404,6 +474,30 @@ final class Workout {
     String sideOf(int id) {
         JSONObject entry = marks.optJSONObject(String.valueOf(id));
         return entry == null ? "" : entry.optString("side");
+    }
+
+    private boolean hasSplitSides(JSONArray rows) {
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray r = rows.optJSONArray(i);
+            if (r != null && !sideOf(r.optInt(0)).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    private void setSideMark(int id, String side) {
+        String key = String.valueOf(id);
+        JSONObject entry = marks.optJSONObject(key);
+        if (side.isEmpty()) {
+            if (entry == null) return;
+            entry.remove("side");
+            if (entry.length() == 0) marks.remove(key);
+        } else {
+            if (entry == null) {
+                entry = new JSONObject();
+                Wire.put(marks, key, entry);
+            }
+            Wire.put(entry, "side", side);
+        }
     }
 
     /**

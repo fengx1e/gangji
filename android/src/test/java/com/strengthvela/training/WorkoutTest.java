@@ -378,4 +378,42 @@ public class WorkoutTest {
         assertEquals("ok", state.apply(edit(state, "done", s2, 0, 1, START + 2000), START + 2000));
         assertTrue(state.restUntil > START + 2000);
     }
+
+    @Test public void splitSidesActionTogglesAndPairsSets() throws Exception {
+        Workout state = started();
+        // Add a single-side move already split
+        assertEquals("ok", state.structure(Wire.object("action", "addMove", "key", "dumbbell-single-arm-row",
+                "name", "单臂哑铃划船", "sides", "single", "load", "one", "weight", 200, "reps", 10, "sets", 2, "splitSides", true)));
+        JSONArray rows = state.moves.getJSONObject(3).getJSONArray("sets");
+        assertEquals(4, rows.length());
+        assertEquals("L", state.sideOf(rows.getJSONArray(0).getInt(0)));
+        assertEquals("R", state.sideOf(rows.getJSONArray(1).getInt(0)));
+        assertEquals("L", state.sideOf(rows.getJSONArray(2).getInt(0)));
+        assertEquals("R", state.sideOf(rows.getJSONArray(3).getInt(0)));
+
+        // addSet on a split move adds a matched L/R pair
+        assertEquals("ok", state.structure(Wire.object("action", "addSet", "index", 3)));
+        rows = state.moves.getJSONObject(3).getJSONArray("sets");
+        assertEquals(6, rows.length());
+        assertEquals("L", state.sideOf(rows.getJSONArray(4).getInt(0)));
+        assertEquals("R", state.sideOf(rows.getJSONArray(5).getInt(0)));
+
+        // Complete first pair, then turn splitSides OFF: completed pair stays, incomplete pairs collapse
+        assertEquals("ok", state.apply(edit(state, "done", rows.getJSONArray(0).getInt(0), 0, 1, START + 1000), START + 1000));
+        assertEquals("ok", state.apply(edit(state, "done", rows.getJSONArray(1).getInt(0), 0, 1, START + 2000), START + 2000));
+        assertEquals("ok", state.structure(Wire.object("action", "splitSides", "index", 3, "enabled", false)));
+        rows = state.moves.getJSONObject(3).getJSONArray("sets");
+        assertEquals(4, rows.length()); // 2 completed L/R + 2 collapsed unsplit
+        assertEquals("L", state.sideOf(rows.getJSONArray(0).getInt(0)));
+        assertEquals("R", state.sideOf(rows.getJSONArray(1).getInt(0)));
+        assertEquals("", state.sideOf(rows.getJSONArray(2).getInt(0)));
+        assertEquals("", state.sideOf(rows.getJSONArray(3).getInt(0)));
+
+        // Turn splitSides ON again: incomplete sets expand back into L/R pairs
+        assertEquals("ok", state.structure(Wire.object("action", "splitSides", "index", 3, "enabled", true)));
+        rows = state.moves.getJSONObject(3).getJSONArray("sets");
+        assertEquals(6, rows.length());
+        assertEquals("L", state.sideOf(rows.getJSONArray(2).getInt(0)));
+        assertEquals("R", state.sideOf(rows.getJSONArray(3).getInt(0)));
+    }
 }
