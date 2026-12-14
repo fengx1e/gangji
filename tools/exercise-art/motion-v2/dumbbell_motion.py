@@ -27,11 +27,11 @@ class StrictCurl(UpperDumbbells):
 
     def arm_path(self, side, s, u):
         if self.posture == "prone":
-            upper = unit(s * 0.14, -0.03, -1)
-            angle = radians(10 + 118 * u)
+            upper = unit(s * 0.16, -0.045, -1)
+            angle = radians(10 + 105 * u)
         else:
-            upper = unit(s * 0.26, -0.14, -1)
-            angle = radians(24 + 111 * u)
+            upper = unit(s * 0.26, -0.224, -1)
+            angle = radians(24 + 104 * u)
         return upper, unit(
             -s * (0.31 if self.grip == "pronated" else 0.11) * (1 - u),
             -sin(angle),
