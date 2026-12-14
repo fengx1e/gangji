@@ -78,7 +78,7 @@ class ToFace(PulleyBody):
         else:
             self.feet(self.ankles, {})
         for side, _ in SIDES:
-            self.p.set_clavicle(side, 1 + 5 * u, 11 - 18 * u)
+            self.p.set_clavicle(side, 1 + (10 if self.forward else 5) * u, 11 - 18 * u)
         update()
 
     def outlet(self, side):
@@ -92,7 +92,11 @@ class ToFace(PulleyBody):
         sh = self.joint("upperarm01", side)
         x = 0.255 if self.rod else 0.135 + (0.046 if self.forward else 0.068) * u
         delta = 0.119 if self.rod else 0.132
-        z = sh.z + delta + (0.095 if self.rod else 0.035 if self.forward else 0.054) * u
+        z = (
+            sh.z
+            + delta
+            + (0.095 if self.rod else -0.002 if self.forward else 0.054) * u
+        )
         if self.sit:
             z += 0.039 * (1 - u)
         d = sqrt(0.48**2 - (s * x - sh.x) ** 2 - (z - sh.z) ** 2)
@@ -101,12 +105,14 @@ class ToFace(PulleyBody):
                 s * x,
                 sh.y
                 - d * (1 - u)
-                - (0.176 if self.rod else 0.073 if self.forward else 0.212) * u,
+                - (0.176 if self.rod else 0.109 if self.forward else 0.212) * u,
                 z,
             )
         )
         pole = unit(
-            s, 0.623, 1.326 if self.forward else 0.951 if not self.rod else 0.531
+            s,
+            0.13 if self.forward else 0.623,
+            1.86 if self.forward else 0.951 if not self.rod else 0.531,
         )
         elbow = solve_two_bone_ik(
             sh, wrist, self.p.upper_arm_len, self.p.lower_arm_len, pole
