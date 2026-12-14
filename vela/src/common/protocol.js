@@ -41,8 +41,13 @@ function clearRest(state) {
 }
 
 // Optional v2 metadata, keyed by stable row id. The four-value row shape remains unchanged.
+function secondsFor(view, id) {
+  const value = (view.rests || {})[id]
+  return typeof value === 'number' ? value : view.restSeconds
+}
+
 function shouldRest(view, completed, next) {
-  if (!next || !view.restSeconds) return false
+  if (!next || !secondsFor(view, completed.row[0])) return false
   const hints = view.restHints || {}
   const before = String(hints[completed.row[0]] || '')
   const after = String(hints[next.row[0]] || '')
@@ -80,7 +85,7 @@ export function preview(base, pending) {
       view.selected = next ? next.row[0] : 0
       if (shouldRest(view, entries[index], next)) {
         view.restSet = op.i
-        view.restUntil = op.at + view.restSeconds * 1000
+        view.restUntil = op.at + secondsFor(view, op.i) * 1000
         view.restStarted = op.at
         view.restToken = op.completionToken
       } else clearRest(view)

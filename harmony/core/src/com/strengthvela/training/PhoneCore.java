@@ -18,6 +18,10 @@ public final class PhoneCore {
             Workout w = snapshot.isEmpty() ? new Workout() : Workout.read(new JSONObject(snapshot));
             String result = Workout.OK;
             switch (action) {
+                case "journal" -> {
+                    Workout record = HistoryChanges.apply(snapshot.isEmpty() ? null : w, cmd, now);
+                    return Wire.object("record", record == null ? JSONObject.NULL : record.json()).toString();
+                }
                 case "initial" -> { }
                 case "presets" -> { return Wire.object("plans", StarterPlans.create()).toString(); }
                 case "plan" -> {

@@ -202,3 +202,33 @@ test('shared core and offline watch agree on left/right pairs and following drop
   p.boot();
   assert.equal(p.frame.workout.marks[2].side,'R');
 });
+
+test('per-set rest overrides the move, wire mirrors it, stale edits are rejected',()=>{
+  const p=phone();p.start();
+  const g=p.frame.workout.moves[0],tool=(tool,x)=>p.send('sessionTool',{rev:p.frame.workout.rev,index:0,key:g.key,tool,...x});
+  tool('rest',{seconds:32});
+  tool('rest',{id:1,seconds:0});
+  assert.equal(p.wire.rests['1'],0);
+  assert.equal(p.wire.rests['2'],32);
+  p.send('edit',{id:1,op:'done',expected:0,value:1});
+  assert.equal(p.frame.workout.restUntil,0);
+  assert.throws(()=>tool('fill',{id:1,kg:500,reps:1,distance:0}));
+  p.send('edit',{id:2,op:'done',expected:0,value:1});
+  assert.equal(p.frame.workout.restUntil-p.frame.workout.restStarted,32000);
+});
+
+test('journal is atomic, does not start a session and guards revisions',()=>{
+  const p=phone(),item={session:'manual_a',startedAt:1000,endedAt:2000,name:'补录',
+    moves:[{key:'press',name:'卧推',sets:[[1,600,8,1]]}],marks:{},notes:{_session:'完成'}};
+  const commit=(...changes)=>p.send('journal',{changes});
+  assert.throws(()=>commit(item,{...item,session:'manual_b',endedAt:12}));
+  assert.equal(p.frame.history.length,0);
+  commit(item);p.boot();
+  assert.equal(p.frame.history[0].notes._session,'完成');
+  assert.equal(p.frame.workout.session,'');
+  assert.throws(()=>commit(item));
+  commit({...item,expected:1,name:'修订'});
+  assert.equal(p.frame.history[0].name,'修订');
+  commit({session:item.session,expected:2,remove:true});
+  assert.equal(p.frame.history.length,0);
+});

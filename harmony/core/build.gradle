@@ -8,6 +8,7 @@ dependencies {
     compiler 'org.teavm:teavm-cli:0.14.1'
 }
 sourceSets.main.java {
+    include '**/HistoryChanges.java', '**/SessionTools.java'
     include '**/GymProfiles.java'
     srcDirs = ['src', '../../android/src/main/java']
     include '**/PhoneCore.java', '**/Workout.java', '**/Templates.java', '**/PlanSet.java', '**/Wire.java', '**/BodyRecords.java', '**/CustomExercises.java', '**/StarterPlans.java'

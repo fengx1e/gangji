@@ -113,6 +113,18 @@ function createPhone(core, disk, now, render, demo) {
           }
         }
         break;
+      case 'preference':
+        p.tools = {...p.tools, [cmd.key]:cmd.value};
+        break;
+      case 'journal':
+        for (const change of cmd.changes) {
+          const i = next.history.findIndex(item => item.session === change.session);
+          const result = workout(next.history[i], {...change, action:'journal'});
+          if (i >= 0) next.history.splice(i,1);
+          if (result.record) next.history.push(result.record);
+        }
+        next.history.sort((a,b) => b.endedAt-a.endedAt);
+        break;
       case 'editHistory':
         if (index < 0) throw new Error('找不到训练记录');
         next.history[index] = workout(next.history[index], cmd).workout;
@@ -143,7 +155,7 @@ function createPhone(core, disk, now, render, demo) {
       case 'start': case 'finish': case 'discard': case 'edit': case 'setRest':
       case 'addMove': case 'replace': case 'removeMove': case 'addSet': case 'removeSet':
       case 'addWarmup': case 'select': case 'markSet': case 'moveNote': case 'setMoveMeta':
-      case 'splitSides': case 'previewEvent': {
+      case 'sessionTool': case 'splitSides': case 'previewEvent': {
         if (cmd.action === 'previewEvent' && !demo) throw new Error('未接入手表');
         const result = workout(next.workout, cmd);
         next.workout = result.workout;

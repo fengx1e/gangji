@@ -59,7 +59,7 @@ public final class MainActivity extends Activity {
     private static final int VIDEO_SECONDS = 30;
     private static final int MAX_IMAGE_CHARS = 24 << 20;
     /** Commands that change the cloud snapshot; each queues an upload when sync is on. */
-    private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
+    private static final Set<String> SYNCED = Set.of("journal", "deleteHistory", "editHistory", "pinNote", "saveTemplate",
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
             "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom", "saveExercisePref");
     /** Shared plans carry this mark; see share.js. */
@@ -343,6 +343,8 @@ public final class MainActivity extends Activity {
                 if (training.store.deleteHistory(command.getString("session"))) toast("训练记录已删除");
                 sendState();
             }
+            case "journal" -> { training.store.journal(command.getJSONArray("changes")); sendState(); }
+            case "preference" -> { personal.preference(command); sendState(); }
             case "editHistory" -> {
                 Workout record = training.store.historyEntry(command.getString("session"));
                 if (record == null) throw new IllegalArgumentException("找不到这条训练记录");
@@ -488,6 +490,7 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
+            case "sessionTool" -> training.structure(command);
             case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote", "setMoveMeta", "splitSides" -> training.structure(command);
             case "addMove", "replace" -> {
                 Templates.validateMove(command);

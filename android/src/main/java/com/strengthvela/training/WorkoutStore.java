@@ -180,6 +180,21 @@ final class WorkoutStore extends SQLiteOpenHelper {
         }
     }
 
+    void journal(JSONArray changes) throws JSONException {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (int i=0;i<changes.length();i++) {
+                JSONObject change = changes.getJSONObject(i);
+                String id = change.getString("session");
+                Workout record = HistoryChanges.apply(historyEntry(id), change, System.currentTimeMillis());
+                if (record == null) deleteHistory(id);
+                else putHistory(record);
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
     boolean replaceHistory(Workout record) {
         ContentValues row = new ContentValues();
         row.put("ended", record.endedAt);

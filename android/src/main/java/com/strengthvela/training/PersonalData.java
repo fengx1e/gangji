@@ -25,7 +25,24 @@ final class PersonalData {
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
                 "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
-                "customExercises", customExercises(), "exercisePrefs", exercisePrefs(), "gyms", gyms());
+                "customExercises", customExercises(), "exercisePrefs", exercisePrefs(), "gyms", gyms(), "tools", tools());
+    }
+
+    String alert() { return preferences.getString("restCue","none"); }
+
+    JSONObject tools() {
+        try { return new JSONObject(preferences.getString("trainingTools","{}")); }
+        catch (JSONException e) { return new JSONObject(); }
+    }
+
+    void preference(JSONObject c) throws JSONException {
+        String key = c.getString("key");
+        if (!key.matches("[a-zA-Z0-9_-]{1,80}")) throw new IllegalArgumentException("设置编号无效");
+        JSONObject next = tools();
+        next.put(key,c.get("value"));
+        SharedPreferences.Editor editor = preferences.edit().putString("trainingTools",next.toString());
+        if ("alert".equals(key)) editor.putString("restCue",c.optString("value","none"));
+        editor.apply();
     }
 
     JSONObject gyms() {
@@ -43,6 +60,7 @@ final class PersonalData {
     JSONObject deviceBackup() {
         JSONObject data = backup();
         Wire.put(data, "gyms", gyms());
+        Wire.put(data, "tools", tools());
         return data;
     }
 
@@ -96,6 +114,9 @@ final class PersonalData {
             JSONObject mine = exercisePrefs();
             if (mergeExercisePrefs(mine, incomingPrefs) > 0) editor.putString("exercisePrefs", mine.toString());
         }
+        JSONObject prefs = incoming.optJSONObject("tools");
+        if (prefs != null && !preferences.contains("trainingTools"))
+            editor.putString("trainingTools", prefs.toString());
         JSONObject venues = incoming.optJSONObject("gyms");
         if (venues != null) {
             try { editor.putString("gyms", GymProfiles.merge(gyms(), venues).toString()); }

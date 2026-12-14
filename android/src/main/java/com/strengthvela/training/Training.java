@@ -37,6 +37,8 @@ final class Training implements XiaomiLink.Listener {
     private final SharedPreferences review;
     private final Runnable persistLogs = this::writeLogs;
     private final Runnable stopAfterFinish = this::stopFinishedService;
+    private final Runnable cueDeadline = this::refreshNotification;
+    private final RestCue cue = new RestCue();
     private final Runnable restTick = this::refreshNotification;
     Workout state;
     // Full updates are reserved for data outside the active workout (archive, import, sync).
@@ -112,6 +114,11 @@ final class Training implements XiaomiLink.Listener {
     void refreshNotification() {
         main.removeCallbacks(restTick);
         try {
+            long now=System.currentTimeMillis();
+            main.removeCallbacks(cueDeadline);
+            if (state.active() && state.restUntil>now) main.postDelayed(cueDeadline,state.restUntil-now);
+            try { cue.update(app,state,personalData.alert(),now); }
+            catch (RuntimeException ignored) { Log.w("StrengthVela","手机提醒不可用"); }
             long next = notification.update(state, currentTheme(), serviceRunning);
             String note = notification.takeNote();
             if (note != null) log(note);

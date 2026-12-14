@@ -70,6 +70,7 @@ final class Workout {
         if (isLogType(log)) Wire.put(to, "log", log);
         if (isSides(sides)) Wire.put(to, "sides", sides);
         if (isLoad(load)) Wire.put(to, "load", load);
+        if (from.optInt("rest",-1)>=0 && from.optInt("rest")<=900) Wire.put(to,"rest",from.optInt("rest"));
     }
 
     Workout() { this(UUID.randomUUID().toString()); }
@@ -178,7 +179,7 @@ final class Workout {
     }
     /** Matches the offline watch preview. Skip only within a left/right pair or before a drop. */
     private boolean shouldRest(int completed, int next, JSONObject group) {
-        if (next == 0 || restSeconds == 0 || "drop".equals(typeOf(next))) return false;
+        if (next == 0 || SessionTools.rest(this, completed, group) == 0 || "drop".equals(typeOf(next))) return false;
         return !("L".equals(sideOf(completed)) && "R".equals(sideOf(next)) && findGroup(next) == group);
     }
 
@@ -232,7 +233,7 @@ final class Workout {
                 long completed = Math.min(now, Math.max(startedAt, op.optLong("at", now)));
                 if (restSet == 0 || completed >= restStarted) {
                     selected = nextIncomplete(id);
-                    long deadline = completed + restSeconds * 1000L;
+                    long deadline = completed + SessionTools.rest(this, id, group) * 1000L;
                     if (deadline > now && shouldRest(id, selected, group)) {
                         restSet = id; restUntil = deadline; restStarted = completed;
                         restToken = op.optLong("completionToken", rev + 1);
@@ -254,6 +255,10 @@ final class Workout {
         JSONObject group = moves.optJSONObject(index);
         JSONArray rows = group == null ? null : group.optJSONArray("sets");
         switch (action) {
+            case "sessionTool" -> {
+                String result = SessionTools.apply(this,command,group);
+                if (!OK.equals(result)) return result;
+            }
             case "setRest" -> {
                 int seconds = Wire.integer(command, "seconds", -1);
                 if (seconds < 0 || seconds > 900) return INVALID;
@@ -464,6 +469,7 @@ final class Workout {
         if (rpe != 0) Wire.put(entry, "rpe", rpe);
         if (dist > 0) Wire.put(entry, "d", dist);
         if (!side.isEmpty()) Wire.put(entry, "side", side);
+        if (existing != null && existing.has("rest")) Wire.put(entry,"rest",existing.optInt("rest"));
         if (entry.length() == 0) marks.remove(String.valueOf(id));
         else Wire.put(marks, String.valueOf(id), entry);
         return OK;
@@ -569,6 +575,11 @@ final class Workout {
             groups.put(cleaned);
         }
         JSONObject cleanMarks = new JSONObject(), cleanNotes = new JSONObject();
+        for (int i=0;i<kept.length();i++) {
+            JSONObject preserved = kept.optJSONObject(i);
+            collectIds(preserved, used);
+            keys.add(preserved.optString("key"));
+        }
         java.util.Iterator<String> ids = newMarks.keys();
         while (ids.hasNext()) {
             String id = ids.next();
@@ -581,12 +592,13 @@ final class Workout {
             int dist = entry.optInt("d", 0);
             if (dist > 0 && dist <= MAX_DISTANCE) Wire.put(clean, "d", dist);
             if (isSetSide(entry.optString("side"))) Wire.put(clean, "side", entry.optString("side"));
+            if (entry.optInt("rest",-1)>=0 && entry.optInt("rest")<=900) Wire.put(clean,"rest",entry.optInt("rest"));
             if (clean.length() != 0) Wire.put(cleanMarks, id, clean);
         }
         java.util.Iterator<String> noteKeys = newNotes.keys();
         while (noteKeys.hasNext()) {
             String key = noteKeys.next(), text = newNotes.optString(key).trim();
-            if (keys.contains(key) && !text.isEmpty() && text.length() <= 200) Wire.put(cleanNotes, key, text);
+            if ((keys.contains(key) || key.equals("_session")) && !text.isEmpty() && text.length() <= 200) Wire.put(cleanNotes, key, text);
         }
         moves = groups;
         marks = cleanMarks;
@@ -645,6 +657,7 @@ final class Workout {
     /** Watch v2 wire frame: strictly 4-int set rows and clamped col2; annotates phone-only/assisted names. */
     JSONObject wire() {
         JSONArray safeMoves = new JSONArray();
+        JSONObject rests = new JSONObject();
         JSONObject hints = new JSONObject();
         for (int i = 0; i < moves.length(); i++) {
             JSONObject group = moves.optJSONObject(i);
@@ -657,6 +670,8 @@ final class Workout {
             if (sets != null) for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
                 int id = row.optInt(0);
+                int seconds = SessionTools.rest(this,id,group);
+                if (seconds != restSeconds) Wire.put(rests,String.valueOf(id),seconds);
                 String hint = sideOf(id) + ("drop".equals(typeOf(id)) ? "D" : "");
                 if (!hint.isEmpty()) Wire.put(hints, String.valueOf(id), hint);
                 int col2 = isPhoneOnlyMetrics(log) ? Math.min(Math.max(0, row.optInt(2)), MAX_REPS) : row.optInt(2);
@@ -668,6 +683,7 @@ final class Workout {
                 "endedAt", endedAt, "selected", selected, "restUntil", restUntil, "restSet", restSet,
                 "restToken", restToken, "restStarted", restStarted, "restSeconds", restSeconds,
                 "name", name, "moves", safeMoves, "finishSupported", true);
+        if (rests.length() > 0) Wire.put(frame,"rests",rests);
         if (hints.length() > 0) Wire.put(frame, "restHints", hints);
         return frame;
     }

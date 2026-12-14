@@ -52,6 +52,7 @@
   const PHOTOS = window.GangjiPhotos;
   const SHARE = window.GangjiShare;
   const STATS = window.GangjiStats;
+  const T = window.GangjiTools;
   const MUSCLES = window.GangjiMuscles;
   function muscleLabels(ex) { return MUSCLES.html(ex, esc); }
 
@@ -724,6 +725,7 @@
         '</div>' +
         (INS ? INS.homeReports() : '') +
         (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
+        T.html('plans') +
         '<div class="section-bar"><span>我的训练计划</span><span class="section-tools">' +
           (templates.length > 1 ? '<span class="drag-hint">长按拖动排序</span>' : '') +
           '<span class="tabular">' + templates.length + ' 套计划</span></span></div>' +
@@ -873,6 +875,7 @@
     const online = !!ui.model.online;
     const marks = w.marks || {};
 
+    const tools = T.html('training',w);
     const movesHtml = !(w.moves || []).length
       ? '<div class="card" style="text-align:center;padding:24px;"><div style="font-weight:800;color:var(--ink-strong);">空白训练已就绪</div><div style="font-size:12px;color:var(--muted);margin-top:4px;">点击下方「添加动作」从动作库挑选动作</div></div>'
       : w.moves.map((g, gi) => {
@@ -967,6 +970,7 @@
                 (pace ? '<div class="set-sub-note tabular">配速 ' + pace + '</div>' : '') +
                 (switchSideHint ? '<div class="set-sub-note side-next-hint">已完成左侧，请直接换右侧</div>' : '') +
               '</div>' +
+              T.html('set',g,gi,s) +
               (tActive ? inlineTimerHtml(tActive) : '')
             );
           }).join('');
@@ -994,6 +998,7 @@
                   '</div>' +
                 '</div>' +
               '</div>' +
+              T.html('group',w,g,gi) +
               setHeadHtml(meta, false, showTW, splitGroup) +
               rows +
               '<div class="add-set-row">' +
@@ -1025,7 +1030,7 @@
           '<span>本次 ' + volText(vs.total.now) + ' / 上次 ' + volText(vs.total.previous) + '</span></div>' : '') +
       '</header>' +
       '<div class="scroll-pane"><div class="workout-list">' +
-        movesHtml +
+        tools + movesHtml +
         '<div class="workout-footer-grid">' +
           '<button type="button" class="btn btn-accent-soft" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
           '<button type="button" class="btn tabular" data-act="openRestSetting">休息 · ' + (w.restSeconds ? w.restSeconds + 's' : '关闭') + '</button>' +
@@ -1147,11 +1152,12 @@
     const all = customList.length ? customList.concat(LIST) : LIST;
     for (let i = 0; i < all.length; i++) {
       const ex = all[i];
-      if (!allowed(ex)) continue;
+      if (!allowed(ex)||ui.overlay?.type!=='picker'&&!T.search.filter(ex)) continue;
       if (part !== '全部' && ex.p !== part) continue;
-      if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q) || MUSCLES.matches(ex, q))) continue;
+      if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q) || T.search.matches(ex,q) || MUSCLES.matches(ex, q))) continue;
       matched.push(ex);
     }
+    T.search.sort(matched);
     const groups = Object.create(null);
     for (let i = 0; i < EQUIPS.length; i++) groups[EQUIPS[i]] = [];
     for (let i = 0; i < matched.length; i++) {
@@ -1593,6 +1599,7 @@
       (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
         '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
         '<span class="profile-note">暂无身体记录</span>') + '</section>' +
+      T.row(T.html('profile')) +
       '<section class="card menu-card">' + menuRow('openGyms', '我的健身房', GYMS.current(info)?.name || '不限场地') +
         menuRow('openReview', 'AI 训练复盘', '生成提示词') + '</section>' +
       (app.localOnly ? '' : photoWallRow()) +
@@ -1618,6 +1625,7 @@
       '<div class="lib-shell">' +
         '<div class="lib-top">' +
           '<div class="gym-heading"><h1 class="page-title">动作库</h1>' + GYMS.selector(ui.model.personal, esc) + '</div>' +
+          T.html('library') +
           '<div class="search-wrap">' +
             '<svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
             '<input id="lib-search" class="search-input" type="search" placeholder="搜索中文/英文动作、肌群或器械…" value="' + esc(ui.libQuery) + '">' +
@@ -1733,6 +1741,7 @@
           '<div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
           '<div class="cal-grid">' + cells + '</div>' +
         '</div>' +
+        T.html('history',ui.selDate) +
         '<div class="section-bar"><span>当日记录</span></div>' +
         summaryHtml +
         (INS ? INS.historyReports() : '') +
@@ -1950,6 +1959,7 @@
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="sheet-body">' +
+            T.html('detail',ex) +
             muscleLabels(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
@@ -2066,6 +2076,7 @@
               (hint ? '<div class="keypad-hint">' + esc(hint) + '</div>' : '') +
             '</div>' +
             '<div class="keypad-head-actions">' +
+              (isW ? T.html('pad',ov) : '') +
               (otherField ? '<button type="button" class="btn btn-sm" data-act="padSwitch">' + otherLabel + '</button>' : '') +
               '<button type="button" class="btn btn-primary btn-sm" data-act="padCommit">完成</button>' +
             '</div>' +
@@ -2392,7 +2403,7 @@
             '<div><div class="cal-stat-label">完成组</div><div class="cal-stat-val tabular">' + c.done + '/' + c.total + '</div></div>' +
             '<div><div class="cal-stat-label">动作数</div><div class="cal-stat-val tabular">' + groups.length + ' 个</div></div>' +
           '</div>' +
-          '<div class="sheet-body">' + bodyRows + '</div>' +
+          '<div class="sheet-body">' + T.html('record',rec) + bodyRows + '</div>' +
           '<button type="button" class="btn btn-primary btn-wide" data-act="insSummary" data-session="' + esc(rec.session) + '">训练小结与分享图</button>' +
           '<button type="button" class="btn btn-danger btn-wide" data-act="deleteHistory" data-session="' + esc(rec.session) + '">删除训练记录</button>' +
         '</div>';
@@ -3609,6 +3620,7 @@
   window.strengthUpdate = function (frame) {
     if (!frame) return;
     const wasActive = isActive();
+    T.html('frame',frame,ui.model);
     const previousPersonal = ui.model.personal;
     const previousPhotos = JSON.stringify(ui.model.photos || []);
     const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [], ui.model.exerciseMedia || []]);
@@ -3797,6 +3809,7 @@
   });
 
   window.strengthBack = function () {
+    if(T.close())return true;
     if (PHOTOS && PHOTOS.back()) return true;
     if (ui.overlay?.type === 'review') { overlayEl.querySelector('.review-sheet').back(); return true; }
     if (ui.overlay?.type === 'gyms') { overlayEl.querySelector('.gym-sheet').back(); return true; }
@@ -3862,6 +3875,8 @@
 
   if (PHOTOS) PHOTOS.init({ model: () => ui.model, esc, bridge: bridgeSend, render });
 
+  T.init({ui,send:bridgeSend,refresh:render,dismiss:closeOverlay,draft:openDraft,brief:formatSetBrief,pad:keypadValue,
+    list:()=>customList.concat(LIST),resolve:resolveEx,meta:defaultMetaFor,open:renderOverlay});
   if (window.Strength && typeof window.Strength.ready === 'function') {
     window.Strength.ready();
   } else {
