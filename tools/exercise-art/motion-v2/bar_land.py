@@ -17,6 +17,7 @@ class Landmine(BarRig):
         self.press = self.ex.motion == "过头推举"
         self.both = self.params["limb_mode"] != "unilateral"
         self.place(0)
+        self.cup = self.both and self.press
         self.anchors = {
             side: lock(self.p, self.pf, "foot." + side) for side, s in SIDES
         }
@@ -43,14 +44,25 @@ class Landmine(BarRig):
         pf.cyl("Bar plate", 0.131, 0.051, (0, 0, 1.716), parent=b, mat="plate", segs=40)
         pf.cyl("Bar collar", 0.036, 0.033, (0, 0, 1.766), parent=b, mat="accent")
         grip = pf.cyl(
-            "Bar end", RADIUS, 0.248, (0, 0, 1.947), parent=b, mat="grip", bevel=0
+            "Bar end",
+            RADIUS,
+            0.227 if self.cup else 0.248,
+            (0, 0, 1.935 if self.cup else 1.947),
+            parent=b,
+            mat="grip",
+            bevel=0,
         )
         for side, s in SIDES:
             if not self.both and side == "R":
                 continue
             target = pf.empty(
                 "Grip." + side,
-                (0, 0, self.length + (s * 0.055 if self.both else 0)),
+                (
+                    0,
+                    0,
+                    self.length
+                    + (s * 0.0406 if self.cup else s * 0.055 if self.both else 0),
+                ),
                 parent=b,
             )
             self.gear.grips[side] = Grip(target, grip, b)
@@ -78,7 +90,7 @@ class Landmine(BarRig):
         if not self.press:
             self.place(u)
         z = (
-            (1.214 + 0.2143 * u if self.both else 1.255 + 0.256 * u)
+            (1.214 + 0.2172 * u if self.both else 1.255 + 0.256 * u)
             if self.press
             else 1.214 - 0.391 * u
         )
@@ -93,7 +105,7 @@ class Landmine(BarRig):
         ).to_quaternion()
         if self.both and self.press:
             self.bar.rotation_quaternion = (
-                Matrix.Rotation(0.0405 * u, 3, "Z").to_quaternion()
+                Matrix.Rotation(0.027 * u, 3, "Z").to_quaternion()
                 @ self.bar.rotation_quaternion
             )
         axis = self.bar.rotation_quaternion @ Z

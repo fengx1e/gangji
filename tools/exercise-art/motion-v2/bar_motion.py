@@ -525,6 +525,10 @@ def bar_constructor(ex):
         from bar_special import SpecialSquat
 
         return SpecialSquat
+    if ex.motion == "耸肩" and ex.params.get("equipment") == "hex_bar":
+        from bar_carry import HexShrug
+
+        return HexShrug
     if ex.motion in ("反向飞鸟", "耸肩", "直立划船", "腕部屈伸"):
         from bar_accessories import Rear, Shrug, Upright, Wrist
 
@@ -544,6 +548,14 @@ def bar_constructor(ex):
         return {"三头伸展": Extension, "过头推举": Vertical, "肩部平举": Raise}[
             ex.motion
         ]
+    if ex.motion == "借力推举" or ex.params.get("phase_variant") in (
+        "thruster",
+        "split_jerk",
+        "jerk",
+    ):
+        from bar_power import Drive
+
+        return Drive
     if ex.motion == "仰卧上拉":
         from bar_overhead import Pullover
 
@@ -559,6 +571,14 @@ def bar_constructor(ex):
         from bar_legs import BarLunge, BarSquat
 
         return BarLunge if ex.motion == "弓步/分腿蹲" else BarSquat
+    if ex.motion == "跪姿展腹":
+        from bar_ground import Roll
+
+        return Roll
+    if ex.params.get("phase_variant") == "situp_press":
+        from bar_ground import SitPress
+
+        return SitPress
     if ex.motion == "行走/负重行走":
         from bar_carry import Carry
 

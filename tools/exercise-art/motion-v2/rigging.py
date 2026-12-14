@@ -135,6 +135,8 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced
     transforms = {}
     rig = pose.rig
     correction_knots = {0.0, 0.22, 0.4, 0.6, 0.78, 0.9, 1.0}
+    owner = getattr(setup, "__self__", None)
+    correction_knots.update(getattr(owner, "correction_times", ()))
     if alternating:
         correction_knots |= {-u for u in correction_knots}
     values = sorted(
@@ -209,6 +211,11 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced
     ):
         scene.frame_set(38)
         scene.frame_set(89)
+        if balanced == "circuit":
+            scene.frame_set(90)
+            update()
+            scene.frame_set(45)
+            update()
     scene.frame_set(1)
     update()
     return control

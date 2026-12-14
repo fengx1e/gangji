@@ -303,7 +303,10 @@ def check(scene, pose, body, control, template, out):
         for name, item in peaks.items():
             if item["degrees"] > 22:
                 err(item["frame"], "rotation_step_deg", name, item["degrees"])
-    loop = float(np.abs(matrices() - initial).max())
+    diff = np.abs(matrices() - initial).max(axis=(1, 2))
+    loop = float(diff.max())
+    if loop > 0:
+        print("Loop peak", rig.pose.bones[int(np.argmax(diff))].name, loop, flush=True)
     if loop > 1e-6:
         err(90, "loop_matrix", "skeleton", loop)
     summary = {

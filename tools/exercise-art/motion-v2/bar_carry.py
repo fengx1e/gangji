@@ -52,3 +52,23 @@ class Carry(Pull):
 
     def foot_measurements(self, u, side):
         return self.anchors[side], self.stride(u, 1 if side == "L" else -1)[1]
+
+
+class HexShrug(Carry):
+    poses = (1, 25, 47)
+
+    def sample(self, u):
+        from bar_power import window
+
+        a = window(u, 0, 0.266, 0.734, 0.978)
+        lift = window(u, 0.293, 0.496, 0.564, 0.716)
+        for side, s in SIDES:
+            self.p.set_clavicle(
+                side, lift_deg=-3 * a + 22 * lift, forward_deg=(2 * a - 4 * lift)
+            )
+        if hasattr(self, "top"):
+            del self.top
+        return Pull.sample(self, a)
+
+    def foot_measurements(self, u, side):
+        return self.anchors[side], 0

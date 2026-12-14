@@ -99,7 +99,10 @@ class Bridge(BarRig):
         self.crossed = False
         self.floor_back = self.params["lower_variant"] == "bridge"
         self.base = 0 if self.floor_back else 0.4
-        self.load_offset = 0.046
+        if self.floor_back:
+            self.pf.box(
+                "Exercise mat", (0.716, 1.61, 0.014), (0, 0.054, -0.007), mat="pad"
+            )
         self.pivot = Vector((0, 0.403, self.base + 0.124))
         self.ankles = {s: Vector((d * 0.142, -0.45, 0.067)) for s, d in SIDES}
         if not self.floor_back:
@@ -131,7 +134,7 @@ class Bridge(BarRig):
                 update()
             self.legs()
             _, p = geometry(self.body)
-            y = self.p.bone_world_head("root").y + self.load_offset
+            y = self.load_y(u)
             pts = p[np.concatenate([ids[k] for k in ("trunk", "leg.L", "leg.R")])]
             dy = pts[:, 1] - y
             sel = (np.abs(pts[:, 0]) < 0.22) & (abs(dy) < self.pad_radius)
@@ -158,7 +161,7 @@ class Bridge(BarRig):
         self.place(u)
         self.bar.location = (
             0,
-            self.p.bone_world_head("root").y + self.load_offset,
+            self.load_y(u),
             np.interp(u, [x[0] for x in self.fit], [x[2] for x in self.fit]),
         )
         for side, s in SIDES:
@@ -167,8 +170,24 @@ class Bridge(BarRig):
             )
         return [self.bar, *self.goals.values()]
 
+    def measure(self, u, p, ids, patches, pen, contact):
+        # A shaft anywhere on the chest can touch the skin too. Check its
+        # projection along the hip crease, and make sure it rises with the hip.
+        hip = self.joint("upperleg01")
+        y = self.bar.location.y - hip.y
+        contact["hip crease reach"] = 1000 * max(0, y - 0.048, -0.123 - y)
+        if not self.floor_back:
+            contact["pad height over pelvis"] = 1000 * max(
+                0, self.bar.location.z - hip.z - 0.245
+            )
+
+    def load_y(self, u):
+        return self.p.bone_world_head("root").y + (
+            0.046 if self.floor_back else 0.025 - 0.181 * (1 - u)
+        )
+
     def foot_measurements(self, u, side):
         return self.feet[side], 0
 
     def camera(self, scene):
-        frame_camera(scene, (4.3, -2.39, 1.24), (0, -0.042, 0.416), 4.01, 70)
+        frame_camera(scene, (3.31, -3.77, 1.124), (0, -0.042, 0.416), 4.01, 70)

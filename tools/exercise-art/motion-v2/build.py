@@ -253,8 +253,11 @@ def teaching_clip(folder, key, report, steps=()):
 def run(key, args, data=None):
     # Reproducible constraint evaluation during fast switches of foot support.
     ex = (data or Handoff(args.data)).exercise(key)
-    transfer = ex.motion == "土耳其起立" or "jump_in" in ex.params.get(
-        "phase_sequence", []
+    transfer = (
+        ex.params.get("cycle") in ("sequence", "gait")
+        or ex.motion
+        in ("土耳其起立", "臀推/桥", "挺举", "借力推举", "举重提拉", "跪姿展腹", "耸肩")
+        or "jump_in" in ex.params.get("phase_sequence", [])
     )
     stem_key = stem(key)
     command = [
