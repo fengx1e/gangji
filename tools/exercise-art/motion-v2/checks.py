@@ -251,6 +251,8 @@ def check(scene, pose, body, control, template, out):
                     prop_floor[obj.name] = float(
                         max(0.0, -(local @ mat[2, :3] + mat[2, 3]).min()) * 1000
                     )
+            if hasattr(template, "measure"):
+                template.measure(travel, p, ids, patches, pen, contact)
             pen.update({key + " / floor": depth for key, depth in prop_floor.items()})
             joints = _joint_angles(rig)
             sync = None

@@ -127,7 +127,33 @@ def background_sheet(folder):
     image.save(folder / "background-comparison.png", optimize=True)
 
 
-def teaching_clip(folder, key, report):
+def prescribed_seconds(steps, lowering_first=False):
+    """Read explicit hold and eccentric times without stretching the app loop."""
+    import re
+
+    up, hold, down, rest = 37, 9, 37, 7
+    for sentence in steps:
+        for phrase in re.split("[。；，]", sentence):
+            match = re.search(r"(\d+)(?:[~～–—至-](\d+))?\s*秒", phrase)
+            if not match:
+                continue
+            lo, hi = match.groups()
+            frames = round(15 * (float(lo) + float(hi or lo)))
+            if frames > 180:
+                continue
+            if any(
+                w in phrase for w in ("下放", "回落", "离心", "下降", "还原", "放回")
+            ):
+                if lowering_first:
+                    up = frames
+                else:
+                    down = frames
+            elif any(w in phrase for w in ("停", "保持", "定格", "静止")):
+                hold = frames
+    return (up, hold, down, rest)
+
+
+def teaching_clip(folder, key, report, steps=()):
     """Optional real-time demonstration using only the already checked poses.
 
     Keep the app loop at its required 90 frames. Match the longer prescription
@@ -143,6 +169,17 @@ def teaching_clip(folder, key, report):
     elif params.get("upper_variant") == "cross_body":
         peak, release, finish = 38, 46, 83
         durations = (33, 30, 51, 6)
+    elif (
+        steps
+        and report["poses"] == [1, 19, 38]
+        and report["asset_group"] != "dumbbells"
+    ):
+        peak, release, finish = 38, 46, 83
+        durations = prescribed_seconds(
+            steps, report["motion"] in ("卧姿推举", "三头伸展", "深蹲", "仰卧上拉")
+        )
+        if sum(durations) <= 90:
+            return
     else:
         return
     up, hold, down, rest = durations
@@ -247,7 +284,7 @@ def run(key, args, data=None):
         return report
     start = perf_counter()
     encode(folder, stem_key)
-    teaching_clip(folder, stem_key, report)
+    teaching_clip(folder, stem_key, report, ex.steps)
     if (folder / "background-before.png").exists():
         background_sheet(folder)
     report["encode_seconds"] = round(perf_counter() - start, 2)
