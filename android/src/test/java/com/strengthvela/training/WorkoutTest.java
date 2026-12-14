@@ -26,6 +26,10 @@ public class WorkoutTest {
         assertEquals("L", next.sideOf(1));
         assertEquals("R", next.sideOf(2));
         assertEquals(120, next.find(2).getInt(1));
+        assertEquals(Workout.INVALID, next.structure(Wire.object("action","splitSides","index",0,"enabled",false)));
+        assertEquals(Workout.OK, next.structure(Wire.object("action","addSet","index",0)));
+        assertEquals(100, next.find(3).getInt(1));
+        assertEquals(120, next.find(4).getInt(1));
     }
 
     @Test public void nextTimedSetHasDurationNotReps() {

@@ -351,6 +351,18 @@
     return { total: { now: total, previous, pct: percent(total, previous) }, byKey };
   }
 
+  // Do not erase an unmatched or different right-side prescription when collapsing live rows.
+  function canMergeSides(rows, marks) {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i], m = marks[row[0]];
+      if (row[3] || !m?.side) continue;
+      const r = rows[++i], n = r && marks[r[0]];
+      if (m.side !== 'L' || !r || r[3] || n?.side !== 'R' || row[1] !== r[1] || row[2] !== r[2] ||
+          m.t !== n.t || m.d !== n.d || m.rpe !== n.rpe) return false;
+    }
+    return true;
+  }
+
   // A single plan row denotes both sides. Never collapse unequal or unpaired prescriptions.
   function splitPlanRows(rows, enabled) {
     const out = [];
@@ -1035,7 +1047,7 @@
     canonicalKey, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
-    exerciseVolumes, compareVolumes, templateVolume, splitPlanRows,
+    exerciseVolumes, compareVolumes, templateVolume, splitPlanRows, canMergeSides,
     groupMeta, setVolume, setReps, setDuration, setDistance, setPace, isRecovery,
     lastUsedSet, recommendReplacements,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX, PR_KINDS, PR_BY_LOG,

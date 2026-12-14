@@ -488,6 +488,8 @@ test('paired rows preserve total load, template volume and muscle equivalents', 
   sets[1][1] = 120;
   assert.equal(S.splitPlanRows(sets,false), null);
   const rec = {moves:[{...g,sets:[[1,100,10,1],[2,120,10,1]]}],marks:{1:{side:'L'},2:{side:'R'}}};
+  assert.equal(S.canMergeSides(rec.moves[0].sets,rec.marks),true); // already completed
+  assert.equal(S.canMergeSides([[1,100,10,0],[2,120,10,0]],rec.marks),false);
   assert.equal(S.muscleLoad(rec, {ex_0025:{m:{chest:1}}}).chest,1);
   assert.equal(S.templateVolume({moves:[g]}),S.exerciseVolumes(rec).ex_0025);
 });

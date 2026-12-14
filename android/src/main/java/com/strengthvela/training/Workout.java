@@ -331,10 +331,16 @@ final class Workout {
                 if (hasSplitSides(rows)) {
                     if (rows.length() + 2 > MAX_SETS) return INVALID;
                     for (String side : new String[]{"L", "R"}) {
+                        JSONArray ref = last;
+                        for (int i = rows.length() - 1; i >= 0; i--) {
+                            JSONArray candidate = rows.optJSONArray(i);
+                            if (side.equals(sideOf(candidate.optInt(0)))) { ref = candidate; break; }
+                        }
                         int setId = nextId++;
-                        rows.put(set(setId, last.optInt(1), last.optInt(2), 0));
+                        rows.put(set(setId, ref.optInt(1), ref.optInt(2), 0));
                         JSONObject m = Wire.object("side", side);
-                        if (lastDist > 0) Wire.put(m, "d", lastDist);
+                        int d = distanceOf(ref.optInt(0));
+                        if (d > 0) Wire.put(m, "d", d);
                         Wire.put(marks, String.valueOf(setId), m);
                     }
                 } else {
@@ -376,6 +382,7 @@ final class Workout {
                         }
                     }
                 } else {
+                    if (!canMergeSides(rows)) return INVALID;
                     boolean prevIncompleteLeft = false;
                     for (int i = 0; i < rows.length(); i++) {
                         JSONArray r = rows.optJSONArray(i);
@@ -483,6 +490,23 @@ final class Workout {
     String sideOf(int id) {
         JSONObject entry = marks.optJSONObject(String.valueOf(id));
         return entry == null ? "" : entry.optString("side");
+    }
+
+    private boolean canMergeSides(JSONArray rows) {
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray left = rows.optJSONArray(i);
+            int id = left.optInt(0);
+            if (left.optInt(3) == 1 || sideOf(id).isEmpty()) continue;
+            JSONArray right = rows.optJSONArray(++i);
+            if (right == null || right.optInt(3) != 0 || !"L".equals(sideOf(id))) return false;
+            int other = right.optInt(0);
+            if (!"R".equals(sideOf(other)) || left.optInt(1) != right.optInt(1)
+                    || left.optInt(2) != right.optInt(2) || distanceOf(id) != distanceOf(other)
+                    || !typeOf(id).equals(typeOf(other))
+                    || marks.optJSONObject(String.valueOf(id)).optDouble("rpe", 0)
+                    != marks.optJSONObject(String.valueOf(other)).optDouble("rpe", 0)) return false;
+        }
+        return true;
     }
 
     private boolean hasSplitSides(JSONArray rows) {

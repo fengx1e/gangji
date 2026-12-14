@@ -2351,6 +2351,21 @@
     return values;
   }
 
+  function showSheetError(message) {
+    const sheet = overlayEl.querySelector('.sheet') || overlayEl.firstElementChild;
+    if (!sheet) return;
+    let error = sheet.querySelector('[data-sheet-error]');
+    if (!error) {
+      error = document.createElement('p');
+      error.dataset.sheetError = 'true';
+      error.className = 'form-error';
+      error.setAttribute('role', 'alert');
+      sheet.prepend(error);
+    }
+    error.textContent = message;
+    error.scrollIntoView({block:'nearest'});
+  }
+
   function closeOverlay() {
     ui.overlay = null;
     if (ui.pendingShare && ui.mode !== 'editor') { ui.overlay = ui.pendingShare; ui.pendingShare = null; }
@@ -2937,10 +2952,13 @@
       if (!g) return;
       if (isDraft) {
         const rows = STATS.splitPlanRows(g.sets, enabled);
-        if (!rows) { alert('分记后超过 30 组或左右数据不同，请先调整组数和数值。'); return; }
+        if (!rows) { showSheetError('分记后超过 30 组或左右数据不同，请先调整组数和数值。'); return; }
         g.sets = rows;
+      } else if (!enabled && !STATS.canMergeSides(g.sets, w.marks || {})) {
+        showSheetError('请先完成正在进行的左右组，或将未完成的左右组调整为相同数值。');
+        return;
       } else if (enabled && g.sets.length + g.sets.filter(s => !s[3] && !w.marks?.[s[0]]?.side && w.marks?.[s[0]]?.t !== 'warmup').length > 30) {
-        alert('左右分记后超过 30 组，请先减少组数。');
+        showSheetError('左右分记后超过 30 组，请先减少组数。');
         return;
       }
       const nextPref = Object.assign({}, exercisePref(g.key), { splitSides: enabled });
@@ -3315,7 +3333,7 @@
         sets.push(initDist > 0 ? [0, initWeight, initReps, 0, '', initDist] : [0, initWeight, initReps, 0]);
       }
       const rows = STATS.splitPlanRows(sets, splitSides);
-      if (!rows) { alert('左右分记后超过 30 组，请先减少组数。'); return; }
+      if (!rows) { showSheetError('左右分记后超过 30 组，请先减少组数。'); return; }
       ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets: rows }, meta);
     }
     closeOverlay();
