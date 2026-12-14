@@ -33,7 +33,7 @@ class Lying(PulleyBody):
 
     def path(self, side, s, u):
         if self.fly:
-            a = radians(1 + 97 * u)
+            a = radians(1 + 91 * u)
             b = a + 0.372
             return self.segments(
                 side,

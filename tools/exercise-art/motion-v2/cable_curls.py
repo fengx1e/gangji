@@ -122,7 +122,7 @@ class CableCurl(PulleyBody):
             a = unit(s * 0.126, -0.058 - 0.047 * u, -1)
             b = (lean(-49 - 68 * u) + Vector((-s * 0.372, 0, 0))).normalized()
         elif self.back:
-            a = unit(s * 0.391, -0.076, -1)
+            a = unit(s * 0.454, -0.095, -1)
             b = (
                 lean(-11 - 108 * u) + Vector((s * (-0.045 + 0.382 * u), 0, 0))
             ).normalized()

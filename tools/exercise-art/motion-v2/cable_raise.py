@@ -61,7 +61,7 @@ class Shoulder(PulleyBody):
     def outlet(self, side):
         s = 1 if side == "L" else -1
         if self.front:
-            return (0, 0.531, 0.145), (0, 1, 0)
+            return (0, 0.277, 0.109), (0, 1, 0)
         if self.press or self.shrug:
             return (s * 0.829, 0.58 if self.press else 0.286, 0.138), (s, 0, 0)
         if self.cross:
@@ -70,7 +70,7 @@ class Shoulder(PulleyBody):
             return (-0.672, -0.287, 0.135), (-1, 0, 0)
         return (
             -0.79,
-            -0.365 if self.horizontal else -0.328,
+            -0.365 if self.horizontal else -0.562,
             1.14 if self.horizontal else 0.145,
         ), (-1, 0, 0)
 
@@ -110,14 +110,16 @@ class Shoulder(PulleyBody):
         angle = radians((13 if self.tilt else 9) + (82 if self.tilt else 86) * u)
         a = unit(sin(angle), -0.26, -cos(angle))
         b = unit(sin(angle - 0.27), -0.461, -cos(angle - 0.27))
-        return self.segments(side, s, a, b, unit(0 if self.tilt else -0.226, 1, 0))
+        return self.segments(side, s, a, b, unit(0 if self.tilt else -0.346, 1, 0))
 
     def camera(self, scene):
         if self.front:
             frame_camera(scene, (5.711, -2.016, 1.019), (0, 0.164, 0.878), 4.108, 67)
         elif self.cross:
             frame_camera(scene, (0.853, -6.44, 1.47), (0, -0.378, 0.854), 6.258, 67)
-        elif self.press or self.shrug:
+        elif self.shrug:
+            frame_camera(scene, (1.292, 6.66, 1.391), (0, 0.174, 0.851), 5.628, 67)
+        elif self.press:
             frame_camera(scene, (1.375, -6.24, 1.61), (0, 0.126, 0.936), 5.32, 67)
         else:
             frame_camera(

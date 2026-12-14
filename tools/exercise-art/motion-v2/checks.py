@@ -289,9 +289,15 @@ def check(scene, pose, body, control, template, out):
             lines = template.sync_errors() if hasattr(template, "sync_errors") else {}
             if lines:
                 sync = max(lines.values())
+            crossings = None
+            if hasattr(template, "runs") and template.runs:
+                from cable_rig import skin_crossings
+
+                crossings = skin_crossings(body, template)
             row = {
                 "frame": f,
                 "lines_mm": lines,
+                "cable_skin_hits": crossings,
                 "travel": travel,
                 "penetration_mm": pen,
                 "contact_mm": contact,
@@ -309,6 +315,8 @@ def check(scene, pose, body, control, template, out):
                     else limit
                 ):
                     err(f, test, part, depth)
+        for label in row.get("cable_skin_hits") or {}:
+            err(f, "cable_crossing", label, 1)
         if row["drift_mm"] > 1:
             err(f, "drift_mm", "feet", row["drift_mm"])
         if row["sync_mm"] is not None and row["sync_mm"] > 1:

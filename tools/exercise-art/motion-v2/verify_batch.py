@@ -177,6 +177,10 @@ def check_media(out, key, report):
         ):
             lines = row.get("lines_mm", {})
             require(
+                not row.get("cable_skin_hits"),
+                f"Cable through skin frame {row['frame']}",
+            )
+            require(
                 bool(lines)
                 and all(0 <= x < 1 for x in lines.values())
                 and row["sync_mm"] == max(lines.values()),

@@ -30,6 +30,14 @@ def cable_constructor(ex):
         from cable_tri import CableExtension
 
         return CableExtension
+    if ex.motion == "髋外展/内收":
+        from cable_ankle import StandingHip
+
+        return StandingHip
+    if ex.motion == "卷腹":
+        from cable_crunch import CableCrunch
+
+        return CableCrunch
     if ex.motion == "髋铰链":
         from cable_hinge import Hinge
 

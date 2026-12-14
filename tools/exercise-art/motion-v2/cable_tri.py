@@ -127,6 +127,10 @@ class CableExtension(PulleyBody):
         return self.segments(side, s, a, b, axis)
 
     def camera(self, scene):
+        if self.attach == "rope" and not self.over and not self.one:
+            return frame_camera(
+                scene, (4.522, -4.814, 1.203), (0, -0.469, 0.951), 4.943, 68
+            )
         if self.kick:
             return frame_camera(
                 scene, (5.625, 1.417, 1.584), (0, -0.546, 0.872), 4.65, 68
