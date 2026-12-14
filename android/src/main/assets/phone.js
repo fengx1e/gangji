@@ -11,6 +11,8 @@
   let customMediaBusy = '';
   const CUSTOM_MEDIA = 'https://appassets.androidplatform.net/custom-media/';
   for (let i = 0; i < LIST.length; i++) BY_KEY[LIST[i].k] = LIST[i];
+  // Old exercises no longer in the catalog: history that uses them still shows, but the picker leaves them out.
+  for (const ex of window.RETIRED_EXERCISES || []) if (!BY_KEY[ex.k]) BY_KEY[ex.k] = ex;
 
   const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
   const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
@@ -180,7 +182,8 @@
     const ex = resolveEx(key);
     const own = ex && ex.custom ? customMedia[ex.k] : null;
     if (own) return customMediaHtml(own, ex.n, sizeClass);
-    const file = ex ? ex.k.replace(/^ex_/, '') + '.gif' : '';
+    // Imported media packs are numbered by the old ex_ ids; o is that id on the new entries.
+    const file = ex ? (ex.o || ex.k).replace(/^ex_/, '') + '.gif' : '';
     const url = localMedia.has(file)
       ? 'https://appassets.androidplatform.net/exercise-media/' + file
       : ex?.f;
@@ -942,6 +945,7 @@
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
       infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称）到你配置的服务器。照片墙的照片只保存在本机，不进入备份和同步') +
+      infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
       infoRow('动作动图', ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card profile-card"><h2>手表</h2>' +
@@ -1405,6 +1409,7 @@
       const steps = (ex.s || []).map((st, idx) =>
         '<div class="step-row"><span class="step-num">0' + (idx + 1) + '</span><span>' + esc(st) + '</span></div>'
       ).join('');
+      const tips = (ex.tp || []).map(t => '<div class="step-row"><span class="step-num">·</span><span>' + esc(t) + '</span></div>').join('');
       const canAdd = ui.mode === 'tabs' && ui.tab === 'library';
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
@@ -1420,6 +1425,7 @@
               '<div style="font-size:11px;color:var(--dim);">' + esc(ATTRIBUTION) + '</div>' +
             '</div>') +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
+            (tips ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">注意事项</div>' + tips + '</div>' : '') +
           '</div>' +
           (hasHistory(ex.k) ? '<button type="button" class="btn btn-accent-soft btn-wide" data-act="insExercise" data-key="' + esc(ex.k) + '">纪录与变化曲线</button>' : '') +
           (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
