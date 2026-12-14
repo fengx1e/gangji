@@ -159,6 +159,42 @@ def check_webp(path, size):
         )
 
 
+def lower_contacts(params):
+    """Expected probes are dictated by supports, even when the motion is unilateral."""
+
+    def both(label):
+        return {label + "." + s for s in "LR"}
+
+    action = params.get("lower_variant")
+    support = params.get("support")
+    if action == "plantarflexion" or params.get("arm_path") == "scapula_elevate":
+        if support == "bench_seat":
+            return both("tread") | both("thigh") | {"pelvis / seat"}
+        return both("tread") | (
+            {"pelvic pad"} if support == "hip_pad" else both("shoulder")
+        )
+    if action == "hip_thrust":
+        return both("footplate") | {"chest_pad", "hip load", "hip crease"}
+    if action in ("abduction", "adduction"):
+        return both("step") | both("thigh") | {"pelvis / seat", "chest_pad"}
+    single = params.get("limb_mode") == "unilateral"
+    keys = {"pivot alignment"}
+    if single:
+        keys.add("passive foot")
+    if action == "kickback":
+        return keys | both("forearm") | {"sole / step", "support knee"}
+    keys.update({"lower leg.L"} if single else both("lower leg"))
+    if params.get("body_setup") == "prone":
+        return keys | {"chest_pad", "pelvis / cushion"}
+    if params.get("body_setup") == "kneeling":
+        return keys | {"support knee"}
+    return (
+        keys
+        | {"chest_pad", "pelvis / seat"}
+        | both("seat front" if action == "knee_extension" else "upper thigh")
+    )
+
+
 def check_media(out, key, report):
     require(
         report["exercise"] == key
@@ -171,6 +207,13 @@ def check_media(out, key, report):
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
     for row in report["frames"]:
+        if report.get("asset_group") == "lower_lever":
+            for label in lower_contacts(report["params"]):
+                limit = 1 if label in ("pivot alignment", "passive foot") else 10
+                require(
+                    0 <= row.get("contact_mm", {}).get(label, math.inf) <= limit,
+                    f"Missing or out of range {label} at frame {row['frame']}",
+                )
         if report.get("asset_group") == "smith_rack":
             lines = row.get("lines_mm", {})
             require(

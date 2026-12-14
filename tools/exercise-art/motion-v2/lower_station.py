@@ -24,6 +24,10 @@ def lower_template(ex):
         from lower_splay import HipPair
 
         return HipPair
+    if ex.motion in ("腿弯举", "腿屈伸", "后踢腿"):
+        from lower_knee import Knee
+
+        return Knee
     return None
 
 
@@ -82,20 +86,21 @@ class Lower(Station):
         )
         y = copysign(arm * cos(sweep * 0.5), sweep)
         z = -arm * sin(abs(sweep) * 0.5)
-        end = (-0.115, y, z)
+        s = 1 if p.x > 0 else -1
+        end = (s * 0.115, y, z)
         outlet = (
-            p.x - 0.115,
+            p.x + s * 0.115,
             p.y + y if tower_y is None else tower_y,
             max(0.175, p.z + z - 0.409),
         )
         self.effort(
-            "central", -1, end, end, outlet, (-1, 0, 0), radius, max(1.5, p.z + 0.25)
+            "central", s, end, end, outlet, (s, 0, 0), radius, max(1.5, p.z + 0.25)
         )
         if not self.plate:
             self.pf.place_frame_bar(
                 "Stack outrigger",
                 (p.x, p.y, 0.037),
-                (outlet[0] - 0.211, outlet[1], 0.037),
+                (outlet[0] + s * 0.211, outlet[1], 0.037),
                 0.027,
             )
         return r
@@ -107,13 +112,9 @@ class Lower(Station):
         r.track(pad)
         if stick:
             self.link(r, (0, 0, 0), (0, local.y, local.z), 0.026)
-            outer = local.x + width * 0.5
+            outer = local.x + (1 if local.x > 0 else -1) * (width * 0.5 + 0.011)
             self.link(
-                r,
-                (0, local.y, local.z),
-                (outer + 0.011, local.y, local.z),
-                0.015,
-                "steel",
+                r, (0, local.y, local.z), (outer, local.y, local.z), 0.015, "steel"
             )
         return pad
 
