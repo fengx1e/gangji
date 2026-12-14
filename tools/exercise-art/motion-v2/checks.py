@@ -154,7 +154,14 @@ def check(scene, pose, body, control, template, out):
                         abs(signed(foot, template.pad).min()) * 1000
                     )
                 drift = max(drift, (h("foot." + side) - expected).length * 1000)
-                if template.kind == "barbell":
+                if getattr(template, "check_lengths", False):
+                    span = (h("wrist." + side) - h("lowerarm01." + side)).length
+                    contact["forearm length." + side] = (
+                        abs(span - pose.lower_arm_len) * 1000
+                    )
+                if template.kind == "barbell" or getattr(
+                    template, "check_lengths", False
+                ):
                     shin = (h("foot." + side) - h("lowerleg01." + side)).length
                     contact["shin length." + side] = (
                         abs(shin - pose.lower_leg_len) * 1000

@@ -546,7 +546,14 @@ def build(scene, pose, body, exercise, out):
     from variants import variant_for
 
     variant = variant_for(exercise) if exercise.asset_group == "dumbbells" else None
-    if exercise.asset_group == "barbells":
+    if (
+        exercise.asset_group == "studio"
+        and exercise.params.get("equipment") == "bodyweight"
+    ):
+        from freebody import floor_constructor
+
+        constructor = floor_constructor(exercise)
+    elif exercise.asset_group == "barbells":
         from bar_motion import bar_constructor
 
         constructor = bar_constructor(exercise)
@@ -588,7 +595,7 @@ def build(scene, pose, body, exercise, out):
         template.sample,
         template.goals,
         template.alternating,
-        isinstance(template, Push),
+        isinstance(template, Push) or getattr(template, "open_palm", False),
         getattr(template, "balanced", False),
     )
     template.camera(scene)
