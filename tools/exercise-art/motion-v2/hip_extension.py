@@ -88,9 +88,7 @@ class HipExtension:
             radius = np.where(x < 0.077, 0.0145, 0.052)
             hit = (x < 0.135) & (np.abs(dy) < radius)
             top = pts[hit, 2] + np.sqrt(radius[hit] ** 2 - dy[hit] ** 2)
-            self.fit.append(
-                (u, self.p.rig.location.z, float(top.max()) + 0.0008)
-            )
+            self.fit.append((u, self.p.rig.location.z, float(top.max()) + 0.0008))
         sub.levels = previous
         self.bell = pf.empty("Bridge weight")
         pf.cyl(
@@ -114,7 +112,9 @@ class HipExtension:
                 parent=self.bell,
             )
             anchor = pf.empty(
-                "Bridge palm." + side, (s * 0.106, 0, 0.068), parent=self.bell
+                "Bridge palm." + side,
+                (s * (0.122 if self.single else 0.106), 0, 0.07),
+                parent=self.bell,
             )
             self.gear.grips[side] = Grip(anchor, head, self.bell)
             _, v, w, c = _palm_frame_in_wrist_local(pose.rig, side)
@@ -130,7 +130,7 @@ class HipExtension:
             pitch -= 12 * (1 - u) + 5 * u
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
-        self.p.set_spine(head_pitch_deg=10)
+        self.p.set_spine(head_pitch_deg=10 + 30 * u if self.floor_back else 10)
         if len(getattr(self, "fit", [])) == 11:
             self.p.rig.location.z = float(np.interp(u, *np.array(self.fit).T[:2]))
             update()
@@ -146,7 +146,11 @@ class HipExtension:
     def sample(self, u):
         self.place(u)
         height = np.interp(u, [k[0] for k in self.fit], [k[2] for k in self.fit])
-        self.bell.location = (0, self.p.bone_world_head("root").y + self.load_offset, height)
+        self.bell.location = (
+            0,
+            self.p.bone_world_head("root").y + self.load_offset,
+            height,
+        )
         update()
         for side, s in SIDES:
             target = self.gear.grips[side].target.matrix_world.translation

@@ -54,7 +54,9 @@ def variant_for(ex):
         from balance import choose_balance
 
         return choose_balance(ex)
-    return None
+    from supported import support_for
+
+    return support_for(ex)
 
 
 def patch(self, region):
@@ -170,16 +172,16 @@ class Variations(UpperDumbbells):
         preacher = self.variant == "preacher"
         region = "upper.L" if preacher else "fore.L"
         pts = patch(self, region)
-        center = sh * 0.60 + elbow * 0.40 if preacher else elbow + b * 0.106
+        center = sh * 0.35 + elbow * 0.65 if preacher else elbow + b * 0.106
         angle = 45 if preacher else 0
         normal = pose_matrix(angle) @ Vector((0, 0, 1))
         if preacher:
             normal = Vector((0, -0.707, 0.707))
         dist = (pts - np.array(center)) @ np.array(normal)
-        top = center + normal * (float(dist.min()) - 0.028)
+        top = center + normal * (float(dist.min()) - (0.009 if preacher else 0.028))
         pad = self.pf.pad(
             "Elbow pad",
-            ((0.125 if preacher else 0.17), (0.142 if preacher else 0.213), 0.056),
+            ((0.098 if preacher else 0.17), (0.105 if preacher else 0.213), 0.056),
             top,
             (angle, 0, 0),
         )
@@ -307,12 +309,12 @@ class SharedPress(UpperDumbbells):
             offset = Vector((0, -0.27 - 0.237 * u, -0.185 + 0.05 * u))
         elif self.action == "仰卧上拉":
             theta = -98 * u
-            offset = Matrix.Rotation(radians(theta), 3, "X") @ Vector((0, -0.08, 0.53))
+            offset = Matrix.Rotation(radians(theta), 3, "X") @ Vector((0, -0.08, 0.456))
         else:
             theta = -113 * u - 16
-            offset = Vector((0, 0.081, 0.196)) + Matrix.Rotation(
+            offset = Vector((0, 0.044, 0.205)) + Matrix.Rotation(
                 radians(theta), 3, "X"
-            ) @ Vector((0, 0, 0.293))
+            ) @ Vector((0, 0, 0.229))
         self.bell.rotation_quaternion = Matrix.Rotation(
             radians(theta), 3, "X"
         ).to_quaternion()
@@ -320,10 +322,10 @@ class SharedPress(UpperDumbbells):
 
     def cup_pole(self, s):
         if self.action == "立式推胸":
-            return s * 1.4, 0.36, -1
+            return s * 1.81, 0.36, -1
         if self.action == "仰卧上拉":
             return s * 0.75, 0.35, -0.2
-        return s * 0.82, -0.04, 0.38
+        return s * 0.36, -0.75, 0.64
 
 
 class Sandwich(UpperDumbbells):

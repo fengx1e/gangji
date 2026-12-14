@@ -88,7 +88,9 @@ class Dumbbells:
         self.p.rig.rotation_mode = "QUATERNION"
         self.setup()
         if self.shared:
-            self.bell = self.gear.goblet()
+            self.bell = self.gear.goblet(
+                overhead=self.ex.motion in ("三头伸展", "仰卧上拉", "仰卧起坐")
+            )
         for side in self.sides:
             if self.shared:
                 # Cupped fingertips turn in above the rim. A cylindrical power
@@ -195,7 +197,10 @@ class Dumbbells:
         g = self.gear.grips[side]
         point = g.target.matrix_world.translation
         basis = self.bell.matrix_world.to_quaternion()
-        along = basis @ unit(sign * 0.29, 0, 1)
+        spread = (
+            -0.16 if self.ex.motion in ("三头伸展", "仰卧上拉", "仰卧起坐") else 0.29
+        )
+        along = basis @ unit(sign * spread, 0, 1)
         tangent = basis @ Vector((0, -1, 0))
         if self.params.get("load_position") == "between_legs":
             along, tangent = unit(-sign * 0.29, 0, -1), Vector((0, 1, 0))
@@ -207,7 +212,7 @@ class Dumbbells:
         )
         pole = (sign * 0.24, -0.35, -1) if tuck else (sign * 0.44, -0.18, -1)
         if self.params.get("load_position") == "between_legs":
-            pole = (sign * 1, -0.44, -0.2)
+            pole = (sign * 1, -0.22, -0.28)
         solve(
             p,
             side,
@@ -240,7 +245,7 @@ class Dumbbells:
             if hasattr(self, "shared_path"):
                 self.shared_path(shoulders, u)
             elif self.params.get("load_position") == "between_legs":
-                self.bell.location = shoulders + Vector((0, -0.32, -0.65))
+                self.bell.location = shoulders + Vector((0, -0.385, -0.624))
             elif getattr(self, "action", None) == "squat":
                 self.bell.location = shoulders + Vector((0, -0.278, -0.139))
             else:
@@ -394,7 +399,7 @@ class SquatHinge(Dumbbells):
         elif (
             self.action == "squat" and self.params.get("load_position") == "front_rack"
         ):
-            frame_camera(scene, (5.21, -1.75, 1.12), (0, -0.03, 0.86), 4.1, 67)
+            frame_camera(scene, (4.65, -3.05, 1.12), (0, -0.03, 0.86), 4.1, 67)
         elif self.kickstand:
             frame_camera(scene, (5.42, 1.36, 0.85), (0, -0.03, 0.86), 4.1, 67)
         elif self.action == "squat":
@@ -406,7 +411,7 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
-            return unit(s * 0.48, -1, -0.65), unit(-s * 0.03, 0.28, 1)
+            return unit(s * 0.44, -1, -0.69), unit(s * 0.28, 0.56, 0.88)
         if self.action != "squat":
             if self.grip == "pronated":
                 return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(

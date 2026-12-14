@@ -82,7 +82,7 @@ class Equipment:
         self.grips[side] = Grip(target, shaft, hold)
         return hold
 
-    def goblet(self):
+    def goblet(self, overhead=False):
         """One vertical dumbbell with separate supports under the top bell."""
         pf = self.factory
         bell = pf.empty("Goblet dumbbell")
@@ -98,7 +98,7 @@ class Equipment:
         )
         pf.cyl(
             "Goblet lower head",
-            0.060,
+            0.047 if overhead else 0.060,
             0.054,
             (0, 0, -0.103),
             mat="plate",
@@ -107,7 +107,9 @@ class Equipment:
         )
         for side, sign in (("L", 1), ("R", -1)):
             socket = pf.empty(
-                "Goblet palm " + side, (sign * 0.071, 0, 0.096), parent=bell
+                "Goblet palm " + side,
+                (sign * (0.077 if overhead else 0.071), 0, 0.096),
+                parent=bell,
             )
             self.grips[side] = Grip(socket, upper, bell)
         return bell
@@ -154,12 +156,18 @@ class Equipment:
 
     def platform(self, height, center_y, size=(0.60, 0.39), center_x=0):
         pf = self.factory
-        top = pf.pad("Platform pad", (*size, 0.055), (center_x, center_y, height - 0.0275))
+        top = pf.pad(
+            "Platform pad", (*size, 0.055), (center_x, center_y, height - 0.0275)
+        )
         for side in (-1, 1):
             pf.box(
                 f"Platform stand {side}",
                 (0.085, 0.28, height - 0.055),
-                (center_x + side * min(0.21, size[0] / 2 - 0.05), center_y, (height - 0.055) / 2),
+                (
+                    center_x + side * min(0.21, size[0] / 2 - 0.05),
+                    center_y,
+                    (height - 0.055) / 2,
+                ),
             )
         return top
 

@@ -68,8 +68,8 @@ class Balance(Dumbbells):
             x, y, z = 0.069 * u, 0.017 - 0.37 * u, 0.839 + self.height * u
             tilt = 16 * sin(pi * u)
         elif self.pistol:
-            x, y, z = 0.044, 0.022 + 0.235 * u, 0.866 - 0.49 * u
-            tilt = 34 * u
+            x, y, z = 0.044, 0.022 + 0.186 * u, 0.866 - 0.421 * u
+            tilt = 24 * u
         elif self.sidebend:
             x, y, z = 0, 0.037, 0.868
         else:
@@ -100,18 +100,28 @@ class Balance(Dumbbells):
             if self.free and side == "R":
                 hip = p.bone_world_head("upperleg01.R")
                 if self.step:
-                    a.y -= 0.375 * u
+                    a.y -= 0.375 * u**2
                     a.z += self.height * u + (
-                        0.42 * u * u if self.high else 0.155 * sin(pi * u)
+                        0.42 * u * u + 0.044 * sin(pi * u)
+                        if self.high
+                        else 0.211 * sin(pi * u)
                     )
                 elif self.pistol:
-                    angle = -37 - 30 * u
-                    a = hip + unit(-0.1, -1, -0.69 + 0.74 * u) * 0.76
+                    angle = -35 - 24 * u
+                    a = hip + unit(-0.1, -1, -0.75 + 0.52 * u) * 0.76
                 else:
                     angle = 10 + 59 * u
                     t = radians(15 + 72 * u)
                     a = hip + Vector((-0.039, 0.76 * sin(t), -0.76 * cos(t)))
-            bent_leg(p, side, a, unit(0.08 * sign, -1, 0.015), angle)
+            bent_leg(
+                p,
+                side,
+                a,
+                unit(-0.06, -0.17, 1)
+                if self.pistol and side == "R"
+                else unit(0.08 * sign, -1, 0.015),
+                angle,
+            )
 
     def foot_measurements(self, u, side):
         z = self.foot_floor[side]
@@ -130,9 +140,9 @@ class Balance(Dumbbells):
             m = pose_matrix(77 * u)
             return m @ unit(0.47, -1, -0.67), m @ unit(-0.05, 0.28, 1)
         if self.kind_of == "swing":
-            a = radians(15 - 47 * sin(pi * u) + 76 * u)
-            return unit(-0.045, -sin(a), -cos(a)), unit(
-                -0.39, -sin(a + 0.25), -cos(a + 0.25)
+            a = radians(22 - 39 * sin(pi * u) + 76 * u)
+            return unit(0.161, -sin(a), -cos(a)), unit(
+                -0.45, -sin(a + 0.25), -cos(a + 0.25)
             )
         if self.params.get("stance") == "cross_step":
             return unit(0.24 - 0.75 * u, -0.32 + 0.21 * u, -1), unit(
@@ -145,7 +155,7 @@ class Balance(Dumbbells):
         return unit(s * 0.3, -0.15 + 0.18 * u, -1), unit(s * 0.06, -0.31 + 0.43 * u, -1)
 
     def idle(self, side, sign):
-        if self.kick:
+        if self.kick or self.sidebend:
             hip = self.p.bone_world_head("upperleg01." + side)
             self.p.pose_arm_relaxed(
                 side, hip + Vector((sign * 0.172, -0.09, 0.11)), (sign, 0.36, 0)
@@ -198,7 +208,7 @@ class Stride(Lunge):
                 "Bench support", (0.14, 0.125, z - 0.065), (0, 0.48, (z - 0.065) / 2)
             )
         elif self.direction == "lateral":
-            self.ankles = {s: Vector((d * 0.464, -0.035, 0.07)) for s, d in SIDES}
+            self.ankles = {s: Vector((d * 0.434, -0.035, 0.07)) for s, d in SIDES}
             self.fixed["R"] = False
         elif self.direction == "walking":
             self.balanced = "walk"
@@ -222,7 +232,7 @@ class Stride(Lunge):
                 a,
                 tilts,
                 lift,
-                (0.36 * u, 0.033 + 0.158 * u, 0.78 - 0.278 * u),
+                (0.32 * u, 0.033 + 0.13 * u, 0.78 - 0.306 * u),
                 23 * u,
             )
         if self.direction == "cross":
