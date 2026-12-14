@@ -165,6 +165,30 @@ def floor_constructor(ex):
         from free_core import Curl
 
         return Curl
+    if ex.motion == "髋外展/内收":
+        from floor_balance import hips
+
+        return hips(ex)
+    if ex.motion == "后踢腿":
+        from floor_balance import Quad
+
+        return Quad
+    if ex.motion == "鸟狗式":
+        from floor_balance import Quad
+
+        return Quad
+    if ex.motion == "平板/侧平板保持":
+        from floor_balance import supports
+
+        return supports(ex)
+    if ex.motion == "躯干旋转":
+        from floor_balance import turns
+
+        return turns(ex)
+    if ex.motion == "臂屈伸（双杠/凳）":
+        from hold_floor import Reverse
+
+        return Reverse
     if ex.motion == "深蹲":
         from free_squats import squat
 

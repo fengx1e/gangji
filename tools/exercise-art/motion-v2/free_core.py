@@ -138,7 +138,15 @@ class Curl(FreeBody):
                 side, wrist, pole, m @ unit(-0.24 * s, 0.1, 1), m @ unit(-s, 0, 0), True
             )
         else:
-            start = Vector((s * 0.348, 0.031, 0.0274))
+            sh = self.joint("upperarm01", side)
+            x = 0.334 * s
+            start = Vector(
+                (
+                    x,
+                    sh.y - (0.4815**2 - (x - sh.x) ** 2 - (sh.z - 0.0274) ** 2) ** 0.5,
+                    0.0274,
+                )
+            )
             mat = flat_frame(s, 3)
             from hand_grip import _palm_frame_in_wrist_local
             from rigging import palm_rotation
@@ -153,6 +161,7 @@ class Curl(FreeBody):
             f = m @ unit(-0.24 * s, 0.1, 1)
             q = palm_rotation(self.rig, side, f.cross(m @ unit(-s, 0, 0)) * s, f, s)
             b = ori(mat).slerp(q.to_quaternion(), k).to_matrix()
+            start = start.lerp(Vector((s * 0.348, 0.031, 0.0274)), ramp(k / 0.304))
             wrist = start.lerp(wrist, k) + Vector((0.049 * s, 0, 0.303)) * sin(pi * k)
             pole = unit(s, 0.178, 0.315).lerp(pole, k)
             _, f, n, _ = _palm_frame_in_wrist_local(self.rig, side)
@@ -184,7 +193,7 @@ class Curl(FreeBody):
                     side, sh + towards.normalized() * 0.477, unit(s, 0.019, 0.216)
                 )
             elif self.mc:
-                m = rot(-s * 93, "Z") @ flat_frame(s, 0)
+                m = rot(-s * 93, "Z") @ rot(-7 - 4 * t) @ flat_frame(s, 0)
                 self.palm(
                     side,
                     (s * 0.197, 0.143, 0.0274),
@@ -226,6 +235,11 @@ class Curl(FreeBody):
                 contact["shin." + side] = 1000 * min(
                     patches["leg." + side].bvh.find_nearest(v)[3]
                     for v in p[ids["hand." + side]][::11]
+                )
+            if self.mc:
+                contact["lumbar / palm." + side] = 1000 * min(
+                    patches["trunk"].bvh.find_nearest(v)[3]
+                    for v in p[ids["hand." + side]][::18]
                 )
             if self.reach:
                 pen["palm / ankle." + side] = 1000 * patches["foot." + side].overlap(

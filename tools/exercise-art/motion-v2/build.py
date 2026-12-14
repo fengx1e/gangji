@@ -164,6 +164,11 @@ def teaching_clip(folder, key, report, steps=()):
     if "tempo" in params.get("modifiers", []) and report["poses"] == [1, 30, 59]:
         peak, release, finish = 59, 63, 86
         durations = (105, 12, 27, 6)
+    elif params.get("core_variant") == "plank" and any(
+        "10–20秒" in step for step in steps
+    ):
+        peak, release, finish = 19, 71, 89
+        durations = (18, 450, 18, 2)
     elif report["motion"] == "肩袖旋转" and params.get("body_setup") == "side_lying":
         peak, release, finish = 38, 46, 83
         durations = (39, 30, 75, 6)
