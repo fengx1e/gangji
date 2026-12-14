@@ -1,64 +1,7 @@
 'use strict';
 GangjiTools.register(T=>{
-  const {ctx,model,stats,send,save,prefs,btn,row,note,input,select,show,el,val,slot,set,esc,clone,close}=T;
-  const plans=()=>model().templates||[], plan=id=>plans().find(p=>p.id===Number(id));
-  const day=t=>stats.dayKey(t), today=()=>day(Date.now());
-  const names=()=>Object.fromEntries(plans().map(p=>[p.id,p.name]));
-  function next(){
-    const s=prefs().schedule;
-    if(!s)return null;
-    const done=model().history.filter(w=>w.endedAt>=s.since);
-    if(s.method==='rotate'){
-      const order=s.order.filter(id=>plan(id));
-      if(!order.length)return null;
-      let index=0;
-      for(const w of done.slice().reverse())if(w.templateId===order[index])index=(index+1)%order.length;
-      if(s.defer>today())return null;
-      return plan(order[(index+(s.skip||0))%order.length]);
-    }
-    const id=s.exceptions?.[today()]??s.week[new Date().getDay()];
-    return done.some(w=>w.templateId===+id&&day(w.startedAt)===today())?null:plan(id);
-  }
-  T.next=next;
-  slot('plans',()=>{
-    const p=next();
-    return row(btn('schedule','排程与轮换'),btn('folders','文件夹'),btn('presets','课表库'))+
-      (p?row(btn('planned','下一练 · '+p.name,p.id)):prefs().schedule?note('今天没有待练计划'):'');
-  });
-  set('planned',id=>{if(T.work()?.session&&!T.work().endedAt)throw Error('请先结束当前训练');T.start(plan(id));});
-  slot('logOptions',r=>r.rev==null&&prefs().schedule?select('credit','计入排程 · 仅在排程生效期内',{0:'仅补录，不推进',...names()},r.templateId||0):'');
-  slot('credit',r=>{if(el('credit'))r.templateId=+val('credit');});
-  set('schedule',()=>{
-    const s=prefs().schedule||{},labels=['日','一','二','三','四','五','六'];
-    const choices={'0':'休息',...names()};
-    show('排程与轮换',select('method','安排方式',{off:'不安排',fixed:'固定星期',rotate:'完成后轮换'},s.method||'off')+
-      '<section id="t-week">'+labels.map((n,i)=>select('d'+i,'周'+n,choices,s.week?.[i]||0)).join('')+'</section>'+
-      '<section id="t-cycle">'+note('按训练页的计划顺序轮换，勾选参与的计划。完成当前计划才会前进。')+
-      plans().map(p=>'<label><span><input type="checkbox" data-cycle="'+p.id+'" '+(!s.order||s.order.includes(p.id)?'checked':'')+'> '+esc(p.name)+'</span></label>').join('')+'</section>'+
-      (next()?input('defer','仅调整今天的计划 · 选择其他日期或直接跳过','','date')+
-        row(btn('skip','跳过今天'),btn('defer','单次改期')):'')+note('重新保存排程后从今天重新计算，补录默认不推进轮换。'),
-      '保存排程',()=>{
-        const order=Array.from(T.panel.querySelectorAll('[data-cycle]:checked'),n=>+n.dataset.cycle);
-        if(!order.length&&val('method')==='rotate')throw Error('请至少选择一个计划');
-        save('schedule',val('method')==='off'?null:{method:val('method'),week:labels.map((_,i)=>+val('d'+i)),order,since:Date.now()});close();
-      },()=>{
-        const update=()=>{el('week').classList.toggle('hidden',val('method')!=='fixed');el('cycle').classList.toggle('hidden',val('method')!=='rotate');};
-        el('method').onchange=update;update();
-      });
-  });
-  for(const op of ['skip','defer'])set(op,()=>{
-    const s=clone(prefs().schedule),date=val('defer'),p=next();
-    if(op==='defer'&&date<=today())throw Error('请选择未来日期');
-    if(s.method==='rotate'){
-      s.order=s.order.filter(id=>plan(id));
-      const n=s.order.indexOf(p.id)+(op==='skip'?1:0);
-      s.order=s.order.slice(n).concat(s.order.slice(0,n));s.since=Date.now();s.defer=op==='defer'?date:'';
-    }else{
-      s.exceptions={...s.exceptions,[today()]:0};
-      if(op==='defer')s.exceptions[date]=p.id;
-    }
-    save('schedule',s);close();
-  });
+  const {ctx,model,save,prefs,btn,row,note,input,show,val,set,esc,clone,close}=T;
+  const plans=()=>model().templates||[];
   let folder='';
   const folders=()=>prefs().folders||[];
   T.filterPlans=list=>!folder?list:list.filter(p=>folders().some(f=>f.name===folder&&f.ids.includes(p.id)));

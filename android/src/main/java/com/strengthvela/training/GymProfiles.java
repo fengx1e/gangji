@@ -34,7 +34,17 @@ final class GymProfiles {
                 String code = key(raw.getString(k));
                 if (unique.add(code)) equipment.put(code);
             }
-            clean.put(Wire.object("id", id, "name", name, "equipment", equipment));
+            JSONObject gym = Wire.object("id", id, "name", name, "equipment", equipment);
+            JSONObject loading = entry.optJSONObject("loading");
+            if (loading != null) {
+                JSONObject types = new JSONObject();
+                for (String code : unique) {
+                    String type = loading.optString(code);
+                    if ("plate".equals(type) || "pin".equals(type) || "both".equals(type)) types.put(code, type);
+                }
+                if (types.length() > 0) gym.put("loading", types);
+            }
+            clean.put(gym);
         }
         if (!active.isEmpty() && !ids.contains(active)) throw new IllegalArgumentException("找不到当前场地");
         JSONObject result = Wire.object("active", active, "items", clean);

@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const window = {};
-for (const file of ['catalog','stats','gym-catalog','gyms','review']) {
+for (const file of ['catalog','stats','gym-catalog','gear-art','gyms','review']) {
   const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(url, 'utf8'), {window});
 }
@@ -79,4 +79,25 @@ test('long prompts stop at movement boundaries and disclose omitted detail', () 
   assert.ok(text.length <= 20000);
   assert.match(text,/共 600 次/);
   assert.match(text,/部分明细因篇幅省略/);
+});
+
+test('equipment illustrations cover the inventory and explicit loading rules keep generic moves',()=>{
+  const art=window.GangjiGearArt;
+  const codes=Object.values(equipment.groups).flatMap(Object.keys);
+  const drawings=codes.map(id=>art.svg(id));
+  assert.equal(new Set(drawings).size,codes.length);
+  for(const svg of drawings)assert.match(svg,/<(path|circle|rect) /);
+  for(const [id,type] of gyms.needsType){
+    const codes=gyms.requirements.get(id);
+    assert.equal(codes.length,1);
+    const code=codes[0];
+    assert.ok(art.variants.has(code),id);
+    assert.notEqual(art.svg(code,'pin'),art.svg(code,'plate'));
+    const allowed=choice=>gyms.filter({equipment:codes,loading:{[code]:choice}})({k:id});
+    for(const v of ['both',undefined,type])assert.ok(allowed(v),id);
+    assert.equal(allowed(type==='pin'?'plate':'pin'),false,id);
+  }
+  const gym={equipment:['shoulder'],loading:{shoulder:'pin'}};
+  assert.ok(gyms.filter(gym)({k:'gj_0124'}));
+  assert.match(gyms.names(gym)[0],/插片式/);
 });

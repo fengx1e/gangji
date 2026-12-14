@@ -27,7 +27,7 @@ await tab('history');await tool('undoJournal');assert.equal((await state()).hist
 await tab('analysis');await tap('[data-tool=analysisMode][data-ref=progress]');await tool('yearMap');assert.ok(await p.locator('.dates button').count()>=365);await tool('close');
 await p.locator('.rm-panel svg').scrollIntoViewIfNeeded();await shot('radar');
 await tap('[data-ref=muscles]');await tool('targetMuscle');await p.fill('#t-high','10');await tap('#t-ok');
-await tab('train');await tool('schedule');await p.selectOption('#t-method','rotate');await tap('#t-ok');
+await tab('train');await tool('schedule');await tap('[data-method=rotate]');await tap('#t-ok');
 await tool('presets');await shot('courses');await tool('close');
 await tool('folders');await tool('editFolder');await p.fill('#t-folder','健身房');await tap('#t-ok');
 await tap('[data-act=editTpl]');await tool('alternate');
