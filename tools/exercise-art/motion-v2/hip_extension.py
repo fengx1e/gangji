@@ -4,6 +4,7 @@ from math import radians
 
 import numpy as np
 from assemblies import Equipment, Grip
+from batch_templates import bent_leg, unit
 from hand_grip import _palm_frame_in_wrist_local
 from mathutils import Matrix, Vector
 from qa_check import geometry, segmentation, signed
@@ -76,7 +77,7 @@ class HipExtension:
             hip = self.p.bone_world_head("root")
             region = pts[(abs(pts[:, 0]) < 0.15) & (abs(pts[:, 1] - hip.y) < 0.065)]
             self.fit.append(
-                (u, self.p.rig.location.z, float(region[:, 2].max()) + 0.049)
+                (u, self.p.rig.location.z, float(region[:, 2].max()) + 0.052)
             )
         sub.levels = previous
         self.bell = pf.empty("Bridge weight")
@@ -111,7 +112,7 @@ class HipExtension:
         self.feet = {side: lock(pose, pf, "foot." + side) for side, _ in SIDES}
 
     def place(self, u):
-        pitch = -66 - 24 * u if not self.floor_back else -90 - 22 * u
+        pitch = -49 - 41 * u if not self.floor_back else -90 - 22 * u
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
         self.p.set_spine(head_pitch_deg=10)
@@ -122,7 +123,7 @@ class HipExtension:
             ankle = self.ankles[side]
             if side == "R" and self.single:
                 ankle = Vector((-0.17, -0.486, 0.52))
-            self.p.pose_leg(side, ankle, (0.1 * sign, -0.36, 1), (0.03 * sign, -1, 0))
+            bent_leg(self.p, side, ankle, unit(0.08 * sign, -0.12, 1), 0)
 
     def sample(self, u):
         self.place(u)
@@ -146,4 +147,4 @@ class HipExtension:
         return self.feet[side], None if self.single and side == "R" else self.foot_z
 
     def camera(self, scene):
-        frame_camera(scene, (4.1, -2.4, 1.6), (0, 0, 0.48), 3.8, 65)
+        frame_camera(scene, (4.1, -1.6, 0.86), (0, 0, 0.48), 3.8, 65)
