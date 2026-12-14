@@ -306,7 +306,7 @@ test('format, version, timestamp, gzip, nickname, and both byte limits use the c
   const key = await issue(env);
   await expectError(await sync(env, 'PUT', key, sample, { headers: { 'Content-Encoding': 'identity' } }), 415, 'unsupported_encoding');
   await expectError(await sync(env, 'PUT', key, sample, { headers: { 'Content-Type': 'text/plain' } }), 415, 'unsupported_encoding');
-  await expectError(await sync(env, 'PUT', key, { ...sample, version: 2 }), 422, 'unsupported_version');
+  await expectError(await sync(env, 'PUT', key, { ...sample, version: 3 }), 422, 'unsupported_version');
   await expectError(await sync(env, 'PUT', key, { ...sample, format: 'private-marker' }), 400, 'invalid_backup');
   await expectError(await sync(env, 'PUT', key, { ...sample, personal: { name: 'private-marker' } }), 400, 'invalid_backup');
   await expectError(await sync(env, 'PUT', key, sample, { headers: { 'X-Gangji-Exported-At': '1' } }), 400, 'invalid_backup');
@@ -441,4 +441,32 @@ test('ChatGPT reads plans in the phone\'s order, renames them, reorders them and
     { type: 'saveTemplate', name: '腿日', restSeconds: null, moves: [
       { key: 'ex_0203', name: '绳索后三角肌划船（绳把）', sets: [[0, 150, 12, 0]] }, { key: 'ex_0025', name: '杠铃卧推', sets: [[0, 1000, 5, 0]] }] },
   ]);
+});
+
+test('v2 mixed sessions, historical aliases, nested set metadata and write-back', async t => {
+  const env = database(t), key = await issue(env);
+  const v2 = structuredClone(sample);
+  v2.version = 2;
+  const id = 'rowing-machine-steady-state';
+  v2.history[0].moves.push({ key:id, name:'划船', log:'distance_time', sets:[[4,0,1800,1]] });
+  v2.history[0].marks[4] = {d:5000};
+  assert.equal((await sync(env,'PUT',key,v2)).status,200);
+  const row = (await tool(env,'get_workout',{session:'synthetic-sync'})).rows.at(-1);
+  assert.equal(row.durationSeconds,1800);
+  assert.equal(row.distanceMeters,5000);
+  assert.equal(row.reps,undefined);
+  const old = await tool(env,'get_exercise_history',{key:'barbell-bench-press'});
+  assert.equal(old.pinnedNote,'模拟备注');
+  assert.equal(old.estimated1RM.value,50.8);
+  await tool(env,'add_workout',{date:'2025-12-20',exercises:[
+    {key:id,sets:[{weightKg:0,durationSeconds:1800,distanceMeters:5000}]},
+    {key:'dumbbell-row-unilateral',sets:[{weightKg:10,reps:8,side:'L'},{weightKg:12,reps:7,side:'R'}]}
+  ]});
+  const added = (await (await changes(env,key)).json()).changes[0].workout;
+  assert.equal(added.moves[0].log,'distance_time');
+  assert.equal(added.moves[0].sets[0][2],1800);
+  assert.equal(added.moves[1].sides,'single');
+  assert.deepEqual(added.marks, {1:{d:5000},2:{side:'L'},3:{side:'R'}});
+  v2.history[0].moves[1].sets[0][2] = 86401;
+  await expectError(await sync(env,'PUT',key,v2),400,'invalid_backup');
 });

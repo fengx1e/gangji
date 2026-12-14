@@ -23,12 +23,15 @@ const changeDate = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', de
 const changeStart = { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: '开始时间 HH:MM（24 小时制）。' };
 const changeSession = { type: 'string', minLength: 1, maxLength: 64, description: '训练的 session，来自 list_workouts。' };
 const changeExerciseName = { type: 'string', minLength: 1, maxLength: 64, description: '动作中文名，如「杠铃卧推」。' };
-const changeExerciseKey = { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,23}$', description: '动作键。名称有歧义时，用候选里的 key。' };
+const changeExerciseKey = { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,63}$', description: '动作键。名称有歧义时，用候选里的 key。' };
 const changeSets = {
   type: 'array', minItems: 1, maxItems: 30, items: {
-    type: 'object', additionalProperties: false, required: ['weightKg', 'reps'], properties: {
+    type: 'object', additionalProperties: false, required: ['weightKg'], properties: {
       weightKg: { type: 'number', minimum: 0, maximum: 500, description: '重量 kg，自重填 0，精确到 0.1。' },
-      reps: { type: 'integer', minimum: 0, maximum: 999 },
+      reps: { type: 'integer', minimum: 0, maximum: 999, description: '次数类动作必填' },
+      durationSeconds: { type: 'integer', minimum: 0, maximum: 86400 },
+      distanceMeters: { type: 'integer', minimum: 0, maximum: 500000 },
+      side: { type: 'string', enum: ['L', 'R'] },
       type: { type: 'string', enum: ['normal', 'warmup', 'drop', 'failure'], description: '组类型，默认 normal（正式组）。' },
       rpe: { type: 'number', minimum: 6, maximum: 10, description: '可选，6–10，步长 0.5。' },
     },
@@ -41,6 +44,9 @@ const changeExercises = {
     type: 'object', additionalProperties: false, required: ['sets'],
     properties: {
       name: changeExerciseName, key: changeExerciseKey,
+      log: { type:'string', enum:['weight_reps','reps','assisted_reps','bw_reps','time','weight_time','distance_time','weight_distance'] },
+      load: { type:'string', enum:['total','per_hand','one','added','assist','none'] },
+      sides: { type:'string', enum:['single','alternating','both'] },
       custom: { type: 'boolean', description: '动作库里没有相近动作时设为 true，按 name 记为自定义动作（部位统计归入「其他」）。只在 search_exercises 的结果里确实没有同一个动作时使用。' },
       sets: changeSets,
     },
@@ -252,7 +258,7 @@ function changeSearch(args, backup, pending) {
     query,
     results: changeSuggest(query, index, limit, args.part).map(({ item, score }) => ({
       key: item.key, name: item.name, ...(item.english ? { english: item.english } : {}), part: item.part,
-      timesTrained: item.uses, ...(item.custom ? { custom: true } : {}), match: score >= 99 ? 'exact' : score >= 60 ? 'close' : 'similar',
+      ...format.metadata(item), timesTrained: item.uses, ...(item.custom ? { custom: true } : {}), match: score >= 99 ? 'exact' : score >= 60 ? 'close' : 'similar',
     })),
   });
   const note = '从候选里选和原动作最贴近的一个直接用它的 key 写入，写入后告诉用户对应关系；没有相近的动作时写入时设 custom: true。';
@@ -263,24 +269,28 @@ function changeSearch(args, backup, pending) {
 /** Catalog exercises, the user's own exercises, and the names their history, plans and queued changes use. */
 function changeExerciseIndex(backup, pending = []) {
   const index = new Map();
-  for (const entry of catalog.exercises) {
-    index.set(entry.k, { key: entry.k, name: entry.n, english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en], uses: 0 });
+  const source = backup?.version === 2 ? catalog : catalogV1;
+  index.v2 = source === catalog;
+  index.keyOf = key => Object.hasOwn(source.legacy, key) ? source.legacy[key] : key;
+  for (const entry of source.exercises) {
+    index.set(entry.k, { key: entry.k, name: entry.n, log:entry.lt, sides:entry.sd, load:entry.ld, english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en], uses: 0 });
   }
   // Added on the phone (Android 0.4.0+) with a body part and equipment; keys follow changeCustomKey.
   for (const entry of Array.isArray(backup?.personal?.customExercises) ? backup.personal.customExercises : []) {
     if (typeof entry?.k !== 'string' || !/^cx_[0-9a-f]{8}$/.test(entry.k) || typeof entry.n !== 'string' || index.has(entry.k)) continue;
-    index.set(entry.k, { key: entry.k, name: entry.n, part: typeof entry.p === 'string' ? entry.p : '其他', aliases: [entry.n], uses: 0, custom: true });
+    index.set(entry.k, { key: entry.k, name: entry.n, ...format.metadata(entry), part: typeof entry.p === 'string' ? entry.p : '其他', aliases: [entry.n], uses: 0, custom: true });
   }
   const add = (move, used) => {
     if (!move?.key || !move.name) return;
-    const item = index.get(move.key) ?? { key: move.key, name: move.name, part: '其他', aliases: [], uses: 0, custom: true };
+    const key = index.keyOf(move.key);
+    const item = index.get(key) ?? { key, name: move.name, ...format.metadata(move), part: '其他', aliases: [], uses: 0, custom: true };
     item.aliases.push(move.name);
     if (used) item.uses++;
-    index.set(move.key, item);
+    index.set(key, item);
   };
   for (const workout of backup?.history ?? []) {
     const keys = new Set();
-    for (const move of (workout.kept ?? []).concat(workout.moves ?? [])) { add(move, !keys.has(move.key)); keys.add(move.key); }
+    for (const move of (workout.kept ?? []).concat(workout.moves ?? [])) { add(move, !keys.has(index.keyOf(move.key))); keys.add(index.keyOf(move.key)); }
   }
   for (const plan of backup?.templates ?? []) for (const move of plan.moves ?? []) add(move, false);
   for (const op of pending) {
@@ -323,8 +333,8 @@ function changeTemplates(args, backup, pending) {
   const plans = (backup?.templates ?? []).map((plan, i) => ({
     order: i + 1, name: plan.name, restSeconds: plan.restSeconds,
     exercises: (plan.moves ?? []).map(move => ({
-      key: move.key, name: move.name, part: index.get(move.key)?.part ?? '其他',
-      sets: (move.sets ?? []).map(row => ({ weightKg: row[1] / 10, reps: row[2], ...(row[4] ? { type: row[4] } : {}) })),
+      key: move.key, name: move.name, ...format.metadata(move), part: index.get(index.keyOf(move.key))?.part ?? '其他',
+      sets: (move.sets ?? []).map(row => ({ ...format.setValues(move,row,{d:row[5],side:row[6]}), ...(row[4] ? { type: row[4] } : {}) })),
     })),
   }));
   const queued = pending.filter(op => ['saveTemplate', 'deleteTemplate', 'orderTemplates'].includes(op.type));
@@ -345,7 +355,7 @@ function changeCustomKey(name) {
 
 function changeResolve(spec, index, path) {
   if (spec.key) {
-    const item = index.get(catalog.legacy[spec.key] ?? spec.key);
+    const item = index.get(index.keyOf(spec.key));
     if (!item) throw new ToolError('EXERCISE_NOT_FOUND', path + ' 的动作键 ' + spec.key + ' 不存在。请用 search_exercises 查找。');
     return item;
   }
@@ -382,18 +392,36 @@ function changeMoves(exercises, index, forTemplate) {
   const moves = [], marks = {}, resolved = [];
   exercises.forEach((exercise, i) => {
     const item = changeResolve(exercise, index, 'exercises[' + i + ']');
+    const meta = {...format.metadata(item), ...format.metadata(exercise)};
+    if (!index.v2 && Object.keys(meta).length) changeBad('exercises', '请先同步 v2 备份再使用扩展记录方式。');
+    const timed = format.timed(meta.log);
+    const distance = ['distance_time','weight_distance'].includes(meta.log);
     const sets = exercise.sets.map((set, j) => {
+      const path = 'exercises[' + i + '].sets[' + j + ']';
+      if (timed !== (set.durationSeconds !== undefined) ||
+          (!timed && meta.log !== 'weight_distance') !== (set.reps !== undefined) ||
+          (!distance && set.distanceMeters !== undefined) ||
+          (set.side && meta.sides !== 'single')) changeBad(path, '次数、秒数、距离或左右侧与记录方式不符。');
+      const count = set.durationSeconds ?? set.reps ?? 0;
       const type = CHANGE_SET_TYPES.includes(set.type) ? set.type : null;
       if (set.rpe !== undefined && set.rpe * 2 !== Math.round(set.rpe * 2)) changeBad('exercises[' + i + '].sets[' + j + '].rpe', '步长为 0.5。');
       const weight = Math.round(set.weightKg * 10);
-      if (forTemplate) return type ? [0, weight, set.reps, 0, type] : [0, weight, set.reps, 0];
+      if (forTemplate) {
+        const row = [0, weight, count, 0];
+        if (type || set.distanceMeters || set.side) row.push(type || '');
+        if (set.distanceMeters || set.side) row.push(set.distanceMeters || 0);
+        if (set.side) row.push(set.side);
+        return row;
+      }
       const mark = {};
       if (type) mark.t = type;
+      if (set.side) mark.side = set.side;
+      if (set.distanceMeters) mark.d = set.distanceMeters;
       if (set.rpe !== undefined) mark.rpe = set.rpe;
       if (Object.keys(mark).length) marks[id] = mark;
-      return [id++, weight, set.reps, 1];
+      return [id++, weight, count, 1];
     });
-    moves.push({ key: item.key, name: item.name, sets });
+    moves.push({ key: item.key, name: item.name, ...meta, sets });
     resolved.push({ input: exercise.name ?? exercise.key, key: item.key, name: item.name, part: item.part, ...(item.custom ? { custom: true } : {}) });
   });
   return { moves, marks, resolved, sets: moves.reduce((sum, move) => sum + move.sets.length, 0) };
