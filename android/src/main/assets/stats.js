@@ -30,6 +30,7 @@
     if (!catalog && catalogCache) return catalogCache;
     const map = Object.create(null);
     for (const item of list) map[item.k] = item;
+    if (!catalog && root.RETIRED_EXERCISES) for (const item of root.RETIRED_EXERCISES) if (!map[item.k]) map[item.k] = item;
     const legacy = !catalog && root.LEGACY_EXERCISE_KEYS ? root.LEGACY_EXERCISE_KEYS : {};
     for (const old in legacy) if (map[legacy[old]]) map[old] = map[legacy[old]];
     if (!catalog) for (const item of customEntries) if (!map[item.k]) map[item.k] = { k: item.k, n: item.n, p: item.p, m: {} };
