@@ -1,0 +1,404 @@
+"""Delivery checks for a production batch. All evidence stays outside the checkout."""
+
+import argparse
+import json
+import math
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from inputs import Handoff, read, stem
+
+ROOT = Path(__file__).resolve().parents[3]
+FRAMES = list(range(1, 91))
+SUFFIXES = ("-720.mp4", "-720.webp", "-360.webp")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def command(*args):
+    result = subprocess.run(
+        args,
+        check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        errors="replace",
+        timeout=120,
+    )
+    require(
+        result.returncode == 0, (result.stderr or result.stdout or str(args)).strip()
+    )
+    return result.stdout.strip()
+
+
+def compare_parameters(data, baseline, decisions, changes):
+    drops = read(data.root / "build/work/class_overrides.json")["drop"]
+    require(baseline, "Missing previous parameter snapshot")
+    for key, entry in baseline.items():
+        if key in drops and key not in data.master:
+            continue
+        require(key in data.entries, f"Missing previous exercise {key}")
+        current = data.entries[key]["params"]
+        for field, previous in entry["params"].items():
+            value = current.get(field)
+            if previous is None or value == previous:
+                continue
+            decision = decisions.get(key, {}).get(field, {})
+            steps = data.instructions[key]["steps"]
+            step = decision.get("step", 0)
+            valid = (
+                value is not None
+                and value != "?"
+                and decision.get("value") == value
+                and isinstance(step, int)
+                and 1 <= step <= len(steps)
+                and decision.get("quote") == steps[step - 1]
+                and bool(decision.get("reason", "").strip())
+            )
+            changes.append(
+                {
+                    "key": key,
+                    "field": field,
+                    "before": previous,
+                    "after": value,
+                    "decision": decision,
+                    "verified": valid,
+                }
+            )
+    errors = [f"{d['key']}.{d['field']}" for d in changes if not d["verified"]]
+    require(
+        not errors, f"Cleared or unsupported parameter changes: {', '.join(errors)}"
+    )
+
+
+def check_parameters(data, keys, review_dir, changes):
+    baseline = read(review_dir / "previous.json")
+    decisions = read(review_dir / "decisions.json")
+    compare_parameters(data, baseline, decisions, changes)
+    pending = []
+    plan = (data.root / "blender/production-batches.md").read_text(encoding="utf-8-sig")
+    for line in plan.splitlines():
+        if "=?" in line and any(f"`{key}`" in line for key in keys):
+            pending.append(line.split("`")[1])
+    for key in keys:
+        fields = data.entries[key]["params"]
+        required = data.templates[data.entries[key]["motion"]]
+        missing = {
+            f for f, spec in required.items() if spec["required"] and f not in fields
+        }
+        missing.update(f for f, v in fields.items() if v is None or v == "?")
+        pending.extend(f"{key}.{f}" for f in sorted(missing))
+    require(not pending, "Pending parameters: " + ", ".join(pending))
+
+
+def check_keys(data, batch, out, summary, passed, skipped):
+    keys = data.batch(batch)
+    drops = read(data.root / "build/work/class_overrides.json")["drop"]
+    require(
+        summary["batch"] == batch
+        and len(passed + skipped) == len(keys)
+        and set(passed + skipped) == set(keys),
+        "Batch membership mismatch",
+    )
+    for key in keys:
+        require(
+            key not in drops and data.master[key]["priority"] == "P1",
+            f"Invalid batch key {key}",
+        )
+        data.exercise(key)
+    for item in out.iterdir():
+        if item.is_dir():
+            require(item.name in keys, f"Unknown exercise folder {item.name}")
+    for path in out.rglob("*"):
+        name = path.name
+        require(
+            not re.search(
+                r"(^|[^a-zA-Z0-9])(?:rp_|2-to-1-landing|90-90-hip-switches)", name
+            ),
+            f"Legacy identifier {name}",
+        )
+        if path.suffix.lower() in (".mp4", ".webp", ".gif"):
+            key = path.parent.name
+            require(
+                key in passed
+                and path.parent == out / key
+                and name in {key + s for s in SUFFIXES},
+                f"Unexpected or stale media {path.relative_to(out)}",
+            )
+
+
+def check_webp(path, size):
+    with Image.open(path) as image:
+        require(
+            image.format == "WEBP"
+            and image.size == (size, size)
+            and image.n_frames == 90
+            and image.info["loop"] == 0,
+            f"Invalid animation {path.name}",
+        )
+        first = image.convert("RGB").tobytes()
+        elapsed = 0
+        for i in range(90):
+            image.seek(i)
+            image.load()
+            elapsed += image.info["duration"]
+        require(
+            elapsed == 3000 and first == image.convert("RGB").tobytes(),
+            f"Loop error {path.name}",
+        )
+
+
+def check_media(out, key, report):
+    require(
+        report["exercise"] == key
+        and report.get("mode") == "full"
+        and report["passed"] is True
+        and report["violations"] == []
+        and report["summary"]["frames"] == 90
+        and [row["frame"] for row in report["frames"]] == FRAMES,
+        "Incomplete full QA",
+    )
+    require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
+    for row in report["frames"]:
+        for name, limit in (("contact_mm", 10), ("penetration_mm", 5)):
+            values = row[name].values()
+            require(
+                values and all(math.isfinite(v) and v <= limit for v in values),
+                f"{name} frame {row['frame']}",
+            )
+        require(
+            row["drift_mm"] <= 1
+            and (row.get("sync_mm") is None or row["sync_mm"] <= 1)
+            and row.get("face_mm", 30) >= 30,
+            f"Contact or clearance frame {row['frame']}",
+        )
+    paths = [out / key / (key + s) for s in SUFFIXES]
+    video = json.loads(
+        command(
+            "ffprobe",
+            "-v",
+            "error",
+            "-count_frames",
+            "-of",
+            "json",
+            "-show_streams",
+            "-select_streams",
+            "v:0",
+            str(paths[0]),
+        )
+    )["streams"][0]
+    require(
+        (
+            video["width"],
+            video["height"],
+            video["codec_name"],
+            video["avg_frame_rate"],
+            int(video["nb_read_frames"]),
+            float(video["duration"]),
+        )
+        == (720, 720, "h264", "30/1", 90, 3),
+        "Invalid video",
+    )
+    check_webp(paths[1], 720)
+    check_webp(paths[2], 360)
+
+
+def check_highlights(exercise, report):
+    require(report["weights"] == exercise.weights, "Weights differ from mf")
+    single = exercise.unilateral or exercise.params["limb_mode"] == "unilateral"
+    alternating = exercise.params["limb_mode"] == "alternating"
+    expected = ["L" if single else "both"] * 90
+    if alternating:
+        expected = ["L" if f <= 45 or f == 90 else "R" for f in FRAMES]
+    require(
+        report["frame_sides"] == expected and set(report["materials"]) == set(expected),
+        "Incorrect active side or timing",
+    )
+    for side, masks in report["materials"].items():
+        target = {
+            arm: exercise.weights if side in ("both", arm) else {} for arm in ("L", "R")
+        }
+        require(masks == target, f"Incorrect material masks or colors for {side}")
+
+
+def check_repository(data, base):
+    branch = command("git", "branch", "--show-current")
+    require(branch.startswith("codex/") and branch != base, "Unexpected PR head")
+    require(not command("git", "status", "--porcelain"), "Uncommitted changes")
+    pr = json.loads(
+        command(
+            "gh",
+            "pr",
+            "view",
+            branch,
+            "--json",
+            "state,baseRefName,baseRefOid,headRefName,headRefOid,mergeable,url",
+        )
+    )
+    require(
+        pr["headRefName"] == branch
+        and pr["baseRefName"] == base
+        and pr["state"] == "OPEN"
+        and pr["headRefOid"] == command("git", "rev-parse", "HEAD")
+        and pr["mergeable"] == "MERGEABLE",
+        "Check PR target, pushed commit and mergeability",
+    )
+    command("git", "fetch", "origin", "main", *([] if base == "main" else [base]))
+    require(
+        pr["baseRefOid"] == command("git", "rev-parse", f"origin/{base}"),
+        "Stale PR base",
+    )
+    command("git", "merge-tree", "--write-tree", "origin/main", "HEAD")
+    check_diff(data, f"origin/{base}...HEAD")
+    return pr["url"]
+
+
+def check_diff(data, revision):
+    files = command("git", "diff", "--no-renames", "--name-only", revision).splitlines()
+    paths = []
+    for path in files:
+        require(
+            path.startswith("tools/exercise-art/")
+            and Path(path).suffix in {".py", ".ps1", ".md"},
+            f"Unexpected PR file {path}",
+        )
+        if (ROOT / path).exists() and path.endswith(".py"):
+            paths.append(path)
+    diff = command("git", "diff", "--no-renames", "--unified=0", revision)
+    added = "\n".join(
+        s[1:]
+        for s in diff.splitlines()
+        if s.startswith("+") and not s.startswith("+++")
+    )
+    require(
+        "GIT binary patch" not in diff and "Binary files " not in diff, "Binary content"
+    )
+    require(
+        not re.search(
+            r"(?i)\b[a-z]:[\\/]|/(?:users|home)/[^/\s]+/|\\\\[^\\\s]+\\users\\", added
+        ),
+        "Local path found",
+    )
+    require(
+        not re.search(r"""["'](?:steps|tips|movekit|old_ids|mf)["']\s*:""", added),
+        "Possible private data",
+    )
+    names = {row["name"] for row in data.master.values()}
+    literals = set(re.findall(r"""['"\x60]([^'"\x60\n]+?)['"\x60]""", added))
+    for key, row in data.instructions.items():
+        require(
+            not any(step in added for step in row["steps"] if len(step) >= 10),
+            "Instruction text in PR",
+        )
+        require(
+            key not in literals or "-" not in key and "_" not in key,
+            "Catalog key in PR",
+        )
+        if row["name"] not in data.templates:
+            require(row["name"] not in literals, "Exercise name in PR")
+    for line in added.splitlines():
+        if line.startswith(("|", "- ", "* ")):
+            require(
+                not any(
+                    name in data.master or name in names
+                    for name in (s.strip() for s in line.lstrip("-* ").split("|"))
+                ),
+                "Catalog list in PR",
+            )
+    command("ruff", "check", *(paths or ["tools/exercise-art/motion-v2"]))
+
+
+def verify(data, batch, out, summary, review_dir, base):
+    result = {
+        "batch": batch,
+        "passed": False,
+        "directory": str(out),
+        "changes": [],
+        "checks": {},
+    }
+    path = out / f"machine-batch-{batch:03}.json"
+    passed = [stem(key) for key in summary["passed"]]
+    skipped = [row["key"] for row in summary["failures"]]
+    result.update(rendered=passed, skipped=skipped)
+
+    def check(name, target, function, *args):
+        group = result["checks"].setdefault(name, {"passed": 0, "errors": []})
+        try:
+            value = function(*args)
+            if value:
+                result["pr"] = value
+            group["passed"] += 1
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+            subprocess.SubprocessError,
+        ) as exc:
+            group["errors"].append({"target": target, "error": str(exc)})
+
+    check(
+        "parameters",
+        "plan",
+        check_parameters,
+        data,
+        passed,
+        review_dir,
+        result["changes"],
+    )
+    check("keys", "batch", check_keys, data, batch, out, summary, passed, skipped)
+    for key in passed:
+
+        def media(key=key):
+            qa = read(out / key / "qa-report.json")
+            require(
+                qa["params"] == data.exercise(key).params, "Render parameters are stale"
+            )
+            check_media(out, key, qa)
+
+        def highlights(key=key):
+            check_highlights(data.exercise(key), read(out / key / "qa-report.json"))
+
+        check("media", key, media)
+        check("highlights", key, highlights)
+    check("repository", "PR", check_repository, data, base)
+    result["passed"] = bool(passed) and all(
+        not v["errors"] for v in result["checks"].values()
+    )
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(
+        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf8"
+    )
+    temporary.replace(path)
+    print(f"Machine verification: {result['passed']}  {path}")
+    return result["passed"]
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--batch", type=int, required=True)
+    parser.add_argument("--review-dir", type=Path, required=True)
+    parser.add_argument("--base", default="main")
+    args = parser.parse_args()
+    args.out = args.out.resolve()
+    if args.out.is_relative_to(ROOT):
+        parser.error("Output must be outside the checkout")
+    (args.out / f"machine-batch-{args.batch:03}.json").unlink(missing_ok=True)
+    summary = read(args.out / f"batch-{args.batch:03}.json")
+    if not verify(
+        Handoff(args.data), args.batch, args.out, summary, args.review_dir, args.base
+    ):
+        sys.exit(1)

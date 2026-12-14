@@ -8,7 +8,7 @@
 
 ```powershell
 ./tools/exercise-art/motion-v2/build.ps1 -Key machine-pulldown -DataDir $DataDir -BodyDir $BodyDir -OutDir $OutDir -Blender $Blender
-./tools/exercise-art/motion-v2/build.ps1 -Batch 106 -DataDir $DataDir -BodyDir $BodyDir -OutDir $OutDir -Blender $Blender
+./tools/exercise-art/motion-v2/build.ps1 -Batch $Batch -DataDir $DataDir -BodyDir $BodyDir -OutDir $OutDir -Blender $Blender -ReviewDir $ReviewDir -Base $Base
 ```
 
 输出目录应在仓库外。批次号以交接包 `production-batches.md` 为准。当前批次可能包含尚未实现的装配，入口继续检查其他成员，汇总失败和通过的 key，并在批次有失败时返回非零。用 `-CheckOnly` 时仍跑满 90 帧，可把输出指向独立的诊断目录。
@@ -25,6 +25,20 @@
 - 新增模板时定义器械与接触目标接口、按行程生成姿势及器械轨迹的函数、镜头、适用参数以及专项检查。然后用交接包中的几种代表动作验证各自的接触和循环。
 
 本轮装配覆盖宽正握高位下拉、指定握法的自由重量或单握把划船、站姿标准弯举，以及地面和垫高的双臂俯卧撑。需要不同支点或动作阶段的变式先补齐装配和模板入口，再扩大批次。检查针对输出的 90 帧。
+
+## 交付核验
+
+每批使用独立的外部输出目录。生产模式自动调用 `verify_batch.py`，写入 `machine-batch-<批次>.json`，包含成片目录、逐字段依据、五项检查结果和出错对象。仅当 `passed` 为真时，已出片动作可以交复核。清单另列跳过项。批次中有跳过时构建入口仍返回非零，方便调用方安排补做。单动作和仅检查模式供调试。
+
+重建前将上一版参数表保存为外部核验目录下的 `previous.json`。同目录的 `decisions.json` 以动作 key 和参数名两级索引，逐项记录 `value`、从 1 开始的 `step`、对应步骤全文 `quote` 与 `reason`。无变更时可用空对象。比对所有上一版非空值，阻止字段丢失和无依据的替换。参数定值写入交接包的覆盖表后重建。保留核验基线供复查，下一轮使用新快照。
+
+核验还需 Git、已登录的 GitHub CLI 和 Ruff。目标分支默认 main，叠加 PR 时通过 Base 指明直接目标。核验会读取线上 PR、刷新远程引用、模拟合并并检查改动范围。旧片缺少逐帧材质记录时，需重新渲染才能通过新版核验。
+
+仅重新核验已有生产批次时运行
+
+```powershell
+python -I ./tools/exercise-art/motion-v2/verify_batch.py --batch $Batch --data $DataDir --out $OutDir --review-dir $ReviewDir --base $Base
+```
 
 ## 素材
 

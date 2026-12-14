@@ -41,6 +41,7 @@ def main():
     report_path = out / "qa-report.json"
     report = json.loads(report_path.read_text(encoding="utf8"))
     report.update(
+        mode="full",
         exercise=ex.key,
         name=ex.name,
         motion=ex.motion,
@@ -66,6 +67,8 @@ def main():
     render_start = perf_counter()
     studio.eevee(scene, shadow)
     current = None
+    report["materials"] = {}
+    report["frame_sides"] = []
 
     def side(frame):
         nonlocal current
@@ -73,6 +76,7 @@ def main():
         if current != which:
             old = body.data.materials[0]
             studio.material(body, ex, which)
+            report["materials"][which] = studio.highlight_signature(body)
             if old.users == 0:
                 bpy.data.materials.remove(old)
             current = which
@@ -86,6 +90,7 @@ def main():
     for f in range(1, 91):
         scene.frame_set(f)
         side(f)
+        report["frame_sides"].append(current)
         code = (round(float(control["travel"]), 8), current)
         file = frames / f"{f:03}.png"
         if code not in seen:

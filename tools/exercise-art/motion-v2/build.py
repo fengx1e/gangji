@@ -174,11 +174,18 @@ def main():
     for path in ("data", "body", "out"):
         cli.add_argument("--" + path, required=True, type=Path)
     cli.add_argument("--blender", default="blender")
+    cli.add_argument("--review-dir", type=Path)
+    cli.add_argument("--base", default="main")
     cli.add_argument("--check-only", action="store_true")
     args = cli.parse_args()
     args.out = args.out.resolve()
+    production = args.batch is not None and not args.check_only
+    if production and not args.review_dir:
+        cli.error("Batch delivery requires --review-dir with previous.json and decisions.json")
     if args.out.is_relative_to(HERE.parents[2]):
         cli.error("Output must be outside the checkout")
+    if production:
+        (args.out / f"machine-batch-{args.batch:03}.json").unlink(missing_ok=True)
     data = Handoff(args.data)
     keys = data.batch(args.batch) if args.batch is not None else [args.key]
     records, failures = [], []
@@ -229,6 +236,11 @@ def main():
         )
         if records and not args.check_only:
             sheet(args.out, records, name + ".png", f"杠迹 · 第 {args.batch:03} 批")
+        if production:
+            from verify_batch import verify
+
+            if not verify(data, args.batch, args.out, summary, args.review_dir, args.base):
+                raise SystemExit(1)
     if failures:
         raise SystemExit(1)
 
