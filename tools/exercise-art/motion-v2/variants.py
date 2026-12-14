@@ -80,7 +80,7 @@ class Variations(UpperDumbbells):
         self.turn = self.action == "弯举" and self.grip == "rotating"
         self.extra_contacts = {}
         if self.sequence:
-            self.poses = (1, 18 if self.sequence[0] == "curl" else 14, 38)
+            self.poses = (1, 18 if self.sequence[0] == "curl" else 25, 38)
         if self.turn or self.axis == "diagonal":
             self.balanced = "circuit"
             self.poses = (1, 31, 47) if self.turn else (1, 32, 58)
@@ -247,7 +247,9 @@ class Variations(UpperDumbbells):
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
                 a = radians(22 + 133 * u)
-                return unit(s * 0.225, -0.24, -1), unit(-s * 0.34 * u, -sin(a), -cos(a))
+                return unit(s * (0.23 - 0.105 * u), -0.24 - 0.93 * u, -1), unit(
+                    -s * 1.7 * u, -sin(a), -cos(a)
+                )
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
             a = radians(24 + (92 if self.turn else 99) * u)
@@ -269,6 +271,11 @@ class Variations(UpperDumbbells):
                     )
 
                 return reach(radians(20 + 70 * rise)), reach(radians(8 + 78 * rise))
+            if "press_to_tilt" in self.params.get("modifiers", []):
+                a = radians(8 + 82 * u)
+                return unit(s * sin(a), -0.24, -cos(a)), unit(
+                    s * sin(a - 0.11), -0.34, -cos(a - 0.11)
+                )
             a = radians(21 + (69 if self.mode == "unilateral" else 169) * u)
             return unit(s * sin(a), -0.14, -cos(a)), unit(
                 s * sin(a - 0.19), -0.28, -cos(a - 0.19)

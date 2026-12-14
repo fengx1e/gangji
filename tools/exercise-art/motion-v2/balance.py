@@ -72,11 +72,15 @@ class Balance(Dumbbells):
         tilt = 0
         self.phase = u
         if self.step:
-            x, y, z = 0.069 * u, 0.017 - 0.37 * u, 0.839 + self.height * u
+            x, y, z = (
+                0.069 * u,
+                0.017 - 0.37 * u,
+                0.839 + self.height * u + (0.024 * u if self.high else 0),
+            )
             tilt = 16 * sin(pi * u)
         elif self.pistol:
-            x, y, z = 0.044, 0.022 + 0.186 * u, 0.866 - 0.508 * u
-            tilt = 24 * u
+            x, y, z = 0.044, 0.022 + 0.134 * u, 0.866 - 0.558 * u
+            tilt = 32 * u
         elif self.sidebend:
             x, y, z = 0, 0.037, 0.868
         else:
@@ -107,9 +111,9 @@ class Balance(Dumbbells):
             if self.free and side == "R":
                 hip = p.bone_world_head("upperleg01.R")
                 if self.step:
-                    a.y -= (0.34 if self.high else 0.375) * u**2
+                    a.y -= 0.727 * u**3.6 if self.high else 0.375 * u**2
                     a.z += self.height * u + (
-                        0.481 * u * u + 0.008 * sin(pi * u)
+                        0.465 * u * u + 0.014 * sin(pi * u)
                         if self.high
                         else 0.211 * sin(pi * u)
                     )
@@ -167,19 +171,26 @@ class Balance(Dumbbells):
         return fore.normalized()
 
     def idle(self, side, sign):
-        if self.kick or self.sidebend:
+        if self.sidebend:
+            from rigging import palm_rotation, solve
+
+            hip = self.p.bone_world_head("upperleg01." + side)
+            rot = palm_rotation(
+                self.p.rig, side, unit(0, 1, 0), unit(0.13, -0.39, -1), sign
+            )
+            solve(
+                self.p,
+                side,
+                hip + Vector((sign * (0.098 - 0.036 * self.phase), -0.05, 0.116)),
+                rot,
+                Vector((sign, 0.62, 0.08)),
+            )
+        elif self.kick:
             hip = self.p.bone_world_head("upperleg01." + side)
             self.p.pose_arm_relaxed(
                 side,
                 hip
-                + (pose_matrix(0) if self.sidebend else pose_matrix(77 * self.phase))
-                @ Vector(
-                    (
-                        sign * (0.138 if self.kick else 0.135),
-                        0.007 if self.kick else -0.066,
-                        0.097 if self.kick else 0.168,
-                    )
-                ),
+                + pose_matrix(77 * self.phase) @ Vector((sign * 0.138, 0.007, 0.097)),
                 (sign, 0.36, 0),
             )
         else:
@@ -187,7 +198,11 @@ class Balance(Dumbbells):
 
     def camera(self, scene):
         if self.params.get("stance") == "cross_step":
-            frame_camera(scene, (1.2, -5.39, 1.25), (0, 0, 0.86), 4.13, 67)
+            frame_camera(scene, (0.44, -5.52, 1.27), (0, 0, 0.86), 4.13, 67)
+        elif self.kick:
+            frame_camera(scene, (-2.7, -4.87, 1.45), (0, 0, 0.85), 4.09, 67)
+        elif self.kind_of == "swing":
+            frame_camera(scene, (2.65, -4.95, 1.21), (0, -0.08, 0.87), 4.07, 67)
         elif self.sidebend:
             frame_camera(scene, (1.03, -5.48, 1.15), (0, 0, 0.87), 4.1, 67)
         elif self.step:
@@ -309,9 +324,7 @@ class Stride(Lunge):
         if self.direction in ("cross", "lateral"):
             frame_camera(
                 scene,
-                (-1.04, 5.51, 1.24)
-                if self.direction == "cross"
-                else (1.9, -5.32, 1.05),
+                (0.22, -5.6, 1.37) if self.direction == "cross" else (1.9, -5.32, 1.05),
                 (0, 0.05, 0.83),
                 4.03,
                 67,

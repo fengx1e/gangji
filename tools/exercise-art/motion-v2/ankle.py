@@ -63,7 +63,7 @@ class Pinch:
             self.z += 0.002 - float(patch(self, "trunk")[:, 2].min())
         else:
             h = float(patch(self, "trunk")[:, 2].min())
-            length, y = (0.265, 0.115) if self.seated else (0.81, -0.106)
+            length, y = (0.265, 0.115) if self.seated else (0.74, -0.164)
             self.chest_pad = self.pf.pad(
                 "Cushion", (0.325, length, 0.065), (0, y, h - 0.033)
             )
@@ -79,7 +79,7 @@ class Pinch:
     def sample(self, u):
         p = self.p
         p.set_pelvis((0, 0, self.z), pitch_deg=4 if self.seated else 90)
-        p.set_spine(head_pitch_deg=0 if self.seated else -27)
+        p.set_spine(head_pitch_deg=0 if self.seated else -40 if self.low else -27)
         if self.seated:
             angle = -24 * u
             a = Vector((0, -0.517, 0.071 + 0.014 * sin(radians(-angle))))
@@ -98,7 +98,7 @@ class Pinch:
             pos = (
                 (0.168 * d, -0.137, -0.376)
                 if self.seated
-                else (-0.021 * d, -0.239, -0.06)
+                else (0.001 * d, -0.159, -0.094)
                 if self.low
                 else (0.071 * d, 0.16, -0.132)
             )
@@ -114,11 +114,11 @@ class Pinch:
 
     def camera(self, scene):
         if self.seated:
-            frame_camera(scene, (2.73, -4.4, 1.27), (0, -0.18, 0.66), 3.32, 67)
+            frame_camera(scene, (0.26, -5.4, 1.58), (0, -0.18, 0.66), 3.32, 67)
         else:
             frame_camera(
                 scene,
-                (4.47, 2.92, 1.98),
+                (4.95, -2.02, 1.28) if self.low else (5.22, 0.55, 0.88),
                 (0, 0.025, 0.47 if self.low else 0.63),
                 4.14,
                 67,

@@ -28,12 +28,14 @@ class HipExtension:
         self.load_offset = (
             0.068
             if self.crossed
-            else 0.012
+            else 0.015
             if self.single
             else 0.079
             if self.raised
             else -0.067
         )
+        if self.floor_back and self.raised:
+            self.load_offset = 0.083
         self.body = body
         self.p = pose
         self.gear = Equipment(scene)
@@ -42,9 +44,23 @@ class HipExtension:
         pose.rig.rotation_mode = "QUATERNION"
         self.chest_pad = None
         self.base = 0 if self.floor_back else 0.40
-        self.foot_z = 0.106 if self.crossed else 0.19 if self.raised else 0
+        self.foot_z = (
+            0.106
+            if self.crossed
+            else 0.084
+            if self.floor_back and self.raised
+            else 0.19
+            if self.raised
+            else 0
+        )
         self.ankles = {
-            side: Vector((sign * 0.145, -0.45, 0.067 + self.foot_z))
+            side: Vector(
+                (
+                    sign * 0.145,
+                    -0.666 if self.floor_back and self.raised else -0.45,
+                    0.067 + self.foot_z,
+                )
+            )
             for side, sign in SIDES
         }
         if self.raised:
@@ -148,13 +164,21 @@ class HipExtension:
             self.feet["R"].rotation_mode = "QUATERNION"
 
     def place(self, u):
-        pitch = -36 - 54 * u if not self.floor_back else -90 - 22 * u
+        pitch = (
+            (-62 - 28 * u if self.single else -36 - 54 * u)
+            if not self.floor_back
+            else -90 - (27 if self.raised else 22) * u
+        )
         if self.raised and not self.floor_back:
             # The elevated knees call for a mild upslope at lockout.
             pitch -= (42 if self.crossed else 12) * (1 - u) + 5 * u
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
-        self.p.set_spine(head_pitch_deg=10 + 30 * u if self.floor_back else 10)
+        self.p.set_spine(
+            head_pitch_deg=10 + (47 if self.raised else 30) * u
+            if self.floor_back
+            else 10
+        )
         if len(getattr(self, "fit", [])) == 11:
             self.p.rig.location.z = float(np.interp(u, *np.array(self.fit).T[:2]))
             update()
@@ -188,7 +212,15 @@ class HipExtension:
                 self.p.rig, side, Vector((s, 0, 0)), Vector((0, -1, 0)), s
             )
             wrist = target - rot @ self.grip_offsets[side]
-            solve(self.p, side, wrist, rot, Vector((s * 0.8, 0.15, -0.3)))
+            solve(
+                self.p,
+                side,
+                wrist,
+                rot,
+                Vector((s * 1.55, 0.32, 0.14))
+                if self.floor_back and self.raised
+                else Vector((s * 0.8, 0.15, -0.3)),
+            )
             goal = self.goals[side]
             goal.location = wrist - target
             goal.rotation_mode = "QUATERNION"

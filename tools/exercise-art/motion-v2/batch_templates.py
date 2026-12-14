@@ -89,7 +89,8 @@ class Dumbbells:
         self.setup()
         if self.shared:
             self.bell = self.gear.goblet(
-                overhead=self.ex.motion in ("三头伸展", "仰卧上拉", "仰卧起坐")
+                overhead=self.ex.motion in ("三头伸展", "仰卧上拉", "仰卧起坐"),
+                opposing=self.params.get("stance") == "sumo",
             )
         for side in self.sides:
             if self.shared:
@@ -245,7 +246,11 @@ class Dumbbells:
             if hasattr(self, "shared_path"):
                 self.shared_path(shoulders, u)
             elif self.params.get("load_position") == "between_legs":
-                self.bell.location = shoulders + Vector((0, -0.385, -0.624))
+                self.bell.location = shoulders + Vector(
+                    (0, -0.321, -0.441)
+                    if self.params.get("stance") == "sumo"
+                    else (0, -0.385, -0.624)
+                )
             elif getattr(self, "action", None) == "squat":
                 self.bell.location = shoulders + Vector((0, -0.278, -0.139))
             else:
@@ -480,13 +485,13 @@ class Lunge(Dumbbells):
             raise ValueError("后脚背垫高仍需专用足背约束")
         if self.alternating and self.front_lift:
             raise ValueError("交替动作与单侧台阶支撑冲突")
-        self.high_front = 0.10 if self.front_lift else 0
+        self.high_front = 0.15 if self.front_lift else 0
         if self.direction == "lateral":
             self.ankles = {
                 side: Vector((s * 0.067, -0.034, 0.067)) for side, s in SIDES
             }
         if self.front_lift:
-            self.gear.platform(0.1, -0.39, (0.265, 0.32), self.width)
+            self.gear.platform(self.high_front, -0.39, (0.265, 0.32), self.width)
         self.plant = {
             "L": Vector((self.width, -0.335, 0.067 + self.high_front)),
             "R": Vector((-self.width, 0.295, 0.101)),
@@ -547,7 +552,7 @@ class Lunge(Dumbbells):
         )
         bottom = 0.613 if side_step else 0.491
         if self.front_lift:
-            bottom = 0.426
+            bottom = 0.427
         self.p.set_pelvis(
             (
                 lateral,
@@ -924,7 +929,7 @@ class UpperDumbbells(Dumbbells):
             frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
         elif self.posture == "seated":
             view = (
-                (3.77, -3.68, 1.32)
+                (0.96, -5.44, 1.23)
                 if self.action == "弯举" and self.angle < -20
                 else (3.45, -4.15, 1)
             )

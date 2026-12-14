@@ -113,7 +113,7 @@ class Plank(UpperDumbbells):
         return item.carrier, goal
 
     def camera(self, scene):
-        frame_camera(scene, (4.85, -2.18, 2.28), (0, 0, 0.396), 3.95, 63)
+        frame_camera(scene, (0.98, -4.93, 3.21), (0, 0, 0.396), 3.95, 63)
 
 
 class Roman(UpperDumbbells):

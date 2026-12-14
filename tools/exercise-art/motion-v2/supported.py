@@ -106,7 +106,7 @@ class SupportedRow(UpperDumbbells):
     def camera(self, scene):
         frame_camera(
             scene,
-            (4.85, -3.22, 1.81) if self.flat else (1.45, -5.35, 1.45),
+            (4.85, -3.22, 1.81) if self.flat else (5.24, -1.91, 1.58),
             (0, 0, 0.72 if self.flat else 0.78),
             4.36,
             65,
@@ -206,7 +206,9 @@ class Floor(UpperDumbbells):
         )
 
     def camera(self, scene):
-        if self.zpress:
+        if self.variant == "russian_twist":
+            frame_camera(scene, (0.64, -5.4, 3.22), (0, -0.03, 0.45), 3.54, 68)
+        elif self.zpress:
             frame_camera(scene, (3.3, -4.5, 1.19), (0, -0.18, 0.72), 3.62, 65)
         else:
             frame_camera(scene, (5.48, -1.31, 1.86), (0, 0, 0.44), 4.41, 63)
@@ -241,7 +243,7 @@ class Side(UpperDumbbells):
         self.roll = -90 + (
             26.86
             if self.hold
-            else 14.23
+            else 14.9
             if self.plank
             else self.incline or (10.13 if self.action == "肩袖旋转" else 7.67)
         )
@@ -293,6 +295,8 @@ class Side(UpperDumbbells):
             )
 
             self.ground_contacts = [self.surface_rest, "foot.R"]
+            if not self.hold:
+                self.pf.pad("Floor mat", (2.03, 0.81, 0.018), (0.01, -0.012, -0.009))
 
     def place(self, u):
         self.p.set_pelvis((0, 0, self.h), roll_deg=self.roll)
@@ -335,11 +339,22 @@ class Side(UpperDumbbells):
             )
             return
         vec = (
-            (0.016, -0.246, -0.225)
+            (0.016, -0.25, -0.239)
             if self.plank
             else self.axis
             @ Vector((0.038, -0.141, 0.233) if self.incline else (0.045, -0.082, 0.18))
         )
+        if self.plank:
+            from rigging import palm_rotation, solve
+
+            solve(
+                self.p,
+                side,
+                sh + Vector(vec),
+                palm_rotation(self.p.rig, side, unit(-1, 0, 0), unit(0, -1, 0), -1),
+                Vector((0.1, 0, -1)),
+            )
+            return
         self.p.pose_arm_relaxed(
             side,
             sh + Vector(vec),
@@ -350,8 +365,8 @@ class Side(UpperDumbbells):
         if self.hold:
             return unit(0.14, -0.18, 1), unit(-0.01, 0.03, 1)
         if self.action == "肩袖旋转":
-            a = radians(-20 + 45 * u)
-            return unit(1, -0.266, 0.358), unit(-0.02, -cos(a), sin(a))
+            a = radians(-18 + 90 * u)
+            return unit(1, -0.46, 0.45), unit(-0.02, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (118 if self.incline else 76) * u
