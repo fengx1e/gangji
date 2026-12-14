@@ -23,7 +23,7 @@ class Ground(Station):
             for i in (0, 1):
                 self.base(i)
                 sh = self.joint("upperarm01", "L")
-                wrist = sh + unit(0.21, -0.032, -1) * 0.479
+                wrist = sh + unit(0.229, -0.032, -1) * 0.479
                 turn = palm_rotation(
                     self.rig, "L", unit(0, 1, 0), unit(0.08, -0.032, -1), 1
                 )

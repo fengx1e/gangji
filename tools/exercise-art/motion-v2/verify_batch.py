@@ -200,6 +200,14 @@ def check_media(out, key, report):
                 and row["sync_mm"] == max(lines.values()),
                 f"Unverified cable stroke frame {row['frame']}",
             )
+        if (
+            report.get("asset_group") == "lever_station"
+            and report["params"].get("target") == "upper_chest"
+        ):
+            require(
+                all(row["contact_mm"].get("knee." + s, math.inf) <= 3 for s in "LR"),
+                f"High-row thigh roller gap frame {row['frame']}",
+            )
         if report.get("asset_group") == "dumbbells" and row["frame"] > 1:
             rotations = row["rotation_step_deg"]
             require(

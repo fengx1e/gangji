@@ -45,13 +45,29 @@ class Row(Station):
             post = self.rest(True, skin=skin)
         else:
             post = -0.308
-            pf.box("Roller tower", (0.045, 0.045, 0.588), (0, post, 0.302))
+            pf.box("Roller tower", (0.045, 0.045, 0.634), (0, post, 0.321))
             pf.box("Knee runner", (0.054, 0.511, 0.043), (0, -0.208, 0.023))
             for side, s in SIDES:
                 leg = patch(self, "leg." + side)
-                h = float(leg[abs(leg[:, 1] - post) < 0.032, 2].max()) + 0.06
+                # Locate the tangent point of the cylindrical pad rather than
+                # the highest vertex in a strip, which can leave daylight.
+                import numpy as np
+
+                sample = leg[
+                    (abs(leg[:, 1] - post) < 0.058)
+                    & (abs(leg[:, 0] - s * 0.137) < 0.091)
+                ]
+                h = (
+                    float(
+                        (
+                            sample[:, 2]
+                            + np.sqrt(0.058**2 - (sample[:, 1] - post) ** 2)
+                        ).max()
+                    )
+                    - 0.002
+                )
                 pad = pf.cyl(
-                    "Roller", 0.058, 0.206, (s * 0.137, post, h), (0, 90, 0), "pad"
+                    "Roller", 0.058, 0.182, (s * 0.137, post, h), (0, 90, 0), "pad"
                 )
                 if s == 1:
                     pf.cyl("Roller axle", 0.016, 0.488, (0, post, h), (0, 90, 0))
@@ -151,7 +167,9 @@ class Row(Station):
         self.brace_post()
 
     def camera(self, scene):
-        frame_station(scene, (5.52, 3.44, 1.46), (0, -0.496, 0.802), 76)
+        frame_station(
+            scene, (5.52, 3.44, 1.27 if self.high else 1.46), (0, -0.496, 0.802), 76
+        )
 
 
 class TBar(Station):
