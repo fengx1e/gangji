@@ -67,6 +67,9 @@ class UpperArc(UpperDumbbells):
             super().setup()
 
     def camera(self, scene):
+        if self.action == "面拉":
+            frame_camera(scene, (0.3, -5.0, 3.4), (0, -0.2, 0.75), 4.05, 66)
+            return
         if self.action in ("反向飞鸟", "面拉", "耸肩"):
             z = 0.7 if self.posture == "seated" else 0.86
             frame_camera(
@@ -99,8 +102,8 @@ class UpperArc(UpperDumbbells):
                 s * sin(angle - 0.34), -0.16, cos(angle - 0.34)
             )
         if self.action == "面拉":
-            return unit(s * (0.40 + 0.60 * u), -0.18, -1 + 1.05 * u), unit(
-                s * 0.14, -0.10 - 0.89 * u, -1 + 0.85 * u
+            return unit(s * (0.40 + 0.60 * u), -0.18, -1 + 1.41 * u), unit(
+                -s * 0.34 * u, -0.10 - 0.89 * u, -1 + 1.18 * u
             )
         if self.grip == "pronated":
             return unit(s * (0.3 + 0.7 * u), 0.15 + u * 0.38, -1 + 1.63 * u), unit(
@@ -217,6 +220,16 @@ class LoadedWalk(UpperDumbbells):
     """Walk forward relative to a tracking camera with alternating stance feet."""
 
     balanced = "walk"
+
+    def __init__(self, scene, pose, body, ex):
+        super().__init__(scene, pose, body, ex)
+        # Drive each ankle from the prescribed stride just as a fixed foot
+        # follows a stationary contact, while preserving its solved rotation.
+        for side, target in self.foot_anchors.items():
+            constraint = pose.pose["foot." + side].constraints.new("COPY_LOCATION")
+            constraint.target = target
+            constraint.name = "Stride contact"
+            constraint.owner_space = constraint.target_space = "WORLD"
 
     def setup(self):
         self.fixed = dict.fromkeys(self.fixed, False)
