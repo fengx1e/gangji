@@ -5,6 +5,7 @@ from batch_templates import unit
 from lever_frame import Station, frame_station, side_arc
 from mathutils import Vector
 from rigging import SIDES
+from studio import update
 from variants import patch
 
 
@@ -144,3 +145,92 @@ class Row(Station):
 
     def camera(self, scene):
         frame_station(scene, (5.52, 3.44, 1.46), (0, -0.496, 0.802), 76)
+
+
+class TBar(Station):
+    def configure(self):
+        self.supported = self.layout == "prone"
+        self.pitch = 54 if self.supported else 61
+        self.floor = 0.138
+        self.foot_floor = dict.fromkeys(self.fixed, self.floor)
+        self.span = 0.294 if self.supported else 0.173
+        self.pelvis = Vector((0, 0.164, 0.943 if self.supported else 0.97))
+
+    def place(self, u):
+        self.p.set_pelvis(self.pelvis, pitch_deg=self.pitch)
+        self.p.set_spine(flex_x_deg=0, head_pitch_deg=-13)
+        for side, s in SIDES:
+            self.p.set_clavicle(side, -2, 9 - 13 * u)
+        self.feet(
+            {side: Vector((0.184 * s, 0, 0.067 + self.floor)) for side, s in SIDES}, {}
+        )
+        update()
+
+    def support(self):
+        import numpy as np
+        from freebody import rot
+
+        skin = patch(self, "trunk") - np.array(self.pelvis)
+        f = rot(self.pitch)
+        down = f @ unit(0, -1, 0)
+        along = f @ unit(0, 0, 1)
+        coords = skin @ np.array(along)
+        dist = skin[
+            (coords > 0.199) & (coords < 0.401) & (abs(skin[:, 0]) < 0.093)
+        ] @ np.array(down)
+        pad = self.pelvis + along * 0.3 + down * (float(dist.max()) + 0.033)
+        pf = self.pf
+        self.chest_pad = pf.pad(
+            "Sternum rest", (0.184, 0.068, 0.202), pad, (self.pitch, 0, 0)
+        )
+        base = pad + down * 0.042
+        for s in (-1, 1):
+            arm = (0.063 * s, base.y, base.z)
+            pf.place_frame_bar("Saddle", base, arm, 0.015, "frame")
+            pf.place_frame_bar(
+                "Saddle riser", arm, (0.058 * s, -0.098, 0.033), 0.014, "frame"
+            )
+
+    def construct(self):
+        pf = self.pf
+        a = Vector((0, -0.363, 0.59 if self.supported else 0.567))
+        b = Vector((0, -0.231, 0.89 if self.supported else 0.832))
+        pivot, theta = side_arc(a, b, -1.281)
+        r = self.rocker("central", pivot, theta)
+        self.hub(pivot)
+        pf.box("Hinge pedestal", (0.066, 0.076, pivot.z), (0, pivot.y, pivot.z * 0.5))
+        pf.box("Base", (0.116, 1.774, 0.054), (0, 0.104, 0.029))
+        pf.box("Pivot foot", (0.583, 0.089, 0.058), (0, pivot.y, 0.029))
+        if self.supported:
+            self.support()
+        cross = a - pivot - Vector((0, 0, 0.233))
+        tip = cross + Vector((0, -0.329, 0))
+        self.link(r, (0, 0, 0), cross, 0.037)
+        self.link(r, cross, tip, 0.035)
+        for side, s in SIDES:
+            center = Vector((s * self.span, a.y, a.z))
+            self.extra_contacts["step." + side] = (
+                "foot." + side,
+                pf.box(
+                    "Foot tread",
+                    (0.213, 0.372, 0.04),
+                    (0.19 * s, -0.045, 0.118),
+                    mat="rubber",
+                ),
+            )
+            for y in (0.089, -0.177):
+                pf.box("Crossmember", (0.284, 0.064, 0.084), (0.145 * s, y, 0.063))
+            swivel = not self.supported
+            grip = self.handle(
+                r, side, s, center, unit(0, -1, 0) if swivel else unit(1, 0, 0), swivel
+            )
+            corner = Vector((grip.x, cross.y, cross.z))
+            self.link(r, corner, grip, 0.019, "steel")
+            self.link(r, cross, corner)
+            r.plate(tip, s, 0.14)
+
+    def pole(self, s, u):
+        return unit((0.777 if self.supported else 0.425) * s, 1, 0.142)
+
+    def camera(self, scene):
+        frame_station(scene, (4.399, 3.191, 2.211), (0, 0, 0.691), 71)

@@ -16,9 +16,9 @@ from variants import patch
 
 def machine_template(ex):
     if ex.motion == "划船":
-        from lever_rows import Row
+        from lever_rows import Row, TBar
 
-        return Row
+        return TBar if ex.params["body_setup"] in ("hinge", "prone") else Row
     raise ValueError("No machine path for " + ex.motion)
 
 
