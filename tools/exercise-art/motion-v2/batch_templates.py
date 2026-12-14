@@ -344,6 +344,8 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "front_rack":
             return unit(s * 0.27, -0.7, -0.65), unit(-s * 0.1, -0.09, 1)
         if self.action != "squat":
+            if self.grip == "pronated":
+                return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(s * 0.10, -0.39 + 0.51 * u, -1)
             return unit(s * 0.29, -0.16 + 0.27 * u, -1), unit(s * 0.04, -0.30 + 0.5 * u, -1)
         spread = 0.36
         return unit(s * spread, -0.10, -1), unit(s * 0.13, -0.24, -1)
