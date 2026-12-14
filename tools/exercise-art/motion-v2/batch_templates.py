@@ -204,6 +204,8 @@ class Dumbbells:
             ) / 2
             if self.params.get("load_position") == "between_legs":
                 self.bell.location = shoulders + Vector((0, -0.325, -0.555))
+            elif getattr(self, "action", None) == "squat":
+                self.bell.location = shoulders + Vector((0, -0.268, -0.174))
             else:
                 self.bell.location = shoulders + Vector((0, -0.265, -0.209))
             update()
@@ -340,6 +342,12 @@ class SquatHinge(Dumbbells):
     def camera(self, scene):
         if self.params.get("load_position") == "overhead":
             frame_camera(scene, (3.8, -4.5, 1.4), (0, 0, 1.075), 4.65, 65)
+        elif self.action == "squat" and self.shared:
+            frame_camera(scene, (1.35, -5.45, 1.02), (0, -0.03, 0.86), 4.1, 67)
+        elif self.action == "squat" and self.params.get("load_position") == "front_rack" and not self.heel and self.balanced != "tempo":
+            frame_camera(scene, (5.21, -1.75, 1.12), (0, -0.03, 0.86), 4.1, 67)
+        elif self.kickstand:
+            frame_camera(scene, (5.42, 1.36, 0.85), (0, -0.03, 0.86), 4.1, 67)
         elif self.action == "squat":
             super().camera(scene)
         else:
@@ -350,7 +358,7 @@ class SquatHinge(Dumbbells):
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
             if not self.heel and self.balanced != "tempo":
-                return unit(s * 0.34, -1, -0.58), unit(-s * 0.035, 0.22, 1)
+                return unit(s * 0.34, -1, -0.73), unit(-s * 0.035, 0.41, 1)
             return unit(s * 0.34, -0.81, -0.83), unit(-s * 0.09, 0, 1)
         if self.action != "squat":
             if self.grip == "pronated":
@@ -405,7 +413,7 @@ class Lunge(Dumbbells):
                 side: Vector((s * 0.067, -0.034, 0.067)) for side, s in SIDES
             }
         if self.front_lift:
-            self.gear.platform(0.1, -0.39, (0.265, 0.32))
+            self.gear.platform(0.1, -0.39, (0.265, 0.32), self.width)
         self.plant = {
             "L": Vector((self.width, -0.335, 0.067 + self.high_front)),
             "R": Vector((-self.width, 0.295, 0.101)),
@@ -435,6 +443,8 @@ class Lunge(Dumbbells):
         shift = -0.66 if self.direction == "forward" else 0.66
         if self.direction == "backward" and not self.shared:
             shift = 0.622
+            tilts[moving] = 22 * part
+            pos[moving].z += 0.051 * part
         loft = 0.075 * sin(np.pi * part)
         if self.direction == "lateral":
             pos[moving].x += (0.745 if moving == "L" else -0.745) * part
@@ -456,7 +466,7 @@ class Lunge(Dumbbells):
         start = 0.790 if split else 0.868 - 0.087 * opening
         bottom = 0.613 if side_step else 0.491
         if self.front_lift:
-            bottom = 0.453
+            bottom = 0.429
         self.p.set_pelvis(
             (
                 lateral,
@@ -572,7 +582,7 @@ class UpperDumbbells(Dumbbells):
 
     def place(self, u):
         self.p.set_pelvis(self.base_xyz, pitch_deg=self.angle)
-        if self.axis == "lateral_lift" and self.action == "肩部平举":
+        if self.params.get("arm_path") == "lateral_lift" and self.action == "肩部平举":
             self.p.set_pelvis(self.base_xyz, pitch_deg=10)
         self.p.set_spine(
             head_pitch_deg=11
@@ -753,8 +763,8 @@ class UpperDumbbells(Dumbbells):
         if self.action == "弯举":
             if self.angle < -20:
                 if self.grip == "supinated":
-                    angle = radians(25 + 91 * u)
-                    return unit(s * 0.35, 0.025, -1), unit(s * 0.105, -sin(angle), -cos(angle))
+                    angle = radians(29 + 77 * u)
+                    return unit(s * 0.34, 0.025, -1), unit(s * 0.04, -sin(angle), -cos(angle))
                 angle = radians(21 + 113 * u)
                 return unit(s * 0.29, 0.025, -1), unit(-s * 0.08, -sin(angle), -cos(angle))
             return unit(s * 0.34, -0.09, -1), unit(

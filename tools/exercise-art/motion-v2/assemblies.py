@@ -152,14 +152,14 @@ class Equipment:
         )
         self.grips[side] = Grip(target, shaft, hold)
 
-    def platform(self, height, center_y, size=(0.60, 0.39)):
+    def platform(self, height, center_y, size=(0.60, 0.39), center_x=0):
         pf = self.factory
-        top = pf.pad("Platform pad", (*size, 0.055), (0, center_y, height - 0.0275))
+        top = pf.pad("Platform pad", (*size, 0.055), (center_x, center_y, height - 0.0275))
         for side in (-1, 1):
             pf.box(
                 f"Platform stand {side}",
                 (0.085, 0.28, height - 0.055),
-                (side * 0.21, center_y, (height - 0.055) / 2),
+                (center_x + side * min(0.21, size[0] / 2 - 0.05), center_y, (height - 0.055) / 2),
             )
         return top
 
