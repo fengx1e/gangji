@@ -284,12 +284,12 @@ class SquatHinge(Dumbbells):
             for side, step in SIDES:
                 ankle = self.ankles[side]
                 self.foot_floor[side] = 0.0
-                self.pf.box(
-                    "Heel wedge." + side,
-                    (0.14, 0.12, 0.029),
-                    (ankle.x, ankle.y + 0.014, 0.023),
-                    rot=(13, 0, 0),
-                    mat="rubber",
+                self.pf.cyl(
+                    "Heel plate." + side,
+                    0.106,
+                    0.033,
+                    (ankle.x, ankle.y + 0.06, 0.0165),
+                    mat="plate",
                 )
         if self.params.get("support") not in ("none", "step", None):
             raise ValueError("未知脚部支撑")
@@ -309,6 +309,8 @@ class SquatHinge(Dumbbells):
             depth, pitch, back = 0.374, 22, 0.19
             if self.params.get("load_position") == "front_rack":
                 depth, pitch, back = 0.372, 14, 0.173
+            elif self.params.get("load_position") == "overhead":
+                pitch = 9
         else:
             depth, pitch, back = 0, 82, 0.192
             if self.params.get("support") == "step":
@@ -335,16 +337,18 @@ class SquatHinge(Dumbbells):
             bent_leg(self.p, side, self.ankles[side], unit(sign * spread, -1, 0), 13 if self.heel else 0)
 
     def camera(self, scene):
-        if self.action == "squat":
+        if self.params.get("load_position") == "overhead":
+            frame_camera(scene, (3.8, -4.5, 1.4), (0, 0, 1.075), 4.65, 65)
+        elif self.action == "squat":
             super().camera(scene)
         else:
             frame_camera(scene, (4.6, 3.1, 1.5), (0, 0.02, 0.86), 3.8, 65)
 
     def arm_path(self, side, s, u):
         if self.params.get("load_position") == "overhead":
-            return unit(s * 0.18, -0.06, 1), unit(-s * 0.08, 0, 1)
+            return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
-            return unit(s * 0.32, -0.95, -0.44), unit(-s * 0.12, 0.33, 1)
+            return unit(s * 0.34, -0.81, -0.92), unit(-s * 0.09, 0.28, 1)
         if self.action != "squat":
             if self.grip == "pronated":
                 return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(s * 0.10, -0.39 + 0.51 * u, -1)
