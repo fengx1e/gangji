@@ -31,6 +31,10 @@ def machine_template(ex):
         from lever_raise import Lateral
 
         return Lateral
+    if ex.motion in ("夹胸/飞鸟", "反向飞鸟"):
+        from lever_fly import Butterfly
+
+        return Butterfly
     if ex.motion == "划船":
         from lever_rows import Row, TBar
 
