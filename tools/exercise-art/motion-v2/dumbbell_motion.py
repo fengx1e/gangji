@@ -196,7 +196,10 @@ class SideFlexion(UpperDumbbells):
                 pitch_deg=31 * u,
                 roll_deg=-26 * u,
             )
-            self.p.set_spine(twist_z_deg=20 * u, side_y_deg=-14 * u, head_yaw_deg=18)
+            self.p.set_spine(
+                twist_z_deg=32 * u, side_y_deg=-19 * u,
+                head_yaw_deg=33 + 27 * u, head_pitch_deg=-42 - 12 * u,
+            )
             self.put_legs(self.ankles)
         else:
             self.p.set_spine(side_y_deg=26 * u)
@@ -205,9 +208,10 @@ class SideFlexion(UpperDumbbells):
         hip = self.p.bone_world_head("upperleg01." + side)
         point = hip + Vector((sign * 0.16, -0.094, 0.16))
         if self.action == "风车式":
-            point = self.p.bone_world_head("upperarm01." + side) + Vector(
-                (sign * 0.14, -0.09, -0.53)
-            )
+            shoulder = self.p.bone_world_head("upperarm01." + side)
+            knee = self.p.bone_world_head("lowerleg01." + side)
+            aim = knee + Vector((-sign * 0.088, -0.09, -0.12))
+            point = shoulder + (aim - shoulder).normalized() * 0.544
         self.p.pose_arm_relaxed(side, point, (sign, 0.2, 0))
 
     def arm_path(self, side, s, u):
