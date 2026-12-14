@@ -52,18 +52,24 @@ class Equipment:
             self.grips[side] = Grip(target, shaft, bar)
         return bar
 
-    def dumbbell(self, side):
+    def dumbbell(self, side, offset=0):
         pf = self.factory
         hold = pf.empty("Dumbbell." + side)
         shaft = pf.cyl(
-            "Dumbbell grip." + side, RADIUS, 0.118, rot=(0, 90, 0), parent=hold, bevel=0
+            "Dumbbell grip." + side,
+            RADIUS,
+            0.118 + offset,
+            (offset / 2, 0, 0),
+            rot=(0, 90, 0),
+            parent=hold,
+            bevel=0,
         )
         for sign in (-1, 1):
             pf.cyl(
                 f"Dumbbell head {side}.{sign}",
                 0.049,
                 0.057,
-                (sign * 0.087, 0, 0),
+                (sign * 0.087 + max(sign, 0) * offset, 0, 0),
                 (0, 90, 0),
                 mat="plate",
                 segs=8,
@@ -73,7 +79,7 @@ class Equipment:
                 f"Dumbbell end {side}.{sign}",
                 0.024,
                 0.004,
-                (sign * 0.117, 0, 0),
+                (sign * 0.117 + max(sign, 0) * offset, 0, 0),
                 (0, 90, 0),
                 mat="steel",
                 parent=hold,
@@ -81,6 +87,45 @@ class Equipment:
         target = pf.empty("Grip." + side, parent=hold)
         self.grips[side] = Grip(target, shaft, hold)
         return hold
+
+    def goblet(self, overhead=False, opposing=False):
+        """One vertical dumbbell with separate supports under the top bell."""
+        pf = self.factory
+        bell = pf.empty("Goblet dumbbell")
+        half = 0.075 if opposing else 0.103
+        pf.cyl("Goblet shaft", RADIUS, 2 * half - 0.029, parent=bell, mat="steel")
+        upper = pf.cyl(
+            "Goblet upper head",
+            0.060,
+            0.054,
+            (0, 0, half),
+            mat="plate",
+            segs=12,
+            parent=bell,
+        )
+        lower = pf.cyl(
+            "Goblet lower head",
+            0.044 if overhead else 0.060,
+            0.054,
+            (0, 0, -half),
+            mat="plate",
+            segs=12,
+            parent=bell,
+        )
+        for side, sign in (("L", 1), ("R", -1)):
+            socket = pf.empty(
+                "Goblet palm " + side,
+                (
+                    sign * (0.077 if overhead else 0.071),
+                    0,
+                    (sign * half - 0.007) if opposing else 0.096,
+                ),
+                parent=bell,
+            )
+            self.grips[side] = Grip(
+                socket, lower if opposing and sign < 0 else upper, bell
+            )
+        return bell
 
     def cable(self, side, pulley, facing_sign):
         pf = self.factory
@@ -122,14 +167,20 @@ class Equipment:
         )
         self.grips[side] = Grip(target, shaft, hold)
 
-    def platform(self, height, center_y, size=(0.60, 0.39)):
+    def platform(self, height, center_y, size=(0.60, 0.39), center_x=0):
         pf = self.factory
-        top = pf.pad("Platform pad", (*size, 0.055), (0, center_y, height - 0.0275))
+        top = pf.pad(
+            "Platform pad", (*size, 0.055), (center_x, center_y, height - 0.0275)
+        )
         for side in (-1, 1):
             pf.box(
                 f"Platform stand {side}",
                 (0.085, 0.28, height - 0.055),
-                (side * 0.21, center_y, (height - 0.055) / 2),
+                (
+                    center_x + side * min(0.21, size[0] / 2 - 0.05),
+                    center_y,
+                    (height - 0.055) / 2,
+                ),
             )
         return top
 

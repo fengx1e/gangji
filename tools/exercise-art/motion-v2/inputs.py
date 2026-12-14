@@ -11,9 +11,9 @@ def read(path):
 
 
 def stem(key):
-    if not re.fullmatch(r"[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*", key):
-        raise ValueError(f"Invalid key: {key!r}")
-    return key.replace(":", "_")
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", key):
+        raise ValueError(f"Expected an App catalog key, got {key!r}")
+    return key
 
 
 @dataclass
@@ -124,7 +124,8 @@ class Handoff:
             if not valid:
                 raise ValueError(f"Invalid {key}.{field}: {value!r}")
         muscle_map = weights["mf"]
-        if not muscle_map or any(
+        # Some reviewed cardio entries deliberately have no highlighted regions.
+        if not isinstance(muscle_map, dict) or any(
             type(v) not in (int, float) or not 0 <= v <= 1 for v in muscle_map.values()
         ):
             raise ValueError(f"Invalid muscle weights for {key}")

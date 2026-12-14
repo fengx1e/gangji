@@ -30,6 +30,8 @@ def check(scene, pose, body, control, template, out):
     rows, violations, cache = [], [], {}
     push = template.kind == "bodyweight"
     grips = template.gear.grips
+    previous = {}
+    peaks = {}
 
     def h(b):
         return rig.matrix_world @ rig.pose.bones[b].head
@@ -46,8 +48,36 @@ def check(scene, pose, body, control, template, out):
 
     for f in range(1, 91):
         scene.frame_set(f)
+        rotations = {}
+        for side, _ in SIDES:
+            for part in (
+                "clavicle",
+                "upperarm01",
+                "upperarm02",
+                "lowerarm01",
+                "lowerarm02",
+                "wrist",
+            ):
+                key = part + "." + side
+                bone = rig.pose.bones.get(key)
+                if bone is None:
+                    continue
+                quat = (rig.matrix_world @ bone.matrix).to_quaternion()
+                if key in previous:
+                    delta = abs(quat.dot(previous[key]))
+                    angle = float(np.degrees(2 * np.arccos(min(1.0, delta))))
+                    rotations[key] = round(angle, 3)
+                    if angle > peaks.get(key, {}).get("degrees", -1):
+                        peaks[key] = {"degrees": round(angle, 3), "frame": f}
+                previous[key] = quat
         travel = float(control["travel"])
-        if abs(travel - signal(f, template.alternating)) > 1e-6:
+        if (
+            abs(
+                travel
+                - signal(f, template.alternating, getattr(template, "balanced", False))
+            )
+            > 1e-6
+        ):
             err(f, "driver", "scalar", travel)
         if f == 1:
             mesh, p = geometry(body)
@@ -64,7 +94,46 @@ def check(scene, pose, body, control, template, out):
             patches = {k: Patch(p, v) for k, v in parts.items()}
             contact = {}
             drift = 0.0
+            if (
+                getattr(template, "sequence", []) == ["front_raise", "pullover"]
+                and abs(travel) < 1e-6
+            ):
+                for side in grips:
+                    thigh = p[ids["leg." + side]]
+                    weights = [o for o in solids if o.parent == grips[side].carrier]
+                    contact["bell / thigh." + side] = (
+                        abs(min(float(signed(thigh, o).min()) for o in weights)) * 1000
+                    )
+            if hasattr(template, "pivot") and hasattr(template, "bell"):
+                load = [obj for obj in solids if obj.parent == template.bell]
+                zones = (
+                    ("trunk", "leg.L")
+                    if template.single
+                    else ("trunk", "leg.L", "leg.R")
+                )
+                hip = p[np.concatenate([ids[key] for key in zones])]
+                contact["hip / weight"] = (
+                    abs(min(float(signed(hip, obj).min()) for obj in load)) * 1000
+                )
             for side, _ in SIDES:
+                if getattr(template, "thigh_support", False) and side in grips:
+                    # Query the actual forearm surface, not the wrist joint.
+                    from mathutils import Vector
+
+                    fore = patches["fore." + side]
+                    leg = p[ids["leg." + side]]
+                    distances = []
+                    for sample in leg[leg[:, 2] > 0.42]:
+                        near, normal, _, distance = fore.bvh.find_nearest(sample)
+                        if distance < 0.08:
+                            distances.append(
+                                distance
+                                if (Vector(sample) - near).dot(normal) >= 0
+                                else -distance
+                            )
+                    gap = min(distances, default=0.08) * 1000
+                    pen["forearm / thigh." + side] = max(0, -gap)
+                    contact["forearm / thigh." + side] = abs(gap)
                 for a, b in [
                     ("upper." + side, "trunk"),
                     ("upper." + side, "fore." + side),
@@ -74,20 +143,34 @@ def check(scene, pose, body, control, template, out):
                     pen[a + " / " + b] = patches[a].overlap(patches[b]) * 1000
                 foot = p[ids["foot." + side]]
                 z = template.high_foot if push else 0
-                contact["foot." + side] = float(abs(foot[:, 2].min() - z) * 1000)
+                expected = feet[side]
+                if hasattr(template, "foot_measurements"):
+                    target, z = template.foot_measurements(travel, side)
+                    expected = target.matrix_world.translation
+                if z is not None:
+                    contact["foot." + side] = float(abs(foot[:, 2].min() - z) * 1000)
                 if push and template.high_foot:
                     contact["foot_platform." + side] = float(
                         abs(signed(foot, template.pad).min()) * 1000
                     )
-                drift = max(drift, (h("foot." + side) - feet[side]).length * 1000)
+                drift = max(drift, (h("foot." + side) - expected).length * 1000)
                 hand = p[ids["hand." + side]]
+                if (
+                    side == "R"
+                    and hasattr(template, "supporting")
+                    and template.supporting(travel)
+                ):
+                    contact["support palm"] = abs(float(hand[:, 2].min())) * 1000
                 if side in grips:
                     g = grips[side]
                     _, v, w, c = _palm_frame_in_wrist_local(rig, side)
+                    offset = getattr(template, "grip_offsets", {}).get(
+                        side, c + v * 0.004 + w * (RADIUS + THICKNESS)
+                    )
                     anchor = (
                         rig.matrix_world
                         @ rig.pose.bones["wrist." + side].matrix
-                        @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
+                        @ offset
                     )
                     contact["grip_center." + side] = (
                         anchor - g.target.matrix_world.translation
@@ -96,13 +179,56 @@ def check(scene, pose, body, control, template, out):
                         abs(signed(hand, g.surface).min()) * 1000
                     )
                 if push:
-                    contact["palm." + side] = float(
-                        abs(hand[:, 2].min() - template.high_hand) * 1000
-                    )
+                    if template.on_dumbbell:
+                        pen["hand.L / hand.R"] = 1000 * patches["hand.L"].overlap(
+                            patches["hand.R"]
+                        )
+                    else:
+                        contact["palm." + side] = float(
+                            abs(hand[:, 2].min() - template.high_hand) * 1000
+                        )
+                    if template.on_dumbbell:
+                        # Test the base of the palm separately from the fingertips.
+                        delta = hand - np.array(h("wrist." + side))
+                        heel = hand[
+                            (abs(delta[:, 0]) < 0.033)
+                            & (delta[:, 1] < -0.015)
+                            & (delta[:, 1] > -0.065)
+                        ]
+                        contact["palm_heel." + side] = float(
+                            np.min(np.abs(signed(heel, template.pad))) * 1000
+                        )
                     if template.high_hand:
                         contact["hand_platform." + side] = float(
                             abs(signed(hand, template.pad).min()) * 1000
                         )
+            if getattr(template, "waist_contact", None):
+                working = template.waist_contact
+                support = "R" if working == "L" else "L"
+                for patch in ("hand." + support, "fore." + support):
+                    pen["head / " + patch] = 1000 * patches["head"].overlap(
+                        patches[patch]
+                    )
+                contact["head_to_forearm"] = 1000 * min(
+                    patches["head"].bvh.find_nearest(v)[3]
+                    for v in p[ids["fore." + support]]
+                )
+                elbow = np.array(h("lowerarm01." + working))
+                arm = p[ids["upper." + working]]
+                distal = arm[np.linalg.norm(arm - elbow, axis=1) < 0.071]
+                contact["elbow_to_waist." + working] = 1000 * min(
+                    patches["trunk"].bvh.find_nearest(v)[3] for v in distal
+                )
+            for label, (patch, support) in getattr(
+                template, "extra_contacts", {}
+            ).items():
+                contact[label] = float(abs(signed(p[ids[patch]], support).min()) * 1000)
+            for region in getattr(template, "ground_contacts", []):
+                contact["ground / " + region] = float(
+                    abs(p[ids[region], 2].min()) * 1000
+                )
+            if getattr(template, "floor_back", False):
+                contact["back / floor"] = float(abs(p[ids["trunk"], 2].min()) * 1000)
             if template.chest_pad is not None:
                 contact["chest_pad"] = float(
                     abs(signed(p[ids["trunk"]], template.chest_pad).min()) * 1000
@@ -115,6 +241,7 @@ def check(scene, pose, body, control, template, out):
                         "Bar collar",
                         "Bar shaft",
                         "Dumbbell",
+                        "Goblet",
                         "Cable grip",
                         "Handle bail",
                     )
@@ -141,7 +268,7 @@ def check(scene, pose, body, control, template, out):
                 "drift_mm": drift,
             }
             cache[cache_key] = row
-        rows.append(row)
+        rows.append(dict(row, rotation_step_deg=rotations))
         for test, limit in (("penetration_mm", 5), ("contact_mm", 10)):
             for part, depth in row[test].items():
                 if depth > limit:
@@ -164,11 +291,16 @@ def check(scene, pose, body, control, template, out):
                 max(row["contact_mm"].items(), key=lambda x: x[1]),
                 flush=True,
             )
+    if len(rows) == 90:
+        for name, item in peaks.items():
+            if item["degrees"] > 22:
+                err(item["frame"], "rotation_step_deg", name, item["degrees"])
     loop = float(np.abs(matrices() - initial).max())
     if loop > 1e-6:
         err(90, "loop_matrix", "skeleton", loop)
     summary = {
         "frames": len(rows),
+        "peak_rotation_step": peaks,
         "distinct_samples": len(cache),
         "loop_matrix_delta": loop,
         "equipment_parts": len(solids),

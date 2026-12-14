@@ -41,6 +41,64 @@ def material(body, exercise, side="both"):
     )
 
 
+def highlight_strength(body, side, strength):
+    """Ease the active mask to zero at rest without lighting the opposite side."""
+    for node in body.data.materials[0].node_tree.nodes:
+        if node.type != "MAP_RANGE" or not node.inputs["Value"].is_linked:
+            continue
+        source = node.inputs["Value"].links[0]
+        if source.from_socket.name != "Red":
+            continue
+        texture = source.from_node.inputs["Color"].links[0].from_node
+        if texture.type == "TEX_IMAGE" and texture.image.name == "v3_side_cov_2k":
+            active = "To Max" if side == "L" else "To Min"
+            node.inputs[active].default_value = strength
+            return node.inputs[active].default_value
+    raise ValueError("Missing Body V3 active-side mask")
+
+
+def highlight_signature(body):
+    """Read the connected region channels, side masks and colors from Body V3."""
+    nodes = body.data.materials[0].node_tree.nodes
+    colors = {
+        tuple(round(x, 4) for x in rgba): tier
+        for tier, rgba in body_v3.CORAL_CEL.items()
+    }
+    regions = {index: name for name, index in body_v3.FINE_IDX.items()}
+    weights = {"L": {}, "R": {}}
+    for tex in nodes:
+        if (
+            tex.type != "TEX_IMAGE"
+            or not tex.image
+            or not tex.image.name.startswith("v3_region_pack_")
+        ):
+            continue
+        pack = int(tex.image.name.removeprefix("v3_region_pack_"))
+        sep = tex.outputs["Color"].links[0].to_node
+        for channel, output in enumerate(sep.outputs):
+            for link in output.links:
+                mul = link.to_node
+                mask = mul.inputs[1].links[0].from_node
+                source = mask.inputs["Value"].links[0]
+                if (
+                    source.from_socket.name != "Red"
+                    or source.from_node.inputs["Color"].links[0].from_node.image.name
+                    != "v3_side_cov_2k"
+                    or mul.operation != "MULTIPLY"
+                ):
+                    raise ValueError("Invalid side mask")
+                mix = mul.outputs[0].links[0].to_node
+                color = tuple(round(x, 4) for x in mix.inputs["B"].default_value)
+                region = regions[pack * 3 + channel]
+                for side, field in (("L", "To Max"), ("R", "To Min")):
+                    value = mask.inputs[field].default_value
+                    if value not in (0, 1) or region in weights[side]:
+                        raise ValueError(f"Invalid mask for {region}")
+                    if value:
+                        weights[side][region] = colors[color]
+    return weights
+
+
 def eevee(scene, shadow_y=-0.45):
     body_v3.configure_eevee_next(scene)
     scene.eevee.taa_render_samples = 32

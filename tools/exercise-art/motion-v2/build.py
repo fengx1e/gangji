@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, time_ns
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -127,13 +127,101 @@ def background_sheet(folder):
     image.save(folder / "background-comparison.png", optimize=True)
 
 
-def run(key, args):
+def teaching_clip(folder, key, report):
+    """Optional real-time demonstration using only the already checked poses.
+
+    Keep the app loop at its required 90 frames. Match the longer prescription
+    by dwelling on or repeating source frames, with no interpolated geometry.
+    """
+    params = report["params"]
+    if "tempo" in params.get("modifiers", []) and report["poses"] == [1, 30, 59]:
+        peak, release, finish = 59, 63, 86
+        durations = (105, 12, 27, 6)
+    elif report["motion"] == "肩袖旋转" and params.get("body_setup") == "side_lying":
+        peak, release, finish = 38, 46, 83
+        durations = (39, 30, 75, 6)
+    elif params.get("upper_variant") == "cross_body":
+        peak, release, finish = 38, 46, 83
+        durations = (33, 30, 51, 6)
+    else:
+        return
+    up, hold, down, rest = durations
+    timeline = [1 + round(i * (peak - 1) / up) for i in range(up)]
+    timeline += [peak] * hold
+    timeline += [release + round(i * (finish - release) / down) for i in range(down)]
+    timeline += [90] * rest
+    out = folder.parent
+    teaching = (out.parent if out.name.startswith("batch-") else out) / "teaching"
+    teaching.mkdir(parents=True, exist_ok=True)
+    path = teaching / (key + "-teaching.mp4")
+    cmd = [
+        "ffmpeg",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "image2pipe",
+        "-framerate",
+        "30",
+        "-vcodec",
+        "png",
+        "-i",
+        "pipe:0",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-crf",
+        "15",
+        "-preset",
+        "fast",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        str(path),
+    ]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for f in timeline:
+            proc.stdin.write((folder / "frames" / f"{f:03}.png").read_bytes())
+        proc.stdin.close()
+        if proc.wait():
+            raise RuntimeError("Failed to encode teaching clip")
+    info = json.loads(
+        subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-count_frames",
+                "-show_streams",
+                "-of",
+                "json",
+                str(path),
+            ]
+        )
+    )["streams"][0]
+    if int(info["nb_read_frames"]) != len(timeline) or info["avg_frame_rate"] != "30/1":
+        raise ValueError("Teaching duration mismatch")
+    (folder / "teaching-timing.json").write_text(
+        json.dumps(
+            {"fps": 30, "phase_frames": durations, "source_frames": timeline}, indent=2
+        ),
+        encoding="utf8",
+    )
+
+
+def run(key, args, data=None):
+    # Reproducible constraint evaluation during fast switches of foot support.
+    ex = (data or Handoff(args.data)).exercise(key)
+    transfer = ex.motion == "土耳其起立" or "jump_in" in ex.params.get(
+        "phase_sequence", []
+    )
     stem_key = stem(key)
     command = [
         args.blender,
         "-b",
         "-t",
-        "6",
+        "1" if transfer else "6",
         "--factory-startup",
         "--python-exit-code",
         "1",
@@ -159,6 +247,7 @@ def run(key, args):
         return report
     start = perf_counter()
     encode(folder, stem_key)
+    teaching_clip(folder, stem_key, report)
     if (folder / "background-before.png").exists():
         background_sheet(folder)
     report["encode_seconds"] = round(perf_counter() - start, 2)
@@ -174,20 +263,47 @@ def main():
     for path in ("data", "body", "out"):
         cli.add_argument("--" + path, required=True, type=Path)
     cli.add_argument("--blender", default="blender")
+    cli.add_argument("--review-dir", type=Path)
+    cli.add_argument("--base", default="main")
     cli.add_argument("--check-only", action="store_true")
     args = cli.parse_args()
     args.out = args.out.resolve()
+    production = args.batch is not None and not args.check_only
+    if production and not args.review_dir:
+        cli.error(
+            "Batch delivery requires --review-dir with previous.json and decisions.json"
+        )
     if args.out.is_relative_to(HERE.parents[2]):
         cli.error("Output must be outside the checkout")
+    if production:
+        (args.out / f"machine-batch-{args.batch:03}.json").unlink(missing_ok=True)
     data = Handoff(args.data)
     keys = data.batch(args.batch) if args.batch is not None else [args.key]
     records, failures = [], []
     for key in keys:
+        started = time_ns()
         try:
             data.exercise(key)
-            records.append(run(key, args))
-        except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
-            failures.append({"key": key, "error": str(error)})
+            records.append(run(key, args, data))
+        except (
+            ValueError,
+            KeyError,
+            AssertionError,
+            OSError,
+            subprocess.CalledProcessError,
+        ) as error:
+            failure = {"key": key, "error": str(error), "violations": []}
+            try:
+                report = args.out / stem(key) / "qa-report.json"
+            except ValueError:
+                print(f"{key}: {error}", file=sys.stderr)
+                failures.append(failure)
+                continue
+            if report.exists() and report.stat().st_mtime_ns >= started:
+                failure["violations"] = json.loads(report.read_text(encoding="utf8"))[
+                    "violations"
+                ]
+            failures.append(failure)
             print(f"{key}: {error}", file=sys.stderr)
     if args.batch is not None:
         name = f"batch-{args.batch:03}"
@@ -196,12 +312,28 @@ def main():
             "batch": args.batch,
             "passed": [r["exercise"] for r in records],
             "failures": failures,
+            "checks": {
+                r["exercise"]: {
+                    "summary": r["summary"],
+                    "defaults": r["defaults"],
+                    "deferred": r["deferred"],
+                    "violations": r["violations"],
+                }
+                for r in records
+            },
         }
         (args.out / (name + ".json")).write_text(
             json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf8"
         )
         if records and not args.check_only:
             sheet(args.out, records, name + ".png", f"杠迹 · 第 {args.batch:03} 批")
+        if production:
+            from verify_batch import verify
+
+            if not verify(
+                data, args.batch, args.out, summary, args.review_dir, args.base
+            ):
+                raise SystemExit(1)
     if failures:
         raise SystemExit(1)
 

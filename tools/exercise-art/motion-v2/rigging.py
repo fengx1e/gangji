@@ -3,7 +3,7 @@
 from math import cos, pi, radians
 
 from hand_grip import _palm_frame_in_wrist_local
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 from pulldown import drive, travel
 from static_pose import solve_two_bone_ik
 from studio import update
@@ -11,8 +11,18 @@ from studio import update
 SIDES = (("L", 1), ("R", -1))
 
 
-def signal(frame, alternating):
+def signal(frame, alternating, balanced=False):
+    if balanced == "tempo":
+        phase = (frame - 1) / 58 if frame <= 59 else max(0, min(1, (86 - frame) / 23))
+        return (1 - cos(pi * phase)) / 2
+    if balanced == "circuit":
+        return (frame - 1) / 89 if frame != 90 else 0.0
+    if balanced == "walk":
+        return (frame - 1) / 89 if frame != 90 else 0.0
     if not alternating:
+        if balanced:
+            step = min(frame - 1, 37) if frame <= 46 else max(0, 83 - frame)
+            return (1 - cos(pi * step / 37)) / 2
         return travel(frame)
     # Each half begins and ends at the extended pose, with a short handover.
     f = frame - 1
@@ -64,6 +74,25 @@ def bone_limits(pose, pushup):
                 setattr(c, "max_" + axis, radians(maximum))
 
 
+def grip_axis(finger, grip, sign, lateral=0):
+    """World index-to-pinky direction. In neutral, the palm faces medially."""
+    f = finger.normalized()
+    outward = Vector((sign, 0, 0))
+    if grip == "neutral":
+        if lateral:
+            # Follow the frontal arc instead of rolling through a singularity
+            # when the forearm crosses horizontal.
+            axis = Vector((0, lateral, 0))
+        else:
+            axis = f.cross(-outward) * sign
+    else:
+        axis = -outward if grip == "supinated" else outward
+    axis -= f * axis.dot(f)
+    if axis.length < 1e-5:
+        raise ValueError("Ambiguous dumbbell axis, specify a plane of travel")
+    return axis.normalized()
+
+
 def palm_rotation(rig, side, axis, finger, sign):
     u, v, w, _ = _palm_frame_in_wrist_local(rig, side)
     axis = axis.normalized()
@@ -75,11 +104,16 @@ def palm_rotation(rig, side, axis, finger, sign):
 def solve(pose, side, wrist, rotation, pole):
     sh = pose.bone_world_head("upperarm01." + side)
     elbow = solve_two_bone_ik(sh, wrist, pose.upper_arm_len, pose.lower_arm_len, pole)
-    pose._orient_arm_segments(side, sh, elbow, wrist, pole, rotation)
+    # The elbow hint can be parallel to the solved humerus. Project it off
+    # the entire reach so the near-extension twist hint stays in the bend plane.
+    reach = (wrist - sh).normalized()
+    radial = elbow - sh
+    bend = (radial - reach * radial.dot(reach)).normalized()
+    pose._orient_arm_segments(side, sh, elbow, wrist, bend, rotation)
     return elbow
 
 
-def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
+def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced=False):
     from corrective import elbow_delta
 
     control = factory.empty("Rep drive")
@@ -90,7 +124,9 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
     correction_knots = {0.0, 0.22, 0.4, 0.6, 0.78, 0.9, 1.0}
     if alternating:
         correction_knots |= {-u for u in correction_knots}
-    values = sorted({signal(f, alternating) for f in range(1, 91)} | correction_knots)
+    values = sorted(
+        {signal(f, alternating, balanced) for f in range(1, 91)} | correction_knots
+    )
     # The elbow correction operates in original topology. QA re-enables
     # the mask and samples the rendered subdivision surfaces.
     names = ("Hide helpers", "Subdivision")
@@ -114,6 +150,9 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
             store(obj)
         if u in correction_knots:
             corrections[u] = elbow_delta(body, pose)
+            fold = getattr(getattr(setup, "__self__", None), "correct_fold", None)
+            if fold:
+                fold(body, pose, u, corrections[u])
 
     for name in names:
         body.modifiers[name].show_viewport = True
@@ -147,10 +186,12 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
     scene.frame_start, scene.frame_end = 1, 90
     scene.render.fps, scene.render.fps_base = 30, 1
     for f in range(1, 91):
-        control["travel"] = signal(f, alternating)
+        control["travel"] = signal(f, alternating, balanced)
         control.keyframe_insert(data_path='["travel"]', frame=f)
     for point in control.animation_data.action.fcurves[0].keyframe_points:
         point.interpolation = "LINEAR"
+    if balanced == "circuit":
+        scene.frame_set(89)
     scene.frame_set(1)
     update()
     return control
