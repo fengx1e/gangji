@@ -167,6 +167,9 @@ def teaching_clip(folder, key, report, steps=()):
     elif report["motion"] == "肩袖旋转" and params.get("body_setup") == "side_lying":
         peak, release, finish = 38, 46, 83
         durations = (39, 30, 75, 6)
+    elif report["motion"] == "卷腹" and params.get("upper_variant") == "cross_body":
+        peak, release, finish = 11, 15, 45
+        durations = (10, 30, 31, 0)
     elif params.get("upper_variant") == "cross_body":
         peak, release, finish = 38, 46, 83
         durations = (33, 30, 51, 6)
@@ -191,6 +194,9 @@ def teaching_clip(folder, key, report, steps=()):
     timeline += [peak] * hold
     timeline += [release + round(i * (finish - release) / down) for i in range(down)]
     timeline += [90] * rest
+    if finish == 45:
+        timeline += [v + 45 for v in timeline]
+        assert timeline[-1] == 90
     out = folder.parent
     teaching = (out.parent if out.name.startswith("batch-") else out) / "teaching"
     teaching.mkdir(parents=True, exist_ok=True)

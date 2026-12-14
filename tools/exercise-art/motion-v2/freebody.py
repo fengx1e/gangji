@@ -161,6 +161,10 @@ def floor_constructor(ex):
         from free_jumps import jump
 
         return jump(ex)
+    if ex.motion == "卷腹":
+        from free_core import Curl
+
+        return Curl
     if ex.motion == "深蹲":
         from free_squats import squat
 

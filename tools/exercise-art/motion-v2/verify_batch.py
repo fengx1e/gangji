@@ -232,6 +232,8 @@ def check_highlights(exercise, report):
     expected = ["L" if single else "both"] * 90
     if alternating:
         expected = ["L" if f <= 45 or f == 90 else "R" for f in FRAMES]
+        if exercise.params.get("core_variant") == "heel_touch":
+            expected = ["L" if side == "R" else "R" for side in expected]
         values = report["frame_strength"]
         require(len(values) == 90, "Missing handover samples")
         for value, row in zip(values, report["frames"], strict=True):
@@ -239,6 +241,10 @@ def check_highlights(exercise, report):
             if (
                 exercise.params.get("step_direction") == "walking"
                 or exercise.params.get("phase_variant") == "bound"
+                or (
+                    exercise.motion == "卷腹"
+                    and exercise.params.get("upper_variant") == "cross_body"
+                )
             ):
                 x = min(
                     1.0, min(abs(row["travel"] - t) for t in (0.0, 0.5, 1.0)) / 0.082

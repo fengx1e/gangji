@@ -89,6 +89,10 @@ def main():
             if (
                 ex.params.get("step_direction") == "walking"
                 or ex.params.get("phase_variant") == "bound"
+                or (
+                    ex.motion == "卷腹"
+                    and ex.params.get("upper_variant") == "cross_body"
+                )
             ):
                 # A gait is a forward clock, not a signed movement amplitude.
                 x = min(1.0, min(abs(travel - t) for t in (0.0, 0.5, 1.0)) / 0.082)

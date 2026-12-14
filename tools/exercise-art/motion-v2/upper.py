@@ -604,7 +604,10 @@ def build(scene, pose, body, exercise, out):
     def side(frame):
         if template.alternating:
             # Match the extended pose and material at the GIF boundary.
-            return "L" if frame <= 45 or frame == 90 else "R"
+            first = frame <= 45 or frame == 90
+            if exercise.params.get("core_variant") == "heel_touch":
+                first = not first
+            return "L" if first else "R"
         if exercise.unilateral or exercise.params.get("limb_mode") == "unilateral":
             return "L"
         return "both"
