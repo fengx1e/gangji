@@ -97,20 +97,41 @@ class Elbow(Station):
     def mount_pad(self, side, s, sh, pivot):
         pf = self.pf
         arm = patch(self, "upper." + side) - np.array(sh)
-        lo = 0.045 if self.preacher else 0.085
-        d = arm @ np.array(self.upper)
-        arm = arm[(d > lo) & (d < 0.229)]
-        support = float((arm @ np.array(self.normal)).max())
-        center = (
-            sh
-            + self.upper * ((lo + 0.229) * 0.5)
-            + self.normal * (support + 0.03)
-            + Vector((s * 0.055, 0, 0))
-        )
-        pad = pf.pad(
-            "Incline rest", (0.101, 0.058, 0.229 - lo), center, (-self.slant, 0, 0)
-        )
-        self.extra_contacts["elbow." + side] = ("upper." + side, pad)
+        lo = 0.045 if self.preacher else 0.076
+        # The triceps taper sharply at the elbow. Require contact on each
+        # section, including the distal section closest to the hinge.
+        for label, start, end, angle in [
+            ("triceps", lo, 0.136, 4),
+            ("elbow", 0.13, 0.231, 17),
+        ]:
+            a = rot(-angle) @ self.upper
+            n = rot(-angle) @ self.normal
+            middle = (start + end) * 0.5
+            d = (
+                arm
+                - np.array(
+                    self.upper * middle
+                    + self.normal * (0.068 if start == lo else 0.051)
+                )
+            ) @ np.array(a)
+            band = arm[
+                (abs(d) < (end - start) * 0.5) & (abs(arm[:, 0] - s * 0.055) < 0.05)
+            ]
+            depth = float((band @ np.array(n)).max())
+            base = self.upper * middle + self.normal * (0.068 if start == lo else 0.051)
+            center = (
+                sh
+                + base
+                + n * (depth + 0.029 - base.dot(n))
+                + Vector((s * 0.055, 0, 0))
+            )
+            pad = pf.pad(
+                "Incline rest",
+                (0.101, 0.058, end - start),
+                center,
+                (-self.slant - angle, 0, 0),
+            )
+            self.extra_contacts[label + "." + side] = ("upper." + side, pad)
         support = center + self.normal * 0.044
         end = Vector((s * 0.477, pivot.y, support.z - 0.101))
         mid = Vector((s * 0.477, support.y, support.z))
