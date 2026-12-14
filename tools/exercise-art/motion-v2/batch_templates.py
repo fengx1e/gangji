@@ -492,7 +492,7 @@ class UpperDumbbells(Dumbbells):
                     "Decline ankle pad",
                     0.038,
                     0.43,
-                    (0, -0.553, platform + 0.151),
+                    (0, -0.576, platform + 0.162),
                     (0, 90, 0),
                     mat="pad",
                 )
@@ -551,7 +551,8 @@ class UpperDumbbells(Dumbbells):
         center = shoulder - direction * 0.155
         q = xyz - np.asarray(center)
         ok = (abs(q @ np.asarray(direction)) < 0.22) & (abs(q[:, 0]) < 0.147)
-        center += normal * float((q[ok] @ np.asarray(normal)).min() + 0.0008)
+        allowance = -0.0016 if self.posture == "supine" else 0.0008
+        center += normal * float((q[ok] @ np.asarray(normal)).min() + allowance)
         self.chest_pad = self.pf.pad(
             "Backrest",
             (0.32, 0.46, 0.060),
