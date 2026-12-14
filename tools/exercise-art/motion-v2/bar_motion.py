@@ -507,6 +507,22 @@ class Seal(BarRig):
 
 
 def bar_constructor(ex):
+    if ex.params.get("trajectory") == "fixed_pivot" and ex.motion in (
+        "深蹲",
+        "过头推举",
+    ):
+        from bar_land import Landmine
+
+        return Landmine
+    if ex.motion == "深蹲" and (
+        ex.params.get("equipment") == "safety_squat_bar"
+        or ex.params.get("load_position") == "zercher"
+        or ex.params.get("foot_contact") == "step"
+        or "弹力带" in "".join(ex.steps)
+    ):
+        from bar_special import SpecialSquat
+
+        return SpecialSquat
     if ex.motion == "卧姿推举":
         from bar_press import Bench
 

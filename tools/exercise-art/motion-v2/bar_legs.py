@@ -5,7 +5,7 @@ from math import radians
 import numpy as np
 from assemblies import RADIUS
 from balance import Stride
-from bar_motion import BarRig
+from bar_motion import BarRig, X
 from batch_templates import Dumbbells, Lunge, SquatHinge, unit
 from mathutils import Vector
 from rigging import SIDES, lock
@@ -50,7 +50,7 @@ class ShoulderLoad(BarRig):
             side: Vector((s * self.width, -0.034, 0.067)) for side, s in SIDES
         }
         self.load = self.params.get("load_position") or "back_rack"
-        self.half = {"front_rack": 0.357, "back_rack": 0.416, "overhead": 0.451}.get(
+        self.half = {"front_rack": 0.37, "back_rack": 0.416, "overhead": 0.451}.get(
             self.load, 0.253
         )
         self.leg_setup()
@@ -64,11 +64,56 @@ class ShoulderLoad(BarRig):
                 a.matrix_world = (
                     self.rig.matrix_world @ self.p.pose["foot." + side].matrix
                 )
-                if getattr(self, "direction", None) == "backward" or self.alternating:
+                if (
+                    getattr(self, "direction", None) in ("backward", "walking")
+                    or self.alternating
+                ):
                     c = self.p.pose["foot." + side].constraints.new("COPY_LOCATION")
                     c.target = a
                     c.owner_space = c.target_space = "WORLD"
             self.foot_anchors[side] = a
+
+    def correct_fold(self, body, pose, u, delta):
+        """Separate the deltoid crease from the chest in the clean rack pose."""
+        if self.load != "front_rack":
+            return
+        import bpy
+        from corrective import ramp
+
+        graph = bpy.context.evaluated_depsgraph_get()
+        verts = body.data.vertices
+        if not hasattr(self, "influence"):
+            ids = {
+                g.index
+                for g in body.vertex_groups
+                if g.name.startswith(("upperarm", "lowerarm"))
+            }
+            self.influence = np.array(
+                [sum(g.weight for g in v.groups if g.group in ids) for v in verts]
+            )
+        co = np.empty((len(verts), 3), np.float32)
+        body.evaluated_get(graph).data.vertices.foreach_get("co", co.ravel())
+        local = pose.rig.matrix_world.inverted() @ body.matrix_world
+        xyz = co @ np.array(local.to_3x3()).T + np.array(local.translation)
+        hand = np.sign(xyz[:, 0])
+        xyz[:, 0] = abs(xyz[:, 0])
+        x, y, z = (xyz - np.array(pose.pose["upperarm01.L"].head)).T
+        area = (
+            ramp(0.075, 0.027, abs(x + 0.020))
+            * ramp(0.067, 0.022, abs(y + 0.056))
+            * ramp(0.066, 0.024, abs(z + 0.055))
+        )
+        side = np.tanh((self.influence - 0.43) * 7)
+        move = hand * area * side * np.clip(0.007 - side * (x + 0.02), 0, 0.015)
+        axis = local.inverted().to_3x3() @ X
+        body.crazyspace_eval(graph, bpy.context.scene)
+        try:
+            for i in np.flatnonzero(abs(move) > 0.00001):
+                delta[i] += body.crazyspace_displacement_to_original(
+                    vertex_index=int(i), displacement=axis * float(move[i])
+                )
+        finally:
+            body.crazyspace_eval_clear()
 
     def rack(self, u):
         basis = self.rig.matrix_world.to_3x3().normalized()
@@ -80,10 +125,10 @@ class ShoulderLoad(BarRig):
             (0, -0.082 if front else 0.083, 0.078 if front else 0.054)
         )
         for side, s in SIDES:
-            finger = unit(0, -1, 0.185) if front else unit(0, -1.24, 1)
-            pole = unit(1.16 * s, -1, 0.05) if front else unit(0.79 * s, -0.10, -0.36)
+            finger = unit(0, -1, 0.228) if front else unit(0, -1.24, 1)
+            pole = unit(1.77 * s, -1, 0.32) if front else unit(0.79 * s, -0.10, -0.36)
             self.reach(side, self.axis(side), basis @ finger, basis @ pole)
-            humerus(self.p, side, (57 if front else 26) * s)
+            humerus(self.p, side, (43 if front else 26) * s)
         return [self.bar, *self.goals.values()]
 
     def sample(self, u):
