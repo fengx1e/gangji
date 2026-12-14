@@ -397,7 +397,7 @@ class Push:
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
         if close:
-            self.width = 0.124
+            self.width = 0.151
             self.high_hand = 0.252
         self.on_dumbbell = close
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
