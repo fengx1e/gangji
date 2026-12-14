@@ -19,6 +19,17 @@ def bench_constructor(ex):
         from bench_legs import Box, Split
 
         return Box if ex.motion == "深蹲" else Split
+    if ex.motion in ("登阶/下阶", "蹬地跳跃"):
+        from bench_box import Landing, Step
+
+        return Step if ex.motion == "登阶/下阶" else Landing
+    if (
+        ex.motion in ("平板/侧平板保持", "臂屈伸（双杠/凳）")
+        and ex.params.get("core_variant") != "hollow"
+    ):
+        from bench_hold import Dip, Hold
+
+        return Hold if ex.motion == "平板/侧平板保持" else Dip
     if ex.motion == "俯卧撑":
         from bench_press import Elevated
 
