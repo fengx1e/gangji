@@ -69,6 +69,7 @@ def main():
     current = None
     report["materials"] = {}
     report["frame_sides"] = []
+    report["frame_strength"] = []
 
     def side(frame):
         nonlocal current
@@ -80,6 +81,10 @@ def main():
             if old.users == 0:
                 bpy.data.materials.remove(old)
             current = which
+        if ex.params.get("limb_mode") == "alternating":
+            x = min(1.0, abs(float(control["travel"])) / 0.21)
+            return studio.highlight_strength(body, which, x * x * (3 - 2 * x))
+        return 1.0
 
     if ex.motion == "高位下拉":
         side(16)
@@ -89,8 +94,9 @@ def main():
     seen = {}
     for f in range(1, 91):
         scene.frame_set(f)
-        side(f)
+        strength = side(f)
         report["frame_sides"].append(current)
+        report["frame_strength"].append(strength)
         code = (round(float(control["travel"]), 8), current)
         file = frames / f"{f:03}.png"
         if code not in seen:

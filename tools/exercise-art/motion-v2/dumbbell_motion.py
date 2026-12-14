@@ -13,6 +13,9 @@ class StrictCurl(UpperDumbbells):
     """Two-hand curls with stationary upper arms and a full shoulder finish."""
 
     def setup(self):
+        if self.params.get("stance") == "shoulder_width":
+            for side, s in SIDES:
+                self.ankles[side].x = s * 0.19
         if self.params["body_setup"] == "prone":
             self.posture = "prone"
             self.angle = self.pitch = 90 - self.params["bench_angle_deg"]
@@ -74,7 +77,7 @@ class UpperArc(UpperDumbbells):
             z = 0.7 if self.posture == "seated" else 0.86
             frame_camera(
                 scene,
-                (3.3, -4.0 if self.action == "面拉" else 4.6, 1.70),
+                (1.76, 4.8, 3.3) if self.action == "反向飞鸟" else (3.3, 4.6, 1.70),
                 (0, -0.04, z),
                 4.35,
                 67,
@@ -110,6 +113,10 @@ class UpperArc(UpperDumbbells):
                 -s * 0.04, -0.12 - 0.79 * u, -1 + 0.65 * u
             )
         angle = radians(16 + 71 * u)
+        if self.posture == "seated":
+            return unit(s * sin(angle), 0.23, -cos(angle)), unit(
+                s * sin(angle - 0.22), 0.14, -cos(angle - 0.22)
+            )
         return unit(s * sin(angle), 0.11, -cos(angle)), unit(
             s * sin(angle - 0.22), -0.10, -cos(angle - 0.22)
         )
@@ -217,7 +224,7 @@ class SideFlexion(UpperDumbbells):
 
     def arm_path(self, side, s, u):
         if self.action == "风车式":
-            return lockout(s)
+            return unit(s * 0.105, -0.04, 1), unit(-s * 0.035, -0.022, 1)
         return unit(s * 0.29, 0.01, -1), unit(s * 0.09, -0.13, -1)
 
 
@@ -313,17 +320,16 @@ class CalfRaise(UpperDumbbells):
 
 
 class SupportedWrist(UpperDumbbells):
+    thigh_support = True
+
     def place(self, u):
-        if self.mode == "bilateral" and self.grip == "supinated":
-            for side, s in SIDES:
-                self.ankles[side].x = s * 0.067
-        self.p.set_pelvis(self.base_xyz, pitch_deg=36 if self.mode == "bilateral" else 31)
+        for side, s in SIDES:
+            self.ankles[side].x = s * 0.232
+        self.p.set_pelvis(self.base_xyz, pitch_deg=46)
         self.put_legs(self.ankles)
 
     def arm_path(self, side, s, u):
-        if self.mode == "bilateral":
-            return unit(s * 0.10, -0.31, -1), unit(-s * 0.27, -1, -0.10)
-        return unit(s * 0.12, -0.27, -1), unit(-s * 0.22, -1, -0.05)
+        return unit(s * 0.055, -0.15, -1), unit(-s * 0.19, -1, -0.12)
 
     def hand_direction(self, fore, u):
         if self.params["cycle"] == "eccentric":
@@ -332,7 +338,7 @@ class SupportedWrist(UpperDumbbells):
         return unit(0, -cos(theta), sin(theta))
 
     def camera(self, scene):
-        frame_camera(scene, (3.5, -4.6, 1.78), (0, -0.14, 0.68), 3.55, 70)
+        frame_camera(scene, (1.93, -5.1, 1.63), (0, -0.14, 0.68), 3.55, 70)
 
 
 def extra_template(motion):

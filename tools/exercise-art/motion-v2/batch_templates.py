@@ -7,7 +7,7 @@ from assemblies import RADIUS, THICKNESS, Equipment, orient_prop
 from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
 from mathutils import Matrix, Vector
 from qa_check import geometry, segmentation
-from rigging import SIDES, lock, palm_rotation, solve, wrist_goal
+from rigging import SIDES, grip_axis, lock, palm_rotation, solve, wrist_goal
 from studio import frame_camera, update
 
 X = Vector((1, 0, 0))
@@ -146,17 +146,14 @@ class Dumbbells:
         sh = p.bone_world_head("upperarm01." + side)
         el = sh + arm.normalized() * p.upper_arm_len
         wrist = el + fore.normalized() * p.lower_arm_len
-        axis = X * sign
         f = self.hand_direction(fore, amount)
-        # Front raises and pressing keep the hand aligned with the forearm.
-        # Use a forward-facing tangent when the arm points out sideways.
-        if abs(axis.dot(f)) > 0.9999:
-            axis = Vector((0, 1, 0)) * sign
-        if self.grip == "supinated":
-            axis = -axis
-        elif self.grip == "neutral":
-            axis = Matrix.Rotation(radians(sign * 90), 3, f) @ axis
-        elif self.grip == "rotating":
+        plane = 0
+        if self.ex.motion == "夹胸/飞鸟":
+            plane = -1
+        elif self.ex.motion == "反向飞鸟" or self.params.get("arm_path") == "lateral_lift":
+            plane = 1
+        axis = grip_axis(f, self.grip, sign, plane)
+        if self.grip == "rotating":
             axis = Matrix.Rotation(radians(sign * 180 * (1 - amount)), 3, f) @ axis
         axis = (axis - f * axis.dot(f)).normalized()
         rot = palm_rotation(p.rig, side, axis, f, sign)
@@ -342,15 +339,13 @@ class SquatHinge(Dumbbells):
         elif self.action == "squat":
             super().camera(scene)
         else:
-            frame_camera(scene, (4.6, 3.1, 1.5), (0, 0.02, 0.86), 3.8, 65)
+            frame_camera(scene, (4.7, -2.75, 1.42), (0, 0.02, 0.86), 3.94, 65)
 
     def arm_path(self, side, s, u):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
-            if self.heel:
-                return unit(s * 0.34, -0.81, -0.83), unit(-s * 0.09, 0, 1)
-            return unit(s * 0.34, -0.81, -0.92), unit(-s * 0.09, 0.28, 1)
+            return unit(s * 0.34, -0.81, -0.83), unit(-s * 0.09, 0, 1)
         if self.action != "squat":
             if self.grip == "pronated":
                 return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(s * 0.10, -0.39 + 0.51 * u, -1)
@@ -404,7 +399,7 @@ class Lunge(Dumbbells):
                 side: Vector((s * 0.067, -0.034, 0.067)) for side, s in SIDES
             }
         if self.front_lift:
-            self.gear.platform(0.1, -0.32, (0.36, 0.32))
+            self.gear.platform(0.1, -0.39, (0.265, 0.32))
         self.plant = {
             "L": Vector((self.width, -0.335, 0.067 + self.high_front)),
             "R": Vector((-self.width, 0.295, 0.101)),
@@ -430,11 +425,11 @@ class Lunge(Dumbbells):
         if self.direction == "none":
             tilts["R"] = 15
             return pos, tilts, 0, None
-        part = ramp(amount / 0.37)
+        part = ramp(amount / 0.45)
         shift = -0.66 if self.direction == "forward" else 0.66
         loft = 0.075 * sin(np.pi * part)
         if self.direction == "lateral":
-            pos[moving].x += (0.68 if moving == "L" else -0.68) * part
+            pos[moving].x += (0.745 if moving == "L" else -0.745) * part
         else:
             pos[moving].y += shift * part
         pos[moving].z += loft
@@ -444,16 +439,16 @@ class Lunge(Dumbbells):
         amt = abs(u)
         pos, tilts, _, _ = self.steps(u)
         self.ankle_targets = pos
-        dip = amt if self.direction == "none" else ramp((amt - 0.31) / 0.69)
+        dip = amt if self.direction == "none" else ramp((amt - 0.37) / 0.63)
         mid = (pos["L"].y + pos["R"].y) / 2
         split = self.direction == "none"
-        opening = 1 if split else ramp(amt / 0.37)
+        opening = 1 if split else ramp(amt / 0.45)
         side_step = self.direction == "lateral"
-        lateral = (0.34 * opening + 0.18 * dip) * (1 if u >= 0 else -1) if side_step else 0
+        lateral = (0.365 * opening + 0.255 * dip) * (1 if u >= 0 else -1) if side_step else 0
         start = 0.790 if split else 0.868 - 0.087 * opening
         bottom = 0.613 if side_step else 0.491
         if self.front_lift:
-            bottom = 0.444
+            bottom = 0.453
         self.p.set_pelvis(
             (
                 lateral,
@@ -481,7 +476,7 @@ class Lunge(Dumbbells):
         if self.direction == "lateral":
             frame_camera(scene, (1.7, -5.3, 1.10), (0.25, 0, 0.86), 4.1, 67)
         else:
-            frame_camera(scene, (5.4, -1.7, 1.12), (0, -0.03, 0.86), 4.1, 67)
+            frame_camera(scene, (5.4, -0.85, 0.92), (0, -0.03, 0.86), 4.1, 67)
 
 
 class UpperDumbbells(Dumbbells):
@@ -594,7 +589,7 @@ class UpperDumbbells(Dumbbells):
         if self.ex.motion == "三头伸展" and self.posture == "standing":
             hip = self.p.bone_world_head("upperleg01." + side)
             self.p.pose_arm_relaxed(
-                side, hip + Vector((sign * 0.136, -0.064, 0.145)), (sign, 0.3, 0)
+                side, hip + Vector((sign * 0.127, -0.064, 0.145)), (sign, 0.3, 0)
             )
             return
         if self.ex.motion == "卧姿推举" and self.grip == "neutral":
@@ -609,7 +604,7 @@ class UpperDumbbells(Dumbbells):
         if self.ex.motion != "卧姿推举" or self.params.get("grip_width") != "narrow":
             return super().put_hand(side, sign, arm, fore, amount)
         # A squeeze press drives both inner plates along a shared vertical track.
-        axis = Vector((0, 1, 0))
+        axis = Vector((0, -1, 0))
         rot = palm_rotation(self.p.rig, side, axis, UP, sign)
         _, v, w, c = _palm_frame_in_wrist_local(self.p.rig, side)
         shoulder = self.p.bone_world_head("upperarm01." + side)
@@ -732,6 +727,10 @@ class UpperDumbbells(Dumbbells):
             end = unit(s * 0.33, -0.11, 0.94)
             return start.lerp(end, u), unit(-s * (0.19 + 0.08 * u), 0.035, 0.96)
         if self.action == "过头推举":
+            if self.grip == "neutral":
+                return unit(s * (0.47 - 0.23 * u), -0.62 + 0.53 * u, -0.53 + 1.51 * u), unit(
+                    -s * 0.12, -0.025, 0.99
+                )
             if self.variant == "arnold":
                 return unit(
                     s * (0.43 + 0.31 * sin(np.pi * u) - 0.10 * u),
@@ -756,9 +755,11 @@ class UpperDumbbells(Dumbbells):
                 return unit(s * 0.40, 0.13, 0.91), unit(
                     s * 0.14, sin(radians(20 + 99 * u)), cos(radians(20 + 99 * u))
                 )
-            return unit(s * 0.09, -0.04, 1), unit(
-                -s * 0.14 * u, sin(radians(9 + 109 * u)), cos(radians(9 + 109 * u))
-            )
+            angle = radians(11 + 111 * u)
+            upper = unit(-s * 0.036, 0.065, 1)
+            flexion = unit(-s * 0.32, 1, 0)
+            flexion = (flexion - upper * flexion.dot(upper)).normalized()
+            return upper, upper * cos(angle) + flexion * sin(angle)
         angle = radians(33 + 55 * u)
         fore = radians(42 + 54 * u)
         if self.posture == "standing" and self.axis == "anterior_lift":
@@ -766,8 +767,8 @@ class UpperDumbbells(Dumbbells):
                 -s * 0.14, -sin(radians(21 + 75*u)), -cos(radians(21 + 75*u))
             )
         if self.axis == "lateral_lift":
-            angle = radians(16 + 72 * u)
-            fore = radians(19 + 77 * u)
+            angle = radians(21 + 67 * u)
+            fore = radians(5 + 75 * u)
         if self.axis == "anterior_lift":
             return unit(s * 0.38, -sin(angle), -cos(angle)), unit(
                 s * 0.11, -sin(fore), -cos(fore)
@@ -777,7 +778,11 @@ class UpperDumbbells(Dumbbells):
         )
 
     def camera(self, scene):
-        if self.posture == "supine":
+        if self.ex.motion == "三头伸展" and self.posture in ("standing", "seated"):
+            frame_camera(scene, (4.2, 3.2, 1.25), (0, 0, 0.9 if self.posture == "seated" else 1.07), 4.58, 66)
+        elif self.ex.motion == "三头伸展" and self.posture == "hinge":
+            frame_camera(scene, (3.5, 4.3, 2.25), (0, 0, 0.76), 3.95, 66)
+        elif self.posture == "supine":
             height = 0.42 if self.floor_back else 0.77
             frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
         elif self.posture == "seated":

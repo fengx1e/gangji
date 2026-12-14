@@ -41,6 +41,22 @@ def material(body, exercise, side="both"):
     )
 
 
+def highlight_strength(body, side, strength):
+    """Ease the active mask to zero at rest without lighting the opposite side."""
+    for node in body.data.materials[0].node_tree.nodes:
+        if node.type != "MAP_RANGE" or not node.inputs["Value"].is_linked:
+            continue
+        source = node.inputs["Value"].links[0]
+        if source.from_socket.name != "Red":
+            continue
+        texture = source.from_node.inputs["Color"].links[0].from_node
+        if texture.type == "TEX_IMAGE" and texture.image.name == "v3_side_cov_2k":
+            active = "To Max" if side == "L" else "To Min"
+            node.inputs[active].default_value = strength
+            return node.inputs[active].default_value
+    raise ValueError("Missing Body V3 active-side mask")
+
+
 def highlight_signature(body):
     """Read the connected region channels, side masks and colors from Body V3."""
     nodes = body.data.materials[0].node_tree.nodes

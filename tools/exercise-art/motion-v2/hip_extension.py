@@ -73,11 +73,21 @@ class HipExtension:
                 offset = float(contact.min())
                 self.p.rig.location.z += 0.0015 - offset
                 update()
+            # Solve the knees again at the corrected pelvis height. Otherwise
+            # the thigh used for fitting moves when the feet are locked.
+            self.legs()
             _, pts = geometry(body)
             hip = self.p.bone_world_head("root")
-            region = pts[(abs(pts[:, 0]) < 0.15) & (abs(pts[:, 1] - hip.y) < 0.065)]
+            # Lower the load to tangent contact with the hip crease. A box
+            # spanning the entire abdomen would pick up unrelated high vertices.
+            x = np.abs(pts[:, 0])
+            center_y = hip.y - 0.067
+            dy = pts[:, 1] - center_y
+            radius = np.where(x < 0.077, 0.0145, 0.052)
+            hit = (x < 0.135) & (np.abs(dy) < radius)
+            top = pts[hit, 2] + np.sqrt(radius[hit] ** 2 - dy[hit] ** 2)
             self.fit.append(
-                (u, self.p.rig.location.z, float(region[:, 2].max()) + 0.052)
+                (u, self.p.rig.location.z, float(top.max()) + 0.0008)
             )
         sub.levels = previous
         self.bell = pf.empty("Bridge weight")
@@ -121,6 +131,9 @@ class HipExtension:
         if len(getattr(self, "fit", [])) == 11:
             self.p.rig.location.z = float(np.interp(u, *np.array(self.fit).T[:2]))
             update()
+        self.legs()
+
+    def legs(self):
         for side, sign in SIDES:
             ankle = self.ankles[side]
             if side == "R" and self.single:
@@ -130,7 +143,7 @@ class HipExtension:
     def sample(self, u):
         self.place(u)
         height = np.interp(u, [k[0] for k in self.fit], [k[2] for k in self.fit])
-        self.bell.location = (0, self.p.bone_world_head("root").y, height)
+        self.bell.location = (0, self.p.bone_world_head("root").y - 0.067, height)
         update()
         for side, s in SIDES:
             target = self.gear.grips[side].target.matrix_world.translation

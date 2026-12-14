@@ -1,6 +1,7 @@
 """Delivery checks for a production batch. All evidence stays outside the checkout."""
 
 import argparse
+import itertools
 import json
 import math
 import re
@@ -170,6 +171,15 @@ def check_media(out, key, report):
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
     for row in report["frames"]:
+        if report.get("asset_group") == "dumbbells" and row["frame"] > 1:
+            rotations = row["rotation_step_deg"]
+            require(
+                all(part + "." + side in rotations
+                    for part in ("upperarm01", "lowerarm01", "wrist")
+                    for side in ("L", "R"))
+                and all(0 <= v <= 22 for v in rotations.values()),
+                f"Arm rotation discontinuity frame {row['frame']}",
+            )
         for name, limit in (("contact_mm", 10), ("penetration_mm", 5)):
             values = row[name].values()
             require(
@@ -220,6 +230,16 @@ def check_highlights(exercise, report):
     expected = ["L" if single else "both"] * 90
     if alternating:
         expected = ["L" if f <= 45 or f == 90 else "R" for f in FRAMES]
+        values = report["frame_strength"]
+        require(len(values) == 90, "Missing handover samples")
+        for value, row in zip(values, report["frames"], strict=True):
+            x = min(1.0, abs(row["travel"]) / 0.21)
+            require(abs(value - x*x*(3-2*x)) < 1e-5, "Incorrect highlight easing")
+        require(
+            values[0] == values[-1] == 0
+            and max(abs(a - b) for a,b in itertools.pairwise(values)) < 0.36,
+            "Highlight handover discontinuity",
+        )
     require(
         report["frame_sides"] == expected and set(report["materials"]) == set(expected),
         "Incorrect active side or timing",

@@ -8,7 +8,7 @@ from checks import check
 from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
 from mathutils import Matrix, Vector
 from qa_check import geometry, segmentation
-from rigging import SIDES, bind, lock, palm_rotation, solve, wrist_goal
+from rigging import SIDES, bind, grip_axis, lock, palm_rotation, solve, wrist_goal
 from studio import frame_camera, update
 
 
@@ -148,7 +148,7 @@ class FreeUpper:
         p.set_pelvis((0.052, 0.133, 0.835), pitch_deg=68 if straddle else 64)
         ankle = 0.067
         for _ in range(2):
-            p.pose_leg("L", (0.21, 0.035, ankle), (0.15, -1, 0), (0.06, -1, 0))
+            p.pose_leg("L", (0.21, 0.035 if straddle else 0.236, ankle), (0.15, -1, 0), (0.06, -1, 0))
             if straddle:
                 p.pose_leg(
                     "R",
@@ -158,7 +158,7 @@ class FreeUpper:
                     (0, 0.76, 0.65),
                 )
             else:
-                p.pose_leg("R", (-0.17, 0.10, ankle), (-0.14, -1, 0), (-0.06, -1, 0))
+                p.pose_leg("R", (-0.17, -0.07, ankle), (-0.14, -1, 0), (-0.06, -1, 0))
             _mesh, coords = geometry(self.body)
             chosen = (coords[:, 0] > 0.04) if straddle else np.ones(len(coords), bool)
             ankle -= float(coords[chosen, 2].min())
@@ -258,7 +258,9 @@ class FreeUpper:
             fore = fore * (1 - lateral * lateral) ** 0.5 + Vector((lateral, 0, 0))
         wrist = elbow + fore * b
         axis = Vector((sign, 0, 0))
-        if self.grip == "supinated":
+        if self.kind == "dumbbell":
+            axis = grip_axis(fore, self.grip, sign)
+        elif self.grip == "supinated":
             axis = -axis
         elif self.grip == "neutral":
             axis = Matrix.Rotation(radians(sign * 90), 3, fore) @ axis
@@ -286,7 +288,7 @@ class FreeUpper:
                 swivel_normal = (
                     (center - self.gear.cord[0])
                     if self.gear.cord
-                    else Vector((0, 1, 0))
+                    else rot @ _palm_frame_in_wrist_local(self.p.rig, side)[1]
                 )
                 if abs(swivel_normal.normalized().dot(axis.normalized())) > 0.99:
                     swivel_normal = Vector((0, 0, 1))

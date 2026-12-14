@@ -3,7 +3,7 @@
 from math import cos, pi, radians
 
 from hand_grip import _palm_frame_in_wrist_local
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 from pulldown import drive, travel
 from static_pose import solve_two_bone_ik
 from studio import update
@@ -72,6 +72,25 @@ def bone_limits(pose, pushup):
                 setattr(c, "max_" + axis, radians(maximum))
 
 
+def grip_axis(finger, grip, sign, lateral=0):
+    """World index-to-pinky direction. In neutral, the palm faces medially."""
+    f = finger.normalized()
+    outward = Vector((sign, 0, 0))
+    if grip == "neutral":
+        if lateral:
+            # Follow the frontal arc instead of rolling through a singularity
+            # when the forearm crosses horizontal.
+            axis = Vector((0, lateral, 0))
+        else:
+            axis = f.cross(-outward) * sign
+    else:
+        axis = -outward if grip == "supinated" else outward
+    axis -= f * axis.dot(f)
+    if axis.length < 1e-5:
+        raise ValueError("Ambiguous dumbbell axis, specify a plane of travel")
+    return axis.normalized()
+
+
 def palm_rotation(rig, side, axis, finger, sign):
     u, v, w, _ = _palm_frame_in_wrist_local(rig, side)
     axis = axis.normalized()
@@ -83,7 +102,12 @@ def palm_rotation(rig, side, axis, finger, sign):
 def solve(pose, side, wrist, rotation, pole):
     sh = pose.bone_world_head("upperarm01." + side)
     elbow = solve_two_bone_ik(sh, wrist, pose.upper_arm_len, pose.lower_arm_len, pole)
-    pose._orient_arm_segments(side, sh, elbow, wrist, pole, rotation)
+    # The elbow hint can be parallel to the solved humerus. Project it off
+    # the entire reach so the near-extension twist hint stays in the bend plane.
+    reach = (wrist - sh).normalized()
+    radial = elbow - sh
+    bend = (radial - reach * radial.dot(reach)).normalized()
+    pose._orient_arm_segments(side, sh, elbow, wrist, bend, rotation)
     return elbow
 
 

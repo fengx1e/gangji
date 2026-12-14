@@ -30,6 +30,8 @@ def check(scene, pose, body, control, template, out):
     rows, violations, cache = [], [], {}
     push = template.kind == "bodyweight"
     grips = template.gear.grips
+    previous = {}
+    peaks = {}
 
     def h(b):
         return rig.matrix_world @ rig.pose.bones[b].head
@@ -46,6 +48,21 @@ def check(scene, pose, body, control, template, out):
 
     for f in range(1, 91):
         scene.frame_set(f)
+        rotations = {}
+        for side, _ in SIDES:
+            for part in ("clavicle", "upperarm01", "upperarm02", "lowerarm01", "lowerarm02", "wrist"):
+                key = part + "." + side
+                bone = rig.pose.bones.get(key)
+                if bone is None:
+                    continue
+                quat = (rig.matrix_world @ bone.matrix).to_quaternion()
+                if key in previous:
+                    delta = abs(quat.dot(previous[key]))
+                    angle = float(np.degrees(2 * np.arccos(min(1.0, delta))))
+                    rotations[key] = round(angle, 3)
+                    if angle > peaks.get(key, {}).get("degrees", -1):
+                        peaks[key] = {"degrees": round(angle, 3), "frame": f}
+                previous[key] = quat
         travel = float(control["travel"])
         if (
             abs(
@@ -70,7 +87,25 @@ def check(scene, pose, body, control, template, out):
             patches = {k: Patch(p, v) for k, v in parts.items()}
             contact = {}
             drift = 0.0
+            if hasattr(template, "pivot") and hasattr(template, "bell"):
+                load = [obj for obj in solids if obj.parent == template.bell]
+                hip = p[np.concatenate([ids[key] for key in ("trunk", "leg.L", "leg.R")])]
+                contact["hip / weight"] = abs(min(float(signed(hip, obj).min()) for obj in load)) * 1000
             for side, _ in SIDES:
+                if getattr(template, "thigh_support", False) and side in grips:
+                    # Query the actual forearm surface, not the wrist joint.
+                    from mathutils import Vector
+
+                    fore = patches["fore." + side]
+                    leg = p[ids["leg." + side]]
+                    distances = []
+                    for sample in leg[leg[:, 2] > 0.42]:
+                        near, normal, _, distance = fore.bvh.find_nearest(sample)
+                        if distance < 0.08:
+                            distances.append(distance if (Vector(sample) - near).dot(normal) >= 0 else -distance)
+                    gap = min(distances, default=0.08) * 1000
+                    pen["forearm / thigh." + side] = max(0, -gap)
+                    contact["forearm / thigh." + side] = abs(gap)
                 for a, b in [
                     ("upper." + side, "trunk"),
                     ("upper." + side, "fore." + side),
@@ -161,7 +196,7 @@ def check(scene, pose, body, control, template, out):
                 "drift_mm": drift,
             }
             cache[cache_key] = row
-        rows.append(row)
+        rows.append(dict(row, rotation_step_deg=rotations))
         for test, limit in (("penetration_mm", 5), ("contact_mm", 10)):
             for part, depth in row[test].items():
                 if depth > limit:
@@ -189,6 +224,7 @@ def check(scene, pose, body, control, template, out):
         err(90, "loop_matrix", "skeleton", loop)
     summary = {
         "frames": len(rows),
+        "peak_rotation_step": peaks,
         "distinct_samples": len(cache),
         "loop_matrix_delta": loop,
         "equipment_parts": len(solids),
