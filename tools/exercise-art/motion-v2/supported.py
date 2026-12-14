@@ -163,7 +163,7 @@ class Floor(UpperDumbbells):
         )
         self.p.set_pelvis((0, 0, z), pitch_deg=angle)
         self.p.set_spine(
-            twist_z_deg=u * 29 if self.variant == "russian_twist" else 0,
+            twist_z_deg=u * 34 if self.variant == "russian_twist" else 0,
             head_pitch_deg=8 if angle < 0 else -8 if self.prone else 0,
         )
         for side, s in SIDES:
@@ -218,7 +218,7 @@ class FloorLoad(Floor):
 
     def shared_path(self, sh, u):
         if self.variant == "russian_twist":
-            self.bell.location = sh + Vector((0.173 * sin(1.1 * u), -0.272, 0.114))
+            self.bell.location = sh + Vector((0.163 * sin(0.99 * u), -0.245, 0.178))
         else:
             self.bell.rotation_mode = "QUATERNION"
             self.bell.rotation_quaternion = pose_matrix(0).to_quaternion()
@@ -226,7 +226,7 @@ class FloorLoad(Floor):
 
     def cup_pole(self, s):
         return (
-            (s * 1.38, 0.13, -1)
+            (s * 1.38, -0.107, -1)
             if self.variant == "russian_twist"
             else (s * 1.2, 0.27, -0.41)
         )
@@ -239,7 +239,9 @@ class Side(UpperDumbbells):
         self.plank = self.posture == "side_plank"
         self.hold = self.params.get("cycle") == "hold"
         self.incline = self.params.get("bench_angle_deg") or 0
-        self.roll = -90 + (28 if self.hold else 16 if self.plank else self.incline)
+        self.roll = -90 + (
+            24.83 if self.hold else 14.23 if self.plank else self.incline or 8.29
+        )
         self.axis = Matrix.Rotation(radians(self.roll), 3, "Y")
         self.h = (
             0.64
@@ -259,15 +261,15 @@ class Side(UpperDumbbells):
         if self.incline:
             normal = self.axis @ Vector((1, 0, 0))
             root = self.p.bone_world_head("root")
-            center = root - self.axis @ Vector((0, 0, 0.05))
+            center = root - self.axis @ Vector((0, 0, 0.22))
             pts = patch(self, "trunk")
             top = float(((pts - np.array(center)) @ np.array(normal)).min())
-            center += normal * (top - 0.033)
+            center += normal * (top + 0.052)
             self.chest_pad = self.pf.pad(
-                "Slope", (1.47, 0.39, 0.065), center, (0, self.incline, 0)
+                "Slope", (0.882, 0.37, 0.065), center, (0, self.incline, 0)
             )
-            for x in [-0.42, 0.42]:
-                z = center.z - x * sin(radians(self.incline)) - 0.052
+            for x in [center.x - 0.27, center.x + 0.27]:
+                z = center.z - (x - center.x) * 0.57735 - 0.052
                 self.pf.box("Trestle", (0.07, 0.13, z), (x, 0, z / 2))
         else:
             self.h -= float(p[:, 2].min()) - 0.001
@@ -277,8 +279,12 @@ class Side(UpperDumbbells):
                 "hand.R" if self.hold else "fore.R" if self.plank else "upper.R"
             )
 
+            self.ground_contacts = [self.surface_rest, "foot.R"]
+
     def place(self, u):
         self.p.set_pelvis((0, 0, self.h), roll_deg=self.roll)
+        if not self.plank and not self.incline:
+            self.p.set_spine(side_y_deg=7)
         for s, d in SIDES:
             hip = self.p.bone_world_head("upperleg01." + s)
             target = hip + self.axis @ Vector(
@@ -312,7 +318,7 @@ class Side(UpperDumbbells):
             if self.hold
             else (0.016, -0.246, -0.225)
             if self.plank
-            else self.axis @ Vector((0.055, -0.07, 0.174))
+            else self.axis @ Vector((0.038, -0.141, 0.233))
         )
         self.p.pose_arm_relaxed(
             side,
@@ -324,8 +330,8 @@ class Side(UpperDumbbells):
         if self.hold:
             return unit(0.14, -0.18, 1), unit(-0.01, 0.03, 1)
         if self.action == "肩袖旋转":
-            a = radians(-16 + 89 * u)
-            return unit(1, -0.18, 0.29), unit(-0.14, -cos(a), sin(a))
+            a = radians(-7 + 68 * u)
+            return unit(1, -0.17, 0.165), unit(0.16, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (94 if self.incline else 76) * u

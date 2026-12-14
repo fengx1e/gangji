@@ -51,7 +51,7 @@ class Balance(Dumbbells):
             self.ankles["L"] = Vector((0.105, -0.399, self.height + 0.067))
             self.gear.platform(
                 self.height,
-                -0.499 if self.high else -0.485,
+                -0.509 if self.high else -0.485,
                 (0.67, 0.335 if self.high else 0.4),
             )
         if self.kick:
@@ -143,11 +143,11 @@ class Balance(Dumbbells):
     def arm_path(self, side, s, u):
         if self.kind_of == "good_morning":
             m = pose_matrix(77 * u)
-            return m @ unit(0.49, -1, -0.78), m @ unit(0.01, -0.226, 1)
+            return m @ unit(0.84, -1, -0.78), m @ unit(0.09, 0.03, 1)
         if self.kind_of == "swing":
-            a = radians(21 - 61 * sin(pi * u) + 76 * u)
-            return unit(0.21, -sin(a), -cos(a)), unit(
-                -0.47, -sin(a + 0.24), -cos(a + 0.25)
+            a = radians(22 - 57 * sin(pi * u) + 76 * u)
+            return unit(0.069, -sin(a), -cos(a)), unit(
+                -0.57, -sin(a + 0.22), -cos(a + 0.25)
             )
         if self.params.get("stance") == "cross_step":
             return unit(0.24 - 0.75 * u, -0.32 + 0.21 * u, -1), unit(
@@ -237,7 +237,7 @@ class Stride(Lunge):
             tilts["R"] = 127
             return a, tilts, lift, (0, -0.02 - 0.052 * u, 0.815 - 0.266 * u), 11 * u
         if self.direction == "lateral":
-            tilts["R"] = -55 * u
+            tilts["R"] = -52 * u
             a["R"].z += 0.008 * u
             return (
                 a,

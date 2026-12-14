@@ -98,9 +98,9 @@ class Pinch:
             pos = (
                 (0.168 * d, -0.137, -0.376)
                 if self.seated
-                else (-0.079 * d, -0.321, -0.042)
+                else (-0.029 * d, -0.165, -0.041)
                 if self.low
-                else (0.069 * d, 0.145, -0.196)
+                else (-0.019 * d, 0.151, -0.091)
             )
             p.pose_arm_relaxed(s, sh + Vector(pos), (d, 0.32, 0.018))
         rot = pose_matrix(angle)
@@ -215,10 +215,10 @@ class Raise(UpperDumbbells):
         _, v, w, c = _palm_frame_in_wrist_local(self.p.rig, side)
         item = self.gear.grips[side]
         knee = self.p.bone_world_head("lowerleg01." + side)
-        center = knee + Vector((0, 0.07, 0.202))
+        center = knee + Vector((0.028 * sign, -0.025, 0.171))
         wrist = center - rot @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
         orient_prop(item.carrier, center, axis, f)
-        solve(self.p, side, wrist, rot, Vector((sign * 0.85, 0, -1)))
+        solve(self.p, side, wrist, rot, Vector((sign * 1.23, 0.1, -1)))
         goal = self.goals[side]
         goal.location = wrist - center
         goal.rotation_mode = "QUATERNION"

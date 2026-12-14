@@ -25,7 +25,15 @@ class HipExtension:
         self.raised = ex.params["foot_contact"] == "bench" or self.crossed
         self.single = ex.params["limb_mode"] == "unilateral"
         # Clear the flexing thigh so it cannot carry the plate off the pelvis.
-        self.load_offset = -0.029 if self.single else 0.079 if self.raised else -0.067
+        self.load_offset = (
+            0.061
+            if self.crossed
+            else 0.012
+            if self.single
+            else 0.079
+            if self.raised
+            else -0.067
+        )
         self.body = body
         self.p = pose
         self.gear = Equipment(scene)
@@ -87,7 +95,13 @@ class HipExtension:
             radius = np.where(x < 0.077, 0.0145, 0.052)
             hit = (x < 0.135) & (np.abs(dy) < radius)
             top = pts[hit, 2] + np.sqrt(radius[hit] ** 2 - dy[hit] ** 2)
-            self.fit.append((u, self.p.rig.location.z, float(top.max()) + 0.0008))
+            self.fit.append(
+                (
+                    u,
+                    self.p.rig.location.z,
+                    float(top.max()) + (-0.0001 if self.single else 0.0008),
+                )
+            )
         sub.levels = previous
         self.bell = pf.empty("Bridge weight")
         pf.cyl(
@@ -152,7 +166,7 @@ class HipExtension:
             if side == "R" and self.single:
                 if self.crossed:
                     ankle = self.p.bone_world_head("lowerleg01.L") + Vector(
-                        (-0.022, 0.049, 0.107)
+                        (-0.16, 0.055, 0.126)
                     )
                     bent_leg(self.p, side, ankle, unit(-1, 0, 0.46), -44)
                     continue

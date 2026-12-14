@@ -184,6 +184,10 @@ def check(scene, pose, body, control, template, out):
                 template, "extra_contacts", {}
             ).items():
                 contact[label] = float(abs(signed(p[ids[patch]], support).min()) * 1000)
+            for region in getattr(template, "ground_contacts", []):
+                contact["ground / " + region] = float(
+                    abs(p[ids[region], 2].min()) * 1000
+                )
             if getattr(template, "floor_back", False):
                 contact["back / floor"] = float(abs(p[ids["trunk"], 2].min()) * 1000)
             if template.chest_pad is not None:
