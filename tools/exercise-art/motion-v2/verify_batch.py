@@ -253,7 +253,13 @@ def check_repository(data, base):
         and pr["mergeable"] == "MERGEABLE",
         "Check PR target, pushed commit and mergeability",
     )
-    command("git", "fetch", "origin", "main", *([] if base == "main" else [base]))
+    main = command("gh", "api", "repos/{owner}/{repo}/commits/main", "--jq", ".sha")
+    if (
+        main != command("git", "rev-parse", "origin/main")
+        or pr["baseRefOid"] != command("git", "rev-parse", f"origin/{base}")
+    ):
+        command("git", "fetch", "origin", "main", *([] if base == "main" else [base]))
+    require(main == command("git", "rev-parse", "origin/main"), "Stale main")
     require(
         pr["baseRefOid"] == command("git", "rev-parse", f"origin/{base}"),
         "Stale PR base",
