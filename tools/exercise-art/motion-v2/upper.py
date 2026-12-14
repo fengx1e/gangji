@@ -546,7 +546,11 @@ def build(scene, pose, body, exercise, out):
     from variants import variant_for
 
     variant = variant_for(exercise) if exercise.asset_group == "dumbbells" else None
-    if (
+    if exercise.asset_group == "cables":
+        from pulley_body import cable_constructor
+
+        constructor = cable_constructor(exercise)
+    elif (
         exercise.asset_group == "studio"
         and exercise.params.get("equipment") == "bodyweight"
     ):

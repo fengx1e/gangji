@@ -286,8 +286,12 @@ def check(scene, pose, body, control, template, out):
                 pulley, tip, _, _, stack, _, base = template.gear.cord
                 span = (tip.matrix_world.translation - pulley).length
                 sync = abs(stack.location.z - base - (span - template.rest_cord)) * 1000
+            lines = template.sync_errors() if hasattr(template, "sync_errors") else {}
+            if lines:
+                sync = max(lines.values())
             row = {
                 "frame": f,
+                "lines_mm": lines,
                 "travel": travel,
                 "penetration_mm": pen,
                 "contact_mm": contact,

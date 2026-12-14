@@ -171,6 +171,17 @@ def check_media(out, key, report):
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
     for row in report["frames"]:
+        if (
+            report.get("asset_group") == "cables"
+            and report["params"].get("equipment") == "cable"
+        ):
+            lines = row.get("lines_mm", {})
+            require(
+                bool(lines)
+                and all(0 <= x < 1 for x in lines.values())
+                and row["sync_mm"] == max(lines.values()),
+                f"Unverified cable stroke frame {row['frame']}",
+            )
         if report.get("asset_group") == "dumbbells" and row["frame"] > 1:
             rotations = row["rotation_step_deg"]
             require(

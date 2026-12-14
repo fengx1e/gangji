@@ -31,7 +31,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     start = perf_counter()
     scene, poser, body = studio.open_studio(args.body)
-    if ex.motion == "高位下拉":
+    legacy_lat = ex.motion == "高位下拉" and ex.asset_group != "cables"
+    if legacy_lat:
         control, poses, shadow = lat.build(scene, poser, body, ex, out)
         side_at = lambda frame: "both"
     else:
@@ -105,7 +106,7 @@ def main():
             return studio.highlight_strength(body, which, x * x * (3 - 2 * x))
         return 1.0
 
-    if ex.motion == "高位下拉":
+    if legacy_lat:
         side(16)
         lat.compare_background(scene, out)
     frames = out / "frames"
