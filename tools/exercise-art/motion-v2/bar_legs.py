@@ -75,7 +75,7 @@ class ShoulderLoad(BarRig):
 
     def correct_fold(self, body, pose, u, delta):
         """Separate the deltoid crease from the chest in the clean rack pose."""
-        if self.load != "front_rack":
+        if self.load not in ("front_rack", "neck_press"):
             return
         import bpy
         from corrective import ramp
@@ -105,6 +105,13 @@ class ShoulderLoad(BarRig):
         )
         side = np.tanh((self.influence - 0.43) * 7)
         move = hand * area * side * np.clip(0.007 - side * (x + 0.02), 0, 0.015)
+        if self.load == "neck_press":
+            area = (
+                ramp(0.067, 0.022, abs(x))
+                * ramp(0.061, 0.021, abs(y + 0.023))
+                * ramp(0.055, 0.014, abs(z + 0.084))
+            )
+            move = hand * area * side * np.clip(0.011 - side * x, 0, 0.019)
         axis = local.inverted().to_3x3() @ X
         body.crazyspace_eval(graph, bpy.context.scene)
         try:

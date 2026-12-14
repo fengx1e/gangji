@@ -544,6 +544,10 @@ def bar_constructor(ex):
         return {"三头伸展": Extension, "过头推举": Vertical, "肩部平举": Raise}[
             ex.motion
         ]
+    if ex.motion == "仰卧上拉":
+        from bar_overhead import Pullover
+
+        return Pullover
     if ex.motion == "卧姿推举":
         from bar_press import Bench
 
@@ -555,6 +559,10 @@ def bar_constructor(ex):
         from bar_legs import BarLunge, BarSquat
 
         return BarLunge if ex.motion == "弓步/分腿蹲" else BarSquat
+    if ex.motion == "行走/负重行走":
+        from bar_carry import Carry
+
+        return Carry
     if ex.motion == "髋铰链":
         from bar_lifts import Pull
 

@@ -44,6 +44,35 @@ class Extension(Support):
             frame_camera(scene, (4.66, 2.98, 1.61), (0, 0, 1.016), 4.66, 66)
 
 
+class Pullover(Support):
+    def prepare(self):
+        self.ez = self.params["equipment"] == "ez_bar"
+        inner = any("内斜段" in line for line in self.ex.steps)
+        bent = any("30度" in line for line in self.ex.steps)
+        self.elbow = 31 if bent else 22 if inner else 10
+        self.half = 0.151 if inner else 0.245 if self.ez else 0.219
+
+    def sample(self, u):
+        base = 191 - 97 * u
+        objects = self.symmetric(
+            lean(base + self.elbow * 0.47),
+            lean(base - self.elbow * 0.53),
+            0.045
+            if self.half < 0.18
+            else 0.223
+            if self.ez
+            else 0.173
+            if self.elbow > 15
+            else 0.092,
+        )
+        for side, s in SIDES:
+            humerus(self.p, side, s * 28 * u)
+        return objects
+
+    def camera(self, scene):
+        frame_camera(scene, (5.28, 2.14, 1.72), (0, 0.154, 0.621), 4.46, 64)
+
+
 class Raise(BarRig):
     def setup(self):
         self.stand(0, 0.862, 0.021)
@@ -66,7 +95,7 @@ def overhead_path(t, u, behind=False):
                 0.083
                 + 0.065 * sin(pi * min(1, u * 1.7))
                 - 0.101 * ramp((u - 0.49) / 0.51),
-                0.054 + u * 0.455,
+                0.054 + u * 0.4765,
             )
         )
     else:
@@ -81,14 +110,10 @@ def overhead_path(t, u, behind=False):
         )
     t.bar.location = sh + offset
     for side, s in SIDES:
-        f = unit(0, -1.18 * (1 - u) if behind else 0.19 * (1 - u), 1)
-        pole = unit(
-            s * (0.79 if behind else 1.28),
-            -0.1 if behind else -0.04,
-            -0.38 if behind else -1,
-        )
+        f = unit(0, -1.48 * (1 - u) if behind else 0.19 * (1 - u), 1)
+        pole = unit(s * (1.2 if behind else 1.28), 0.423 if behind else -0.04, -1)
         t.reach(side, t.axis(side), f, pole)
-        humerus(t.p, side, 26 * (1 - u) * s)
+        humerus(t.p, side, (24 if behind else 26) * (1 - u) * s)
     return [t.bar, *t.goals.values()]
 
 
@@ -96,6 +121,8 @@ class Vertical(Support):
     def setup(self):
         self.seated = self.params["body_setup"] == "seated"
         self.behind = "behind_neck" in self.params.get("modifiers", [])
+        if self.behind:
+            self.load = "neck_press"
         self.cross = self.params.get("upper_variant") == "bradford"
         if self.seated:
             super().setup()
@@ -105,7 +132,13 @@ class Vertical(Support):
             self.foot_anchors = {
                 s: lock(self.p, self.pf, "foot." + s) for s, _ in SIDES
             }
-        self.half = 0.412 if self.behind or self.cross else 0.36
+        self.half = 0.358 if self.behind else 0.412 if self.cross else 0.36
+
+    def correct_fold(self, body, pose, u, delta):
+        if self.behind:
+            from bar_legs import ShoulderLoad
+
+            ShoulderLoad.correct_fold(self, body, pose, u, delta)
 
     def sample(self, u):
         if not self.cross:
@@ -148,7 +181,7 @@ class Vertical(Support):
     def camera(self, scene):
         frame_camera(
             scene,
-            (4.63, 2.65 if self.behind else -2.48, 1.34),
+            (0.18, 5.27, 1.11) if self.behind else (4.63, -2.48, 1.34),
             (0, -0.035, 0.85 if self.seated else 1.02),
             4.45 if self.seated else 4.66,
             66,

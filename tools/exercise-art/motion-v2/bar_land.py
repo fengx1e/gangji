@@ -23,7 +23,7 @@ class Landmine(BarRig):
         self.pivot = Vector(
             (
                 0 if self.both else 0.226,
-                (-1.938 if not self.both else -1.961) if self.press else -2.046,
+                (-1.938 if not self.both else -2.019) if self.press else -2.046,
                 0.084,
             )
         )
@@ -78,14 +78,24 @@ class Landmine(BarRig):
         if not self.press:
             self.place(u)
         z = (
-            (1.214 + 0.224 * u if self.both else 1.255 + 0.256 * u)
+            (1.214 + 0.2143 * u if self.both else 1.255 + 0.256 * u)
             if self.press
             else 1.214 - 0.391 * u
         )
+        if self.both and self.press:
+            for side, s in SIDES:
+                self.p.set_clavicle(
+                    side, lift_deg=4 * u, forward_deg=(7 if s > 0 else 20) * u
+                )
         angle = asin((z - self.pivot.z) / self.length)
         self.bar.rotation_quaternion = Matrix.Rotation(
             angle - radians(90), 3, "X"
         ).to_quaternion()
+        if self.both and self.press:
+            self.bar.rotation_quaternion = (
+                Matrix.Rotation(0.0405 * u, 3, "Z").to_quaternion()
+                @ self.bar.rotation_quaternion
+            )
         axis = self.bar.rotation_quaternion @ Z
         for side, s in SIDES:
             if side not in self.gear.grips:
@@ -94,8 +104,23 @@ class Landmine(BarRig):
                 side,
                 -axis,
                 unit(-0.97 * s if self.both else -0.2, -0.76, 0.54),
-                unit((1.12 if self.both else 0.41) * s, 0.09, -1),
+                unit(
+                    (
+                        1.12 - 0.47 * u
+                        if self.press and self.both
+                        else 1.12
+                        if self.both
+                        else 0.41
+                    )
+                    * s,
+                    0.09,
+                    -1,
+                ),
             )
+            if self.press and self.both:
+                from bar_legs import humerus
+
+                humerus(self.p, side, -s * 29 * u)
         return [self.bar, *self.goals.values()]
 
     def measure(self, u, p, ids, patches, pen, contact):
@@ -103,4 +128,8 @@ class Landmine(BarRig):
         pen["hand.L / hand.R"] = patches["hand.L"].overlap(patches["hand.R"]) * 1000
 
     def camera(self, scene):
+        if self.both and self.press:
+            return frame_camera(
+                scene, (5.55, -2.61, 1.15), (0, -0.924, 0.826), 5.02, 66
+            )
         frame_camera(scene, (4.38, -4.1, 1.62), (0, -0.922, 0.835), 4.86, 65)

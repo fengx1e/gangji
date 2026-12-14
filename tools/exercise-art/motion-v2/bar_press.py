@@ -114,7 +114,7 @@ class Bench(Support):
             if not good.any():
                 raise ValueError("Bar path missed the ribcage")
             z = float((pts[good, 2] + np.sqrt(RADIUS**2 - dy[good] ** 2)).max())
-            self.end_z = z + (0.041 if self.spoto else 0.002)
+            self.end_z = z + (0.046 if self.spoto else 0.002)
 
     def position(self, u):
         y = self.start_y + (self.end_y - self.start_y) * u
@@ -191,6 +191,10 @@ class Bench(Support):
             )
 
     def camera(self, scene):
+        if self.spoto:
+            return frame_camera(
+                scene, (2.81, -5.06, -0.13), (0, 0.034, 0.634), 4.08, 66
+            )
         frame_camera(
             scene,
             (3.92, -3.1, 2.62),
