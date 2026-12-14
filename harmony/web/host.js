@@ -155,7 +155,7 @@ function createPhone(core, disk, now, render, demo) {
       case 'start': case 'finish': case 'discard': case 'edit': case 'setRest':
       case 'addMove': case 'replace': case 'removeMove': case 'addSet': case 'removeSet':
       case 'addWarmup': case 'select': case 'markSet': case 'moveNote': case 'setMoveMeta':
-      case 'sessionTool': case 'splitSides': case 'previewEvent': {
+      case 'sessionTool': case 'pause': case 'splitSides': case 'previewEvent': {
         if (cmd.action === 'previewEvent' && !demo) throw new Error('未接入手表');
         const result = workout(next.workout, cmd);
         next.workout = result.workout;

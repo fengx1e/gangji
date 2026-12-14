@@ -21,6 +21,28 @@ final class SessionTools {
         JSONObject mark=w.marks.optJSONObject(key);
         if (mark==null) mark=new JSONObject();
         switch(c.optString("tool")) {
+            case "pounds" -> {
+                JSONArray row=w.find(id);
+                int lb=Wire.integer(c,"lb",-1);
+                if(lb<0||lb>11023||row==null)return Workout.INVALID;
+                try {row.put(1,(int)Math.round(lb*.45359237));}
+                catch(org.json.JSONException e){return Workout.INVALID;}
+                Wire.put(mark,"lb",lb);
+            }
+            case "move" -> {
+                if(!TrainingOrder.reorder(w,c.optInt("index"),c.optInt("dir")))return Workout.INVALID;
+            }
+            case "circuit" -> {
+                int index=c.optInt("index"),count=c.optInt("count");
+                if(count<0 || count==1 || index+count>w.moves.length())return Workout.INVALID;
+                String link=g.optString("circuit");
+                if(count==0) {
+                    for(int i=0;i<w.moves.length();i++) if(link.equals(w.moves.optJSONObject(i).optString("circuit")))w.moves.optJSONObject(i).remove("circuit");
+                } else {
+                    for(int i=index;i<index+count;i++)Wire.put(w.moves.optJSONObject(i),"circuit","c"+w.rev);
+                }
+                w.selected=w.nextIncomplete(0);
+            }
             case "rest" -> {
                 int value=Wire.integer(c,"seconds",-2);
                 if (value < -1 || value > 900) return Workout.INVALID;

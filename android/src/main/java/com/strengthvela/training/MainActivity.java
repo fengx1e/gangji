@@ -491,6 +491,7 @@ public final class MainActivity extends Activity {
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
             case "sessionTool" -> training.structure(command);
+            case "pause" -> training.structure(command);
             case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote", "setMoveMeta", "splitSides" -> training.structure(command);
             case "addMove", "replace" -> {
                 Templates.validateMove(command);

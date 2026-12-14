@@ -15,9 +15,24 @@ final class PlanSet {
         return row;
     }
 
+    static JSONArray targets(JSONArray row, JSONObject target) {
+        if(target==null)return row;
+        while(row.length()<7)row.put(row.length()==5?0:"");
+        row.put(checked(target));
+        return row;
+    }
+    static JSONObject checked(JSONObject raw) {
+        int min=raw.optInt("min"), max=raw.optInt("max");
+        double effort=raw.optDouble("effort",0);
+        if(min<0 || max<min || max>Workout.MAX_REPS ||
+            effort!=0 && (effort<6 || effort>10 || effort*2!=Math.rint(effort*2)))throw new IllegalArgumentException("组目标无效");
+        return Wire.object("min",min,"max",max,"effort",effort);
+    }
+
     static String side(JSONArray row, JSONObject move) {
         if (row.length() <= 6) return "";
         String side = row.optString(6);
+        if(side.isEmpty() && row.optJSONObject(7)!=null)return "";
         if (!Workout.isSetSide(side) || !"single".equals(Workout.sidesOf(move)))
             throw new IllegalArgumentException("左右分记设置无效");
         return side;
@@ -30,6 +45,7 @@ final class PlanSet {
         if (distance > 0 && distance <= Workout.MAX_DISTANCE) Wire.put(mark, "d", distance);
         String side = side(row, move);
         if (!side.isEmpty()) Wire.put(mark, "side", side);
+        if(row.optJSONObject(7)!=null)Wire.put(mark,"target",checked(row.optJSONObject(7)));
         return mark;
     }
 }

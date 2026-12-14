@@ -38,7 +38,7 @@ final class Templates {
                 String type = row.length() > 4 && Workout.isSetType(row.optString(4)) ? row.optString(4) : "";
                 int dist = row.length() > 5 ? row.optInt(5, 0) : 0;
                 if (dist < 0 || dist > Workout.MAX_DISTANCE) throw new IllegalArgumentException("距离超出范围");
-                rows.put(PlanSet.encode(0, weight, reps, 0, type, dist, PlanSet.side(row, entry)));
+                rows.put(PlanSet.targets(PlanSet.encode(0, weight, reps, 0, type, dist, PlanSet.side(row, entry)),row.optJSONObject(7)));
             }
             JSONObject move = Workout.exercise(entry.getString("key"), entry.getString("name"), rows);
             Workout.copyMeta(entry, move);

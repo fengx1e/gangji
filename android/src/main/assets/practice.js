@@ -53,10 +53,11 @@ GangjiTools.register(T=>{
   const key=()=> 'rack_'+(GangjiGyms.current(model().personal)?.id||'default');
   const rack=()=>prefs()[key()]||{bar:20,stock:[[25,2],[20,4],[15,2],[10,2],[5,1],[2.5,1],[1.25,1]],step:2.5};
   T.rack=rack;
-  slot('training',w=>{prepare(w);return row(btn('settings','训练设置'),btn('sessionNote',w.notes?._session?'查看笔记':'整场笔记'),btn('plates','配片'));});
+  slot('training',w=>{prepare(w);return row(btn('settings','训练设置'),btn('sessionNote',w.notes?._session?'查看笔记':'整场笔记'),btn('extras','训练工具'),btn('pause',w.pausedAt?'继续训练':'暂停'));});
+  set('extras',()=>show('训练工具',row(btn('plates','杠铃配片'),btn('interval','间歇计时'),btn('rackStep','器械档位'))));
   slot('group',(w,g,i)=>{
     const notes=model().personal?.notes||{},p=notes[stats.storedKey(notes,g.key)];
-    return note(p?'置顶 · '+p:'')+note(w.notes?.[g.key])+row(btn('moveNotes','备注',i),btn('rests','休息 '+(g.rest??w.restSeconds)+'s',i),
+    return note(p?'置顶 · '+p:'')+note(w.notes?.[g.key])+row(btn('options',g.circuit?'循环设置':'动作设置',i),btn('rests','休息 '+(g.rest??w.restSeconds)+'s',i),
        ...(['weight_reps','bw_reps'].includes(stats.groupMeta(g).log)?[btn('ramp','阶梯热身',i)]:[]));
   });
   slot('set',(g,i,s)=>{

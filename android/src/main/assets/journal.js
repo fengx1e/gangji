@@ -24,7 +24,7 @@ GangjiTools.register(T=>{
   function template(r){
     const moves=[...(r.kept||[]),...r.moves].map(g=>({...g,sets:g.sets.filter(s=>s[3]).map(([id,w,n])=>{
       const m=r.marks?.[id]||{},row=[0,w,n,0,m.t||'',m.d||0];
-      if(m.side)row.push(m.side);
+      if(m.side||m.target)row.push(m.side||"");if(m.target)row.push(m.target);
       return row;
     })})).filter(g=>g.sets.length);
     if(!moves.length||moves.length>24)throw Error('需要 1–24 个有完成记录的动作。');

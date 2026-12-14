@@ -15,7 +15,7 @@
       w.endedAt <= now && (period === 'last' || w.startedAt >= start.getTime()))
       .sort((a,b) => b.startedAt - a.startedAt);
     if (period === 'last') selected.splice(1);
-    const rows = selected.map(w => ({day:stats.dayKey(w.startedAt), duration:w.endedAt-w.startedAt, sets:stats.working(w)}));
+    const rows = selected.map(w => ({day:stats.dayKey(w.startedAt), duration:Math.max(0,w.endedAt-w.startedAt-(w.pausedMs||0)), sets:stats.working(w)}));
     const range = period === 'last' ? rows[0]?.day || '' : stats.dayKey(start) + ' 至 ' + stats.dayKey(now);
     const count = rows.reduce((sum,r) => sum + r.sets.length, 0);
     const duration = minutes(rows.reduce((sum,r) => sum+r.duration, 0));
@@ -78,7 +78,7 @@
     output.push('信息不足时先向我提问，不要假设我的体重、极限重量或未记录的训练。');
     if (opts.template) {
       const targets = opts.template.moves.flatMap(m => m.sets.filter(s => s[4] !== 'warmup').map(s => ({
-        key:m.key, name:m.name, ...stats.groupMeta(m), weight:s[1]/10, reps:s[2], distance:s[5] || 0, type:s[4] || ''
+        key:m.key, name:m.name, ...stats.groupMeta(m), weight:s[1]/10, reps:s[2], distance:s[5] || 0, side:s[6] || '', type:s[4] || ''
       })));
       output.push('', '参考计划（只列目标，不能计入实绩）', lines(targets).join('；') || '无正式组目标');
     }

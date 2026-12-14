@@ -57,7 +57,7 @@ public final class PhoneCore {
                         }
                         default -> {
                             if (action.equals("addMove") || action.equals("replace")) Templates.validateMove(cmd);
-                            result = w.structure(cmd);
+                            result = w.structure(cmd,now);
                         }
                     }
                 }

@@ -232,3 +232,26 @@ test('journal is atomic, does not start a session and guards revisions',()=>{
   commit({session:item.session,expected:2,remove:true});
   assert.equal(p.frame.history.length,0);
 });
+
+test('alternating sequence, rest per round, pause/resume and plan targets',()=>{
+  const p=phone();
+  const template=JSON.parse(JSON.stringify(p.frame.templates[0]));
+  template.moves[0].sets[0]=[0,450,8,0,'',0,'',{min:8,max:12,effort:8}];
+  p.start(template);
+  assert.equal(p.frame.workout.marks[1].target.max,12);
+  p.send('sessionTool',{rev:p.frame.workout.rev,index:0,key:template.moves[0].key,tool:'circuit',count:2});
+  const second=p.frame.workout.moves[1].sets[0][0];
+  assert.equal(p.wire.sequence[1],second);
+  p.send('edit',{op:'done',id:1,expected:0,value:1});
+  assert.equal(p.frame.workout.selected,second);
+  assert.equal(p.frame.workout.restUntil,0);
+  p.send('edit',{op:'done',id:second,expected:0,value:1});
+  assert.equal(p.frame.workout.selected,2);
+  assert.ok(p.frame.workout.restUntil>0);
+  p.send('pause',{rev:p.frame.workout.rev});p.tick(7000);p.boot();
+  assert.throws(()=>p.send('edit',{op:'done',id:2,expected:0,value:1}));
+  p.send('pause',{rev:p.frame.workout.rev});
+  assert.equal(p.frame.workout.pausedMs,7000);
+  p.send('finish',{update:true});
+  assert.equal(p.frame.templates[0].moves[0].sets[0][7].max,12);
+});

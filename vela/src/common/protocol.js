@@ -48,6 +48,7 @@ function secondsFor(view, id) {
 
 function shouldRest(view, completed, next) {
   if (!next || !secondsFor(view, completed.row[0])) return false
+  if (view.rounds && view.rounds[completed.row[0]] && view.rounds[completed.row[0]] === view.rounds[next.row[0]]) return false
   const hints = view.restHints || {}
   const before = String(hints[completed.row[0]] || '')
   const after = String(hints[next.row[0]] || '')
@@ -60,6 +61,8 @@ export function preview(base, pending) {
   const view = Object.assign({}, base, { moves: base.moves.map(group =>
     Object.assign({}, group, { sets: group.sets.map(row => row.slice()) })) })
   const entries = rows(view)
+  if (view.pausedAt) return view
+  if (view.sequence) entries.sort((a,b)=>view.sequence.indexOf(a.row[0])-view.sequence.indexOf(b.row[0]))
   for (const op of pending) {
     if (!active(view) || op.v !== VERSION || op.epoch !== view.epoch || op.session !== view.session) continue
     if (op.op === 'select') {

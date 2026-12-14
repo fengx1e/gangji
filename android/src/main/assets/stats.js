@@ -281,7 +281,7 @@
     const load = muscleLoad(w, map);
     return {
       session: w.session, name: w.name, startedAt: w.startedAt, endedAt: w.endedAt,
-      duration: Math.max(0, (w.endedAt || w.startedAt) - w.startedAt),
+      duration: Math.max(0, (w.endedAt || w.startedAt) - w.startedAt - (w.pausedMs || 0)),
       sets: resistanceSets, recoverySets, warmups: all.length - work.length, reps, volume: Math.round(volume),
       exercises, parts, muscles: load, levels: muscleLevels(load), best: best && best.e1rm ? best : null,
     };
@@ -584,7 +584,7 @@
     let volume = 0, setsDone = 0, recoverySets = 0, reps = 0, duration = 0;
     for (const w of list) {
       days[dayKey(when(w))] = true;
-      duration += Math.max(0, (w.endedAt || w.startedAt) - w.startedAt);
+      duration += Math.max(0, (w.endedAt || w.startedAt) - w.startedAt - (w.pausedMs || 0));
       for (const s of working(w)) {
         const vol = setVolume(s), r = setReps(s), rec = isRecovery(s.key, map);
         volume += vol;
@@ -732,7 +732,7 @@
     for (const w of list) {
       const d = new Date(when(w));
       weekdays[d.getDay()]++;
-      const duration = Math.max(0, (w.endedAt || w.startedAt) - w.startedAt);
+      const duration = Math.max(0, (w.endedAt || w.startedAt) - w.startedAt - (w.pausedMs || 0));
       if (!longest || duration > longest.duration) longest = { session: w.session, name: w.name, date: when(w), duration };
       const minutes = d.getHours() * 60 + d.getMinutes();
       if (!earliest || minutes < earliest.minutes) earliest = { minutes, date: when(w) };
@@ -1044,7 +1044,7 @@
   }
 
   const api = {
-    canonicalKey, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
+    canonicalKey, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, compareRecords, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
     exerciseVolumes, compareVolumes, templateVolume, splitPlanRows, canMergeSides,

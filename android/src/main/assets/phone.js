@@ -636,7 +636,7 @@
               '<span style="width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent-glow);flex-shrink:0;"></span>' +
               '<div style="min-width:0;">' +
                 '<div style="font-size:13px;font-weight:800;color:var(--ink-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(w.name) + ' · 进行中</div>' +
-                '<div id="mini-elapsed" class="tabular" style="font-size:12px;color:var(--muted);">' + formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组</div>' +
+                '<div id="mini-elapsed" class="tabular" style="font-size:12px;color:var(--muted);">' + formatDur(T.elapsed(w)) + ' · ' + c.done + '/' + c.total + ' 组</div>' +
               '</div>' +
             '</div>' +
             '<span class="btn btn-primary btn-pill btn-sm">回到训练</span>' +
@@ -970,7 +970,7 @@
                 (pace ? '<div class="set-sub-note tabular">配速 ' + pace + '</div>' : '') +
                 (switchSideHint ? '<div class="set-sub-note side-next-hint">已完成左侧，请直接换右侧</div>' : '') +
               '</div>' +
-              T.html('set',g,gi,s) +
+              '<div class="tool-set">'+T.html('set',g,gi,s)+'</div>' +
               (tActive ? inlineTimerHtml(tActive) : '')
             );
           }).join('');
@@ -1022,7 +1022,7 @@
           '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="openFinish">结束</button>' +
         '</div>' +
         '<div class="metric-strip">' +
-          '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(Date.now() - w.startedAt) + '</span></div>' +
+          '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(T.elapsed(w)) + '</span></div>' +
           '<div class="metric-box"><span class="metric-label">容量</span><span class="metric-val lime tabular">' + vol + 'kg</span></div>' +
           '<div class="metric-box"><span class="metric-label">进度</span><span class="metric-val tabular">' + c.done + '/' + c.total + '</span></div>' +
         '</div>' +
@@ -1030,7 +1030,7 @@
           '<span>本次 ' + volText(vs.total.now) + ' / 上次 ' + volText(vs.total.previous) + '</span></div>' : '') +
       '</header>' +
       '<div class="scroll-pane"><div class="workout-list">' +
-        tools + movesHtml +
+        tools + (w.pausedAt ? '<div class="card">暂停期间不计入有效训练时长</div>' : movesHtml) +
         '<div class="workout-footer-grid">' +
           '<button type="button" class="btn btn-accent-soft" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
           '<button type="button" class="btn tabular" data-act="openRestSetting">休息 · ' + (w.restSeconds ? w.restSeconds + 's' : '关闭') + '</button>' +
@@ -1082,7 +1082,7 @@
             '<div class="set-idx tabular">' + labels[si] + '</div>' +
             cells +
             '<button type="button" class="del-set-btn" data-act="draftRemoveSet" data-gi="' + gi + '" data-si="' + si + '" ' + (g.sets.length <= 1 ? 'disabled style="opacity:0.35;"' : '') + '>×</button>' +
-          '</div>'
+          '</div>' + T.html('target',g,gi,s,si)
         );
       }).join('');
       return (
@@ -2288,7 +2288,7 @@
           '<div style="text-align:center;padding:4px 0;">' +
             '<div style="font-size:12px;font-weight:800;color:var(--accent);">训练总结</div>' +
             '<h3 class="sheet-title" style="margin-top:4px;">结束「' + esc(w.name) + '」？</h3>' +
-            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur(Date.now() - w.startedAt) + '</div>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur(T.elapsed(w)) + '</div>' +
           '</div>' +
           (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="doFinish" data-upd="1">保存记录并同步更新模板</button>' : '') +
           '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="doFinish" data-upd="0">保存本次训练记录</button>' +
@@ -2750,14 +2750,14 @@
       const tpl = ui.model.templates.find(t => t.id === Number(btn.dataset.id));
       if (!tpl) return;
       ui.overlay = null;
-      ui.mode = 'active';
-      bridgeSend('start', { template: tpl });
+      closeOverlay();
+      T.start(tpl);
       return;
     }
     if (act === 'startBlank') {
       ui.overlay = null;
-      ui.mode = 'active';
-      bridgeSend('start', { template: { id: 0, name: '自由力量训练', restSeconds: defaultRest(), moves: [] } });
+      closeOverlay();
+      T.start({ id:0,name:'自由力量训练',restSeconds:defaultRest(),moves:[] });
       return;
     }
     if (act === 'newTpl') {
@@ -3220,7 +3220,7 @@
         const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: STATS.splitPlanRows([mk(), mk(), mk(), mk()], splitSides) }, meta);
         ui.overlay = null;
         ui.mode = 'active';
-        bridgeSend('start', { template: { id: 0, name: ex.n.slice(0, 28), restSeconds: defaultRest(), moves: [move] } });
+        T.start({ id:0,name:ex.n.slice(0,28),restSeconds:defaultRest(),moves:[move] });
       }
       return;
     }
@@ -3834,12 +3834,13 @@
   setInterval(function () {
     if (!isActive()) { ui.timer = null; return; }
     const w = ui.model.workout;
+    T.tick(w);
     const el = document.getElementById('active-elapsed');
-    if (el) el.textContent = formatDur(Date.now() - w.startedAt);
+    if (el) el.textContent = formatDur(T.elapsed(w));
     const mel = document.getElementById('mini-elapsed');
     if (mel) {
       const c = calcCounts(w);
-      mel.textContent = formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组';
+      mel.textContent = formatDur(T.elapsed(w)) + ' · ' + c.done + '/' + c.total + ' 组';
     }
     if (w.restUntil > 0 && w.restUntil >= Date.now() - 1500) {
       renderRestBar();

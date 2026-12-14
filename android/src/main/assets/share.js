@@ -119,11 +119,13 @@
       const sets = m.sets.map(s => {
         const type = TYPES.includes(s[4]) ? s[4] : null;
         const dist = int(s[5], 1, MAX_DISTANCE) ? s[5] : 0;
+        if (s[7]) return [s[1],s[2],type||'',dist,s[6]||'',s[7]];
         if (s[6]) return [s[1], s[2], type || '', dist, s[6]];
         if (dist > 0) return [s[1], s[2], type || '', dist];
         return type ? [s[1], s[2], type] : [s[1], s[2]];
       });
-      const meta = packMeta(m);
+      let meta = packMeta(m);
+      if(m.rest!=null||m.circuit)meta={...meta,rest:m.rest,circuit:m.circuit};
       return meta ? [m.key, m.name, sets, meta] : [m.key, m.name, sets];
     });
     const custom = [];
@@ -141,7 +143,7 @@
       plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 组间休息 ' + (plan.restSeconds ? plan.restSeconds + ' 秒' : '关闭') + '\n' +
       plan.moves.map(moveLine).join('\n') + '\n\n' +
       '复制整段文字后打开杠迹，即可导入这个计划。\n' +
-      (plan.moves.some(m => m.sets.some(s => s[6])) ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
+      (plan.moves.some(m => m.circuit||m.rest!=null||m.sets.some(s => s[6]||s[7])) ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
   }
 
   function int(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
@@ -171,7 +173,12 @@
         const type = TYPES.includes(s[2]) ? s[2] : '';
         const dist = s.length > 3 ? s[3] : 0;
         if (s.length > 3 && !int(dist, 0, MAX_DISTANCE)) return null;
-        if (s.length > 4) {
+        if(s.length===6){
+          const t=s[5];
+          if(s[4] && (meta?.sd!=='single'||!['L','R'].includes(s[4])))return null;
+          if(!t||!int(t.min,0,999)||!int(t.max,t.min,999)||!(t.effort===0||int(t.effort*2,12,20)))return null;
+          sets.push([0,s[0],s[1],0,type,dist,s[4],{min:t.min,max:t.max,effort:t.effort}]);
+        } else if (s.length > 4) {
           if (meta?.sd !== 'single' || !['L', 'R'].includes(s[4])) return null;
           sets.push([0, s[0], s[1], 0, type, dist, s[4]]);
         } else if (dist > 0) sets.push([0, s[0], s[1], 0, type, dist]);
@@ -179,6 +186,8 @@
       }
       const move = { key: m[0], name: m[1].trim(), sets };
       if (meta) {
+        if(int(meta.rest,0,900))move.rest=meta.rest;
+        if(typeof meta.circuit==='string'&&/^[a-z0-9_-]{1,32}$/.test(meta.circuit))move.circuit=meta.circuit;
         if (LOG_TYPES.includes(meta.lt) && meta.lt !== 'weight_reps') move.log = meta.lt;
         if (SIDES_TYPES.includes(meta.sd) && meta.sd !== 'both') move.sides = meta.sd;
         if (LOAD_TYPES.includes(meta.ld) && meta.ld !== 'total') move.load = meta.ld;

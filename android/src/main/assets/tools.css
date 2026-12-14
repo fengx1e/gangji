@@ -21,3 +21,10 @@
 .tool-panel .sheet-head h3{overflow-wrap:anywhere}
 .tool-panel .tool-note{white-space:pre-wrap}
 .tool-panel :focus-visible{outline:2px solid var(--accent)}
+
+.workout-list .tool-link,.ex-card .tool-link{color:var(--ink-soft);background:var(--surface-2);font-weight:500}
+.workout-list>.tool-row{margin:0}
+.tool-set{display:flex;flex-wrap:wrap;align-items:center;gap:3px;justify-content:flex-end}
+.tool-set .tool-history{color:var(--accent);margin-right:auto}
+.tool-set .tool-link,.ex-card [data-tool=target]{background:none;color:var(--muted);padding:4px 6px;font-size:12px}
+.tool-set:empty{display:none}
