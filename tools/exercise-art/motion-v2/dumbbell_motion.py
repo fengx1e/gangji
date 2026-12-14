@@ -143,12 +143,18 @@ class DynamicPress(UpperDumbbells):
             return
         if self.sequence and self.sequence[0] != "squat":
             return
-        dip = sin(pi * ramp(u / 0.73))
-        depth = 0.232 if self.sequence else 0.115
+        dip = sin(pi * ramp(u / (0.95 if self.sequence else 0.73)))
+        depth = 0.379 if self.sequence else 0.115
         self.p.set_pelvis(
             (0, 0.045 + depth * 0.57 * dip, 0.869 - depth * dip),
             pitch_deg=depth * 52 * dip,
         )
+        if self.sequence:
+            from batch_templates import bent_leg
+
+            for side, sign in SIDES:
+                bent_leg(self.p, side, self.ankles[side], unit(0.22 * sign, -1, 0), 0)
+            return
         self.put_legs(self.ankles)
 
     def arm_path(self, side, s, u):
