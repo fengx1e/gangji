@@ -40,7 +40,9 @@
 - Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e, log?, sides?, load?}]`（`k` 为 `cx_` 加 8 位十六进制，与插件按名称算出的自定义动作键相同；`p` 为部位，`e` 为器械分组；v2 起可选带 `log`、`sides`、`load`，省略表示默认 `weight_reps` / `both` / `total`），插件把它们并入动作搜索。
 - 备份 v2 起：
   - `history[].moves[]`、`history[].kept[]` 与 `templates[].moves[]` 可带动作记录元数据快照 `log`（`weight_reps` / `bw_reps` / `assisted_reps` / `reps` / `time` / `weight_time` / `distance_time` / `weight_distance`）、`sides`（`both` / `single` / `alternating`）、`load`（`total` / `per_hand` / `one` / `added` / `assist` / `none`）；缺失时一律按旧数据默认 `weight_reps` + `both` + `total` 解释，不回溯改写历史容量。
-  - 计时类（`time` / `weight_time` / `distance_time`）的每组第 3 列（`row[2]`）存**秒数**（`0..86400`）；距离（整数米，`0..500000`）在训练记录中存于 `marks[id].d`（可选单侧拆组标记存于 `marks[id].side` = `'L' | 'R'`），在模板行中存于可选第 6 列 `[0, col1, col2, 0, typeOrEmpty?, distMeters?]`。
+  - 计时类（`time` / `weight_time` / `distance_time`）的每组第 3 列（`row[2]`）存**秒数**（`0..86400`）；距离（整数米，`0..500000`）在训练记录中存于 `marks[id].d`（可选单侧拆组标记存于 `marks[id].side` = `'L' | 'R'`），在模板行中存于可选第 6 列 `[0, col1, col2, 0, typeOrEmpty?, distMeters?, side?]`。
+  - 左右分记的模板行第 7 列为 L 或 R。无距离时第 6 列补 0，无组类型时第 5 列补空字符串。训练记录的每行仍是四个整数，左右信息保存在 marks。含左右行的计划分享码使用 GANGJI-PLAN-2，普通计划仍保留 GANGJI-PLAN-1。
+  - MCP 的计时组用 `durationSeconds`，距离用 `distanceMeters`，实际次数用 `reps`，单侧用 `side`。传入 v2 计划或训练时，动作可显式携带 `log`、`sides`、`load`。新增记录缺省值从对应动作目录读取，已有快照缺省值仍按旧规则解释。
   - `personal.exercisePrefs` 保存用户的单动作口径覆盖 `{ [key]: { load?, splitSides? } }`。
   - 动作编号正则放宽至 `^[a-z][a-z0-9_-]{0,63}$`（最长 64 字符，兼容 `ex_`、`cx_`、`gj_` 及后续 MoveKit 英文编号）。
 - 字段含义见 `Backup.java`、`Workout.java` 与 `docs/exercise-logging-design.md`；统计口径（含单双边 `loadFactor × sideFactor` 容量公式、8 种计分专属 PR、`recovery` 不计入热力图与抗阻组数）以 `android/src/main/assets/stats.js` 为准。
