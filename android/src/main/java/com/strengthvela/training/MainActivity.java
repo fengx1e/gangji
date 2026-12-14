@@ -84,8 +84,8 @@ public final class MainActivity extends Activity {
     private WebView web;
     private boolean ready;
     private boolean connectionPermission;
-    private String lastFrame = "";
-    private final Runnable observer = this::sendState;
+    private final PhoneFrames frames = new PhoneFrames();
+    private final Training.Observer observer = this::sendState;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -242,30 +242,31 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
-    private void sendState() {
+    private void sendState() { sendState(true); }
+
+    private void sendState(boolean full) {
         if (!ready || isFinishing() || isDestroyed()) return;
-        JSONArray history = new JSONArray();
-        for (Workout record : training.store.history()) history.put(record.json());
         String status = training.link.watchResponding() && training.confirmedRevision == training.state.rev
                 ? "手表已同步" : training.link.status();
-        JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
-                "history", history, "status", status, "online", training.link.watchResponding(),
-                "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
+        String script = frames.update(full, training.state, status, training.link.watchResponding(),
+                training.link.hasNode(), training.logRevision, training.logs, this::pageData);
+        if (script != null) web.evaluateJavascript(script, null);
+    }
+
+    private JSONObject pageData() {
+        JSONArray history = new JSONArray();
+        for (Workout record : training.store.history()) history.put(record.json());
+        return Wire.object("templates", training.store.templates(), "history", history, "personal", personal.snapshot(),
                 "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "customMediaBusy", customMediaBusy,
                 "debug", (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot(),
                 "watchFinished", training.watchFinished());
-        String json = frame.toString();
-        if (json.equals(lastFrame)) return;
-        lastFrame = json;
-        web.evaluateJavascript("window.strengthUpdate(JSON.parse(" + JSONObject.quote(json) + "))", null);
     }
 
     private final class Phone {
         @JavascriptInterface public void ready() {
             runOnUiThread(() -> {
                 ready = true;
-                lastFrame = "";
                 sendState();
                 openWorkoutFromNotification();
                 if (hasWindowFocus()) checkClipboard(false);

@@ -3480,6 +3480,33 @@
   }
 
   // ==================== ANDROID WEBVIEW BRIDGE ====================
+  // Android deltas retain the history reference. The Harmony host also supports full snapshots.
+  window.strengthPatch = function (delta) {
+    if (!ui.booted) { window.Strength.ready(); return; }
+    if (delta.workout) {
+      if (delta.workout.epoch === ui.model.workout?.epoch && delta.workout.rev < ui.model.workout.rev) return;
+      const wasActive = isActive();
+      if (!wasActive || delta.workout.endedAt || delta.workout.session !== ui.model.workout.session) {
+        return window.strengthUpdate(Object.assign({}, ui.model, delta));
+      }
+    }
+    Object.assign(ui.model, delta);
+    if (delta.workout) {
+      ui.lastRev = delta.workout.rev;
+      render();
+      return;
+    }
+    const pill = document.querySelector('.watch-pill');
+    if (pill) {
+      pill.classList.toggle('online', !!ui.model.online);
+      pill.classList.toggle('offline', !ui.model.online);
+    }
+    const status = document.getElementById('diagnostic-status');
+    if (status) status.textContent = ui.model.status;
+    const logs = document.getElementById('diagnostic-logs');
+    if (logs && delta.logs) logs.innerHTML = profileLogs();
+  };
+
   window.strengthUpdate = function (frame) {
     if (!frame) return;
     const wasActive = isActive();
