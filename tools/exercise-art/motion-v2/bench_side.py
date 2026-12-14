@@ -127,7 +127,7 @@ class Adduct(Lateral):
             "L",
             self.joint("upperleg01", "L")
             + m @ Vector((0.099 + 0.029 * (1 - u), -0.013, 0.12)),
-            m @ unit(0.79, 1, 0),
+            m @ unit(0.833, 1, -0.094),
             m @ unit(-0.31, -0.76, -1),
             m @ unit(-1, 0.24, 0),
         )
