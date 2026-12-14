@@ -22,10 +22,14 @@ final class PersonalData {
         JSONObject latest = new JSONObject();
         for (String key : BodyRecords.keys()) Wire.put(latest, key, preferences.getFloat(key, 0));
         JSONArray history = measurements();
+        JSONObject settings = tools();
+        try {
+            Wire.put(settings, "tutorial", new JSONObject(preferences.getString("tutorial", "{}")));
+        } catch (JSONException ignored) { /* Invalid progress should not affect training. */ }
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
                 "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
-                "customExercises", customExercises(), "exercisePrefs", exercisePrefs(), "gyms", gyms(), "tools", tools());
+                "customExercises", customExercises(), "exercisePrefs", exercisePrefs(), "gyms", gyms(), "tools", settings);
     }
 
     String alert() { return preferences.getString("restCue","none"); }
@@ -38,6 +42,11 @@ final class PersonalData {
     void preference(JSONObject c) throws JSONException {
         String key = c.getString("key");
         if (!key.matches("[a-zA-Z0-9_-]{1,80}")) throw new IllegalArgumentException("设置编号无效");
+        // Completing onboarding must not mark trainingTools as populated before a backup import.
+        if ("tutorial".equals(key)) {
+            preferences.edit().putString(key, c.getJSONObject("value").toString()).apply();
+            return;
+        }
         JSONObject next = tools();
         next.put(key,c.get("value"));
         SharedPreferences.Editor editor = preferences.edit().putString("trainingTools",next.toString());

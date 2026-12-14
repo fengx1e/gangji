@@ -101,6 +101,10 @@ function phoneAssets(hap) {
       return route.fulfill(assets(uri.pathname.slice(1)));
     });
     await packaged.goto('https://local.invalid/phone.html');
+    await packaged.locator('[data-guide=exit]').click();
+    await packaged.waitForFunction(()=>JSON.parse(localStorage.sandbox).personal.tools.tutorial.seen);
+    await packaged.reload();
+    assert.equal(await packaged.locator('#walkthrough').count(),0);
     const plan = await packaged.evaluate(() => GangjiShare.encode({
       name:'推举练习', restSeconds:30, moves:[{ key:'ex_0025', name:'推举', sets:[[0,150,8,0]] }]
     }, () => null));
@@ -176,6 +180,7 @@ function phoneAssets(hap) {
     assert.match(await packaged.inputValue('#review-text'),/体重 72\.5kg/);
     await packaged.unrouteAll();
     await packaged.goto(pathToFileURL(resolve(out,'Gangji-Phone.html')).href);
+    await packaged.locator('[data-guide=exit]').click();
     await packaged.locator('[data-act=startTpl]').first().waitFor();
     assert.equal(await packaged.locator('iframe').count(),0);
     await packaged.screenshot({path:resolve(out,'phone.png')});

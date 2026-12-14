@@ -6,6 +6,7 @@ const error=[];p.on('pageerror',e=>{console.error(e);error.push(e.message)});p.o
 const tap=s=>p.locator(s).first().click(),tool=id=>tap('[data-tool="'+id+'"]'),tab=id=>tap('[data-tab="'+id+'"]');
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('gangji.browser.phone.v1'))),shot=name=>p.screenshot({path:'build/'+name+'.png'});
 await p.goto(require('node:url').pathToFileURL(require('node:path').resolve('build/Gangji-Phone.html')).href);
+await tap('[data-guide=exit]');
 await tab('profile');await tool('exchange');await tool('pastePlan');
 await p.fill('#t-suggestion','GANGJI-JSON {"name":"候选计划","restSeconds":90,"moves":[{"name":"barbell-bench-press","sets":3,"kg":20,"reps":8}]} END-GANGJI');
 await tap('#t-ok');assert.equal(await p.inputValue('#draft-name'),'候选计划');

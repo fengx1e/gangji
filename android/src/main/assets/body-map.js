@@ -34,12 +34,12 @@
   }
 
   /** Same body geometry as the summary. Each named muscle is one target, including both sides. */
-  function interactive(sex, side, states, selected) {
+  function interactive(sex, side, states, selected, rehearsal=false) {
     const s = sexOf(sex), box = VIEW[s][side];
     const paths = (PATHS[s]?.[side] || []).map(([k,d])=>{
       if (!Object.hasOwn(states,k)) return '<path class="rm-neutral" d="'+d+'"/>';
       const state=states[k], active=k===selected;
-      return '<path class="rm-region rm-'+state.level+(active?' rm-selected':'')+'" data-tool="muscle" data-ref="'+k+
+      return '<path class="rm-region rm-'+state.level+(active?' rm-selected':'')+'" '+(rehearsal?'data-try':'data-tool')+'="muscle" data-ref="'+k+
         '" role="button" aria-label="'+NAMES[k]+'，'+state.label+'" aria-pressed="'+active+'" tabindex="0" d="'+d+'"/>';
     });
     return '<svg class="rm-body" viewBox="'+box.join(' ')+'" role="group" aria-label="'+(side==='front'?'正面':'背面')+'肌群">'+paths.join('')+'</svg>';

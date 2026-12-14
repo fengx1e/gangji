@@ -71,6 +71,13 @@ Android 的 WebDAV 使用用户提供的已存在 HTTPS 目录，PUT 唯一文�
 - 每个场地的可选 loading 字段按已选器械代码保留 plate、pin、both。旧场地未指定时仍按原规则筛选。动作总表中 12 个动作的编号、中文名或英文名明确指定配重方式，按场地排除不匹配的款式。未标明的动作不推断配重结构。勾选器材信息生成复盘提示词时会带入款式。
 - 结构复核将排程视图与排程读取放入 schedule.js，文件夹和课表仍在 planning.js。gear-art.js 集中维护图形，gyms.js 处理选择和过滤。Android 与鸿蒙共享 GymProfiles 校验和备份合并规则。运行 `node harmony/test/schedule-gym.cjs` 检查跨年改期、取消、冲突、轮换、窄屏和配重登记。设备端桌面组件仍需真机复核。
 
+## 首次引导与教程
+
+- 首次进入训练页，未设置姓名、没有身体测量和训练历史的用户会看到可跳过的欢迎页。两套教程可从「我的 → 关于杠迹」重开，支持逐章选择、继续和重练。真实训练接入时优先显示训练。
+- 新手六步串起开练、添加动作、记录一组、调整休息、保存和历史查阅。进阶九节覆盖场地器械、模板、排程、RPE、循环组、配片、渐进建议、肌群与复盘提示词。
+- 练习使用内存中的模拟数据。仅保存看过引导的标记和完成章节，不写训练记录或模板，不调用 AI。Android 单独保存本地进度，避免影响导入训练偏好。网页预览单独记录学习进度。
+- 生成预览后打开 `build/Gangji-Tutorial.html` 可重复体验欢迎页。模拟数据模式的「体验指南」也提供两个入口。`node harmony/test/tutorial.cjs` 检查各章交互、窄屏布局、进度恢复、离线与数据隔离、真实训练打断。
+
 ## 本次验证边界
 
 自动化均使用构造数据。保留应用版本 0.4.3。本分支是集成预览，未替换正式版本。
@@ -87,7 +94,7 @@ Lint 仍提示 ExifInterface、WebView JavaScript、静态 Context、图标资�
 
 ## 预览体验和课表核对
 
-在共享核心编译后运行 `node harmony/prepare.mjs --demo`。打开 build/Gangji-Experience.html 会加载 12 周虚构历史，build/Gangji-Phone.html 默认保留原来浏览器的本地预览。两种模式的训练记录和折叠状态分别保存。顶栏可切换，体验指南可重置或清除样本。样本只打包到这两个独立网页，不进入 APK、HAP 或正式备份。自动检查用 `node harmony/test/experience.cjs`。
+在共享核心编译后运行 `node harmony/prepare.mjs --demo`。打开 build/Gangji-Experience.html 会加载 12 周虚构历史，build/Gangji-Phone.html 默认保留原来浏览器的本地预览。两种模式的训练记录和折叠状态分别保存。顶栏可切换，体验指南可重置或清除样本。样本只打包到独立预览网页，不进入 APK、HAP 或正式备份。自动检查用 `node harmony/test/experience.cjs`。
 
 - 样本有 36 次力量训练、6 次跑步与核心训练、12 次身体测量、3 个场地。推日与拉日可分别触发加重与减载建议。初始重量、RPE、身体数据和目标仅用于展示功能。
 - 课表依据已标在课表库。三套推拉腿初始计划来自 `scripts/generate-starter-plans.cjs`，另外五套自编示例在 `planning.js`。两组均没有逐套文献出处。[ACSM 2026 年立场声明](https://pubmed.ncbi.nlm.nih.gov/41843416/) 讨论健康成人抗阻训练的一般原则，作为延伸阅读。不能据此声称这些具体组合、重量或休息时间已获验证。

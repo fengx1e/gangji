@@ -1430,6 +1430,7 @@
     const app = ui.model.app || {};
     if (app.localOnly) {
       bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
+        T.html('tutorials') +
         '<section class="card profile-card info-list">' +
         infoRow('杠迹', app.version) + infoRow('运行环境', app.platform) +
         infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
@@ -1445,6 +1446,7 @@
       '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '杠') + '</div><div><div class="about-name">杠迹</div>' +
       '<div class="page-sub">StrengthVela · 力量训练记录</div>' +
       '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
+      T.html('tutorials') +
       '<section class="card profile-card info-list">' +
       infoRow('手表端', 'Vela 快应用 ' + WATCH_VERSION) +
       infoRow('适配手表', WATCH_DEVICES) +
@@ -3653,6 +3655,7 @@
     // Test builds show how custom clips are doing; release builds show them like the catalog's own GIFs.
     document.documentElement.classList.toggle('debug-media', !!frame.debug);
     const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia) + customMediaBusy;
+    T.tutorialFrame(frame);
     const nowActive = isActive();
 
     if (!ui.booted) {
@@ -3826,6 +3829,7 @@
   });
 
   window.strengthBack = function () {
+    if (T.tutorialBack()) return true;
     if(T.close())return true;
     if (PHOTOS && PHOTOS.back()) return true;
     if (ui.overlay?.type === 'review') { overlayEl.querySelector('.review-sheet').back(); return true; }
@@ -3841,6 +3845,7 @@
 
   window.strengthShowWorkout = function () {
     if (!isActive()) return;
+    T.interruptTutorial();
     ui.overlay = null;
     ui.mode = 'active';
     ui.tab = 'train';

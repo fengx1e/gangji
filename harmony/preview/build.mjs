@@ -32,6 +32,8 @@ export function makeDemo(markup, resources, output) {
     #preview-bar{height:34px;display:flex;gap:14px;align-items:center;padding:0 15px;
       border-bottom:1px solid var(--border);background:var(--surface);color:var(--muted);font-weight:600;font-size:12px}
     #preview-bar span{flex:1}
+    #preview-bar[inert] button{display:none}
+    #preview-bar[inert]::after{content:"教程练习 · 不写入训练记录"}
     #preview-bar button{height:100%;background:none;color:var(--accent);font:inherit;border:0;padding:0}
   </style><script>${experience}</script>`;
   const phone = app.replace('<html data-demo ', '<html data-phone-preview ')
@@ -39,4 +41,5 @@ export function makeDemo(markup, resources, output) {
     .replace('</body>', () => '<template>' + licenses.replaceAll('&','&amp;').replaceAll('<','&lt;') + '</template></body>');
   writeFileSync(join(output, 'Gangji-Phone.html'), phone);
   writeFileSync(join(output, 'Gangji-Experience.html'), phone.replace('<html data-phone-preview ', '<html data-phone-preview data-experience '));
+  writeFileSync(join(output, 'Gangji-Tutorial.html'), phone.replace('<html data-phone-preview ', '<html data-phone-preview data-experience data-tutorial '));
 }

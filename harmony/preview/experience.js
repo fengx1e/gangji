@@ -117,7 +117,9 @@
     document.getElementById('switch-data').onclick=()=>switchMode(sample?'normal':'sample');
     if(!sample)return;
     const T=window.GangjiTools;
+    if(root.hasAttribute('data-tutorial'))T.open('tutorial','welcome');
     document.getElementById('guide').onclick=()=>T.show('体验指南',
+      T.row(T.btn('tutorial','新手教程','welcome'),T.btn('tutorial','进阶教程','advanced'))+
       T.note('初始样本包含 42 次训练、12 次身体测量和 3 个场地。这里的操作只改变模拟记录。退出后可回到原预览。')+
       ['训练 · 在排程与轮换中点月份展开日历。推日和拉日可查看加重、减载建议。',
        '动作库 · 编辑「街角健身房」并搜索推肩，点「配重对照」对比挂片和插片。',

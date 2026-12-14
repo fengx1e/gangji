@@ -20,6 +20,7 @@ const { resolve } = require('node:path');
     const read=key=>p.evaluate(k=>localStorage.getItem(k),key);
     await goto('Phone');
     await mode(false);
+    await tap('[data-guide=exit]');
     await tap('[data-act=startTpl]');
     await p.waitForSelector('[data-tool=extras]');
     const saved=await read(normal);
