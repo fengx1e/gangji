@@ -169,7 +169,7 @@ class Floor(UpperDumbbells):
         for side, s in SIDES:
             hip = self.p.bone_world_head("upperleg01." + side)
             tilt = -58
-            pole = unit(0.108 * s, -0.28, 1)
+            pole = unit(0.055 * s, -0.18, 1)
             if self.zpress or self.variant in ("sit_up", "russian_twist"):
                 bent = self.variant == "russian_twist"
                 if self.ankles[side].y > -0.2:
@@ -189,10 +189,8 @@ class Floor(UpperDumbbells):
                 pole = unit(0.05 * s, 0.1, -1)
             else:
                 amount = max(0, -s * u)
-                pole = unit(0.045 * s, -0.16, 1)
-                a = hip + Vector(
-                    (s * 0.054, -0.402 - 0.363 * amount, 0.39 - 0.402 * amount)
-                )
+                pole = unit(0, 0, 1)
+                a = hip + Vector((0, -0.402 - 0.399 * amount, 0.39 - 0.402 * amount))
             bent_leg(self.p, side, a, pole, tilt)
 
     def arm_path(self, side, s, u):
