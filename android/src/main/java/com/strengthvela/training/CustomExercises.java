@@ -26,7 +26,13 @@ final class CustomExercises {
         if (name.isEmpty() || name.length() > 30) throw new IllegalArgumentException("动作名称需要 1 到 30 个字");
         if (!PARTS.contains(part)) throw new IllegalArgumentException("请选择部位");
         if (!EQUIPS.contains(equip)) throw new IllegalArgumentException("请选择器械");
-        return Wire.object("k", key, "n", name, "p", part, "e", equip);
+        if (!Workout.validOptionalMeta(input)) throw new IllegalArgumentException("记录方式无效");
+        JSONObject clean = Wire.object("k", key, "n", name, "p", part, "e", equip);
+        String log = input.optString("log"), sides = input.optString("sides"), load = input.optString("load");
+        if (!log.isEmpty() && !"weight_reps".equals(log)) Wire.put(clean, "log", log);
+        if (!sides.isEmpty() && !"both".equals(sides)) Wire.put(clean, "sides", sides);
+        if (!load.isEmpty() && !"total".equals(load)) Wire.put(clean, "load", load);
+        return clean;
     }
 
     /** {@code list} with {@code item} added, or replacing the entry with the same key. */

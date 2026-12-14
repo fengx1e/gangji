@@ -11,6 +11,7 @@ import java.time.LocalDate;
 
 /** Private local preferences. An entry on the same calendar day replaces that day's measurements. */
 final class PersonalData {
+    static final int MAX_EXERCISE_PREFS = 500;
     private final SharedPreferences preferences;
 
     PersonalData(Context context) {
@@ -24,7 +25,7 @@ final class PersonalData {
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
                 "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
-                "customExercises", customExercises());
+                "customExercises", customExercises(), "exercisePrefs", exercisePrefs());
     }
 
     /** What a backup carries: no derived values, only what the user entered. */
@@ -33,7 +34,7 @@ final class PersonalData {
         return Wire.object("name", preferences.getString("name", ""), "fields", fields(history),
                 "defaultRest", preferences.getInt("defaultRest", 90), "measurements", history,
                 "notes", notes(), "bodySex", preferences.getString("bodySex", "male"), "theme", theme(),
-                "customExercises", customExercises());
+                "customExercises", customExercises(), "exercisePrefs", exercisePrefs());
     }
 
     /** Fills in from a backup without replacing anything set on this phone. Returns the body records added. */
@@ -71,6 +72,11 @@ final class PersonalData {
         if (custom != null) {
             JSONArray mine = customExercises();
             if (CustomExercises.merge(mine, custom) > 0) editor.putString("customExercises", mine.toString());
+        }
+        JSONObject incomingPrefs = incoming.optJSONObject("exercisePrefs");
+        if (incomingPrefs != null) {
+            JSONObject mine = exercisePrefs();
+            if (mergeExercisePrefs(mine, incomingPrefs) > 0) editor.putString("exercisePrefs", mine.toString());
         }
         editor.apply();
         if (added > 0) keepLatest(history);
@@ -148,7 +154,50 @@ final class PersonalData {
 
     private static boolean isSex(String sex) { return "male".equals(sex) || "female".equals(sex); }
 
-    private static boolean validNoteKey(String key) { return key.matches("[a-z][a-z0-9_-]{0,23}"); }
+    static boolean validNoteKey(String key) { return key != null && key.matches("[a-z][a-z0-9_-]{0,63}"); }
+
+    static JSONObject cleanExercisePref(JSONObject raw) {
+        if (raw == null) return new JSONObject();
+        JSONObject clean = new JSONObject();
+        String load = raw.optString("load");
+        if (Workout.isLoad(load)) Wire.put(clean, "load", load);
+        if (raw.optBoolean("splitSides", false)) Wire.put(clean, "splitSides", true);
+        return clean;
+    }
+
+    static int mergeExercisePrefs(JSONObject mine, JSONObject incoming) {
+        if (mine == null || incoming == null) return 0;
+        int added = 0;
+        java.util.Iterator<String> keys = incoming.keys();
+        while (keys.hasNext() && mine.length() < MAX_EXERCISE_PREFS) {
+            String key = keys.next();
+            if (mine.has(key) || !validNoteKey(key)) continue;
+            JSONObject clean = cleanExercisePref(incoming.optJSONObject(key));
+            if (clean.length() == 0) continue;
+            Wire.put(mine, key, clean);
+            added++;
+        }
+        return added;
+    }
+
+    void saveExercisePref(String key, JSONObject raw) {
+        if (!validNoteKey(key)) throw new IllegalArgumentException("动作无效");
+        JSONObject prefs = exercisePrefs();
+        JSONObject clean = cleanExercisePref(raw);
+        if (clean.length() == 0) {
+            prefs.remove(key);
+        } else {
+            if (!prefs.has(key) && prefs.length() >= MAX_EXERCISE_PREFS)
+                throw new IllegalArgumentException("动作设置数量已达上限");
+            Wire.put(prefs, key, clean);
+        }
+        preferences.edit().putString("exercisePrefs", prefs.toString()).apply();
+    }
+
+    JSONObject exercisePrefs() {
+        try { return new JSONObject(preferences.getString("exercisePrefs", "{}")); }
+        catch (JSONException error) { return new JSONObject(); }
+    }
 
     private JSONObject notes() {
         try { return new JSONObject(preferences.getString("exerciseNotes", "{}")); }

@@ -1,6 +1,8 @@
-# 同步到 ChatGPT 插件：上传与写入约定（版本 1）
+# 同步到 ChatGPT 插件：上传与写入约定（版本 2）
 
-杠迹手机端在数据变化后，把与「导出备份」相同格式的 JSON 自动上传到用户自己部署的「杠迹训练」插件服务器（ChatGPT Sites 托管的 MCP Server）。插件的查询工具读取服务器上最新的一份数据。手机端由 Claude（`claude/workspace`）实现，服务器端由 Codex（`codex/workspace`）实现，双方都以本文为准；改动本文需要两端同时更新。
+杠迹手机端在数据变化后，把与「导出备份」相同格式的 JSON 自动上传到用户自己部署的「杠迹训练」插件服务器（ChatGPT Sites 托管的 MCP Server）。插件的查询工具读取服务器上最新的一份数据。手机端由 Claude / Antigravity 实现，服务器端由 Codex（`codex/workspace`）实现，双方都以本文为准；改动本文需要两端同时更新。
+
+> **v2 发版顺序依赖**：插件服务器必须**先上线支持 `version <= 2` 与 64 字符动作编号**，手机端再随正式版本发布 `Backup.VERSION = 2`；过渡期内服务器同时兼容 `version = 1` 与 `version = 2` 快照。
 
 ## 角色与边界
 
@@ -34,13 +36,20 @@
 | `Content-Encoding` | `gzip` |
 | `X-Gangji-Exported-At` | 快照生成时间，毫秒时间戳，与正文 `exportedAt` 相同 |
 
-正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 1`、`exportedAt`、`app`、`templates`、`history`、`personal`），唯一区别是上传时去掉 `personal.name`（昵称不上传）。Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e}]`（`k` 为 `cx_` 加 8 位十六进制，与插件按名称算出的自定义动作键相同；`p` 为部位，`e` 为器械分组），插件把它们并入动作搜索。字段含义见 `Backup.java`、`Workout.java`；统计口径以 `android/src/main/assets/stats.js` 为准。
+正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 2`（兼容 `version = 1`）、`exportedAt`、`app`、`templates`、`history`、`personal`），唯一区别是上传时去掉 `personal.name`（昵称不上传）。
+- Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e, log?, sides?, load?}]`（`k` 为 `cx_` 加 8 位十六进制，与插件按名称算出的自定义动作键相同；`p` 为部位，`e` 为器械分组；v2 起可选带 `log`、`sides`、`load`，省略表示默认 `weight_reps` / `both` / `total`），插件把它们并入动作搜索。
+- 备份 v2 起：
+  - `history[].moves[]`、`history[].kept[]` 与 `templates[].moves[]` 可带动作记录元数据快照 `log`（`weight_reps` / `bw_reps` / `assisted_reps` / `reps` / `time` / `weight_time` / `distance_time` / `weight_distance`）、`sides`（`both` / `single` / `alternating`）、`load`（`total` / `per_hand` / `one` / `added` / `assist` / `none`）；缺失时一律按旧数据默认 `weight_reps` + `both` + `total` 解释，不回溯改写历史容量。
+  - 计时类（`time` / `weight_time` / `distance_time`）的每组第 3 列（`row[2]`）存**秒数**（`0..86400`）；距离（整数米，`0..500000`）在训练记录中存于 `marks[id].d`（可选单侧拆组标记存于 `marks[id].side` = `'L' | 'R'`），在模板行中存于可选第 6 列 `[0, col1, col2, 0, typeOrEmpty?, distMeters?]`。
+  - `personal.exercisePrefs` 保存用户的单动作口径覆盖 `{ [key]: { load?, splitSides? } }`。
+  - 动作编号正则放宽至 `^[a-z][a-z0-9_-]{0,63}$`（最长 64 字符，兼容 `ex_`、`cx_`、`gj_` 及后续 MoveKit 英文编号）。
+- 字段含义见 `Backup.java`、`Workout.java` 与 `docs/exercise-logging-design.md`；统计口径（含单双边 `loadFactor × sideFactor` 容量公式、8 种计分专属 PR、`recovery` 不计入热力图与抗阻组数）以 `android/src/main/assets/stats.js` 为准。
 
 大小上限：压缩后 8 MiB，解压后 32 MiB。
 
 服务器处理：
 
-1. 校验鉴权、`Content-Encoding`、大小、`format` 与 `version`（大于 1 时拒绝）。
+1. 校验鉴权、`Content-Encoding`、大小、`format` 与 `version`（支持 `1` 和 `2`，大于 `2` 时返回 422 拒绝）。
 2. 如果已保存快照的 `exportedAt` 比这次的更新，返回 409，不覆盖（手机端的旧任务晚到时不会回退数据）。
 3. 否则原子地替换为这份快照，记录接收时间。
 
@@ -75,7 +84,7 @@
 | `deleteWorkout` | `session` | 已不存在时视为已写入 |
 | `saveBody` | `day`（`YYYY-MM-DD`），`values`：`height`、`weight`、`bodyFat`、`skeletalMuscle`、`chest`、`waist`（Android 0.4.0 起）、`hip`、`arm`、`thigh` 中的若干项；旧版手机忽略不认识的项 | 合并到当天记录，值为 0 表示清除该项 |
 | `deleteBody` | `day` | 删除当天整条记录 |
-| `saveTemplate` | `name`，`restSeconds`（`null` 表示新计划用 90、已有计划保持原值），`moves`（模板格式，组的第 5 列可为组类型；`null` 表示保持原动作），可选 `newName` | 按名称匹配，同名则替换并保留 id 和列表位置；`newName` 改名，与其他计划重名时失败；`moves` 为 `null` 或给 `newName` 时计划必须已存在 |
+| `saveTemplate` | `name`，`restSeconds`（`null` 表示新计划用 90、已有计划保持原值），`moves`（模板格式，组项可带 `log`/`sides`/`load`，组的第 5 列可为组类型、第 6 列可为距离米数；`null` 表示保持原动作），可选 `newName` | 按名称匹配，同名则替换并保留 id 和列表位置；`newName` 改名，与其他计划重名时失败；`moves` 为 `null` 或给 `newName` 时计划必须已存在 |
 | `orderTemplates` | `names`：计划名称，按新顺序 | 列出的计划按此顺序排在最前，其余保持原先后；手机上已没有的名称跳过 |
 | `deleteTemplate` | `name` | 按名称删除 |
 | `pinNote` | `key`、`name`、`text` | 空文本清除置顶备注 |

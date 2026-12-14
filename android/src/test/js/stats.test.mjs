@@ -290,3 +290,147 @@ test('template volume counts planned working sets only', () => {
   assert.equal(S.templateVolume(tpl), 1980);
   assert.equal(S.templateVolume({ moves: [] }), 0);
 });
+
+/** Helper for v2 workouts with log/sides/load and optional distance/side marks. */
+function workoutV2(date, movesSpec, minutes = 45) {
+  const start = date.getTime();
+  const marks = {}, moves = [];
+  let id = 1;
+  for (const m of movesSpec) {
+    const sets = m.sets.map(s => {
+      const rowId = id++;
+      const mark = {};
+      if (s.t) mark.t = s.t;
+      if (s.rpe) mark.rpe = s.rpe;
+      if (s.d) mark.d = s.d;
+      if (s.side) mark.side = s.side;
+      if (Object.keys(mark).length) marks[rowId] = mark;
+      return [rowId, Math.round((s.kg || 0) * 10), s.reps || 0, s.done === undefined ? 1 : s.done];
+    });
+    const g = { key: m.key, name: m.name || m.key, sets };
+    if (m.log) g.log = m.log;
+    if (m.sides) g.sides = m.sides;
+    if (m.load) g.load = m.load;
+    moves.push(g);
+  }
+  return { session: 'v2-' + (++seq), name: '训练', startedAt: start, endedAt: start + minutes * 60000, moves, kept: [], marks };
+}
+
+test('unilateral and dumbbell load factors follow the exact mechanical work formula', () => {
+  const cases = [
+    [{ log: 'weight_reps', sides: 'both', load: 'total', kg: 60, reps: 10 }, 600],
+    [{ log: 'weight_reps', sides: 'both', load: 'per_hand', kg: 20, reps: 10 }, 400],
+    [{ log: 'weight_reps', sides: 'both', load: 'one', kg: 20, reps: 10 }, 200],
+    [{ log: 'weight_reps', sides: 'single', load: 'one', kg: 20, reps: 10 }, 400],
+    [{ log: 'weight_reps', sides: 'single', load: 'total', kg: 60, reps: 10 }, 1200],
+    [{ log: 'weight_reps', sides: 'single', load: 'per_hand', kg: 20, reps: 10 }, 800],
+    [{ log: 'weight_reps', sides: 'alternating', load: 'one', kg: 15, reps: 10 }, 300],
+    [{ log: 'weight_reps', sides: 'alternating', load: 'per_hand', kg: 15, reps: 10 }, 600],
+    [{ log: 'bw_reps', sides: 'both', load: 'added', kg: 0, reps: 12 }, 0],
+    [{ log: 'bw_reps', sides: 'both', load: 'added', kg: 15, reps: 8 }, 120],
+    [{ log: 'bw_reps', sides: 'single', load: 'added', kg: 10, reps: 8 }, 160],
+    [{ log: 'assisted_reps', sides: 'both', load: 'assist', kg: 20, reps: 10 }, 0],
+    [{ log: 'reps', sides: 'both', load: 'none', kg: 0, reps: 20 }, 0],
+    [{ log: 'time', sides: 'both', load: 'added', kg: 10, reps: 60 }, 0],
+    [{ log: 'weight_time', sides: 'both', load: 'total', kg: 40, reps: 45 }, 0],
+    [{ log: 'distance_time', sides: 'both', load: 'none', kg: 0, reps: 1800 }, 0],
+    [{ log: 'weight_distance', sides: 'both', load: 'per_hand', kg: 24, reps: 0 }, 0],
+  ];
+  for (const [c, expected] of cases) {
+    assert.equal(S.setVolume({ weight: c.kg, reps: c.reps, log: c.log, sides: c.sides, load: c.load, side: '' }), expected);
+  }
+  // L/R split rows do not double-count sides
+  const split = workoutV2(at(2026, 4, 1), [{
+    key: 'ex_row', log: 'weight_reps', sides: 'single', load: 'one',
+    sets: [{ kg: 20, reps: 10, side: 'L' }, { kg: 17.5, reps: 10, side: 'R' }],
+  }]);
+  assert.equal(S.summary(split, CATALOG).volume, 375);
+  assert.equal(S.summary(split, CATALOG).reps, 20);
+
+  // Template volume respects per_hand, single, bw_reps added weight, and ignores timed/assisted
+  const tpl = {
+    moves: [
+      { key: 'db_bench', log: 'weight_reps', sides: 'both', load: 'per_hand', sets: [[0, 200, 10, 0]] },
+      { key: 'db_bss', log: 'weight_reps', sides: 'single', load: 'per_hand', sets: [[0, 200, 10, 0]] },
+      { key: 'pullup', log: 'bw_reps', sides: 'both', load: 'added', sets: [[0, 0, 10, 0], [0, 100, 8, 0]] },
+      { key: 'assist', log: 'assisted_reps', sides: 'both', load: 'assist', sets: [[0, 200, 10, 0]] },
+      { key: 'plank', log: 'time', sides: 'both', load: 'added', sets: [[0, 0, 60, 0]] },
+    ],
+  };
+  assert.equal(S.templateVolume(tpl), 400 + 800 + 80);
+});
+
+test('e1rm is only computed for weight_reps and timed seconds are never counted as reps', () => {
+  assert.equal(S.e1rm(100, 5, 'weight_reps'), 116.7);
+  assert.equal(S.e1rm(20, 8, 'bw_reps'), 0);
+  assert.equal(S.e1rm(20, 8, 'assisted_reps'), 0);
+  assert.equal(S.e1rm(40, 10, 'weight_time'), 0);
+
+  const w = workoutV2(at(2026, 4, 2), [
+    { key: 'plank', log: 'time', sides: 'both', load: 'added', sets: [{ kg: 0, reps: 90 }] },
+    { key: 'run', log: 'distance_time', sides: 'both', load: 'none', sets: [{ kg: 0, reps: 1800, d: 5000 }] },
+  ]);
+  const sum = S.summary(w, CATALOG);
+  assert.equal(sum.reps, 0);
+  assert.equal(sum.volume, 0);
+  assert.equal(sum.best, null);
+});
+
+test('per-log PRs handle lower-is-better assisted weight and pace with distance threshold', () => {
+  const w1 = workoutV2(at(2026, 4, 1), [
+    { key: 'assist', log: 'assisted_reps', sides: 'both', load: 'assist', sets: [{ kg: 25, reps: 10 }] },
+    { key: 'run', log: 'distance_time', sides: 'both', load: 'none', sets: [{ reps: 1800, d: 5000 }] },
+    { key: 'sprint', log: 'distance_time', sides: 'both', load: 'none', sets: [{ reps: 20, d: 100 }] },
+    { key: 'plank', log: 'time', sides: 'both', load: 'added', sets: [{ reps: 45 }] },
+    { key: 'pullup', log: 'bw_reps', sides: 'both', load: 'added', sets: [{ kg: 10, reps: 8 }] },
+  ]);
+  const w2 = workoutV2(at(2026, 4, 4), [
+    { key: 'assist', log: 'assisted_reps', sides: 'both', load: 'assist', sets: [{ kg: 20, reps: 10 }] },
+    { key: 'run', log: 'distance_time', sides: 'both', load: 'none', sets: [{ reps: 1680, d: 5000 }] },
+    { key: 'sprint', log: 'distance_time', sides: 'both', load: 'none', sets: [{ reps: 15, d: 100 }] },
+    { key: 'plank', log: 'time', sides: 'both', load: 'added', sets: [{ reps: 60 }] },
+    { key: 'pullup', log: 'bw_reps', sides: 'both', load: 'added', sets: [{ kg: 15, reps: 8 }] },
+  ]);
+  const w3 = workoutV2(at(2026, 4, 8), [
+    { key: 'assist', log: 'assisted_reps', sides: 'both', load: 'assist', sets: [{ kg: 30, reps: 8 }] },
+  ]);
+
+  assert.deepEqual(S.newRecords(w1, [w1, w2]), []);
+  const prs2 = S.newRecords(w2, [w1, w2]);
+  const map2 = Object.fromEntries(prs2.map(p => [p.key + ':' + p.kind, p]));
+  assert.equal(map2['assist:minAssist'].value, 20);
+  assert.equal(map2['assist:minAssist'].previous, 25);
+  assert.equal(map2['run:bestPace'].value, 336);
+  assert.equal(map2['run:bestPace'].previous, 360);
+  assert.equal(map2['sprint:bestPace'], undefined); // < 400m never triggers pace PR
+  assert.equal(map2['plank:maxTime'].value, 60);
+  assert.equal(map2['plank:bestSessionTime'].value, 60);
+  assert.equal(map2['pullup:maxAdded'].value, 15);
+
+  // Higher assisted weight is NOT a PR
+  assert.deepEqual(S.newRecords(w3, [w1, w2, w3]), []);
+  // Assisted weight does not win heaviest lift in period report
+  const rep = S.report([w1, w2, w3], { kind: 'month', year: 2026, month: 4 }, CATALOG);
+  assert.equal(rep.heaviest, null);
+});
+
+test('recovery exercises (rc: 1) are excluded from muscle heatmap and resistance set count', () => {
+  const cat = CATALOG.concat([
+    { k: 'ex_stretch', p: '下肢', m: { gluteal: 1, hamstring: 1 }, lt: 'time', ld: 'none', rc: 1 },
+  ]);
+  const w = workoutV2(at(2026, 4, 5), [
+    { key: 'ex_0025', log: 'weight_reps', sides: 'both', load: 'total', sets: [{ kg: 80, reps: 8 }, { kg: 80, reps: 8 }] },
+    { key: 'ex_stretch', log: 'time', sides: 'both', load: 'none', sets: [{ reps: 60 }, { reps: 60 }, { reps: 60 }] },
+  ]);
+  const sum = S.summary(w, cat);
+  assert.equal(sum.sets, 2);
+  assert.equal(sum.recoverySets, 3);
+  assert.deepEqual(sum.muscles, { chest: 2, triceps: 1, deltoids: 1 });
+  assert.equal(sum.muscles.gluteal, undefined);
+  assert.equal(sum.parts['下肢'], undefined);
+
+  const tot = S.totals([w], cat);
+  assert.equal(tot.sets, 2);
+  assert.equal(tot.recoverySets, 3);
+  assert.equal(tot.muscles.gluteal, undefined);
+});

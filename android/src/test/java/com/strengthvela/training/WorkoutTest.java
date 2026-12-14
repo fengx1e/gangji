@@ -291,4 +291,91 @@ public class WorkoutTest {
         return Wire.object("epoch", state.epoch, "session", state.session, "op", op, "i", id,
                 "expected", expected, "value", value, "at", at);
     }
+
+    @Test public void timedAndDistanceSetsValidateExtendedBoundsAndTemplateRoundTrip() throws Exception {
+        Workout state = started();
+        String longKey = "single-leg-dumbbell-romanian-deadlift-elevated";
+        assertEquals("ok", state.structure(Wire.object("action", "addMove", "key", longKey, "name", "跑步机跑步",
+                "log", "distance_time", "sides", "both", "load", "none", "weight", 0, "reps", 1800, "distance", 5000, "sets", 2)));
+        JSONObject run = state.moves.getJSONObject(3);
+        assertEquals("distance_time", run.getString("log"));
+        int runSet1 = run.getJSONArray("sets").getJSONArray(0).getInt(0);
+        assertEquals(5000, state.distanceOf(runSet1));
+
+        // Timed move accepts up to 86400s, while standard weight_reps still rejects 1000 reps
+        assertEquals("ok", state.apply(edit(state, "reps", runSet1, 1800, 3600, START + 1000), START + 1000));
+        assertEquals("invalid", state.apply(edit(state, "reps", runSet1, 3600, 90000, START + 1000), START + 1000));
+        int benchSet1 = state.moves.getJSONObject(0).getJSONArray("sets").getJSONArray(0).getInt(0);
+        assertEquals("invalid", state.apply(edit(state, "reps", benchSet1, 10, 1000, START + 1000), START + 1000));
+
+        // markSet updates distance without dropping existing type/rpe
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", runSet1, "type", "drop")));
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", runSet1, "d", 6200)));
+        assertEquals("drop", state.typeOf(runSet1));
+        assertEquals(6200, state.distanceOf(runSet1));
+
+        // addSet copies last distance
+        assertEquals("ok", state.structure(Wire.object("action", "addSet", "index", 3)));
+        int runSet3 = state.moves.getJSONObject(3).getJSONArray("sets").getJSONArray(2).getInt(0);
+        assertEquals(5000, state.distanceOf(runSet3));
+
+        // template() preserves log/sides/load and col 6 distance, and start() unpacks them back into marks
+        JSONObject tpl = Templates.parse(state.template(), false);
+        JSONObject tplRun = tpl.getJSONArray("moves").getJSONObject(3);
+        assertEquals("distance_time", tplRun.getString("log"));
+        assertEquals(6200, tplRun.getJSONArray("sets").getJSONArray(0).getInt(5));
+
+        Workout next = new Workout();
+        next.start(tpl, START + 5000);
+        JSONObject nextRun = next.moves.getJSONObject(3);
+        assertEquals("distance_time", nextRun.getString("log"));
+        int nextRunSet1 = nextRun.getJSONArray("sets").getJSONArray(0).getInt(0);
+        assertEquals(6200, next.distanceOf(nextRunSet1));
+        assertEquals("drop", next.typeOf(nextRunSet1));
+        assertEquals(4, nextRun.getJSONArray("sets").getJSONArray(0).length());
+    }
+
+    @Test public void wireProjectsWatchSafeFourIntRowsAndGuardsPhoneOnlyMetrics() throws Exception {
+        Workout state = started();
+        assertEquals("ok", state.structure(Wire.object("action", "addMove", "key", "ex_0001", "name", "跑步机跑步",
+                "log", "distance_time", "sides", "both", "load", "none", "weight", 0, "reps", 1800, "distance", 5000, "sets", 1)));
+        assertEquals("ok", state.structure(Wire.object("action", "addMove", "key", "ex_0002", "name", "辅助引体向上",
+                "log", "assisted_reps", "sides", "both", "load", "assist", "weight", 200, "reps", 10, "sets", 1)));
+
+        JSONObject wire = state.wire();
+        assertFalse(wire.has("marks"));
+        JSONArray wireMoves = wire.getJSONArray("moves");
+        JSONObject wireRun = wireMoves.getJSONObject(3);
+        assertTrue(wireRun.getString("name").endsWith("（手机记）"));
+        assertEquals(4, wireRun.getJSONArray("sets").getJSONArray(0).length());
+        assertEquals(999, wireRun.getJSONArray("sets").getJSONArray(0).getInt(2));
+        assertTrue(wireMoves.getJSONObject(4).getString("name").endsWith("（辅助kg）"));
+
+        // Phone json() remains unmodified with full seconds and clean name
+        JSONObject fullRun = state.json().getJSONArray("moves").getJSONObject(3);
+        assertEquals("跑步机跑步", fullRun.getString("name"));
+        assertEquals(1800, fullRun.getJSONArray("sets").getJSONArray(0).getInt(2));
+
+        // Watch edit to weight/reps on distance_time is rejected, while done is allowed
+        int runId = fullRun.getJSONArray("sets").getJSONArray(0).getInt(0);
+        JSONObject watchReps = edit(state, "reps", runId, 1800, 900, START + 2000).put("client", "watch-123456");
+        assertEquals("conflict", state.apply(watchReps, START + 2000));
+        JSONObject watchDone = edit(state, "done", runId, 0, 1, START + 2500).put("client", "watch-123456");
+        assertEquals("ok", state.apply(watchDone, START + 2500));
+    }
+
+    @Test public void splitSidesSkipsRestBetweenLeftAndRight() throws Exception {
+        Workout state = started();
+        int s1 = state.moves.getJSONObject(0).getJSONArray("sets").getJSONArray(0).getInt(0);
+        int s2 = state.moves.getJSONObject(0).getJSONArray("sets").getJSONArray(1).getInt(0);
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", s1, "side", "L")));
+        assertEquals("ok", state.structure(Wire.object("action", "markSet", "id", s2, "side", "R")));
+
+        assertEquals("ok", state.apply(edit(state, "done", s1, 0, 1, START + 1000), START + 1000));
+        assertEquals(s2, state.selected);
+        assertEquals(0, state.restUntil);
+
+        assertEquals("ok", state.apply(edit(state, "done", s2, 0, 1, START + 2000), START + 2000));
+        assertTrue(state.restUntil > START + 2000);
+    }
 }
