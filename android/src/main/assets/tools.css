@@ -28,3 +28,9 @@
 .tool-set .tool-history{color:var(--accent);margin-right:auto}
 .tool-set .tool-link,.ex-card [data-tool=target]{background:none;color:var(--muted);padding:4px 6px;font-size:12px}
 .tool-set:empty{display:none}
+
+.year-map{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.dates{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dates button{min-height:34px;background:var(--surface-2);color:var(--ink-soft);border:none;border-radius:9px}
+.dates .trained{background:var(--accent);color:var(--accent-ink);background:color-mix(in srgb,var(--accent) calc(54% + var(--shade) * .46),var(--surface-2))}
+.tpl-card>.tool-link{margin-top:6px;background:transparent;color:var(--muted)}

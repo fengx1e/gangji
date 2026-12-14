@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_body" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:padding="14dp" android:background="#ED12151B">
+    <TextView android:id="@+id/widget_count" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#DCE3EE" android:textSize="13sp" android:text="杠迹 · 本周训练" />
+    <TextView android:id="@+id/widget_action" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#C8FF2E" android:textStyle="bold" android:layout_marginTop="6dp" android:maxLines="2"
+        android:textSize="16sp" android:text="查看计划" />
+</LinearLayout>

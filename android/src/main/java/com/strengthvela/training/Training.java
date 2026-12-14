@@ -319,6 +319,7 @@ final class Training implements XiaomiLink.Listener {
         }
         // Publish the review marker together with the newly archived row.
         if (archive && client != null) review.edit().putString("watchFinished", next.session).apply();
+        if(state.active()!=next.active()) TrainingWidget.update(app,store,next);
         state = next;
         updateLink();
         refreshNotification();

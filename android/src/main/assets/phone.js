@@ -685,7 +685,7 @@
   }
 
   function renderTrainTab() {
-    const templates = ui.model.templates || [];
+    const templates = T.filterPlans(ui.model.templates || []);
     const active = isActive();
     const cardsHtml = templates.map(tpl => {
       const totalSets = (tpl.moves || []).reduce((n, m) => n + m.sets.length, 0);
@@ -712,6 +712,7 @@
             '</div>' +
           '</div>' +
           '<div class="tpl-grid">' + grid + '</div>' +
+          T.html('planCard',tpl) +
         '</section>'
       );
     }).join('');
@@ -1380,17 +1381,20 @@
     const samples = entries.filter(row => row[field] > 0).slice(-14);
     if (samples.length < 2) return filters + '<p class="profile-note">记录两个不同日期的' + label + '后，会显示变化趋势。</p>';
     const values = samples.map(row => row[field]);
-    const low = Math.min(...values);
-    const span = Math.max(1, Math.max(...values) - low);
+    const goals = T.prefs().bodyGoals?.[field]||[];
+    const low = Math.min(...values,...goals);
+    const span = Math.max(1, Math.max(...values,...goals) - low);
     const times = samples.map(row => Date.parse(row.day));
     const elapsed = times.at(-1) - times[0];
     const points = values.map((value, index) => [12 + (times[index] - times[0]) * 256 / elapsed,
       77 - (value - low) * 58 / span]);
     const delta = values.at(-1) - values[0];
-    return filters + '<svg class="profile-trend" role="img" aria-label="' + label + '趋势" viewBox="0 0 280 90"><polyline fill="none" stroke="currentColor" stroke-width="2" points="' +
+    return filters + '<svg class="profile-trend" role="img" aria-label="' + label + '趋势" viewBox="0 0 280 90">' +
+      goals.map(v=>'<path d="M12 '+(77-(v-low)*58/span)+'h256" stroke="var(--rest)" stroke-dasharray="4,4"/>').join('')+
+      '<polyline fill="none" stroke="currentColor" stroke-width="2" points="' +
       points.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ') + '"/>' +
       points.map(([x, y]) => '<circle fill="currentColor" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3"/>').join('') +
-      '</svg><div class="trend-summary"><span>' + esc(samples[0].day) + '</span><b>' +
+      '</svg>'+ (goals.length?T.note('目标 '+goals.join('–')+metric.unit+' · '+(values.at(-1)>=goals[0]&&values.at(-1)<=goals[1]?'已在区间内':'距区间 '+Math.min(...goals.map(v=>Math.abs(v-values.at(-1)))).toFixed(1)+metric.unit)):'') + '<div class="trend-summary"><span>' + esc(samples[0].day) + '</span><b>' +
       (delta > 0 ? '+' : '') + delta.toFixed(1) + ' ' + (metric.changeUnit || metric.unit) + '</b><span>' + esc(samples.at(-1).day) + '</span></div>';
   }
 
@@ -3876,7 +3880,7 @@
 
   if (PHOTOS) PHOTOS.init({ model: () => ui.model, esc, bridge: bridgeSend, render });
 
-  T.init({ui,send:bridgeSend,refresh:render,dismiss:closeOverlay,draft:openDraft,brief:formatSetBrief,pad:keypadValue,
+  T.init({ui,metrics:BODY_METRICS,send:bridgeSend,refresh:render,dismiss:closeOverlay,draft:openDraft,brief:formatSetBrief,pad:keypadValue,
     list:()=>customList.concat(LIST),resolve:resolveEx,meta:defaultMetaFor,open:renderOverlay});
   if (window.Strength && typeof window.Strength.ready === 'function') {
     window.Strength.ready();

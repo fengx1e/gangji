@@ -30,8 +30,7 @@ GangjiTools.register(T=>{
       old=model().history;baseline={session:w.session,records:stats.records((old||[]).filter(r=>r.startedAt<w.startedAt))};
     }
     const pr=stats.compareRecords(baseline.records,w);
-    return 
-      (w.pausedAt?note('训练已暂停 · 组间休息已取消'):note(pr.length?'暂定纪录 · '+pr.map(r=>r.name+' '+r.label).join('、'):''))+
+    return (w.pausedAt?note('训练已暂停 · 组间休息已取消'):note(pr.length?'暂定纪录 · '+pr.map(r=>r.name+' '+r.label).join('、'):''))+
       '<div id="t-long" class="tool-note"></div>';
   });
   T.tick=w=>{

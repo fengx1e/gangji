@@ -260,6 +260,7 @@ public final class MainActivity extends Activity {
 
     private void sendState(boolean full) {
         if (!ready || isFinishing() || isDestroyed()) return;
+        if(full) TrainingWidget.update(this,training.store,training.state);
         String status = training.link.watchResponding() && training.confirmedRevision == training.state.rev
                 ? "手表已同步" : training.link.status();
         String script = frames.update(full, training.state, status, training.link.watchResponding(),
