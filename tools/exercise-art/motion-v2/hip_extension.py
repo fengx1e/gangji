@@ -26,7 +26,7 @@ class HipExtension:
         self.raised = ex.params["foot_contact"] == "bench"
         self.single = ex.params["limb_mode"] == "unilateral"
         # Clear the flexing thigh so it cannot carry the plate off the pelvis.
-        self.load_offset = 0.038 if self.single else -0.067
+        self.load_offset = 0.038 if self.single else 0.008 if self.raised else -0.067
         self.body = body
         self.p = pose
         self.gear = Equipment(scene)
@@ -126,9 +126,8 @@ class HipExtension:
     def place(self, u):
         pitch = -36 - 54 * u if not self.floor_back else -90 - 22 * u
         if self.raised and not self.floor_back:
-            # Raise the starting hip to account for the foot platform, then
-            # finish at horizontal instead of driving through lumbar extension.
-            pitch -= 12 * (1 - u)
+            # The elevated knees call for a mild upslope at lockout.
+            pitch -= 12 * (1 - u) + 5 * u
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
         self.p.set_spine(head_pitch_deg=10)

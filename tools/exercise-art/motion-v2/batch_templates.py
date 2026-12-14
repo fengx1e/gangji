@@ -177,7 +177,9 @@ class Dumbbells:
         tangent = Vector((0, -1, 0))
         rotation = palm_rotation(p.rig, side, tangent, along, sign)
         wrist = point - rotation @ self.grip_offsets[side]
-        solve(p, side, wrist, rotation, Vector((sign * 0.44, -0.18, -1)))
+        tuck = getattr(self, "action", None) == "squat" and self.params.get("load_position") == "goblet"
+        pole = (sign * 0.09, -0.72, -1) if tuck else (sign * 0.44, -0.18, -1)
+        solve(p, side, wrist, rotation, Vector(pole))
         goal = self.goals[side]
         goal.location = wrist - point
         goal.rotation_mode = "QUATERNION"
@@ -306,6 +308,8 @@ class SquatHinge(Dumbbells):
             depth, pitch, back = 0.374, 22, 0.19
             if self.params.get("load_position") == "front_rack":
                 depth, pitch, back = 0.372, 14, 0.173
+            elif self.params.get("load_position") == "goblet":
+                depth, pitch, back = 0.433, 28, 0.205
             elif self.params.get("load_position") == "overhead":
                 pitch = 9
         else:
@@ -345,6 +349,8 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
+            if not self.heel and self.balanced != "tempo":
+                return unit(s * 0.34, -1, -0.58), unit(-s * 0.035, 0.22, 1)
             return unit(s * 0.34, -0.81, -0.83), unit(-s * 0.09, 0, 1)
         if self.action != "squat":
             if self.grip == "pronated":
@@ -427,6 +433,8 @@ class Lunge(Dumbbells):
             return pos, tilts, 0, None
         part = ramp(amount / 0.45)
         shift = -0.66 if self.direction == "forward" else 0.66
+        if self.direction == "backward" and not self.shared:
+            shift = 0.622
         loft = 0.075 * sin(np.pi * part)
         if self.direction == "lateral":
             pos[moving].x += (0.745 if moving == "L" else -0.745) * part
@@ -564,6 +572,8 @@ class UpperDumbbells(Dumbbells):
 
     def place(self, u):
         self.p.set_pelvis(self.base_xyz, pitch_deg=self.angle)
+        if self.axis == "lateral_lift" and self.action == "肩部平举":
+            self.p.set_pelvis(self.base_xyz, pitch_deg=10)
         self.p.set_spine(
             head_pitch_deg=11
             if self.posture == "supine"
@@ -743,7 +753,7 @@ class UpperDumbbells(Dumbbells):
         if self.action == "弯举":
             if self.angle < -20:
                 if self.grip == "supinated":
-                    angle = radians(25 + 98 * u)
+                    angle = radians(25 + 91 * u)
                     return unit(s * 0.35, 0.025, -1), unit(s * 0.105, -sin(angle), -cos(angle))
                 angle = radians(21 + 113 * u)
                 return unit(s * 0.29, 0.025, -1), unit(-s * 0.08, -sin(angle), -cos(angle))
