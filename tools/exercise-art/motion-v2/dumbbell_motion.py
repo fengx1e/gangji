@@ -30,10 +30,10 @@ class StrictCurl(UpperDumbbells):
             upper = unit(s * 0.16, -0.045, -1)
             angle = radians(10 + 105 * u)
         else:
-            upper = unit(s * 0.26, -0.224, -1)
+            upper = unit(s * (0.39 if self.posture == "seated" else 0.26), -0.224, -1)
             angle = radians(24 + 104 * u)
         return upper, unit(
-            -s * (0.31 if self.grip == "pronated" else 0.11) * (1 - u),
+            s * (0.10 if self.posture == "seated" else -0.31 if self.grip == "pronated" else -0.11) * (1 - u),
             -sin(angle),
             -cos(angle),
         )
