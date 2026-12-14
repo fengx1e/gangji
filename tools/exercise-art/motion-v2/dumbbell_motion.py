@@ -275,7 +275,7 @@ class CalfRaise(UpperDumbbells):
             v.z += height
             v.y -= 0.176 * (1 - cos(angle)) + 0.066 * sin(angle)
         if self.unilateral:
-            feet["R"] = Vector((0.012, 0.11, 0.151 + height))
+            feet["R"] = feet["L"] + Vector((-0.065, 0.139, 0.084))
         self.put_legs(feet, dict.fromkeys(feet, 23 * u))
 
     def foot_measurements(self, u, side):
