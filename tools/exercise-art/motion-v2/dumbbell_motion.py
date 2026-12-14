@@ -103,8 +103,8 @@ class UpperArc(UpperDumbbells):
                 s * 0.14, -0.10 - 0.89 * u, -1 + 0.85 * u
             )
         if self.grip == "pronated":
-            return unit(s * (0.3 + 0.7 * u), 0.15 + u * 0.24, -1 + u), unit(
-                -s * 0.04, -0.12, -1
+            return unit(s * (0.3 + 0.7 * u), 0.15 + u * 0.38, -1 + 1.63 * u), unit(
+                -s * 0.04, -0.12 - 0.79 * u, -1 + 0.65 * u
             )
         angle = radians(16 + 71 * u)
         return unit(s * sin(angle), 0.11, -cos(angle)), unit(
