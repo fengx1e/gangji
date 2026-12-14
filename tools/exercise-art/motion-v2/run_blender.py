@@ -84,7 +84,10 @@ def main():
         if ex.params.get("limb_mode") == "alternating":
             travel = float(control["travel"])
             x = min(1.0, abs(travel) / 0.21)
-            if ex.params.get("step_direction") == "walking":
+            if (
+                ex.params.get("step_direction") == "walking"
+                or ex.params.get("phase_variant") == "bound"
+            ):
                 # A gait is a forward clock, not a signed movement amplitude.
                 x = min(1.0, min(abs(travel - t) for t in (0.0, 0.5, 1.0)) / 0.082)
             return studio.highlight_strength(body, which, x * x * (3 - 2 * x))

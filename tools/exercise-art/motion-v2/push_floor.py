@@ -65,7 +65,7 @@ class Press(FreeBody):
             if self.kneel
             else 0.194
             if self.narrow
-            else 0.184
+            else 0.199
             if self.archer
             else 0.172
         )
@@ -153,8 +153,28 @@ class Press(FreeBody):
 
     def place(self, u):
         d, extra, tap = self.phases(u)
-        x = 0.251 * d if self.archer else -0.049 * tap
+        x = -0.049 * tap
         z = self.start + (self.bottom - self.start) * d
+        if self.archer:
+            # The assisting arm traces a fixed-radius arc, not a linear side shift.
+            low, high = 0.0, 0.31
+            for _ in range(18):
+                x = (low + high) / 2
+                radius = sqrt(
+                    (self.span - 0.0135 * x / 0.251) ** 2 - (z - self.ankle) ** 2
+                )
+                dy = sqrt(radius**2 - x * x)
+                span = Vector(
+                    (
+                        self.width + x - 0.206 * dy / radius,
+                        self.toe - dy - 0.206 * x / radius - self.y,
+                        z - self.high,
+                    )
+                )
+                if span.length > 0.482:
+                    high = x
+                else:
+                    low = x
         reach = (
             self.span - (0.023 if self.tap else 0.0135) * abs(x) / 0.251 - 0.023 * extra
         )
@@ -267,7 +287,11 @@ class Press(FreeBody):
             self.palm(
                 side,
                 target,
-                unit(s * (self.pole + 0.5 * t), 1, 0.045 - 2.77 * t),
+                unit(
+                    s * (self.pole + 0.5 * t),
+                    1,
+                    0.323 if self.archer else 0.045 - 2.77 * t,
+                ),
                 flat @ unit(0, -1, 0),
                 flat @ unit(0, 0, -1),
                 True,

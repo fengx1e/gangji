@@ -157,6 +157,10 @@ def floor_constructor(ex):
         from free_bridge import bridge
 
         return bridge(ex)
+    if ex.motion == "蹬地跳跃":
+        from free_jumps import jump
+
+        return jump(ex)
     if ex.motion == "深蹲":
         from free_squats import squat
 

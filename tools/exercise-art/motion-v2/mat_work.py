@@ -91,10 +91,14 @@ class Pivots(FreeBody):
     def place(self, u):
         angle, dip = self.phases(u)
         t = radians(angle)
-        lift = -0.049 * sin(t) - 0.054 * (1 - cos(t)) if self.wall else rise(angle)
+        lift = -0.027 * sin(t) - 0.055 * (1 - cos(t)) if self.wall else rise(angle)
         dy = -0.071 * sin(t)
         y = 0.037 if self.wall else 0.027 + dy + 0.157 * dip
-        z = 0.806 if self.wall else 0.862 + lift - 0.224 * dip
+        z = 0.862 + lift - 0.224 * dip
+        if self.wall:
+            dy = 0.027 * (1 - cos(t)) - 0.066 * sin(t)
+            span = 0.9956 * (self.p.upper_leg_len + self.p.lower_leg_len)
+            z = 0.0634 + lift + (span**2 - (0.2996 - dy) ** 2 - 0.0158**2) ** 0.5
         self.p.set_pelvis((0.067 * dip, y, z), pitch_deg=14 * dip)
         self.ankle_targets = {}
         for side, s in SIDES:

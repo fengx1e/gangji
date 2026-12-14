@@ -236,7 +236,10 @@ def check_highlights(exercise, report):
         require(len(values) == 90, "Missing handover samples")
         for value, row in zip(values, report["frames"], strict=True):
             x = min(1.0, abs(row["travel"]) / 0.21)
-            if exercise.params.get("step_direction") == "walking":
+            if (
+                exercise.params.get("step_direction") == "walking"
+                or exercise.params.get("phase_variant") == "bound"
+            ):
                 x = min(
                     1.0, min(abs(row["travel"] - t) for t in (0.0, 0.5, 1.0)) / 0.082
                 )
