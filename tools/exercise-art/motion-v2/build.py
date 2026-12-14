@@ -286,7 +286,8 @@ def run(key, args, data=None):
     # Reproducible constraint evaluation during fast switches of foot support.
     ex = (data or Handoff(args.data)).exercise(key)
     transfer = (
-        ex.asset_group in ("barbells", "studio", "benches", "bodyweight_rack")
+        ex.asset_group
+        in ("barbells", "studio", "benches", "bodyweight_rack", "lever_station")
         or ex.params.get("cycle") in ("sequence", "gait")
         or ex.motion
         in ("土耳其起立", "臀推/桥", "挺举", "借力推举", "举重提拉", "跪姿展腹", "耸肩")
