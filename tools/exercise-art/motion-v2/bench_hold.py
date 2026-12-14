@@ -20,18 +20,18 @@ class Hold(Press):
 
     def calibrate(self):
         self.feet_up = self.params["support"] == "elevated_feet"
-        self.base = 0.343 if self.feet_up else 0.0
+        self.base = 0.119 if self.feet_up else 0.0
         self.deck = 0 if self.feet_up else 0.422
         self.high = 0.028 + self.deck
         self.ankle = 0.164 + self.base
-        self.width = 0.224 if self.feet_up else 0.233
-        self.offset = 0.052 if self.feet_up else -0.143
+        self.width = 0.211 if self.feet_up else 0.233
+        self.offset = -0.247 if self.feet_up else -0.143
         self.sep = 0.054
         self.measure_span()
         self.balanced = tuple(window(t, 0, 19, 71, 89) for t in range(90))
         for _ in range(2):
-            self.start = 0.507 if self.feet_up else self.high + 0.459
-            self.bottom = self.start + (0.001 if self.feet_up else 0.002)
+            self.start = 0.279 if self.feet_up else self.high + 0.459
+            self.bottom = self.start + (0.003 if self.feet_up else 0.002)
             self.y = (
                 self.toe
                 - sqrt(self.span**2 - (self.start - self.ankle) ** 2)
@@ -47,7 +47,7 @@ class Hold(Press):
             for side, _ in SIDES:
                 self.foot_floor[side] = self.base
                 self.extra_contacts["raised foot." + side] = ("foot." + side, top)
-            self.ground_contacts = ["hand.L", "hand.R"]
+            self.ground_contacts = ["fore.L", "fore.R", "hand.L", "hand.R"]
         else:
             pad = self.gear.platform(self.deck, self.y - 0.105, (0.87, 0.356))
             for side, _ in SIDES:
@@ -57,7 +57,9 @@ class Hold(Press):
         for side, s in SIDES:
             m = flat_frame(s, -13 if self.feet_up else 0)
             pole = (
-                unit(s * 0.346, 1, 0.01) if self.feet_up else unit(s * 0.745, 1, 0.036)
+                unit(s * 0.033, 0.077, -1)
+                if self.feet_up
+                else unit(s * 0.745, 1, 0.036)
             )
             self.palm(
                 side,
@@ -71,17 +73,17 @@ class Hold(Press):
     def measure(self, u, p, ids, patches, pen, contact):
         if self.feet_up:
             for side, _ in SIDES:
-                contact["vertical forearm." + side] = (
-                    self.joint("lowerarm01", side) - self.joint("wrist", side)
+                contact["shoulder over elbow." + side] = (
+                    self.joint("upperarm01", side) - self.joint("lowerarm01", side)
                 ).xy.length * 1000
             contact["line"] = abs(self.joint("upperarm01", "L").z - self.ankle) * 1000
 
     def camera(self, scene):
         frame_camera(
             scene,
-            (5.673, -2.394, 1.663),
-            (0, -0.026, 0.376 if self.feet_up else 0.543),
-            4.285 if self.feet_up else 3.833,
+            (5.673, -1.52, 0.804) if self.feet_up else (5.673, -2.394, 1.663),
+            (0, -0.046, 0.308 if self.feet_up else 0.543),
+            4.537 if self.feet_up else 3.833,
             67,
         )
 
