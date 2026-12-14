@@ -25,10 +25,28 @@ final class PersonalData {
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
                 "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
-                "customExercises", customExercises(), "exercisePrefs", exercisePrefs());
+                "customExercises", customExercises(), "exercisePrefs", exercisePrefs(), "gyms", gyms());
     }
 
-    /** What a backup carries: no derived values, only what the user entered. */
+    JSONObject gyms() {
+        String raw = preferences.getString("gyms", null);
+        if (raw == null) return GymProfiles.empty();
+        try { return GymProfiles.checked(new JSONObject(raw)); }
+        catch (JSONException | IllegalArgumentException e) { return GymProfiles.empty(); }
+    }
+
+    void saveGyms(JSONObject input) throws JSONException {
+        preferences.edit().putString("gyms", GymProfiles.checked(input).toString()).apply();
+    }
+
+    /** Local exports can carry venue names. CloudSync only receives backup(). */
+    JSONObject deviceBackup() {
+        JSONObject data = backup();
+        Wire.put(data, "gyms", gyms());
+        return data;
+    }
+
+    /** Shared backup fields. */
     JSONObject backup() {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "fields", fields(history),
@@ -77,6 +95,11 @@ final class PersonalData {
         if (incomingPrefs != null) {
             JSONObject mine = exercisePrefs();
             if (mergeExercisePrefs(mine, incomingPrefs) > 0) editor.putString("exercisePrefs", mine.toString());
+        }
+        JSONObject venues = incoming.optJSONObject("gyms");
+        if (venues != null) {
+            try { editor.putString("gyms", GymProfiles.merge(gyms(), venues).toString()); }
+            catch (JSONException | IllegalArgumentException ignored) { /* Keep other records from an older export. */ }
         }
         editor.apply();
         if (added > 0) keepLatest(history);

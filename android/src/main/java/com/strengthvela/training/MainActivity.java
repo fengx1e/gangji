@@ -58,7 +58,7 @@ public final class MainActivity extends Activity {
     private static final int CUSTOM_MEDIA_VIDEO = 21;
     private static final int VIDEO_SECONDS = 30;
     private static final int MAX_IMAGE_CHARS = 24 << 20;
-    /** Commands that change what a backup carries; each queues an upload when sync is on. */
+    /** Commands that change the cloud snapshot; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
             "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom", "saveExercisePref");
@@ -195,6 +195,20 @@ public final class MainActivity extends Activity {
         if (!asked && seen.getInt("plan", 0) == hash) return;
         seen.edit().putInt("plan", hash).apply();
         web.evaluateJavascript("window.strengthClipboard(" + JSONObject.quote(text) + "," + asked + ")", null);
+    }
+
+    private void copyReview(String text) {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        if (clipboard == null || text.trim().isEmpty() || text.length() > 20_000) {
+            toast("未能复制，请长按文字手动复制");
+            return;
+        }
+        ClipData clip = ClipData.newPlainText("杠迹训练复盘", text);
+        android.os.PersistableBundle extras = new android.os.PersistableBundle();
+        extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+        clip.getDescription().setExtras(extras);
+        clipboard.setPrimaryClip(clip);
+        if (Build.VERSION.SDK_INT < 33) toast("已复制训练提示词");
     }
 
     private void copyText(String text) {
@@ -339,6 +353,7 @@ public final class MainActivity extends Activity {
                 sendState();
             }
             case "pinNote" -> { personal.pinNote(command.getString("key"), command.optString("text")); sendState(); }
+            case "saveGyms" -> { personal.saveGyms(command.getJSONObject("gyms")); sendState(); }
             case "setBodySex" -> { personal.saveBodySex(command.getString("sex")); sendState(); }
             case "cloudSyncSave" -> { if (!saveCloudSync(command)) return; }
             case "cloudSyncNow" -> {
@@ -374,6 +389,7 @@ public final class MainActivity extends Activity {
                 training.store.orderTemplates(order);
                 sendState();
             }
+            case "copyReview" -> copyReview(command.getString("text"));
             case "copyText" -> copyText(command.optString("text"));
             case "readClipboard" -> checkClipboard(true);
             case "importPlan" -> {
@@ -823,7 +839,7 @@ public final class MainActivity extends Activity {
 
     private void exportData(Uri destination) {
         List<Workout> history = training.store.history();
-        JSONObject backup = Backup.build(app, training.store.templates(), history, personal.backup(), System.currentTimeMillis());
+        JSONObject backup = Backup.build(app, training.store.templates(), history, personal.deviceBackup(), System.currentTimeMillis());
         writeDocument(destination, backup.toString().getBytes(StandardCharsets.UTF_8),
                 "已导出 " + history.size() + " 次训练", "备份导出失败", "export-backup");
     }
@@ -923,13 +939,16 @@ public final class MainActivity extends Activity {
                 try {
                     Backup.Restore restore = Backup.read(new JSONObject(text), training.store.sessions(), training.store.templates());
                     int workouts = training.store.restore(restore.history(), restore.templates());
+                    int previousGyms = personal.gyms().getJSONArray("items").length();
                     int days = personal.restore(restore.personal());
+                    int gyms = personal.gyms().getJSONArray("items").length() - previousGyms;
                     training.log("恢复备份 · 训练 " + workouts + " · 计划 " + restore.templates().size()
                             + " · 身体记录 " + days + " · 跳过 " + restore.skipped());
                     if (workouts + days + restore.templates().size() > 0) CloudSync.changed(this);
                     sendState();
-                    toast(workouts + days + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
-                            : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录");
+                    toast(workouts + days + gyms + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
+                            : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录"
+                            + (gyms > 0 ? "、" + gyms + " 个场地" : ""));
                 } catch (JSONException | RuntimeException error) {
                     training.log("恢复备份失败 · " + error.getClass().getSimpleName()
                             + (error.getMessage() == null ? "" : " · " + error.getMessage()));

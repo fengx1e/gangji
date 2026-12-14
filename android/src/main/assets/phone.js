@@ -46,6 +46,7 @@
   const BASE_METRICS = ['height', 'weight'];
   const WATCH_VERSION = '0.4.3';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
+  const GYMS = window.GangjiGyms;
   const THEMES = window.GangjiThemes;
   const INS = window.GangjiInsights;
   const PHOTOS = window.GangjiPhotos;
@@ -1154,9 +1155,11 @@
   function groupedMatches(part, query) {
     const q = (query || '').trim().toLowerCase();
     const matched = [];
+    const allowed = GYMS.filter(GYMS.current(ui.model.personal));
     const all = customList.length ? customList.concat(LIST) : LIST;
     for (let i = 0; i < all.length; i++) {
       const ex = all[i];
+      if (!allowed(ex)) continue;
       if (part !== '全部' && ex.p !== part) continue;
       if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q))) continue;
       matched.push(ex);
@@ -1186,10 +1189,13 @@
 
   function buildGroupedListHtml(part, query, limit, itemAct) {
     const { matched, groups } = groupedMatches(part, query);
+    if (!matched.length && GYMS.current(ui.model.personal)) {
+      return '<div class="custom-entry empty">当前场地没有匹配动作<button type="button" class="btn btn-sm" data-act="openGyms">切换场地或查看全部</button></div>';
+    }
     if (!matched.length) return customEntryHtml(query, true);
 
     let rendered = 0;
-    let html = part === '全部' && !(query || '').trim() ? customTopHtml() : '';
+    let html = !GYMS.current(ui.model.personal) && part === '全部' && !(query || '').trim() ? customTopHtml() : '';
     for (let i = 0; i < EQUIPS.length; i++) {
       const eq = EQUIPS[i];
       const items = groups[eq];
@@ -1213,7 +1219,7 @@
     // Scrolling near the end loads the next page by itself; the button stays for a tap.
     if (matched.length > rendered) {
       html += '<button type="button" class="btn btn-sm btn-ghost lib-more" data-act="loadMoreLib">继续加载（还有 ' + (matched.length - rendered) + ' 个）</button>';
-    } else {
+    } else if (!GYMS.current(ui.model.personal)) {
       html += customEntryHtml(query, false);
     }
     return html;
@@ -1447,7 +1453,7 @@
       infoRow('适配手表', WATCH_DEVICES) +
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
-      infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称）到你配置的服务器。照片墙的照片只保存在本机，不进入备份和同步') +
+      infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称和健身房）到你配置的服务器。照片墙的照片只保存在本机，不进入备份和同步') +
       infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
       infoRow('动作动图', ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
@@ -1460,7 +1466,7 @@
       '<p class="profile-note">带动图的安装包首次打开时自动保存动图；不带动图的安装包可以在这里导入 ZIP。动图存在本机，覆盖安装任一版本都会保留。</p>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="importExerciseMedia">导入动图 ZIP</button></section>' +
       '<section class="card profile-card"><h2>数据备份</h2>' +
-      '<p class="profile-note">把训练记录、计划、自定义动作和身体记录导出为一个 JSON 文件。恢复时只补充本机没有的记录，不会覆盖现有数据。</p>' +
+      '<p class="profile-note">把训练记录、计划、自定义动作、健身房和身体记录导出为一个 JSON 文件。恢复时只补充本机没有的记录，不会覆盖现有数据。</p>' +
       '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportData">导出备份</button>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="importData">从备份恢复</button></div></section>' +
       '<section class="card menu-card">' +
@@ -1591,6 +1597,8 @@
       (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
         '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
         '<span class="profile-note">暂无身体记录</span>') + '</section>' +
+      '<section class="card menu-card">' + menuRow('openGyms', '我的健身房', GYMS.current(info)?.name || '不限场地') +
+        menuRow('openReview', 'AI 训练复盘', '生成提示词') + '</section>' +
       (app.localOnly ? '' : photoWallRow()) +
       '<section class="card menu-card">' +
       '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
@@ -1613,7 +1621,7 @@
     bodyEl.innerHTML =
       '<div class="lib-shell">' +
         '<div class="lib-top">' +
-          '<h1 class="page-title">动作库</h1>' +
+          '<div class="gym-heading"><h1 class="page-title">动作库</h1>' + GYMS.selector(ui.model.personal, esc) + '</div>' +
           '<div class="search-wrap">' +
             '<svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
             '<input id="lib-search" class="search-input" type="search" placeholder="搜索中文/英文动作、肌群或器械…" value="' + esc(ui.libQuery) + '">' +
@@ -1724,6 +1732,7 @@
           '<div><div class="cal-stat-label">本月容量</div><div class="cal-stat-val lime tabular">' + mVol + ' kg</div></div>' +
           '<div><div class="cal-stat-label">完成组数</div><div class="cal-stat-val amber tabular">' + mSets + ' 组</div></div>' +
         '</div>' +
+        '<button type="button" class="btn btn-accent-soft review-shortcut" data-act="openReview">AI 训练复盘<small>生成提示词 ›</small></button>' +
         '<div class="cal-card">' +
           '<div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
           '<div class="cal-grid">' + cells + '</div>' +
@@ -1743,6 +1752,21 @@
       return;
     }
     overlayEl.classList.remove('hidden');
+
+    if (ov.type === 'review') {
+      window.GangjiReview.mount(overlayEl, ui.model, BODY_METRICS, esc, bridgeSend, closeOverlay);
+      return;
+    }
+    if (ov.type === 'gyms') {
+      const exit = () => { ui.overlay = ov.back; if (ui.overlay) renderOverlay(); else closeOverlay(); };
+      GYMS.mount(overlayEl, ui.model.personal, esc, exit, gyms => {
+        if (ov.back) { ov.back.equipFilter = ''; ov.back.limit = PAGE_SIZE; }
+        if (JSON.stringify(gyms) === JSON.stringify(ui.model.personal.gyms)) return exit();
+        ov.saved = exit;
+        bridgeSend('saveGyms', { gyms });
+      });
+      return;
+    }
 
     if (ov.type === 'themes' && THEMES) {
       overlayEl.innerHTML = THEMES.sheetHtml(currentTheme());
@@ -2079,8 +2103,10 @@
 
       let bodyHtml = '';
       if (showRecs) {
-        const recs = STATS.recommendReplacements(repMove.key, {
-          catalog: LIST.concat(customList),
+        // Keep the source for similarity even if this gym cannot perform it.
+        const allowed = GYMS.filter(GYMS.current(ui.model.personal));
+        const recs = STATS.recommendReplacements(repSource?.k || repMove.key, {
+          catalog: LIST.concat(customList).filter(ex => ex === repSource || allowed(ex)),
           history: ui.model.history || [],
           excludeKeys: repExclude,
           equipFilter: ov.equipFilter || '',
@@ -2116,7 +2142,7 @@
           '<div class="replace-pane">' +
             '<div class="replace-sec-head"><span>为你推荐（按肌群与动作模式匹配）</span><span class="tabular">' + recs.length + ' 个</span></div>' +
             itemsHtml +
-            '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">展开全量动作库 ▾</button>' +
+            '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">展开动作库 ▾</button>' +
           '</div>';
       } else {
         const rails = PARTS.map(p =>
@@ -2141,6 +2167,7 @@
               '</div>' +
               '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
             '</div>' +
+            GYMS.selector(ui.model.personal, esc) +
             '<div class="search-wrap"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
               '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、部位或器械…" value="' + esc(ov.query) + '"></div>' +
             chipsHtml +
@@ -2525,6 +2552,12 @@
     if (!btn) return;
     const act = btn.dataset.act;
 
+    if (act === 'openReview') { ui.overlay = { type:'review' }; renderOverlay(); return; }
+    if (act === 'openGyms') {
+      ui.overlay = { type:'gyms', back: ui.overlay?.type === 'picker' ? ui.overlay : null };
+      renderOverlay();
+      return;
+    }
     if (act === 'closeOverlay') { closeOverlay(); return; }
     if (INS && act.startsWith('ins')) { INS.handle(act, btn); return; }
     if (PHOTOS && act.startsWith('photo')) { PHOTOS.handle(act, btn); return; }
@@ -3553,6 +3586,22 @@
       }
     }
 
+    const gymChanged = JSON.stringify(previousPersonal?.gyms) !== JSON.stringify(frame.personal?.gyms);
+    if (gymChanged) {
+      if (ui.overlay?.type === 'gyms') ui.overlay.saved?.();
+      ui.libLimit = PAGE_SIZE;
+      const library = document.getElementById('lib-right');
+      if (library) library.scrollTop = 0;
+      if (ui.overlay?.type === 'picker') { renderOverlay(); return; }
+      const badge = document.querySelector('[data-act="openGyms"] .menu-detail');
+      if (badge && frame.personal && ui.mode === 'tabs' && ui.tab === 'profile' &&
+          JSON.stringify({...previousPersonal, gyms:frame.personal.gyms}) === JSON.stringify(frame.personal) &&
+          previousPhotos === JSON.stringify(frame.photos || [])) {
+        badge.textContent = GYMS.current(frame.personal)?.name || '不限场地';
+        return;
+      }
+    }
+
     // Avoid tearing down an open keypad or picker when background heartbeat/status arrives
     const rev = frame.workout ? frame.workout.rev : -1;
     if (ui.mode === 'tabs' && ui.tab === 'profile' &&
@@ -3575,7 +3624,7 @@
       return;
     }
     // Nothing on the library page depends on the watch status: redrawing it would reset the list and restart GIFs.
-    if (ui.mode === 'tabs' && ui.tab === 'library' && !(INS && INS.active()) && wasActive === nowActive &&
+    if (!gymChanged && ui.mode === 'tabs' && ui.tab === 'library' && !(INS && INS.active()) && wasActive === nowActive &&
         previousLibrary === JSON.stringify([frame.personal?.customExercises || [], frame.exerciseMedia || []]) && !customMediaChanged) {
       renderRestBar();
       return;
@@ -3679,6 +3728,8 @@
 
   window.strengthBack = function () {
     if (PHOTOS && PHOTOS.back()) return true;
+    if (ui.overlay?.type === 'review') { overlayEl.querySelector('.review-sheet').back(); return true; }
+    if (ui.overlay?.type === 'gyms') { overlayEl.querySelector('.gym-sheet').back(); return true; }
     if (ui.overlay) { closeOverlay(); return true; }
     if (ui.mode === 'tabs' && INS && INS.active()) return INS.back();
     if (ui.mode === 'tabs' && ui.tab === 'profile' && ui.profilePage) { profileBack(); return true; }

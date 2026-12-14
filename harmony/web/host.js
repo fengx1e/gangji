@@ -129,6 +129,7 @@ function createPhone(core, disk, now, render, demo) {
         break;
       }
       case 'saveProfile': case 'editMeasurement': case 'deleteMeasurement':
+      case 'saveGyms':
       case 'saveBodyFields': case 'saveCustomExercise': case 'deleteCustomExercise': {
         const date = new Date(now());
         const day = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
