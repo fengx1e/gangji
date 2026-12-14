@@ -2,7 +2,7 @@
 
 from math import atan2, degrees
 
-from bar_power import window
+from bar_power import ease, window
 from batch_templates import bent_leg, unit
 from freebody import rot
 from mathutils import Vector
@@ -85,6 +85,10 @@ class Lever(Rack):
         self.overhead()
         self.balanced = tuple(window(i, 0, 25, 64, 89) for i in range(90))
         self.poses = (1, 14, 36)
+        if self.reverse:
+            self.poses = (1, 15, 39)
+            self.balanced = tuple(window(i, 0, 35, 54, 89) for i in range(90))
+            self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
         self.trunk(0, 7 if self.reverse else -2, 11 if self.reverse else -4)
         v = self.shoulders() - 0.5 * (
             self.joint("upperleg01", "L") + self.joint("upperleg01", "R")
@@ -92,21 +96,33 @@ class Lever(Rack):
         self.level = -90 - degrees(atan2(-v.y, v.z))
 
     def place(self, u):
-        pitch = (-180 + self.level * u) if self.reverse else -3 + (self.level + 3) * u
+        tuck = 1 - ease(u, 0, 0.341) if self.reverse else 0
+        t = ease(u, 0.341, 1) if self.reverse else u
+        pitch = (
+            (-180 + self.level * t + 15 * tuck)
+            if self.reverse
+            else -3 + (self.level + 3) * u
+        )
         self.trunk(
             pitch,
             7 if self.reverse else -2,
             11 if self.reverse else -4,
-            head=5 * (1 - u),
+            flex=54 * tuck,
+            head=5 * (1 - u) + 9 * tuck,
         )
-        y = (0.13 - 0.463 * u) if self.reverse else 0.05 + 0.256 * u
+        y = (0.13 - 0.463 * t + 0.132 * tuck) if self.reverse else 0.05 + 0.256 * u
         self.turn = {
-            side: rot((-39 if self.reverse else 34) * u) @ self.handles[side][-1]
+            side: rot((-39 if self.reverse else 34) * t) @ self.handles[side][-1]
             for side, s in SIDES
         }
         z = self.height_for(0, y, reach=0.484, turn=self.turn["L"])
         self.align(0, y, z)
-        self.legs((180 + 90 * u if self.reverse else 90 * u) + 2.0, 4, 0.057, 39)
+        self.legs(
+            (182 + 90 * t + 102 * tuck if self.reverse else 90 * u + 2),
+            4 + 119 * tuck,
+            0.057,
+            39 - 16 * tuck,
+        )
 
     def arms(self, u):
         for side, s in SIDES:
@@ -119,6 +135,15 @@ class Lever(Rack):
 
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)
+        if self.reverse:
+            for side, s in SIDES:
+                for part in ("foot.", "leg."):
+                    pen[part + side + " / head"] = 1000 * patches[part + side].overlap(
+                        patches["head"]
+                    )
+                    pen[part + side + " / forearm"] = 1000 * patches[
+                        part + side
+                    ].overlap(patches["fore." + side])
         if u > 0.999999:
             for side, s in SIDES:
                 z = self.joint("upperarm01", side).z

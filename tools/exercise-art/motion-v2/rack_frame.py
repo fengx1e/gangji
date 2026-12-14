@@ -27,6 +27,10 @@ def rack_template(ex):
         from rack_dips import Dips
 
         return Dips
+    if ex.motion == "双力臂":
+        from rack_muscle import MuscleUp
+
+        return MuscleUp
     if ex.motion == "悬垂反向划船":
         from rack_lever import Row
 
