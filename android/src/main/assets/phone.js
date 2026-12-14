@@ -2046,30 +2046,108 @@
     }
 
     if (ov.type === 'picker') {
-      const rails = PARTS.map(p =>
-        '<button type="button" class="rail-btn ' + (ov.part === p ? 'active' : '') + '" data-act="pickPart" data-part="' + p + '">' + p + '</button>'
-      ).join('');
       const isRep = ov.mode === 'replace' || ov.mode === 'draftReplace';
-      overlayEl.innerHTML =
-        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
-        '<div class="sheet" style="height:84%;padding:12px 0 0;background:var(--bg);">' +
-          '<div style="padding:0 16px 10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">' +
-            '<div class="sheet-head"><h3 class="sheet-title">' + (isRep ? '替换动作' : '添加动作') + '</h3><button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
-            '<div class="search-wrap"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
-              '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、部位或器械…" value="' + esc(ov.query) + '"></div>' +
-          '</div>' +
+      const repList = ov.mode === 'replace' ? (ui.model.workout && ui.model.workout.moves) : ov.mode === 'draftReplace' ? (ui.draft && ui.draft.moves) : null;
+      const repMove = isRep && repList ? repList[ov.gi] : null;
+      const repSource = repMove ? resolveEx(repMove.key) : null;
+      const repExclude = isRep && repList ? repList.filter((m, idx) => idx !== ov.gi && m && m.key).map(m => m.key) : [];
+      const qTrim = (ov.query || '').trim();
+      const showRecs = !!(isRep && repMove && !ov.showAll && !qTrim && STATS && STATS.recommendReplacements);
+
+      const chipBtn = (val, label) => '<button type="button" class="replace-chip' + ((ov.equipFilter || '') === val ? ' on' : '') +
+        '" data-act="pickEquip" data-equip="' + esc(val) + '">' + esc(label) + '</button>';
+      const chipsHtml = showRecs
+        ? '<div class="replace-chips">' +
+            chipBtn('', '全部推荐') +
+            (repSource && repSource.e ? chipBtn('other', '换器械') : '') +
+            EQUIPS.map(eq => chipBtn(eq, eq)).join('') +
+          '</div>'
+        : '';
+
+      let bodyHtml = '';
+      if (showRecs) {
+        const recs = STATS.recommendReplacements(repMove.key, {
+          catalog: LIST.concat(customList),
+          history: ui.model.history || [],
+          excludeKeys: repExclude,
+          equipFilter: ov.equipFilter || '',
+          limit: 12
+        });
+        const itemsHtml = recs.length ? recs.map(r => {
+          const ex = r.ex;
+          let lastNote = '';
+          if (r.last) {
+            const lm = { log: r.last.log || (ex.lt || 'weight_reps'), load: r.last.load || (ex.ld || 'total'), sides: r.last.sides || (ex.sd || 'both') };
+            const lw = Math.round((r.last.weight || 0) * 10);
+            const prefix = lm.load === 'per_hand' ? '每只' : lm.load === 'one' ? '单只' : '';
+            lastNote = ' · 上次 ' + prefix + formatSetBrief(lm, lw, r.last.reps || 0, r.last.distance || 0);
+          }
+          return (
+            '<button type="button" class="replace-item" data-act="chooseEx" data-key="' + esc(ex.k) + '">' +
+              '<div class="replace-item-main">' +
+                gifHtml(ex.k, 'gif-md') +
+                '<div class="replace-item-info">' +
+                  '<div class="replace-item-top">' +
+                    '<span class="replace-item-name">' + esc(ex.n) + '</span>' +
+                    (r.recent ? '<span class="replace-recent-badge">最近练过</span>' : '') +
+                  '</div>' +
+                  '<div class="replace-item-reason tabular">' + esc(r.reason + lastNote) + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
+            '</button>'
+          );
+        }).join('') : '<div class="card" style="text-align:center;color:var(--muted);padding:20px;">当前筛选下暂无推荐动作，可切换其他器械或展开全量动作库</div>';
+
+        bodyHtml =
+          '<div class="replace-pane">' +
+            '<div class="replace-sec-head"><span>为你推荐（按肌群与动作模式匹配）</span><span class="tabular">' + recs.length + ' 个</span></div>' +
+            itemsHtml +
+            '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">展开全量动作库 ▾</button>' +
+          '</div>';
+      } else {
+        const rails = PARTS.map(p =>
+          '<button type="button" class="rail-btn ' + (ov.part === p ? 'active' : '') + '" data-act="pickPart" data-part="' + p + '">' + p + '</button>'
+        ).join('');
+        bodyHtml =
           '<div class="lib-split">' +
             '<aside class="muscle-rail">' + rails + '</aside>' +
             '<div id="pick-right" class="lib-right">' + buildGroupedListHtml(ov.part, ov.query, ov.limit, 'chooseEx') + '</div>' +
             equipIndexHtml('pick-right', ov.part, ov.query) +
+          '</div>';
+      }
+
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet" style="height:84%;padding:12px 0 0;background:var(--bg);">' +
+          '<div style="padding:0 16px 10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">' +
+            '<div class="sheet-head">' +
+              '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+                (isRep && repMove && ov.showAll ? '<button type="button" class="btn btn-sm" data-act="pickToggleAll" data-all="0">‹ 推荐</button>' : '') +
+                '<h3 class="sheet-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (isRep && repMove ? '替换「' + esc(repMove.name) + '」' : '添加动作') + '</h3>' +
+              '</div>' +
+              '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
+            '</div>' +
+            '<div class="search-wrap"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+              '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、部位或器械…" value="' + esc(ov.query) + '"></div>' +
+            chipsHtml +
           '</div>' +
+          bodyHtml +
         '</div>';
       const pi = document.getElementById('pick-search');
       if (pi) {
         pi.addEventListener('input', e => {
+          const hadQuery = !!(ov.query || '').trim();
           ov.query = e.target.value;
           ov.limit = PAGE_SIZE;
-          fillGrouped('pick-right', true);
+          const hasQuery = !!ov.query.trim();
+          if (isRep && repMove && !ov.showAll && hadQuery !== hasQuery) {
+            renderOverlay();
+            const nextInput = document.getElementById('pick-search');
+            if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length); }
+          } else if (document.getElementById('pick-right')) {
+            fillGrouped('pick-right', true);
+          }
         });
       }
       return;
@@ -3032,7 +3110,18 @@
       return;
     }
     if (act === 'openPicker') {
-      ui.overlay = { type: 'picker', mode: btn.dataset.mode, gi: Number(btn.dataset.gi || -1), part: '全部', query: '', limit: PAGE_SIZE };
+      ui.overlay = { type: 'picker', mode: btn.dataset.mode, gi: Number(btn.dataset.gi || -1), part: '全部', query: '', limit: PAGE_SIZE, equipFilter: '', showAll: false };
+      renderOverlay();
+      return;
+    }
+    if (act === 'pickEquip' && ui.overlay?.type === 'picker') {
+      ui.overlay.equipFilter = btn.dataset.equip || '';
+      ui.overlay.showAll = false;
+      renderOverlay();
+      return;
+    }
+    if (act === 'pickToggleAll' && ui.overlay?.type === 'picker') {
+      ui.overlay.showAll = btn.dataset.all === '1';
       renderOverlay();
       return;
     }
@@ -3179,6 +3268,12 @@
     const safeName = ex.n.slice(0, 60);
     const meta = defaultMetaFor(ex);
     const defs = defaultValuesFor(ex, meta);
+    const isRep = ov.mode === 'replace' || ov.mode === 'draftReplace';
+    // When replacing, prefill the replacement exercise's own last-used values rather than carrying over the old exercise's weight.
+    const prev = isRep && STATS && STATS.lastUsedSet ? STATS.lastUsedSet(ui.model.history || [], ex.k) : null;
+    const initWeight = prev && prev.log === meta.log ? Math.max(0, Math.min(5000, Math.round((prev.weight || 0) * 10))) : defs.weight;
+    const initReps = prev && prev.log === meta.log && prev.reps > 0 ? prev.reps : defs.reps;
+    const initDist = prev && prev.log === meta.log && prev.distance > 0 ? prev.distance : defs.distance;
     const splitSides = meta.sides === 'single' && !!exercisePref(ex.k).splitSides;
     if (ov.mode === 'add') {
       const payload = attachMeta({
@@ -3191,9 +3286,9 @@
     } else if (ov.mode === 'replace') {
       const payload = attachMeta({
         session: ui.model.workout.session, index: ov.gi, key: ex.k, name: safeName,
-        weight: defs.weight, reps: defs.reps
+        weight: initWeight, reps: initReps
       }, meta);
-      if (defs.distance > 0) payload.distance = defs.distance;
+      if (initDist > 0) payload.distance = initDist;
       if (splitSides) payload.splitSides = true;
       bridgeSend('replace', payload);
     } else if (ov.mode === 'draftAdd') {
@@ -3206,7 +3301,7 @@
       const count = old ? old.sets.length : 4;
       const sets = [];
       for (let i = 0; i < count; i++) {
-        sets.push(defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0]);
+        sets.push(initDist > 0 ? [0, initWeight, initReps, 0, '', initDist] : [0, initWeight, initReps, 0]);
       }
       ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets }, meta);
     }
