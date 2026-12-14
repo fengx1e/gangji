@@ -1418,3 +1418,72 @@ button {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* PR 2: unilateral & per-hand badges, L/R split rows, and move quick settings */
+.ex-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.ex-meta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.ex-meta-badge.accent {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.set-idx.side-l { color: var(--accent); font-weight: 900; }
+.set-idx.side-r { color: var(--rest); font-weight: 900; }
+.set-sub-note.side-next-hint { color: var(--accent); font-weight: 700; }
+.keypad-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.move-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.move-menu-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.move-menu-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.move-opt-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.move-opt-btn b { font-size: 13px; font-weight: 800; }
+.move-opt-btn small { font-size: 11px; color: var(--muted); }
+.move-opt-btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink-strong);
+}
+.move-opt-btn.on b { color: var(--accent); }

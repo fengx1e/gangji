@@ -222,19 +222,27 @@
       '<span class="tabular">' + detail + '</span></span><span class="ins-go">›</span></button>';
   }
 
+  function loadSuffix(load) {
+    return load === 'per_hand' ? '（每只）' : load === 'one' ? '（单只）' : '';
+  }
+  function sideSuffix(sides) {
+    return (sides === 'single' || sides === 'alternating') ? '（每侧）' : '';
+  }
+
   function recordHeadline(r) {
+    const ls = loadSuffix(r.load), ss = sideSuffix(r.sides);
     if (r.log === 'bw_reps') {
       return (r.maxAdded ? '最大附加 +' + kgText(r.maxAdded.value) + ' kg × ' + r.maxAdded.reps : '') +
-        (r.maxAdded && r.maxReps ? ' · ' : '') + (r.maxReps ? '单组最多 ' + r.maxReps.value + ' 次' : '');
+        (r.maxAdded && r.maxReps ? ' · ' : '') + (r.maxReps ? '单组最多 ' + r.maxReps.value + ' 次' + ss : '');
     }
     if (r.log === 'assisted_reps') {
       return (r.minAssist ? '最少辅助 −' + kgText(r.minAssist.value) + ' kg × ' + r.minAssist.reps : '') +
         (r.minAssist && r.maxReps ? ' · ' : '') + (r.maxReps ? '最多 ' + r.maxReps.value + ' 次' : '');
     }
-    if (r.log === 'reps') return r.maxReps ? '单组最多 ' + r.maxReps.value + ' 次' + (r.bestTotalReps ? ' · 单次 ' + r.bestTotalReps.value + ' 次' : '') : '';
+    if (r.log === 'reps') return r.maxReps ? '单组最多 ' + r.maxReps.value + ' 次' + ss + (r.bestTotalReps ? ' · 单次 ' + r.bestTotalReps.value + ' 次' : '') : '';
     if (r.log === 'time') return r.maxTime ? '最长 ' + secText(r.maxTime.value) + (r.bestSessionTime ? ' · 累计 ' + secText(r.bestSessionTime.value) : '') : '';
     if (r.log === 'weight_time') {
-      return (r.maxWeight ? '最大 ' + kgText(r.maxWeight.value) + ' kg' : '') +
+      return (r.maxWeight ? '最大 ' + kgText(r.maxWeight.value) + ' kg' + ls : '') +
         (r.maxWeight && r.maxTime ? ' · ' : '') + (r.maxTime ? '最长 ' + secText(r.maxTime.value) : '');
     }
     if (r.log === 'distance_time') {
@@ -242,11 +250,11 @@
         (r.maxDistance && r.bestPace ? ' · ' : '') + (r.bestPace ? '最快 ' + paceText(r.bestPace.value) : '');
     }
     if (r.log === 'weight_distance') {
-      return (r.maxWeight ? '最大 ' + kgText(r.maxWeight.value) + ' kg' : '') +
+      return (r.maxWeight ? '最大 ' + kgText(r.maxWeight.value) + ' kg' + ls : '') +
         (r.maxWeight && r.maxDistance ? ' · ' : '') + (r.maxDistance ? '最远 ' + distText(r.maxDistance.value) : '');
     }
-    if (r.maxWeight) return '最大 ' + kgText(r.maxWeight.value) + ' kg × ' + r.maxWeight.reps + (r.e1rm ? ' · 1RM ≈ ' + kgText(r.e1rm.value) + ' kg' : '');
-    return r.maxReps ? '最多 ' + r.maxReps.value + ' 次' : '';
+    if (r.maxWeight) return '最大 ' + kgText(r.maxWeight.value) + ' kg' + ls + ' × ' + r.maxWeight.reps + (r.e1rm ? ' · 1RM ≈ ' + kgText(r.e1rm.value) + ' kg' + ls : '');
+    return r.maxReps ? '最多 ' + r.maxReps.value + ' 次' + ss : '';
   }
 
   function recordsCard(list) {
@@ -301,8 +309,9 @@
         (r.maxDistance ? tile('最远距离', distText(r.maxDistance.value), shortDay(r.maxDistance.date)) : tile('最远距离', '—', '')) +
         tail;
     }
-    return (r.maxWeight ? tile('最大重量', kgText(r.maxWeight.value) + ' kg', '× ' + r.maxWeight.reps + ' · ' + shortDay(r.maxWeight.date), 'accent') : tile('最多次数', r.maxReps ? r.maxReps.value + ' 次' : '—', r.maxReps ? shortDay(r.maxReps.date) : '', 'accent')) +
-      (r.e1rm ? tile('估算 1RM', kgText(r.e1rm.value) + ' kg', kgText(r.e1rm.weight) + ' × ' + r.e1rm.reps) : tile('估算 1RM', '—', '')) +
+    const ls = loadSuffix(r.load);
+    return (r.maxWeight ? tile('最大重量' + ls, kgText(r.maxWeight.value) + ' kg', '× ' + r.maxWeight.reps + ' · ' + shortDay(r.maxWeight.date), 'accent') : tile('最多次数', r.maxReps ? r.maxReps.value + ' 次' : '—', r.maxReps ? shortDay(r.maxReps.date) : '', 'accent')) +
+      (r.e1rm ? tile('估算 1RM' + ls, kgText(r.e1rm.value) + ' kg', kgText(r.e1rm.weight) + ' × ' + r.e1rm.reps) : tile('估算 1RM', '—', '')) +
       (r.bestSet ? tile('单组最佳', num(r.bestSet.value) + ' kg', kgText(r.bestSet.weight) + ' × ' + r.bestSet.reps) : tile('单组最佳', '—', '')) +
       (r.bestSession ? tile('单次容量', volume(r.bestSession.value), shortDay(r.bestSession.date)) : tile('单次容量', '—', '')) +
       tail;
@@ -503,7 +512,10 @@
   }
 
   function prValue(p) {
-    if (p.kind === 'maxReps' || p.kind === 'bestTotalReps') return p.value + ' 次';
+    const ls = loadSuffix(p.load);
+    const ss = sideSuffix(p.sides);
+    if (p.kind === 'maxReps') return p.value + ' 次' + ss;
+    if (p.kind === 'bestTotalReps') return p.value + ' 次';
     if (p.kind === 'maxAdded') return '+' + kgText(p.value) + ' kg';
     if (p.kind === 'minAssist') return '−' + kgText(p.value) + ' kg';
     if (p.kind === 'maxTime' || p.kind === 'bestSessionTime') return secText(p.value);
@@ -511,9 +523,9 @@
     if (p.kind === 'bestPace') return paceText(p.value);
     if (p.kind === 'bestSession') return volume(p.value);
     if (p.kind === 'bestSet') return num(p.value) + ' kg';
-    return kgText(p.value) + ' kg';
+    return kgText(p.value) + ' kg' + ls;
   }
-  function prPrevious(p) { return prValue({ kind: p.kind, value: p.previous }); }
+  function prPrevious(p) { return prValue({ kind: p.kind, value: p.previous, load: p.load, sides: p.sides }); }
 
   // ---------------------------------------------------------------- reviews
 

@@ -330,7 +330,7 @@
 
   function emptyRecord(key, name, log) {
     return {
-      key, name, log: log || 'weight_reps', sessions: 0, first: 0, last: 0,
+      key, name, log: log || 'weight_reps', sides: 'both', load: 'total', sessions: 0, first: 0, last: 0,
       maxWeight: null, e1rm: null, bestSet: null, bestSession: null, maxReps: null, repMax: {},
       maxAdded: null, bestTotalReps: null, minAssist: null,
       maxTime: null, bestSessionTime: null, maxDistance: null, bestPace: null,
@@ -346,6 +346,8 @@
       const r = records[s.key] || (records[s.key] = emptyRecord(s.key, s.name, s.log));
       r.name = s.name;
       r.log = s.log;
+      r.sides = s.sides || 'both';
+      r.load = s.load || 'total';
       if (!touched[s.key]) {
         touched[s.key] = { log: s.log, volume: 0, totalReps: 0, totalTime: 0, totalDistance: 0 };
         r.sessions++;
@@ -460,8 +462,11 @@
         if (!cur[kind] || !prev[kind]) continue;
         const improved = lower ? cur[kind].value < prev[kind].value : cur[kind].value > prev[kind].value;
         if (improved) {
-          out.push({ key, name: cur.name, kind, label, value: cur[kind].value, previous: prev[kind].value,
-            weight: cur[kind].weight, reps: cur[kind].reps });
+          const item = { key, name: cur.name, kind, label, value: cur[kind].value, previous: prev[kind].value,
+            weight: cur[kind].weight, reps: cur[kind].reps };
+          if (cur.load && cur.load !== 'total') item.load = cur.load;
+          if (cur.sides && cur.sides !== 'both') item.sides = cur.sides;
+          out.push(item);
         }
       }
       if (cur.log === 'weight_reps' && !cur.maxWeight && !prev.maxWeight && cur.maxReps && prev.maxReps && cur.maxReps.value > prev.maxReps.value) {

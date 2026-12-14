@@ -104,6 +104,7 @@
     draftOrigin: '',
     overlay: null,
     timer: null, // { rowId, mode: 'up'|'down', running, startedAt, elapsedMs, targetSec, alerted }
+    timeWeightOn: {},
     booted: false,
     lastRev: -1
   };
@@ -216,11 +217,36 @@
     return { log: (g && g.log) || 'weight_reps', sides: (g && g.sides) || 'both', load: (g && g.load) || 'total' };
   }
 
+  function exercisePref(key) {
+    const prefs = ui.model.personal && ui.model.personal.exercisePrefs;
+    return (prefs && key && prefs[key]) || {};
+  }
+
   function defaultMetaFor(ex) {
     const log = (ex && (ex.lt || ex.log)) || 'weight_reps';
     const sides = (ex && (ex.sd || ex.sides)) || 'both';
-    const load = (ex && (ex.ld || ex.load)) || 'total';
+    let load = (ex && (ex.ld || ex.load)) || 'total';
+    const pref = ex ? exercisePref(ex.k) : {};
+    if (pref.load && (pref.load === 'per_hand' || pref.load === 'total' || pref.load === 'one') &&
+        (log === 'weight_reps' || log === 'weight_time' || log === 'weight_distance')) {
+      load = pref.load;
+    }
     return { log, sides, load };
+  }
+
+  function isSplitGroup(w, g) {
+    const marks = (w && w.marks) || {};
+    return (g && g.sets || []).some(s => {
+      const side = (marks[s[0]] || {}).side;
+      return side === 'L' || side === 'R';
+    });
+  }
+
+  function canToggleLoad(ex, meta) {
+    if (meta.log !== 'weight_reps' && meta.log !== 'weight_time' && meta.log !== 'weight_distance') return false;
+    if (meta.load === 'per_hand' || meta.load === 'one') return true;
+    if (ex && (ex.ld === 'per_hand' || ex.ld === 'one' || ex.e === '哑铃' || ex.e === '绳索' || ex.e === '固定器械')) return true;
+    return false;
   }
 
   function attachMeta(obj, meta) {
@@ -721,14 +747,37 @@
   }
 
   function hasTimeWeight(g, meta) {
-    return meta.log === 'time' && (g.sets || []).some(s => s[1] > 0);
+    return meta.log === 'time' && (!!ui.timeWeightOn[g.key] || (g.sets || []).some(s => s[1] > 0));
   }
 
   function weightColLabel(meta) {
     if (meta.log === 'bw_reps' || (meta.log === 'time' && meta.load === 'added')) return '附加 (+kg)';
     if (meta.log === 'assisted_reps') return '辅助 (−kg)';
+    if (meta.load === 'per_hand') return '每只 (kg)';
+    if (meta.load === 'one') return '单只 (kg)';
     if (meta.log === 'weight_time' || meta.log === 'weight_distance') return '负重 (kg)';
     return '重量 (kg)';
+  }
+
+  function secondColLabel(meta, isSplit) {
+    const perSide = !isSplit && (meta.sides === 'single' || meta.sides === 'alternating');
+    if (meta.log === 'time' || meta.log === 'weight_time' || meta.log === 'distance_time') {
+      return perSide ? '每侧时长' : '时长';
+    }
+    if (meta.log === 'weight_distance') return perSide ? '每侧距离' : '距离';
+    return perSide ? '每侧次数' : '次数';
+  }
+
+  function metaBadgesHtml(meta, isSplit) {
+    const badges = [];
+    if (meta.load === 'per_hand') badges.push('<span class="ex-meta-badge accent">每只计重 (×2)</span>');
+    else if (meta.load === 'one') badges.push('<span class="ex-meta-badge">单只计重</span>');
+    if (meta.sides === 'single') {
+      badges.push(isSplit ? '<span class="ex-meta-badge accent">左右分记 (L/R)</span>' : '<span class="ex-meta-badge accent">每侧记次 (×2)</span>');
+    } else if (meta.sides === 'alternating') {
+      badges.push('<span class="ex-meta-badge">交替每侧 (×2)</span>');
+    }
+    return badges.length ? '<div class="ex-meta-row">' + badges.join('') + '</div>' : '';
   }
 
   function setGridClass(meta, isDraft, showTimeWeight) {
@@ -742,33 +791,34 @@
     return '';
   }
 
-  function setHeadHtml(meta, isDraft, showTimeWeight) {
+  function setHeadHtml(meta, isDraft, showTimeWeight, isSplit) {
     const log = meta.log;
     const cls = setGridClass(meta, isDraft, showTimeWeight);
     const tail = isDraft ? '' : '完成';
+    const col2 = secondColLabel(meta, isSplit);
     let cols;
     if (log === 'reps') {
-      cols = '<span>组</span><span>次数</span><span>' + tail + '</span>';
+      cols = '<span>组</span><span>' + col2 + '</span><span>' + tail + '</span>';
     } else if (log === 'time') {
       if (isDraft) {
         cols = showTimeWeight
-          ? '<span>组</span><span>附加 (+kg)</span><span>目标时长</span><span></span>'
-          : '<span>组</span><span>目标时长</span><span></span>';
+          ? '<span>组</span><span>附加 (+kg)</span><span>目标' + col2 + '</span><span></span>'
+          : '<span>组</span><span>目标' + col2 + '</span><span></span>';
       } else {
         cols = showTimeWeight
-          ? '<span>组</span><span>附加 (+kg)</span><span>时长</span><span></span><span>完成</span>'
-          : '<span>组</span><span>时长</span><span>计时</span><span>完成</span>';
+          ? '<span>组</span><span>附加 (+kg)</span><span>' + col2 + '</span><span></span><span>完成</span>'
+          : '<span>组</span><span>' + col2 + '</span><span>计时</span><span>完成</span>';
       }
     } else if (log === 'weight_time') {
       cols = isDraft
-        ? '<span>组</span><span>' + weightColLabel(meta) + '</span><span>目标时长</span><span></span>'
-        : '<span>组</span><span>' + weightColLabel(meta) + '</span><span>时长</span><span></span><span>完成</span>';
+        ? '<span>组</span><span>' + weightColLabel(meta) + '</span><span>目标' + col2 + '</span><span></span>'
+        : '<span>组</span><span>' + weightColLabel(meta) + '</span><span>' + col2 + '</span><span></span><span>完成</span>';
     } else if (log === 'distance_time') {
-      cols = '<span>组</span><span>距离</span><span>时长</span><span>' + tail + '</span>';
+      cols = '<span>组</span><span>距离</span><span>' + col2 + '</span><span>' + tail + '</span>';
     } else if (log === 'weight_distance') {
-      cols = '<span>组</span><span>' + weightColLabel(meta) + '</span><span>距离</span><span>' + tail + '</span>';
+      cols = '<span>组</span><span>' + weightColLabel(meta) + '</span><span>' + col2 + '</span><span>' + tail + '</span>';
     } else {
-      cols = '<span>组</span><span>' + weightColLabel(meta) + '</span><span>次数</span><span>' + tail + '</span>';
+      cols = '<span>组</span><span>' + weightColLabel(meta) + '</span><span>' + col2 + '</span><span>' + tail + '</span>';
     }
     return '<div class="set-head' + (cls ? ' ' + cls : '') + '">' + cols + '</div>';
   }
@@ -867,12 +917,18 @@
             );
           }
 
-          const labels = setLabels(g.sets, s => (marks[s[0]] || {}).t);
+          const labels = setLabels(g.sets, s => (marks[s[0]] || {}).t, s => (marks[s[0]] || {}).side);
+          const splitGroup = isSplitGroup(w, g);
           const rows = g.sets.map((s, si) => {
             const done = s[3] === 1;
             const isFoc = !!(focus && focus.row[0] === s[0]);
             const mark = marks[s[0]] || {};
             const dist = mark.d || 0;
+            const side = mark.side || '';
+            const sideCls = side === 'L' ? ' side-l' : side === 'R' ? ' side-r' : '';
+            const prevRow = si > 0 ? g.sets[si - 1] : null;
+            const prevSide = prevRow ? ((marks[prevRow[0]] || {}).side || '') : '';
+            const switchSideHint = !done && side === 'R' && prevRow && prevRow[3] === 1 && prevSide === 'L';
             const cls = 'set-row' + (gridCls ? ' ' + gridCls : '') + (done ? ' done' : isFoc ? ' focused' : '') + (labels[si] === '热' ? ' warmup' : '');
             const tActive = ui.timer && ui.timer.rowId === s[0] ? ui.timer : null;
 
@@ -913,7 +969,7 @@
             const pace = meta.log === 'distance_time' && dist >= 400 && s[2] > 0 ? formatPace(s[2] / (dist / 1000)) : '';
             return (
               '<div class="' + cls + '">' +
-                '<button type="button" class="set-idx tabular" data-act="focusSet" data-id="' + s[0] + '">' +
+                '<button type="button" class="set-idx tabular' + sideCls + '" data-act="focusSet" data-id="' + s[0] + '">' +
                   '<span>' + labels[si] + '</span>' +
                   (isFoc ? '<span style="width:5px;height:5px;border-radius:50%;background:var(--accent);"></span>' : '') +
                 '</button>' +
@@ -923,6 +979,7 @@
                   '<button type="button" class="done-btn ' + (done ? 'checked' : '') + '" data-act="toggleDone" data-id="' + s[0] + '" data-prev="' + s[3] + '">✓</button>' +
                 '</div>' +
                 (pace ? '<div class="set-sub-note tabular">配速 ' + pace + '</div>' : '') +
+                (switchSideHint ? '<div class="set-sub-note side-next-hint">已完成左侧，请直接换右侧</div>' : '') +
               '</div>' +
               (tActive ? inlineTimerHtml(tActive) : '')
             );
@@ -940,15 +997,17 @@
                       '<div class="ex-tools">' +
                         '<button type="button" class="tool-chip" data-act="openPicker" data-mode="replace" data-gi="' + gi + '">换</button>' +
                         '<button type="button" class="tool-chip" data-act="toggleFold" data-gi="' + gi + '">收起</button>' +
+                        '<button type="button" class="tool-chip" data-act="openMoveMenu" data-target="active" data-gi="' + gi + '" aria-label="记录设置">⋯</button>' +
                         '<button type="button" class="tool-chip danger" data-act="removeMove" data-gi="' + gi + '">✕</button>' +
                       '</div>' +
                     '</div>' +
                     '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
+                    metaBadgesHtml(meta, splitGroup) +
                     exVsLine(w, g, vs.byKey[g.key]) +
                   '</div>' +
                 '</div>' +
               '</div>' +
-              setHeadHtml(meta, false, showTW) +
+              setHeadHtml(meta, false, showTW, splitGroup) +
               rows +
               '<div class="add-set-row">' +
                 (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="addWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
@@ -1042,10 +1101,12 @@
             '</div>' +
             '<div class="ex-tools">' +
               '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
+              '<button type="button" class="tool-chip" data-act="openMoveMenu" data-target="draft" data-gi="' + gi + '" aria-label="记录设置">⋯</button>' +
               '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
             '</div>' +
           '</div>' +
-          setHeadHtml(meta, true, showTW) +
+          metaBadgesHtml(meta, false) +
+          setHeadHtml(meta, true, showTW, false) +
           rows +
           '<div class="add-set-row">' +
             (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
@@ -1266,9 +1327,18 @@
   }, true);
 
   /** Set numbers for a list of sets: warm-ups read 热, the rest count 1, 2, 3… */
-  function setLabels(sets, typeOf) {
+  function setLabels(sets, typeOf, sideOf) {
     let n = 0;
-    return sets.map(s => typeOf(s) === 'warmup' ? '热' : String(++n));
+    return sets.map(s => {
+      if (typeOf(s) === 'warmup') return '热';
+      const side = sideOf ? sideOf(s) : '';
+      if (side === 'R') {
+        if (n === 0) n = 1;
+        return n + 'R';
+      }
+      n++;
+      return side === 'L' ? n + 'L' : String(n);
+    });
   }
 
   function profileLogs() {
@@ -1861,6 +1931,66 @@
       return;
     }
 
+    if (ov.type === 'moveMenu') {
+      const isDraft = ov.target === 'draft';
+      const w = isDraft ? null : ui.model.workout;
+      const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
+      if (!g) return closeOverlay();
+      const ex = resolveEx(g.key);
+      const meta = moveMeta(g);
+      const pref = exercisePref(g.key);
+      const splitNow = isDraft ? !!pref.splitSides : isSplitGroup(w, g);
+      const showLoad = canToggleLoad(ex, meta);
+      const showSplit = meta.sides === 'single';
+      const showTimeW = meta.log === 'time' && ((ex && ex.ld === 'added') || meta.load === 'added');
+      const twOn = hasTimeWeight(g, meta);
+      const note = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[g.key]) || '';
+      const loadOptA = ex && ex.ld === 'one'
+        ? { val: 'one', title: '单只重量', sub: '单手使用一只（容量×1）' }
+        : { val: 'per_hand', title: '每只重量', sub: '记录单手重量（容量×2）' };
+      const loadOptB = { val: 'total', title: '总重', sub: '记录两只合计或总负荷（容量×1）' };
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div class="sheet-head">' +
+            '<div style="min-width:0;"><h3 class="sheet-title">' + esc(g.name) + '</h3><div class="page-sub">记录设置 · 偏好仅影响本次和之后的新训练</div></div>' +
+            '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
+          '</div>' +
+          '<div class="sheet-body">' +
+            (showLoad
+              ? '<div class="move-menu-group"><div class="move-menu-label">计重口径（本动作）</div><div class="move-menu-opts">' +
+                  '<button type="button" class="move-opt-btn' + (meta.load === loadOptA.val ? ' on' : '') + '" data-act="moveSetLoad" data-val="' + loadOptA.val + '">' +
+                    '<b>' + loadOptA.title + '</b><small>' + loadOptA.sub + '</small></button>' +
+                  '<button type="button" class="move-opt-btn' + (meta.load === loadOptB.val ? ' on' : '') + '" data-act="moveSetLoad" data-val="' + loadOptB.val + '">' +
+                    '<b>' + loadOptB.title + '</b><small>' + loadOptB.sub + '</small></button>' +
+                '</div></div>'
+              : '') +
+            (showSplit
+              ? '<div class="move-menu-group"><div class="move-menu-label">单侧记录方式</div><div class="move-menu-opts">' +
+                  '<button type="button" class="move-opt-btn' + (!splitNow ? ' on' : '') + '" data-act="moveSetSplit" data-val="0">' +
+                    '<b>合组记每侧</b><small>填单侧次数，容量自动×2</small></button>' +
+                  '<button type="button" class="move-opt-btn' + (splitNow ? ' on' : '') + '" data-act="moveSetSplit" data-val="1">' +
+                    '<b>左右分开记 (L/R)</b><small>左做完直接换右，可记不同重量/次数</small></button>' +
+                '</div></div>'
+              : '') +
+            (showTimeW
+              ? '<div class="move-menu-group"><div class="move-menu-label">附加负重列</div><div class="move-menu-opts">' +
+                  '<button type="button" class="move-opt-btn' + (!twOn ? ' on' : '') + '" data-act="moveSetTimeWeight" data-val="0">' +
+                    '<b>纯计时</b><small>隐藏负重列，界面更简洁</small></button>' +
+                  '<button type="button" class="move-opt-btn' + (twOn ? ' on' : '') + '" data-act="moveSetTimeWeight" data-val="1">' +
+                    '<b>显示附加 (+kg)</b><small>记录额外负重（如负重平板支撑）</small></button>' +
+                '</div></div>'
+              : '') +
+            '<div class="move-menu-group">' +
+              '<div class="move-menu-label">置顶备注</div>' +
+              '<button type="button" class="btn btn-wide" data-act="moveOpenNote" data-key="' + esc(g.key) + '">' + (note ? esc(note.slice(0, 28)) : '＋ 添加置顶动作备注') + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
     if (ov.type === 'keypad') {
       const f = ov.field;
       const log = ov.log || 'weight_reps';
@@ -1878,13 +2008,18 @@
       };
       const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', isT ? ':' : (isW || (isD && ov.unit === 'km') ? '.' : '00'), '0', '⌫'];
       const unitHtml = isW
-        ? '<span style="font-size:14px;color:var(--muted);">' + (log === 'bw_reps' ? '+kg' : log === 'assisted_reps' ? '−kg 辅助' : 'kg') + '</span>'
+        ? '<span style="font-size:14px;color:var(--muted);">' + (log === 'bw_reps' ? '+kg' : log === 'assisted_reps' ? '−kg 辅助' : ov.load === 'per_hand' ? 'kg/只' : ov.load === 'one' ? 'kg(单只)' : 'kg') + '</span>'
         : isT ? '<span style="font-size:14px;color:var(--muted);">分:秒</span>'
         : isD ? '<span class="keypad-unit-seg">' +
             '<button type="button" class="keypad-unit-btn' + (ov.unit === 'km' ? ' on' : '') + '" data-act="padUnit" data-unit="km">km</button>' +
             '<button type="button" class="keypad-unit-btn' + (ov.unit === 'm' ? ' on' : '') + '" data-act="padUnit" data-unit="m">m</button>' +
           '</span>'
-        : '<span style="font-size:14px;color:var(--muted);">次</span>';
+        : '<span style="font-size:14px;color:var(--muted);">' + (!ov.side && (ov.sides === 'single' || ov.sides === 'alternating') ? '次/侧' : '次') + '</span>';
+      let hint = '';
+      if (isW && ov.load === 'per_hand') hint = '输入每只重量，统计总容量时自动 ×2';
+      else if (isW && ov.load === 'one') hint = '输入单只器械重量';
+      else if (!isW && ov.side) hint = '正在记录' + (ov.side === 'L' ? '左侧 (L)' : '右侧 (R)');
+      else if (!isW && (ov.sides === 'single' || ov.sides === 'alternating')) hint = '输入每侧数值，统计总容量时自动 ×2';
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
         '<div class="sheet">' +
@@ -1892,6 +2027,7 @@
             '<div class="keypad-title">' +
               '<div class="page-sub">' + esc(ov.title) + '</div>' +
               '<div class="keypad-val tabular">' + esc(ov.text || '0') + ' ' + unitHtml + '</div>' +
+              (hint ? '<div class="keypad-hint">' + esc(hint) + '</div>' : '') +
             '</div>' +
             '<div class="keypad-head-actions">' +
               (otherField ? '<button type="button" class="btn btn-sm" data-act="padSwitch">' + otherLabel + '</button>' : '') +
@@ -2685,6 +2821,73 @@
       return;
     }
 
+    if (act === 'openMoveMenu') {
+      ui.overlay = { type: 'moveMenu', target: btn.dataset.target || 'active', gi: Number(btn.dataset.gi) };
+      renderOverlay();
+      return;
+    }
+    if (act === 'moveSetLoad' && ui.overlay?.type === 'moveMenu') {
+      const ov = ui.overlay, load = btn.dataset.val;
+      const isDraft = ov.target === 'draft';
+      const w = isDraft ? null : ui.model.workout;
+      const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
+      if (!g) return;
+      const meta = moveMeta(g);
+      const nextPref = Object.assign({}, exercisePref(g.key), { load });
+      if (ui.model.personal) {
+        const prefs = Object.assign({}, ui.model.personal.exercisePrefs || {});
+        prefs[g.key] = nextPref;
+        ui.model.personal = Object.assign({}, ui.model.personal, { exercisePrefs: prefs });
+      }
+      bridgeSend('saveExercisePref', { key: g.key, pref: nextPref });
+      if (isDraft) {
+        if (load === 'total') delete g.load; else g.load = load;
+        render();
+      } else {
+        const payload = attachMeta({ session: w.session, index: ov.gi }, Object.assign({}, meta, { load }));
+        bridgeSend('setMoveMeta', payload);
+      }
+      renderOverlay();
+      return;
+    }
+    if (act === 'moveSetSplit' && ui.overlay?.type === 'moveMenu') {
+      const ov = ui.overlay, enabled = btn.dataset.val === '1';
+      const isDraft = ov.target === 'draft';
+      const w = isDraft ? null : ui.model.workout;
+      const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
+      if (!g) return;
+      const nextPref = Object.assign({}, exercisePref(g.key), { splitSides: enabled });
+      if (!enabled) delete nextPref.splitSides;
+      if (ui.model.personal) {
+        const prefs = Object.assign({}, ui.model.personal.exercisePrefs || {});
+        if (Object.keys(nextPref).length) prefs[g.key] = nextPref; else delete prefs[g.key];
+        ui.model.personal = Object.assign({}, ui.model.personal, { exercisePrefs: prefs });
+      }
+      bridgeSend('saveExercisePref', { key: g.key, pref: Object.keys(nextPref).length ? nextPref : null });
+      if (!isDraft) {
+        bridgeSend('splitSides', { session: w.session, index: ov.gi, enabled });
+      }
+      closeOverlay();
+      return;
+    }
+    if (act === 'moveSetTimeWeight' && ui.overlay?.type === 'moveMenu') {
+      const ov = ui.overlay, on = btn.dataset.val === '1';
+      const isDraft = ov.target === 'draft';
+      const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (ui.model.workout && ui.model.workout.moves[ov.gi]);
+      if (!g) return;
+      if (on) ui.timeWeightOn[g.key] = true; else delete ui.timeWeightOn[g.key];
+      closeOverlay();
+      render();
+      return;
+    }
+    if (act === 'moveOpenNote') {
+      const key = btn.dataset.key;
+      const text = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[key]) || '';
+      ui.overlay = { type: 'note', key, text };
+      renderOverlay();
+      return;
+    }
+
     // Custom Numeric Keypad
     if (act === 'openPad') {
       const target = btn.dataset.target;
@@ -2702,8 +2905,8 @@
           : field === 'distance' ? distInputText(rawVal, unit)
           : String(rawVal);
         ui.overlay = {
-          type: 'keypad', target: 'active', rowId: entry.row[0], field, log: meta.log, fields, unit,
-          expected: rawVal, title: entry.group.name + ' · 第 ' + (entry.si + 1) + ' 组',
+          type: 'keypad', target: 'active', rowId: entry.row[0], field, log: meta.log, load: meta.load, sides: meta.sides, side: mark.side || '', fields, unit,
+          expected: rawVal, title: entry.group.name + ' · 第 ' + (entry.si + 1) + ' 组' + (mark.side ? ' (' + mark.side + ')' : ''),
           text, fresh: true
         };
       } else {
@@ -2718,7 +2921,7 @@
           : field === 'distance' ? distInputText(rawVal, unit)
           : String(rawVal);
         ui.overlay = {
-          type: 'keypad', target: 'draft', gi, si, field, log: meta.log, fields, unit,
+          type: 'keypad', target: 'draft', gi, si, field, log: meta.log, load: meta.load, sides: meta.sides, side: '', fields, unit,
           title: g.name + ' · 第 ' + (si + 1) + ' 组',
           text, fresh: true
         };
@@ -2807,12 +3010,14 @@
       if (!ex) return;
       const meta = defaultMetaFor(ex);
       const defs = defaultValuesFor(ex, meta);
+      const splitSides = meta.sides === 'single' && !!exercisePref(ex.k).splitSides;
       if (isActive()) {
         const payload = attachMeta({
           session: ui.model.workout.session, key: ex.k, name: ex.n.slice(0, 60),
           weight: defs.weight, reps: defs.reps, sets: 4
         }, meta);
         if (defs.distance > 0) payload.distance = defs.distance;
+        if (splitSides) payload.splitSides = true;
         bridgeSend('addMove', payload);
         ui.overlay = null;
         ui.mode = 'active';
@@ -2974,12 +3179,14 @@
     const safeName = ex.n.slice(0, 60);
     const meta = defaultMetaFor(ex);
     const defs = defaultValuesFor(ex, meta);
+    const splitSides = meta.sides === 'single' && !!exercisePref(ex.k).splitSides;
     if (ov.mode === 'add') {
       const payload = attachMeta({
         session: ui.model.workout.session, key: ex.k, name: safeName,
         weight: defs.weight, reps: defs.reps, sets: 4
       }, meta);
       if (defs.distance > 0) payload.distance = defs.distance;
+      if (splitSides) payload.splitSides = true;
       bridgeSend('addMove', payload);
     } else if (ov.mode === 'replace') {
       const payload = attachMeta({
@@ -2987,6 +3194,7 @@
         weight: defs.weight, reps: defs.reps
       }, meta);
       if (defs.distance > 0) payload.distance = defs.distance;
+      if (splitSides) payload.splitSides = true;
       bridgeSend('replace', payload);
     } else if (ov.mode === 'draftAdd') {
       if (ui.draft.moves.length < 24) {
@@ -3147,7 +3355,7 @@
         : nextField === 'distance' ? distInputText(rawVal, unit)
         : String(rawVal);
       ui.overlay = {
-        type: 'keypad', target: 'active', rowId: ov.rowId, field: nextField, log: ov.log, fields, unit,
+        type: 'keypad', target: 'active', rowId: ov.rowId, field: nextField, log: ov.log, load: ov.load, sides: ov.sides, side: ov.side, fields, unit,
         expected: rawVal, title: ov.title, text, fresh: true
       };
     } else {
@@ -3159,7 +3367,7 @@
         : nextField === 'distance' ? distInputText(rawVal, unit)
         : String(rawVal);
       ui.overlay = {
-        type: 'keypad', target: 'draft', gi: ov.gi, si: ov.si, field: nextField, log: ov.log, fields, unit,
+        type: 'keypad', target: 'draft', gi: ov.gi, si: ov.si, field: nextField, log: ov.log, load: ov.load, sides: ov.sides, side: '', fields, unit,
         title: ov.title, text, fresh: true
       };
     }
