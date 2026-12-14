@@ -25,6 +25,8 @@ class HipExtension:
         self.floor_back = ex.params["lower_variant"] == "bridge"
         self.raised = ex.params["foot_contact"] == "bench"
         self.single = ex.params["limb_mode"] == "unilateral"
+        # Clear the flexing thigh so it cannot carry the plate off the pelvis.
+        self.load_offset = 0.055 if self.single else -0.067
         self.body = body
         self.p = pose
         self.gear = Equipment(scene)
@@ -81,7 +83,7 @@ class HipExtension:
             # Lower the load to tangent contact with the hip crease. A box
             # spanning the entire abdomen would pick up unrelated high vertices.
             x = np.abs(pts[:, 0])
-            center_y = hip.y - 0.067
+            center_y = hip.y + self.load_offset
             dy = pts[:, 1] - center_y
             radius = np.where(x < 0.077, 0.0145, 0.052)
             hit = (x < 0.135) & (np.abs(dy) < radius)
@@ -139,13 +141,13 @@ class HipExtension:
         for side, sign in SIDES:
             ankle = self.ankles[side]
             if side == "R" and self.single:
-                ankle = Vector((-0.17, -0.486, 0.52))
+                ankle = Vector((-0.227, -0.51, 0.283))
             bent_leg(self.p, side, ankle, unit(0.08 * sign, -0.12, 1), 0)
 
     def sample(self, u):
         self.place(u)
         height = np.interp(u, [k[0] for k in self.fit], [k[2] for k in self.fit])
-        self.bell.location = (0, self.p.bone_world_head("root").y - 0.067, height)
+        self.bell.location = (0, self.p.bone_world_head("root").y + self.load_offset, height)
         update()
         for side, s in SIDES:
             target = self.gear.grips[side].target.matrix_world.translation

@@ -89,7 +89,8 @@ def check(scene, pose, body, control, template, out):
             drift = 0.0
             if hasattr(template, "pivot") and hasattr(template, "bell"):
                 load = [obj for obj in solids if obj.parent == template.bell]
-                hip = p[np.concatenate([ids[key] for key in ("trunk", "leg.L", "leg.R")])]
+                zones = ("trunk", "leg.L") if template.single else ("trunk", "leg.L", "leg.R")
+                hip = p[np.concatenate([ids[key] for key in zones])]
                 contact["hip / weight"] = abs(min(float(signed(hip, obj).min()) for obj in load)) * 1000
             for side, _ in SIDES:
                 if getattr(template, "thigh_support", False) and side in grips:
