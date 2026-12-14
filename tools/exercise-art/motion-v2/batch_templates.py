@@ -556,7 +556,7 @@ class UpperDumbbells(Dumbbells):
                 self.pf.cyl(
                     "Decline ankle pad",
                     0.038,
-                    0.43,
+                    0.56 if self.action == "夹胸/飞鸟" else 0.43,
                     (0, -0.576, platform + 0.169),
                     (0, 90, 0),
                     mat="pad",
