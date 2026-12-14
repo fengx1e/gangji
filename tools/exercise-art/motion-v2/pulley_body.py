@@ -38,6 +38,10 @@ def cable_constructor(ex):
         from cable_crunch import CableCrunch
 
         return CableCrunch
+    if ex.motion in ("夹胸/飞鸟", "立式推胸"):
+        from cable_press import Front
+
+        return Front
     if ex.motion == "髋铰链":
         from cable_hinge import Hinge
 

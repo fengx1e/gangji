@@ -141,8 +141,8 @@ class StandingHip(Cuff):
                 side,
                 self.ankles[side],
                 unit((0.494 if self.inward else 0.094) * s, -1, 0),
-                3 * u if lead else 0,
-                -0.097 * u if lead else 0.046,
+                10 * u if lead else 0,
+                -0.253 * u if lead else 0.046,
             )
         update()
 

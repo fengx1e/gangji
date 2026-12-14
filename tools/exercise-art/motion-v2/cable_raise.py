@@ -96,10 +96,16 @@ class Shoulder(PulleyBody):
                 side, s, unit(s * 0.713, 0.005, -1), unit(s * 0.452, -0.192, -1)
             )
         if self.cross:
-            az = radians(-4 + 137 * u)
-            a = unit(s * sin(az), -0.609 - s * 0.092, -cos(az))
+            az = radians(-13 + 146 * u)
+            a = unit(
+                s * sin(az) + (-0.102 if s < 0 else 0) * (1 - u) ** 2,
+                -0.955 - s * 0.143 + 0.319 * u,
+                -cos(az),
+            )
             b = unit(
-                s * (sin(az) - 0.847 + 0.748 * u), -0.911 - s * 0.152, -cos(az) + 0.173
+                s * (sin(az) - 1.899 + 1.8 * u),
+                -0.672 - s * 0.219 - 0.402 * u,
+                -cos(az) + 0.173,
             )
             return self.segments(side, s, a, b, unit(s * cos(az), -0.051, sin(az)))
         if self.horizontal:
@@ -111,6 +117,16 @@ class Shoulder(PulleyBody):
         a = unit(sin(angle), -0.26, -cos(angle))
         b = unit(sin(angle - 0.27), -0.461, -cos(angle - 0.27))
         return self.segments(side, s, a, b, unit(0 if self.tilt else -0.346, 1, 0))
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        super().measure(u, p, ids, patches, pen, contact)
+        if self.cross:
+            for a, b in (
+                ("fore.L", "fore.R"),
+                ("hand.L", "fore.R"),
+                ("hand.R", "fore.L"),
+            ):
+                pen[a + " / " + b] = 1000 * patches[a].overlap(patches[b])
 
     def camera(self, scene):
         if self.front:

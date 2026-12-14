@@ -53,7 +53,7 @@ class CableCurl(PulleyBody):
         else:
             self.p.set_pelvis(
                 (0, 0.03, 0.817 if self.back else 0.86),
-                pitch_deg=13 if self.back else 0,
+                pitch_deg=-3 if self.back else 0,
             )
         self.feet(self.ankles, {}, 0.53 if self.inside else 0.137)
 
@@ -122,9 +122,9 @@ class CableCurl(PulleyBody):
             a = unit(s * 0.126, -0.058 - 0.047 * u, -1)
             b = (lean(-49 - 68 * u) + Vector((-s * 0.372, 0, 0))).normalized()
         elif self.back:
-            a = unit(s * 0.454, -0.095, -1)
+            a = unit(s * 0.408, 0.342, -1)
             b = (
-                lean(-11 - 108 * u) + Vector((s * (-0.045 + 0.382 * u), 0, 0))
+                lean(7 - 123 * u) + Vector((s * (0.112 + 0.371 * u), 0, 0))
             ).normalized()
         else:
             a = unit(s * 0.214, -0.143, -1)
@@ -170,6 +170,6 @@ class CableCurl(PulleyBody):
             )
         if self.back:
             return frame_camera(
-                scene, (5.52, -2.133, 1.395), (0, 0.271, 0.883), 4.24, 68
+                scene, (6.191, -1.366, 1.291), (0, 0.273, 0.883), 4.692, 68
             )
         frame_camera(scene, (5.23, -2.53, 1.41), (0, -0.48, 0.88), 4.75, 68)
