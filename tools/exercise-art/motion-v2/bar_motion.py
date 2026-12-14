@@ -1,13 +1,13 @@
 """Rigid bars with local axes, contact sockets and mirrored two-bone arm IK."""
 
 from itertools import pairwise
-from math import radians, sin, sqrt
+from math import radians, sqrt
 
 from assemblies import RADIUS, THICKNESS, Equipment, Grip
 from batch_templates import stance_width, unit
 from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
 from mathutils import Vector
-from rigging import SIDES, palm_rotation, solve, wrist_goal
+from rigging import SIDES, lock, palm_rotation, solve, wrist_goal
 from studio import frame_camera
 from upper import FreeUpper, lean
 
@@ -244,19 +244,57 @@ class BarCurl(BarRig):
             0.04 if self.spider else -0.045,
         )
         if self.spider:
+            self.gear.cantilever = True
             self.chest_pad = FreeUpper.bench(self)
+        if self.cheat:
+            self.ankles = {side: self.joint("foot", side) for side, s in SIDES}
+            self.anchors = {
+                side: lock(self.p, self.pf, "foot." + side) for side, s in SIDES
+            }
+            self.balanced = "circuit"
+            self.poses = (1, 14, 38)
 
     def sample(self, u):
         if self.cheat:
-            wave = sin(2 * radians(180) * u)
-            self.p.set_spine(flex_x_deg=9 * wave)
+            from math import cos, pi
+
+            def ease(a):
+                return (1 - cos(pi * max(0, min(1, a)))) * 0.5
+
+            f = u * 89
+            load = ease(f / 12) - ease((f - 12) / 13)
+            hip = ease((f - 12) / 13) - ease((f - 25) / 10)
+            self.p.set_pelvis(
+                (0, 0.018 + 0.073 * load - 0.032 * hip, 0.865 - 0.047 * load),
+                pitch_deg=15 * load - 6 * hip,
+            )
+            self.p.set_spine(head_pitch_deg=-6 * load)
+            for side, s in SIDES:
+                self.p.pose_leg(
+                    side, self.ankles[side], (s * 0.12, -1, 0), (s * 0.07, -1, 0)
+                )
+            u = ease((f - 10) / 27) - ease((f - 43) / 43)
         if self.drag:
             return self.symmetric(lean(2 + 24 * u), lean(-25 - 63 * u), 0.29)
         return self.symmetric(
             lean(-6 - (1 if self.spider else 7) * u), lean(-20 - 108 * u), 0.257
         )
 
+    def measure(self, u, p, ids, patches, pen, contact):
+        if self.spider:
+            pen["shaft / bench post"] = max(
+                0, (self.bar.location.y + 0.035 + 0.037 - self.gear.curl_post) * 1000
+            )
+
     def camera(self, scene):
+        if self.spider or self.cheat:
+            return frame_camera(
+                scene,
+                (4.93, -1.89, 1.45),
+                (0, -0.21 if self.spider else -0.12, 0.839),
+                4.02,
+                65,
+            )
         frame_camera(scene, (3.60, -4.24, 1.38), (0, -0.1, 0.88), 4.33, 66)
 
 
@@ -469,6 +507,10 @@ class Seal(BarRig):
 
 
 def bar_constructor(ex):
+    if ex.motion == "卧姿推举":
+        from bar_press import Bench
+
+        return Bench
     if (
         ex.motion in ("深蹲", "弓步/分腿蹲")
         or ex.params.get("lower_variant") == "good_morning"

@@ -1,5 +1,6 @@
 """Shared lower body drives, with a rigid bar constrained to the shoulder frame."""
 
+from math import radians
 
 import numpy as np
 from assemblies import RADIUS
@@ -9,6 +10,26 @@ from batch_templates import Dumbbells, Lunge, SquatHinge, unit
 from mathutils import Vector
 from rigging import SIDES, lock
 from studio import frame_camera, update
+from variants import patch
+
+
+def humerus(pose, side, angle):
+    """Distribute external rotation away from the armpit without moving either joint."""
+    from mathutils import Matrix
+
+    a = pose.pose["upperarm01." + side]
+    b = pose.pose["upperarm02." + side]
+    distal = b.matrix.copy()
+    mat = a.matrix.copy()
+    roll = Matrix.Rotation(
+        radians(angle), 3, (pose.pose["lowerarm01." + side].head - a.head).normalized()
+    )
+    mat = (roll @ mat.to_3x3()).to_4x4()
+    mat.translation = a.head.copy()
+    a.matrix = mat
+    update()
+    b.matrix = distal
+    update()
 
 
 class ShoulderLoad(BarRig):
@@ -24,7 +45,7 @@ class ShoulderLoad(BarRig):
             side: Vector((s * self.width, -0.034, 0.067)) for side, s in SIDES
         }
         self.load = self.params.get("load_position") or "back_rack"
-        self.half = {"front_rack": 0.273, "back_rack": 0.374, "overhead": 0.451}.get(
+        self.half = {"front_rack": 0.357, "back_rack": 0.416, "overhead": 0.451}.get(
             self.load, 0.253
         )
         self.leg_setup()
@@ -51,12 +72,13 @@ class ShoulderLoad(BarRig):
             return self.symmetric(unit(0, 0.04, 1), unit(0, -0.10, 1), 0.556)
         front = self.load == "front_rack"
         self.bar.location = sh + basis @ Vector(
-            (0, -0.122 if front else 0.087, 0.072 if front else 0.052)
+            (0, -0.082 if front else 0.083, 0.078 if front else 0.054)
         )
         for side, s in SIDES:
-            finger = unit(0, -0.936, 0.45) if front else unit(0, -0.1, 1)
-            pole = unit(0.48 * s, -1, -0.18) if front else unit(0.62 * s, -0.34, -1)
+            finger = unit(0, -1.55, 0.3) if front else unit(0, -1.24, 1)
+            pole = unit(0.89 * s, -1, 0.12) if front else unit(0.79 * s, -0.10, -0.36)
             self.reach(side, self.axis(side), basis @ finger, basis @ pole)
+            humerus(self.p, side, (34 if front else 26) * s)
         return [self.bar, *self.goals.values()]
 
     def sample(self, u):
@@ -87,7 +109,20 @@ class ShoulderLoad(BarRig):
 
 class BarLunge(ShoulderLoad, Lunge):
     def leg_setup(self):
-        if (
+        if "low_box" in self.params.get("modifiers", []):
+            self.rear_lift = True
+            self.front_lift = False
+            self.direction = self.params.get("step_direction")
+            self.ankles = {
+                "L": Vector((0.112, -0.305, 0.069)),
+                "R": Vector((-0.112, 0.44, 0.317)),
+            }
+            self.place(0)
+            z = float(patch(self, "foot.R")[:, 2].min())
+            self.foot_floor["R"] = z
+            top = self.pf.box("Split box", (0.54, 0.385, z), (0, 0.44, z / 2))
+            self.extra_contacts = {"rear support": ("foot.R", top)}
+        elif (
             self.params.get("foot_contact") == "rear_on_bench"
             or self.params.get("step_direction") == "walking"
         ):

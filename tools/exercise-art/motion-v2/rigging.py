@@ -12,6 +12,9 @@ SIDES = (("L", 1), ("R", -1))
 
 
 def signal(frame, alternating, balanced=False):
+    if balanced == "bench_pause":
+        t = min(1, (frame - 1) / 38, max(0, (89 - frame) / 20))
+        return (1 - cos(pi * t)) / 2
     if balanced == "knee_pause":
         # Controlled pull to below the knee, one-second pause and finish.
         def ease(x):

@@ -169,6 +169,9 @@ def teaching_clip(folder, key, report, steps=()):
     elif params.get("upper_variant") == "cross_body":
         peak, release, finish = 38, 46, 83
         durations = (33, 30, 51, 6)
+    elif "leg_drive" in params.get("modifiers", []) and report["poses"] == [1, 14, 38]:
+        peak, release, finish = 38, 44, 87
+        durations = (37, 6, 105, 6)
     elif (
         steps
         and report["poses"] == [1, 19, 38]

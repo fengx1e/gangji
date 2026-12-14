@@ -198,7 +198,7 @@ class Equipment:
             rot=(pitch - 90, 0, 0),
         )
         center = pad.location
-        for sign in (-1, 1):
+        for sign in (1,) if getattr(self, "cantilever", False) else (-1, 1):
             point = center + rot @ Vector((0, sign * 0.12, -0.05))
             pf.box(
                 f"Chest bench support {sign}",
@@ -208,6 +208,10 @@ class Equipment:
             pf.box(
                 f"Chest bench foot {sign}", (0.36, 0.065, 0.045), (0, point.y, 0.0225)
             )
+        if getattr(self, "cantilever", False):
+            self.curl_post = point.y
+            pf.box("Chest runner", (0.086, 0.467, 0.053), (0, point.y - 0.063, 0.027))
+            pf.box("Chest stabilizer", (0.56, 0.08, 0.046), (0, point.y - 0.272, 0.023))
         return pad
 
 
