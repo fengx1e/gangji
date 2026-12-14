@@ -65,7 +65,7 @@ def main():
     if args.check_only:
         return
     render_start = perf_counter()
-    studio.eevee(scene, shadow)
+    disc = studio.eevee(scene, shadow)
     current = None
     report["materials"] = {}
     report["frame_sides"] = []
@@ -73,6 +73,8 @@ def main():
 
     def side(frame):
         nonlocal current
+        if ex.params.get("phase_variant") == "bound":
+            disc.location.x = poser.bone_world_head("root").x
         which = side_at(frame)
         if current != which:
             old = body.data.materials[0]

@@ -175,6 +175,8 @@ class Press(FreeBody):
                     high = x
                 else:
                     low = x
+            if u < 0:
+                x = -x
         reach = (
             self.span - (0.023 if self.tap else 0.0135) * abs(x) / 0.251 - 0.023 * extra
         )
@@ -273,7 +275,7 @@ class Press(FreeBody):
                 )
                 continue
             target = Vector((s * self.width, self.y, self.high))
-            flat = flat_frame(s, 81 if self.archer and side == "R" else self.outward)
+            flat = flat_frame(s, 58 if self.archer else self.outward)
             t = max(0, s * tap)
             if t:
                 other = "R" if side == "L" else "L"
@@ -322,8 +324,7 @@ class Press(FreeBody):
             hand = p[ids["hand." + side]]
             delta = hand - np.array(self.joint("wrist", side))
             advance = delta @ np.array(
-                rot(s * (81 if self.archer and side == "R" else self.outward), "Z")
-                @ unit(0, -1, 0)
+                rot(s * (58 if self.archer else self.outward), "Z") @ unit(0, -1, 0)
             )
             contact["palm." + side] = (
                 abs(float(hand[(advance > 0.008) & (advance < 0.061), 2].min())) * 1000

@@ -119,6 +119,7 @@ def eevee(scene, shadow_y=-0.45):
         light = bpy.data.objects[name]
         light.data.energy = energy
         light.light_linking.receiver_collection = None
+    return disc
 
 
 def frame_camera(scene, location, target, distance, lens=70):

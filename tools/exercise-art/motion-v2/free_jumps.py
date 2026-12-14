@@ -213,6 +213,9 @@ class Pogo(Leap):
 
 
 class Jack(Leap):
+    def measure(self, u, p, ids, patches, pen, contact):
+        pen["hand / hand"] = 1000 * patches["hand.L"].overlap(patches["hand.R"])
+
     poses = (1, 21, 44)
 
     def phase(self, u):
@@ -222,7 +225,7 @@ class Jack(Leap):
             window(u, 0.163, 0.352, 0.654, 0.839),
             0.102 * arc(t, 0.221, 0.798),
             19 * lift,
-            194 * window(u, 0.07, 0.436, 0.564, 0.932),
+            195 * window(u, 0.07, 0.436, 0.564, 0.932),
             0,
         )
 
@@ -252,6 +255,7 @@ class Jack(Leap):
     def arms(self, u):
         a = self.phase(u)[3]
         for side, s in SIDES:
+            self.p.set_clavicle(side, lift_deg=5 * ramp((a - 77) / 95))
             sh = self.joint("upperarm01", side)
             m = rot(-s * (14 + a), "Y")
             self.p.pose_arm_relaxed(
@@ -276,8 +280,14 @@ class Hop(Leap):
         self.forward = self.params["step_direction"] == "forward"
         if self.forward:
             self.ruler(1.36)
+        self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
         if self.alternating:
             self.poses = (1, 33, 59)
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        for a in ("leg.L", "foot.L"):
+            for b in ("leg.R", "foot.R"):
+                pen[f"{a} / {b}"] = 1000 * patches[a].overlap(patches[b])
 
     def distance(self, u):
         return 0.68 * (ramp((u - 0.253) / 0.244) + ramp((u - 0.753) / 0.244))
@@ -301,7 +311,7 @@ class Hop(Leap):
         leg = Vector((base + s * 0.081, -0.055 + pivot(tilt), 0.067 + rise(tilt) + h))
         free = Vector(
             (
-                base + s * (-0.127 if self.skate else 0.117),
+                base + s * (0.146 - 0.159 * f**3 if self.skate else 0.117),
                 0.351 if self.skate else 0.209,
                 0.273 + h + rise(tilt),
             )
@@ -325,9 +335,16 @@ class Hop(Leap):
         )
         self.ankle_targets = {}
         for side, s in SIDES:
-            a, angle, _ = self.shift(u, s)
+            a, angle, free = self.shift(u, s)
             self.ankle_targets[side] = a
-            bent_leg(self.p, side, a, unit(0.138 * s, -1, 0), angle, 0.097)
+            bent_leg(
+                self.p,
+                side,
+                a,
+                unit((0.138 + (0.363 * free if self.skate else 0)) * s, -1, 0),
+                angle,
+                0.097,
+            )
 
     def foot_measurements(self, u, side):
         _, _, f = self.shift(u, 1 if side == "L" else -1)
