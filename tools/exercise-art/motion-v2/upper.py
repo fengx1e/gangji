@@ -397,7 +397,7 @@ class Push:
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
         if close:
-            self.width = 0.178
+            self.width = 0.175
             self.high_hand = 0.252
         self.on_dumbbell = close
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
@@ -420,11 +420,11 @@ class Push:
         )
         self.y = self.toe_y - sqrt(self.span**2 - (z_start - self.ankle) ** 2) - 0.05
         if close:
-            y = self.y + 0.018
-            self.pf.cyl("Dumbbell foot", 0.105, 0.052, (0, y, 0.026), mat="plate")
+            y = self.y + 0.001
+            self.pf.cyl("Dumbbell foot", 0.119, 0.052, (0, y, 0.026), mat="plate")
             self.pf.cyl("Dumbbell stem", RADIUS, 0.148, (0, y, 0.126), mat="steel")
             self.pad = self.pf.cyl(
-                "Dumbbell palm support", 0.105, 0.052, (0, y, 0.226), mat="plate"
+                "Dumbbell palm support", 0.119, 0.052, (0, y, 0.226), mat="plate"
             )
         elif self.high_hand:
             self.pad = self.gear.platform(self.high_hand, self.y - 0.045)
@@ -511,14 +511,14 @@ class Push:
             if self.on_dumbbell:
                 rotation = (
                     Matrix.Rotation(radians(6 * s), 3, "Z")
-                    @ Matrix.Rotation(radians(28 * s), 3, "Y")
-                    @ Matrix.Rotation(radians(-9), 3, "X")
+                    @ Matrix.Rotation(radians(19 * s), 3, "Y")
+                    @ Matrix.Rotation(radians(-7), 3, "X")
                     @ rotation
                 )
                 from mathutils import Euler
 
                 for digit in range(2, 6):
-                    for segment, angle in enumerate((14, 24, 13), 1):
+                    for segment, angle in enumerate((24, 43, 25), 1):
                         bone = pose.rig.pose.bones[f"finger{digit}-{segment}.{side}"]
                         bone.rotation_mode = "QUATERNION"
                         bone.rotation_quaternion = Euler(
