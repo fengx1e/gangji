@@ -85,7 +85,7 @@ class Calf(Lower):
             self.eye = (
                 (4.54, -3.29, 1.11)
                 if self.params.get("cycle") == "paused"
-                else (4.91, 1.86, 0.951)
+                else (3.21, -4.77, 0.885)
             )
         elif self.bent:
             pivot = Vector((-0.375, 0.544, 0.92))
