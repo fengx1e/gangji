@@ -1,0 +1,12 @@
+<div class="face">
+  <text class="tag" onclick="tapTag" style="color: {{color}};">{{tag}}</text>
+  <text class="title">{{title}}</text>
+  <text class="value" onclick="tapUnit">{{value}}</text>
+  <div class="adjust">
+    <text class="step" onclick="tapLeft">{{left}}</text>
+    <text class="unit" onclick="tapUnit">{{unit}}</text>
+    <text class="step" onclick="tapRight">{{right}}</text>
+  </div>
+  <text class="main" style="background-color: {{color}}; color: {{ink}};" onclick="tapMain">{{main}}</text>
+  <text class="foot" onclick="tapFoot">{{foot}}</text>
+</div>

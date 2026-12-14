@@ -1,0 +1,9 @@
+.face { width: 100%; height: 100%; flex-direction: column; justify-content: center; align-items: center; background-color: #050608; }
+.tag { width: 265px; height: 40px; font-size: 23px; text-align: center; }
+.title { width: 342px; height: 46px; font-size: 34px; color: #FFFFFF; text-align: center; text-overflow: ellipsis; }
+.value { width: 390px; height: 82px; font-size: 62px; color: #FFFFFF; text-align: center; }
+.adjust { width: 370px; height: 72px; justify-content: space-between; align-items: center; }
+.step { width: 94px; height: 66px; font-size: 36px; text-align: center; color: #FFFFFF; background-color: #22262C; border-radius: 33px; }
+.unit { width: 165px; height: 66px; font-size: 28px; text-align: center; color: #D7DDE4; }
+.main { width: 328px; height: 74px; margin-top: 12px; font-size: 32px; text-align: center; border-radius: 37px; }
+.foot { width: 242px; height: 58px; font-size: 26px; text-align: center; color: #C4C9D2; }
