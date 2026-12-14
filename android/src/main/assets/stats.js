@@ -243,7 +243,16 @@
       }
       ex.sets++;
       ex.volume += vol;
-      if (!ex.top || s.weight > ex.top.weight || (s.weight === ex.top.weight && s.reps > ex.top.reps)) ex.top = { weight: s.weight, reps: s.reps };
+      const betterTop = !ex.top || (s.log === 'assisted_reps'
+        ? (s.weight > 0 && (!(ex.top.weight > 0) || s.weight < ex.top.weight)) || (s.weight === ex.top.weight && s.reps > ex.top.reps)
+        : s.log === 'distance_time'
+          ? (s.distance > (ex.top.distance || 0)) || (s.distance === (ex.top.distance || 0) && s.reps > ex.top.reps)
+          : s.log === 'weight_distance'
+            ? s.weight > ex.top.weight || (s.weight === ex.top.weight && s.distance > (ex.top.distance || 0))
+            : s.weight > ex.top.weight || (s.weight === ex.top.weight && s.reps > ex.top.reps));
+      if (betterTop) {
+        ex.top = s.distance > 0 ? { weight: s.weight, reps: s.reps, distance: s.distance } : { weight: s.weight, reps: s.reps };
+      }
       if (!rec) {
         const part = (map[s.key] && map[s.key].p) || '其他';
         parts[part] = (parts[part] || 0) + 1;

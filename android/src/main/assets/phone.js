@@ -16,6 +16,17 @@
 
   const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
   const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
+  const LOG_OPTIONS = [
+    { log: 'weight_reps', load: 'total', label: '负重 × 次数' },
+    { log: 'bw_reps', load: 'added', label: '自重 + 负重' },
+    { log: 'assisted_reps', load: 'assist', label: '辅助配重' },
+    { log: 'reps', load: 'none', label: '仅次数' },
+    { log: 'time', load: 'none', label: '纯计时' },
+    { log: 'weight_time', load: 'total', label: '负重计时' },
+    { log: 'distance_time', load: 'none', label: '距离 + 时长' },
+    { log: 'weight_distance', load: 'total', label: '负重距离' }
+  ];
+  const LOG_LABELS = Object.fromEntries(LOG_OPTIONS.map(o => [o.log, o.label]));
   const PAGE_SIZE = 40;
   // New workouts and plans start with this rest; each plan and workout can change its own.
   const DEFAULT_REST = 120;
@@ -45,9 +56,22 @@
   let CUSTOM = Object.create(null);
   let customList = [];
   function syncCustom(list) {
-    customList = (Array.isArray(list) ? list : []).filter(c => c && c.k && c.n).map(c => ({
-      k: c.k, n: c.n, en: '', p: c.p, e: c.e, t: '自定义动作', m: {}, f: '', w: c.e === '自重' ? 0 : 200, r: 10, s: [], custom: true
-    }));
+    customList = (Array.isArray(list) ? list : []).filter(c => c && c.k && c.n).map(c => {
+      const lt = c.log || c.lt || '';
+      const sd = c.sides || c.sd || '';
+      const ld = c.load || c.ld || '';
+      const defW = (lt === 'bw_reps' || lt === 'reps' || lt === 'time' || lt === 'distance_time') ? 0
+        : (lt === 'assisted_reps' ? 200 : (c.e === '自重' ? 0 : 200));
+      const defR = (lt === 'weight_distance') ? 0
+        : (lt === 'distance_time' ? 1200 : (lt === 'time' || lt === 'weight_time' ? 45 : (lt === 'bw_reps' || lt === 'reps' ? 15 : 10)));
+      const entry = {
+        k: c.k, n: c.n, en: '', p: c.p, e: c.e, t: '自定义动作', m: {}, f: '', w: defW, r: defR, s: [], custom: true
+      };
+      if (lt && lt !== 'weight_reps') entry.lt = lt;
+      if (sd && sd !== 'both') entry.sd = sd;
+      if (ld && ld !== 'total') entry.ld = ld;
+      return entry;
+    });
     CUSTOM = Object.create(null);
     for (const ex of customList) CUSTOM[ex.k] = ex;
     if (STATS && STATS.setCustom) STATS.setCustom(customList);
@@ -79,6 +103,7 @@
     draft: null,
     draftOrigin: '',
     overlay: null,
+    timer: null, // { rowId, mode: 'up'|'down', running, startedAt, elapsedMs, targetSec, alerted }
     booted: false,
     lastRev: -1
   };
@@ -161,6 +186,124 @@
     return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
   }
 
+  function formatSec(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+
+  function formatDist(meters) {
+    const m = Math.max(0, Math.round(meters || 0));
+    if (m >= 1000) {
+      const km = m / 1000;
+      const text = Number.isInteger(km) ? String(km) : km.toFixed(km < 10 ? 2 : 1).replace(/\.?0+$/, '');
+      return text + ' km';
+    }
+    return m + ' m';
+  }
+
+  function formatPace(secPerKm) {
+    const p = Math.round(secPerKm || 0);
+    if (!(p > 0)) return '';
+    return Math.floor(p / 60) + "'" + String(p % 60).padStart(2, '0') + '"/km';
+  }
+
+  function moveMeta(g) {
+    if (STATS && STATS.groupMeta) return STATS.groupMeta(g);
+    return { log: (g && g.log) || 'weight_reps', sides: (g && g.sides) || 'both', load: (g && g.load) || 'total' };
+  }
+
+  function defaultMetaFor(ex) {
+    const log = (ex && (ex.lt || ex.log)) || 'weight_reps';
+    const sides = (ex && (ex.sd || ex.sides)) || 'both';
+    const load = (ex && (ex.ld || ex.load)) || 'total';
+    return { log, sides, load };
+  }
+
+  function attachMeta(obj, meta) {
+    if (!meta) return obj;
+    if (meta.log && meta.log !== 'weight_reps') obj.log = meta.log;
+    if (meta.sides && meta.sides !== 'both') obj.sides = meta.sides;
+    if (meta.load && meta.load !== 'total') obj.load = meta.load;
+    return obj;
+  }
+
+  function defaultValuesFor(ex, meta) {
+    const log = meta.log;
+    const weight = (log === 'bw_reps' || log === 'reps' || log === 'time' || log === 'distance_time') ? 0
+      : (log === 'assisted_reps' ? (ex && ex.w > 0 ? ex.w : 200) : (ex && ex.w != null ? ex.w : 200));
+    const reps = log === 'weight_distance' ? 0
+      : (log === 'distance_time' ? (ex && ex.r >= 60 ? ex.r : 1200)
+        : (log === 'time' || log === 'weight_time' ? (ex && ex.r >= 5 ? ex.r : 45)
+          : (ex && ex.r > 0 ? ex.r : (log === 'bw_reps' || log === 'reps' ? 15 : 10))));
+    const distance = log === 'distance_time' ? 3000 : (log === 'weight_distance' ? 40 : 0);
+    return { weight, reps, distance };
+  }
+
+  function isTimedLog(log) { return log === 'time' || log === 'weight_time' || log === 'distance_time'; }
+  function supportsWarmup(log) {
+    return log === 'weight_reps' || log === 'bw_reps' || log === 'assisted_reps' || log === 'weight_time' || log === 'weight_distance';
+  }
+  function fieldsForLog(log, showTimeWeight) {
+    if (log === 'reps') return ['reps'];
+    if (log === 'time') return showTimeWeight ? ['weight', 'time'] : ['time'];
+    if (log === 'weight_time') return ['weight', 'time'];
+    if (log === 'distance_time') return ['distance', 'time'];
+    if (log === 'weight_distance') return ['weight', 'distance'];
+    return ['weight', 'reps'];
+  }
+
+  function formatSetBrief(meta, wTenths, col2, distMeters, side) {
+    const log = meta.log || 'weight_reps';
+    const prefix = side ? (side === 'L' ? '左 ' : '右 ') : '';
+    if (log === 'bw_reps') return prefix + (wTenths > 0 ? '+' + kg(wTenths) + ' kg × ' : '自重 × ') + col2;
+    if (log === 'assisted_reps') return prefix + (wTenths > 0 ? '−' + kg(wTenths) + ' kg × ' : '自重 × ') + col2;
+    if (log === 'reps') return prefix + col2 + ' 次';
+    if (log === 'time') return prefix + (wTenths > 0 ? '+' + kg(wTenths) + ' kg · ' : '') + formatSec(col2);
+    if (log === 'weight_time') return prefix + (wTenths > 0 ? kg(wTenths) + ' kg · ' : '') + formatSec(col2);
+    if (log === 'distance_time') return prefix + (distMeters > 0 ? formatDist(distMeters) + ' · ' : '') + formatSec(col2);
+    if (log === 'weight_distance') return prefix + (wTenths > 0 ? kg(wTenths) + ' kg · ' : '') + formatDist(distMeters);
+    return prefix + kg(wTenths) + '×' + col2;
+  }
+
+  function timerElapsedMs(t) {
+    if (!t) return 0;
+    return t.elapsedMs + (t.running ? Math.max(0, Date.now() - t.startedAt) : 0);
+  }
+  function timerCurrentSec(t) {
+    if (!t) return 0;
+    const elapsedSec = Math.floor(timerElapsedMs(t) / 1000);
+    return t.mode === 'down' ? Math.max(0, t.targetSec - elapsedSec) : Math.min(86400, elapsedSec);
+  }
+  function parseTimeText(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return 0;
+    if (s.includes(':')) {
+      const parts = s.split(':').map(p => parseInt(p, 10) || 0);
+      if (parts.length === 2) return Math.max(0, Math.min(86400, parts[0] * 60 + parts[1]));
+      if (parts.length >= 3) return Math.max(0, Math.min(86400, parts[0] * 3600 + parts[1] * 60 + parts[2]));
+    }
+    const n = parseInt(s, 10);
+    return Number.isNaN(n) ? null : Math.max(0, Math.min(86400, n));
+  }
+  function parseDistMeters(raw, unit) {
+    const n = parseFloat(String(raw || '').trim());
+    if (Number.isNaN(n)) return null;
+    const m = unit === 'km' ? Math.round(n * 1000) : Math.round(n);
+    return Math.max(0, Math.min(500000, m));
+  }
+  function distInputText(meters, unit) {
+    const m = Math.max(0, Math.round(meters || 0));
+    if (unit === 'km') {
+      const km = m / 1000;
+      return Number.isInteger(km) ? String(km) : km.toFixed(2).replace(/\.?0+$/, '');
+    }
+    return String(m);
+  }
+
   function compactVol(v) {
     if (v >= 10000) return (v / 1000).toFixed(1) + 't';
     if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
@@ -237,8 +380,10 @@
   function completedGroups(w) {
     if (!w) return [];
     const all = (w.kept || []).concat(w.moves || []);
-    return all.map(g => ({ key: g.key, name: g.name, sets: (g.sets || []).filter(s => s[3] === 1) }))
-      .filter(g => g.sets.length > 0);
+    return all.map(g => {
+      const out = { key: g.key, name: g.name, sets: (g.sets || []).filter(s => s[3] === 1) };
+      return attachMeta(out, moveMeta(g));
+    }).filter(g => g.sets.length > 0);
   }
 
   function volText(kg) { return kg >= 10000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(kg).toLocaleString('en-US') + ' kg'; }
@@ -265,14 +410,102 @@
       : '<span class="vs-pct down">达上次 ' + Math.round(v.now / v.previous * 100) + '%</span>';
   }
 
+  function groupSetVolume(w, g, row) {
+    if (!row || row[3] !== 1) return 0;
+    const mark = (w.marks || {})[row[0]] || {};
+    if (mark.t === 'warmup') return 0;
+    const meta = moveMeta(g);
+    if (STATS && STATS.setVolume) {
+      return STATS.setVolume({ weight: row[1] / 10, reps: row[2], log: meta.log, sides: meta.sides, load: meta.load, side: mark.side || '' });
+    }
+    return (row[1] / 10) * row[2];
+  }
+
+  function groupTotals(w, g) {
+    const meta = moveMeta(g);
+    const marks = w.marks || {};
+    let vol = 0, reps = 0, dur = 0, dist = 0, minAssist = 0;
+    for (const s of g.sets || []) {
+      if (s[3] !== 1) continue;
+      const m = marks[s[0]] || {};
+      if (m.t === 'warmup') continue;
+      const obj = { weight: s[1] / 10, reps: s[2], distance: m.d || 0, log: meta.log, sides: meta.sides, load: meta.load, side: m.side || '' };
+      if (STATS) {
+        vol += STATS.setVolume(obj);
+        reps += STATS.setReps(obj);
+        dur += STATS.setDuration(obj);
+        dist += STATS.setDistance(obj);
+      } else {
+        vol += (s[1] / 10) * s[2];
+        reps += s[2];
+      }
+      if (meta.log === 'assisted_reps' && s[1] > 0) {
+        const wkg = s[1] / 10;
+        if (!minAssist || wkg < minAssist) minAssist = wkg;
+      }
+    }
+    return { vol: Math.round(vol), reps, dur, dist, minAssist };
+  }
+
+  function lastExerciseMetric(w, key, log) {
+    const t = w.startedAt || Date.now();
+    const earlier = (ui.model.history || []).filter(x => x && x.session !== w.session && (x.startedAt || x.endedAt || 0) < t)
+      .sort((a, b) => (b.startedAt || b.endedAt || 0) - (a.startedAt || a.endedAt || 0));
+    for (const x of earlier) {
+      const own = STATS ? STATS.working(x).filter(s => s.key === key) : [];
+      if (!own.length) continue;
+      if (log === 'bw_reps' || log === 'reps') {
+        const total = own.reduce((a, s) => a + STATS.setReps(s), 0);
+        if (total > 0) return total;
+      } else if (log === 'assisted_reps') {
+        const vals = own.filter(s => s.weight > 0).map(s => s.weight);
+        if (vals.length) return Math.min.apply(null, vals);
+      } else if (log === 'time' || log === 'weight_time') {
+        const total = own.reduce((a, s) => a + STATS.setDuration(s), 0);
+        if (total > 0) return total;
+      } else if (log === 'distance_time' || log === 'weight_distance') {
+        const total = own.reduce((a, s) => a + STATS.setDistance(s), 0);
+        if (total > 0) return total;
+      }
+    }
+    return 0;
+  }
+
   /** Under an exercise in the workout: this time so far against the last time it was trained. */
-  function exVsLine(v) {
-    if (!v || !(v.previous > 0)) return '';
-    if (!(v.now > 0)) return '<div class="ex-vs tabular">上次 ' + volText(v.previous) + '</div>';
-    return '<div class="ex-vs tabular">' + liveVs(v) + ' · ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
+  function exVsLine(w, g, v) {
+    const meta = moveMeta(g);
+    if (meta.log === 'weight_reps') {
+      if (!v || !(v.previous > 0)) return '';
+      if (!(v.now > 0)) return '<div class="ex-vs tabular">上次 ' + volText(v.previous) + '</div>';
+      return '<div class="ex-vs tabular">' + liveVs(v) + ' · ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
+    }
+    const prev = lastExerciseMetric(w, g.key, meta.log);
+    if (!(prev > 0)) return '';
+    const cur = groupTotals(w, g);
+    if (meta.log === 'bw_reps' || meta.log === 'reps') {
+      if (!cur.reps) return '<div class="ex-vs tabular">上次共 ' + prev + ' 次</div>';
+      return '<div class="ex-vs tabular">本次 ' + cur.reps + ' 次 / 上次 ' + prev + ' 次</div>';
+    }
+    if (meta.log === 'assisted_reps') {
+      if (!cur.minAssist) return '<div class="ex-vs tabular">上次最少辅助 −' + kg(Math.round(prev * 10)) + ' kg</div>';
+      const better = cur.minAssist < prev;
+      return '<div class="ex-vs tabular">' + (better ? '<span class="vs-pct up">辅助减少</span> · ' : '') +
+        '本次 −' + kg(Math.round(cur.minAssist * 10)) + ' kg / 上次 −' + kg(Math.round(prev * 10)) + ' kg</div>';
+    }
+    if (meta.log === 'time' || meta.log === 'weight_time') {
+      if (!cur.dur) return '<div class="ex-vs tabular">上次累计 ' + formatSec(prev) + '</div>';
+      return '<div class="ex-vs tabular">本次 ' + formatSec(cur.dur) + ' / 上次 ' + formatSec(prev) + '</div>';
+    }
+    if (meta.log === 'distance_time' || meta.log === 'weight_distance') {
+      if (!cur.dist) return '<div class="ex-vs tabular">上次 ' + formatDist(prev) + '</div>';
+      return '<div class="ex-vs tabular">本次 ' + formatDist(cur.dist) + ' / 上次 ' + formatDist(prev) + '</div>';
+    }
+    return '';
   }
 
   function calcVolume(w) {
+    if (!w) return 0;
+    if (STATS && STATS.summary) return STATS.summary(w).volume;
     let total = 0;
     const groups = completedGroups(w);
     for (let i = 0; i < groups.length; i++) {
@@ -333,10 +566,16 @@
     if (tpl.restSeconds !== w.restSeconds) return true;
     const a = tpl.moves || [], b = w.moves || [];
     if (a.length !== b.length) return true;
+    const marks = w.marks || {};
     for (let i = 0; i < a.length; i++) {
       if (a[i].key !== b[i].key || a[i].sets.length !== b[i].sets.length) return true;
+      const ma = moveMeta(a[i]), mb = moveMeta(b[i]);
+      if (ma.log !== mb.log || ma.sides !== mb.sides || ma.load !== mb.load) return true;
       for (let j = 0; j < a[i].sets.length; j++) {
         if (a[i].sets[j][1] !== b[i].sets[j][1] || a[i].sets[j][2] !== b[i].sets[j][2]) return true;
+        const da = a[i].sets[j][5] || 0;
+        const db = (marks[b[i].sets[j][0]] && marks[b[i].sets[j][0]].d) || 0;
+        if (da !== db) return true;
       }
     }
     return false;
@@ -481,6 +720,112 @@
       '</div></div>';
   }
 
+  function hasTimeWeight(g, meta) {
+    return meta.log === 'time' && (g.sets || []).some(s => s[1] > 0);
+  }
+
+  function weightColLabel(meta) {
+    if (meta.log === 'bw_reps' || (meta.log === 'time' && meta.load === 'added')) return '附加 (+kg)';
+    if (meta.log === 'assisted_reps') return '辅助 (−kg)';
+    if (meta.log === 'weight_time' || meta.log === 'weight_distance') return '负重 (kg)';
+    return '重量 (kg)';
+  }
+
+  function setGridClass(meta, isDraft, showTimeWeight) {
+    const log = meta.log;
+    if (isDraft) {
+      if (log === 'reps' || (log === 'time' && !showTimeWeight)) return 'set-cols-1-draft';
+      return 'set-cols-2-draft';
+    }
+    if (log === 'reps') return 'set-cols-1';
+    if (log === 'weight_time' || (log === 'time' && showTimeWeight)) return 'set-cols-wt';
+    return '';
+  }
+
+  function setHeadHtml(meta, isDraft, showTimeWeight) {
+    const log = meta.log;
+    const cls = setGridClass(meta, isDraft, showTimeWeight);
+    const tail = isDraft ? '' : '完成';
+    let cols;
+    if (log === 'reps') {
+      cols = '<span>组</span><span>次数</span><span>' + tail + '</span>';
+    } else if (log === 'time') {
+      if (isDraft) {
+        cols = showTimeWeight
+          ? '<span>组</span><span>附加 (+kg)</span><span>目标时长</span><span></span>'
+          : '<span>组</span><span>目标时长</span><span></span>';
+      } else {
+        cols = showTimeWeight
+          ? '<span>组</span><span>附加 (+kg)</span><span>时长</span><span></span><span>完成</span>'
+          : '<span>组</span><span>时长</span><span>计时</span><span>完成</span>';
+      }
+    } else if (log === 'weight_time') {
+      cols = isDraft
+        ? '<span>组</span><span>' + weightColLabel(meta) + '</span><span>目标时长</span><span></span>'
+        : '<span>组</span><span>' + weightColLabel(meta) + '</span><span>时长</span><span></span><span>完成</span>';
+    } else if (log === 'distance_time') {
+      cols = '<span>组</span><span>距离</span><span>时长</span><span>' + tail + '</span>';
+    } else if (log === 'weight_distance') {
+      cols = '<span>组</span><span>' + weightColLabel(meta) + '</span><span>距离</span><span>' + tail + '</span>';
+    } else {
+      cols = '<span>组</span><span>' + weightColLabel(meta) + '</span><span>次数</span><span>' + tail + '</span>';
+    }
+    return '<div class="set-head' + (cls ? ' ' + cls : '') + '">' + cols + '</div>';
+  }
+
+  function weightBtnText(meta, tenths) {
+    if (meta.log === 'bw_reps' || meta.log === 'time') return tenths > 0 ? '+' + kg(tenths) : '自重';
+    if (meta.log === 'assisted_reps') return tenths > 0 ? '−' + kg(tenths) : '0';
+    return kg(tenths);
+  }
+
+  function weightBtnClass(meta, tenths) {
+    if ((meta.log === 'bw_reps' || meta.log === 'time') && !tenths) return ' val-muted';
+    if (meta.log === 'assisted_reps' && tenths > 0) return ' val-assist';
+    return '';
+  }
+
+  function inlineTimerHtml(t) {
+    const cur = timerCurrentSec(t);
+    const alertCls = t.mode === 'down' && cur === 0 && !t.running && t.elapsedMs > 0 ? ' done-alert' : '';
+    return (
+      '<div class="inline-timer' + alertCls + '" data-timer-row="' + t.rowId + '">' +
+        '<div class="inline-timer-top">' +
+          '<div class="inline-timer-modes">' +
+            '<button type="button" class="inline-timer-mode' + (t.mode === 'up' ? ' on' : '') + '" data-act="timerMode" data-mode="up">正计时</button>' +
+            '<button type="button" class="inline-timer-mode' + (t.mode === 'down' ? ' on' : '') + '" data-act="timerMode" data-mode="down">倒计时 ' + formatSec(t.targetSec) + '</button>' +
+          '</div>' +
+          '<div id="inline-timer-clock" class="inline-timer-clock tabular">' + formatSec(cur) + '</div>' +
+        '</div>' +
+        '<div class="inline-timer-ops">' +
+          '<button type="button" class="btn ' + (t.running ? '' : 'btn-accent-soft') + '" data-act="timerToggle">' + (t.running ? '⏸ 暂停' : '▶ 开始') + '</button>' +
+          '<button type="button" class="btn" data-act="timerReset">重置</button>' +
+          '<button type="button" class="btn btn-primary" data-act="timerDone">完成并填入</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function collapsedStatText(w, g, gd, vsItem) {
+    const meta = moveMeta(g);
+    const t = groupTotals(w, g);
+    let extra = '';
+    if (meta.log === 'weight_reps') {
+      extra = (t.vol ? ' · ' + volText(t.vol) : '') + (liveVs(vsItem) ? ' · ' + liveVs(vsItem) : '');
+    } else if (meta.log === 'bw_reps') {
+      extra = (t.reps ? ' · ' + t.reps + ' 次' : '') + (t.vol ? ' · +' + volText(t.vol) : '');
+    } else if (meta.log === 'assisted_reps') {
+      extra = (t.minAssist ? ' · 最少 −' + kg(Math.round(t.minAssist * 10)) + ' kg' : '') + (t.reps ? ' · ' + t.reps + ' 次' : '');
+    } else if (meta.log === 'reps') {
+      extra = t.reps ? ' · ' + t.reps + ' 次' : '';
+    } else if (meta.log === 'time' || meta.log === 'weight_time') {
+      extra = t.dur ? ' · ' + formatSec(t.dur) : '';
+    } else if (meta.log === 'distance_time' || meta.log === 'weight_distance') {
+      extra = (t.dist ? ' · ' + formatDist(t.dist) : '') + (t.dur ? ' · ' + formatSec(t.dur) : '');
+    }
+    return gd + '/' + g.sets.length + ' 组' + extra;
+  }
+
   function renderActiveWorkout() {
     const prevScroll = bodyEl.querySelector('.scroll-pane');
     const savedTop = prevScroll ? prevScroll.scrollTop : 0;
@@ -490,15 +835,19 @@
     const vs = liveCompare(w);
     const focus = currentFocus(w);
     const online = !!ui.model.online;
+    const marks = w.marks || {};
 
     const movesHtml = !(w.moves || []).length
       ? '<div class="card" style="text-align:center;padding:24px;"><div style="font-weight:800;color:var(--ink-strong);">空白训练已就绪</div><div style="font-size:12px;color:var(--muted);margin-top:4px;">点击下方「添加动作」从动作库挑选动作</div></div>'
       : w.moves.map((g, gi) => {
           const ex = resolveEx(g.key);
+          const meta = moveMeta(g);
           const gd = g.sets.filter(s => s[3] === 1).length;
           const allDone = g.sets.length > 0 && gd === g.sets.length;
           const isCollapsed = isFolded(w, g, gi);
-          const gVol = Math.round(g.sets.reduce((acc, s) => acc + (s[3] ? (s[1] / 10) * s[2] : 0), 0));
+          const showTW = hasTimeWeight(g, meta);
+          const gridCls = setGridClass(meta, false, showTW);
+          const recBadge = ex && ex.rc ? '<span class="ex-log-tag recovery">恢复</span>' : '';
 
           if (isCollapsed) {
             return (
@@ -506,9 +855,8 @@
                 '<div class="ex-id-group">' +
                   gifHtml(g.key, 'gif-sm') +
                   '<div style="min-width:0;">' +
-                    '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
-                    '<div class="ex-sub tabular" style="color:' + (allDone ? 'var(--success)' : 'var(--muted)') + ';">' + gd + '/' + g.sets.length + ' 组' + (gVol ? ' · ' + gVol + ' kg' : '') +
-                      (liveVs(vs.byKey[g.key]) ? ' · ' + liveVs(vs.byKey[g.key]) : '') + '</div>' +
+                    '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + recBadge + '</div>' +
+                    '<div class="ex-sub tabular" style="color:' + (allDone ? 'var(--success)' : 'var(--muted)') + ';">' + collapsedStatText(w, g, gd, vs.byKey[g.key]) + '</div>' +
                   '</div>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
@@ -519,24 +867,64 @@
             );
           }
 
-          const labels = setLabels(g.sets, s => ((w.marks || {})[s[0]] || {}).t);
+          const labels = setLabels(g.sets, s => (marks[s[0]] || {}).t);
           const rows = g.sets.map((s, si) => {
             const done = s[3] === 1;
             const isFoc = !!(focus && focus.row[0] === s[0]);
-            const cls = 'set-row' + (done ? ' done' : isFoc ? ' focused' : '') + (labels[si] === '热' ? ' warmup' : '');
+            const mark = marks[s[0]] || {};
+            const dist = mark.d || 0;
+            const cls = 'set-row' + (gridCls ? ' ' + gridCls : '') + (done ? ' done' : isFoc ? ' focused' : '') + (labels[si] === '热' ? ' warmup' : '');
+            const tActive = ui.timer && ui.timer.rowId === s[0] ? ui.timer : null;
+
+            let cells = '';
+            if (meta.log === 'reps') {
+              cells = '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="reps">' + s[2] + '</button>';
+            } else if (meta.log === 'time') {
+              const tBtnLabel = tActive ? (tActive.running ? '⏸ ' : '▶ ') + formatSec(timerCurrentSec(tActive)) : '▶ 计时';
+              if (showTW) {
+                cells =
+                  '<button type="button" class="val-btn tabular' + weightBtnClass(meta, s[1]) + '" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + weightBtnText(meta, s[1]) + '</button>' +
+                  '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="time">' + formatSec(s[2]) + '</button>' +
+                  '<button type="button" id="timer-btn-' + s[0] + '" class="val-btn val-timer val-timer-mini' + (tActive && tActive.running ? ' running' : '') + '" data-act="timerOpen" data-id="' + s[0] + '" aria-label="计时">' + (tActive && tActive.running ? '⏸' : '▶') + '</button>';
+              } else {
+                cells =
+                  '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="time">' + formatSec(s[2]) + '</button>' +
+                  '<button type="button" id="timer-btn-' + s[0] + '" class="val-btn val-timer tabular' + (tActive && tActive.running ? ' running' : '') + '" data-act="timerOpen" data-id="' + s[0] + '">' + tBtnLabel + '</button>';
+              }
+            } else if (meta.log === 'weight_time') {
+              cells =
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + kg(s[1]) + '</button>' +
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="time">' + formatSec(s[2]) + '</button>' +
+                '<button type="button" id="timer-btn-' + s[0] + '" class="val-btn val-timer val-timer-mini' + (tActive && tActive.running ? ' running' : '') + '" data-act="timerOpen" data-id="' + s[0] + '" aria-label="计时">' + (tActive && tActive.running ? '⏸' : '▶') + '</button>';
+            } else if (meta.log === 'distance_time') {
+              cells =
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="distance">' + formatDist(dist) + '</button>' +
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="time">' + formatSec(s[2]) + '</button>';
+            } else if (meta.log === 'weight_distance') {
+              cells =
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + kg(s[1]) + '</button>' +
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="distance">' + formatDist(dist) + '</button>';
+            } else {
+              cells =
+                '<button type="button" class="val-btn tabular' + weightBtnClass(meta, s[1]) + '" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + weightBtnText(meta, s[1]) + '</button>' +
+                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="reps">' + s[2] + '</button>';
+            }
+
+            const pace = meta.log === 'distance_time' && dist >= 400 && s[2] > 0 ? formatPace(s[2] / (dist / 1000)) : '';
             return (
               '<div class="' + cls + '">' +
                 '<button type="button" class="set-idx tabular" data-act="focusSet" data-id="' + s[0] + '">' +
                   '<span>' + labels[si] + '</span>' +
                   (isFoc ? '<span style="width:5px;height:5px;border-radius:50%;background:var(--accent);"></span>' : '') +
                 '</button>' +
-                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="weight">' + kg(s[1]) + '</button>' +
-                '<button type="button" class="val-btn tabular" data-act="openPad" data-target="active" data-id="' + s[0] + '" data-field="reps">' + s[2] + '</button>' +
+                cells +
                 '<div class="set-ops">' +
                   (g.sets.length > 1 ? '<button type="button" class="del-set-btn" data-act="removeSet" data-gi="' + gi + '" data-si="' + si + '">×</button>' : '') +
                   '<button type="button" class="done-btn ' + (done ? 'checked' : '') + '" data-act="toggleDone" data-id="' + s[0] + '" data-prev="' + s[3] + '">✓</button>' +
                 '</div>' +
-              '</div>'
+                (pace ? '<div class="set-sub-note tabular">配速 ' + pace + '</div>' : '') +
+              '</div>' +
+              (tActive ? inlineTimerHtml(tActive) : '')
             );
           }).join('');
 
@@ -548,7 +936,7 @@
                   gifHtml(g.key, 'gif-sm') +
                   '<div class="ex-text">' +
                     '<div class="ex-title-row">' +
-                      '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                      '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + recBadge + '</div>' +
                       '<div class="ex-tools">' +
                         '<button type="button" class="tool-chip" data-act="openPicker" data-mode="replace" data-gi="' + gi + '">换</button>' +
                         '<button type="button" class="tool-chip" data-act="toggleFold" data-gi="' + gi + '">收起</button>' +
@@ -556,14 +944,16 @@
                       '</div>' +
                     '</div>' +
                     '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
-                    exVsLine(vs.byKey[g.key]) +
+                    exVsLine(w, g, vs.byKey[g.key]) +
                   '</div>' +
                 '</div>' +
               '</div>' +
-              '<div class="set-head"><span>组</span><span>重量 (kg)</span><span>次数</span><span>完成</span></div>' +
+              setHeadHtml(meta, false, showTW) +
               rows +
-              '<div class="add-set-row"><button type="button" class="add-set-btn" data-act="addWarmup" data-gi="' + gi + '">＋ 热身组</button>' +
-              '<button type="button" class="add-set-btn" data-act="addSet" data-gi="' + gi + '">＋ 添加一组</button></div>' +
+              '<div class="add-set-row">' +
+                (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="addWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
+                '<button type="button" class="add-set-btn" data-act="addSet" data-gi="' + gi + '">＋ 添加一组</button>' +
+              '</div>' +
             '</section>'
           );
         }).join('');
@@ -606,15 +996,43 @@
     const previous = bodyEl.querySelector('.editor-pane');
     const savedTop = previous ? previous.scrollTop : 0;
     const movesHtml = d.moves.map((g, gi) => {
+      const meta = moveMeta(g);
+      const showTW = hasTimeWeight(g, meta);
+      const gridCls = setGridClass(meta, true, showTW);
       const labels = setLabels(g.sets, s => s[4]);
-      const rows = g.sets.map((s, si) =>
-        '<div class="set-row' + (labels[si] === '热' ? ' warmup' : '') + '" style="grid-template-columns:40px 1fr 1fr 38px;">' +
-          '<div class="set-idx tabular">' + labels[si] + '</div>' +
-          '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="weight">' + kg(s[1]) + '</button>' +
-          '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="reps">' + s[2] + '</button>' +
-          '<button type="button" class="del-set-btn" data-act="draftRemoveSet" data-gi="' + gi + '" data-si="' + si + '" ' + (g.sets.length <= 1 ? 'disabled style="opacity:0.35;"' : '') + '>×</button>' +
-        '</div>'
-      ).join('');
+      const rows = g.sets.map((s, si) => {
+        const dist = s[5] || 0;
+        let cells = '';
+        if (meta.log === 'reps') {
+          cells = '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="reps">' + s[2] + '</button>';
+        } else if (meta.log === 'time') {
+          cells = (showTW ? '<button type="button" class="val-btn tabular' + weightBtnClass(meta, s[1]) + '" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="weight">' + weightBtnText(meta, s[1]) + '</button>' : '') +
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="time">' + formatSec(s[2]) + '</button>';
+        } else if (meta.log === 'weight_time') {
+          cells =
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="weight">' + kg(s[1]) + '</button>' +
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="time">' + formatSec(s[2]) + '</button>';
+        } else if (meta.log === 'distance_time') {
+          cells =
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="distance">' + formatDist(dist) + '</button>' +
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="time">' + formatSec(s[2]) + '</button>';
+        } else if (meta.log === 'weight_distance') {
+          cells =
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="weight">' + kg(s[1]) + '</button>' +
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="distance">' + formatDist(dist) + '</button>';
+        } else {
+          cells =
+            '<button type="button" class="val-btn tabular' + weightBtnClass(meta, s[1]) + '" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="weight">' + weightBtnText(meta, s[1]) + '</button>' +
+            '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="reps">' + s[2] + '</button>';
+        }
+        return (
+          '<div class="set-row ' + gridCls + (labels[si] === '热' ? ' warmup' : '') + '">' +
+            '<div class="set-idx tabular">' + labels[si] + '</div>' +
+            cells +
+            '<button type="button" class="del-set-btn" data-act="draftRemoveSet" data-gi="' + gi + '" data-si="' + si + '" ' + (g.sets.length <= 1 ? 'disabled style="opacity:0.35;"' : '') + '>×</button>' +
+          '</div>'
+        );
+      }).join('');
       return (
         '<section class="ex-card drag-item">' +
           '<div class="ex-head" data-drag-handle>' +
@@ -627,10 +1045,12 @@
               '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
             '</div>' +
           '</div>' +
-          '<div class="set-head" style="grid-template-columns:40px 1fr 1fr 38px;"><span>组</span><span>重量 (kg)</span><span>次数</span><span></span></div>' +
+          setHeadHtml(meta, true, showTW) +
           rows +
-          '<div class="add-set-row"><button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' +
-          '<button type="button" class="add-set-btn" data-act="draftAddSet" data-gi="' + gi + '">＋ 添加一组</button></div>' +
+          '<div class="add-set-row">' +
+            (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
+            '<button type="button" class="add-set-btn" data-act="draftAddSet" data-gi="' + gi + '">＋ 添加一组</button>' +
+          '</div>' +
         '</section>'
       );
     }).join('');
@@ -1326,13 +1746,14 @@
       if (!tpl) return closeOverlay();
       const rows = (tpl.moves || []).map(m => {
         const ex = resolveEx(m.key);
+        const first = m.sets[0] || [0, 0, 0, 0];
         return (
           '<div class="lib-item" data-act="exDetail" data-key="' + esc(m.key) + '">' +
             '<div class="lib-item-main">' +
               gifHtml(m.key, 'gif-md') +
               '<div style="min-width:0;flex:1;">' +
                 '<div class="lib-item-name">' + esc(m.name) + '</div>' +
-                '<div class="lib-item-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + m.sets.length + ' 组 · ' + kg(m.sets[0][1]) + ' kg × ' + m.sets[0][2] + '</div>' +
+                '<div class="lib-item-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + m.sets.length + ' 组 · ' + esc(formatSetBrief(moveMeta(m), first[1], first[2], first[5] || 0)) + '</div>' +
               '</div>' +
             '</div>' +
             '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
@@ -1359,6 +1780,10 @@
       const seg = (act, list, value) => '<div class="custom-seg">' + list.map(item =>
         '<button type="button" class="chip-btn' + (item === value ? ' on' : '') + '" aria-pressed="' + (item === value) +
         '" data-act="' + act + '" data-val="' + item + '">' + item + '</button>').join('') + '</div>';
+      const curLog = ov.log || 'weight_reps';
+      const logSeg = '<div class="custom-seg">' + LOG_OPTIONS.map(o =>
+        '<button type="button" class="chip-btn' + (o.log === curLog ? ' on' : '') + '" aria-pressed="' + (o.log === curLog) +
+        '" data-act="customLog" data-val="' + o.log + '">' + o.label + '</button>').join('') + '</div>';
       const returns = ov.back || ov.detail;
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="' + (returns ? 'customBack' : 'closeOverlay') + '"></div>' +
@@ -1371,6 +1796,7 @@
             '<label class="profile-field full">动作名称<input id="custom-name" maxlength="30" placeholder="例如：绳索单臂反向飞鸟" value="' + esc(ov.name) + '"></label>' +
             '<div class="custom-label">部位</div>' + seg('customPart', PARTS.slice(1), ov.part) +
             '<div class="custom-label">器械</div>' + seg('customEquip', EQUIPS, ov.equip) +
+            '<div class="custom-label">记录方式</div>' + logSeg +
             '<p class="profile-note">' + (ov.edit ? '改名后，计划里的这个动作一起改名；已完成的训练记录保留当时的名字。'
               : '保存后出现在动作库对应部位和器械分组里，可以加入训练和计划。在动作详情里可以添加图片、动图或视频。') + '</p>' +
             (ov.error ? '<p class="form-error">' + esc(ov.error) + '</p>' : '') +
@@ -1436,24 +1862,44 @@
     }
 
     if (ov.type === 'keypad') {
-      const isW = ov.field === 'weight';
-      const steps = isW ? [-2.5, -0.5, 0.5, 2.5] : [-2, -1, 1, 2];
-      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', isW ? '.' : '00', '0', '⌫'];
+      const f = ov.field;
+      const log = ov.log || 'weight_reps';
+      const isW = f === 'weight', isT = f === 'time', isD = f === 'distance';
+      const fields = ov.fields || ['weight', 'reps'];
+      const otherField = fields.length > 1 ? fields.find(x => x !== f) : null;
+      const otherLabel = otherField === 'weight' ? '切到重量' : otherField === 'time' ? '切到时长' : otherField === 'distance' ? '切到距离' : '切到次数';
+      const steps = isW ? [-2.5, -0.5, 0.5, 2.5]
+        : isT ? [-30, -10, 10, 30]
+        : isD ? (ov.unit === 'km' ? [-1, -0.5, 0.5, 1] : [-50, -10, 10, 50])
+        : [-2, -1, 1, 2];
+      const stepLabel = s => {
+        const sign = s > 0 ? '+' + s : String(s);
+        return isT ? sign + 's' : sign;
+      };
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', isT ? ':' : (isW || (isD && ov.unit === 'km') ? '.' : '00'), '0', '⌫'];
+      const unitHtml = isW
+        ? '<span style="font-size:14px;color:var(--muted);">' + (log === 'bw_reps' ? '+kg' : log === 'assisted_reps' ? '−kg 辅助' : 'kg') + '</span>'
+        : isT ? '<span style="font-size:14px;color:var(--muted);">分:秒</span>'
+        : isD ? '<span class="keypad-unit-seg">' +
+            '<button type="button" class="keypad-unit-btn' + (ov.unit === 'km' ? ' on' : '') + '" data-act="padUnit" data-unit="km">km</button>' +
+            '<button type="button" class="keypad-unit-btn' + (ov.unit === 'm' ? ' on' : '') + '" data-act="padUnit" data-unit="m">m</button>' +
+          '</span>'
+        : '<span style="font-size:14px;color:var(--muted);">次</span>';
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
         '<div class="sheet">' +
           '<div class="sheet-head keypad-head">' +
             '<div class="keypad-title">' +
               '<div class="page-sub">' + esc(ov.title) + '</div>' +
-              '<div class="keypad-val tabular">' + esc(ov.text || '0') + ' <span style="font-size:14px;color:var(--muted);">' + (isW ? 'kg' : '次') + '</span></div>' +
+              '<div class="keypad-val tabular">' + esc(ov.text || '0') + ' ' + unitHtml + '</div>' +
             '</div>' +
             '<div class="keypad-head-actions">' +
-              '<button type="button" class="btn btn-sm" data-act="padSwitch">' + (isW ? '切到次数' : '切到重量') + '</button>' +
+              (otherField ? '<button type="button" class="btn btn-sm" data-act="padSwitch">' + otherLabel + '</button>' : '') +
               '<button type="button" class="btn btn-primary btn-sm" data-act="padCommit">完成</button>' +
             '</div>' +
           '</div>' +
           '<div class="keypad-steps">' +
-            steps.map(s => '<button type="button" class="btn btn-sm tabular" data-act="padStep" data-val="' + s + '">' + (s > 0 ? '+' + s : s) + '</button>').join('') +
+            steps.map(s => '<button type="button" class="btn btn-sm tabular" data-act="padStep" data-val="' + s + '">' + stepLabel(s) + '</button>').join('') +
           '</div>' +
           fillButtons(ov) +
           '<div class="keypad-grid">' +
@@ -1532,7 +1978,7 @@
         const work = m.sets.filter(s => s[4] !== 'warmup'), first = (work[0] || m.sets[0]);
         return '<div class="lib-item"><div class="lib-item-main">' + gifHtml(m.key, 'gif-md') +
           '<div style="min-width:0;flex:1;"><div class="lib-item-name">' + esc(m.name) + '</div>' +
-          '<div class="lib-item-sub tabular">' + m.sets.length + ' 组 · ' + kg(first[1]) + ' kg × ' + first[2] +
+          '<div class="lib-item-sub tabular">' + m.sets.length + ' 组 · ' + esc(formatSetBrief(moveMeta(m), first[1], first[2], first[5] || 0)) +
           (own ? ' · <b class="custom-badge">新的自定义动作</b>' : known ? '' : ' · 动作库没有，按名称记录') + '</div></div></div></div>';
       }).join('');
       overlayEl.innerHTML =
@@ -1645,17 +2091,24 @@
       const dk = dateKey(new Date(rec.startedAt || rec.endedAt));
       const durMin = Math.max(1, Math.round(((rec.endedAt || rec.startedAt) - (rec.startedAt || rec.endedAt)) / 60000));
       const groups = completedGroups(rec);
-      const bodyRows = groups.map(g =>
-        '<div class="card" style="padding:12px;">' +
-          '<div style="display:flex;align-items:center;gap:10px;">' +
-            gifHtml(g.key, 'gif-sm') +
-            '<div class="ex-name">' + esc(g.name) + '</div>' +
-          '</div>' +
-          '<div class="detail-set-grid">' +
-            g.sets.map((s, idx) => '<div class="detail-set-pill tabular">#' + (idx + 1) + ' ' + kg(s[1]) + '×' + s[2] + '</div>').join('') +
-          '</div>' +
-        '</div>'
-      ).join('') || '<div class="card" style="text-align:center;color:var(--muted);">本次无已完成组</div>';
+      const recMarks = rec.marks || {};
+      const bodyRows = groups.map(g => {
+        const meta = moveMeta(g);
+        return (
+          '<div class="card" style="padding:12px;">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+              gifHtml(g.key, 'gif-sm') +
+              '<div class="ex-name">' + esc(g.name) + '</div>' +
+            '</div>' +
+            '<div class="detail-set-grid">' +
+              g.sets.map((s, idx) => {
+                const mk = recMarks[s[0]] || {};
+                return '<div class="detail-set-pill tabular">#' + (idx + 1) + ' ' + esc(formatSetBrief(meta, s[1], s[2], mk.d || 0, mk.side || '')) + '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }).join('') || '<div class="card" style="text-align:center;color:var(--muted);">本次无已完成组</div>';
 
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
@@ -1943,7 +2396,15 @@
     if (act === 'shareTpl') {
       const tpl = ui.model.templates.find(t => t.id === Number(btn.dataset.id));
       if (!tpl || !SHARE) return;
-      const own = key => CUSTOM[key] ? { k: key, n: CUSTOM[key].n, p: CUSTOM[key].p, e: CUSTOM[key].e } : null;
+      const own = key => {
+        const c = CUSTOM[key];
+        if (!c) return null;
+        const out = { k: key, n: c.n, p: c.p, e: c.e };
+        if (c.lt) out.lt = c.lt;
+        if (c.sd) out.sd = c.sd;
+        if (c.ld) out.ld = c.ld;
+        return out;
+      };
       bridgeSend('copyText', { text: SHARE.encode(tpl, own) });
       btn.textContent = '已复制，粘贴到微信等发给好友';
       return;
@@ -2024,7 +2485,8 @@
       const g = ui.draft.moves[Number(btn.dataset.gi)];
       if (g && g.sets.length < 30) {
         const last = g.sets[g.sets.length - 1] || [0, 200, 10, 0];
-        g.sets.push([0, last[1], last[2], 0]);
+        const dist = last[5] || 0;
+        g.sets.push(dist > 0 ? [0, last[1], last[2], 0, '', dist] : [0, last[1], last[2], 0]);
         render();
       }
       return;
@@ -2034,8 +2496,12 @@
       if (g && g.sets.length < 30) {
         let at = 0;
         while (at < g.sets.length && g.sets[at][4] === 'warmup') at++;
-        const weight = at < g.sets.length ? Math.round(g.sets[at][1] / 2 / 25) * 25 : g.sets[at - 1][1];
-        g.sets.splice(at, 0, [0, weight, 10, 0, 'warmup']);
+        const ref = at < g.sets.length ? g.sets[at] : g.sets[at - 1];
+        const weight = at < g.sets.length ? Math.round(ref[1] / 2 / 25) * 25 : ref[1];
+        const meta = moveMeta(g);
+        const col2 = isTimedLog(meta.log) ? ref[2] : (meta.log === 'weight_distance' ? 0 : 10);
+        const dist = ref[5] || 0;
+        g.sets.splice(at, 0, dist > 0 ? [0, weight, col2, 0, 'warmup', dist] : [0, weight, col2, 0, 'warmup']);
         render();
       }
       return;
@@ -2144,6 +2610,81 @@
       return;
     }
 
+    if (act === 'timerOpen') {
+      const rowId = Number(btn.dataset.id);
+      const entry = findRowById(ui.model.workout, rowId);
+      if (!entry) return;
+      if (ui.timer && ui.timer.rowId === rowId) {
+        if (ui.timer.running) {
+          ui.timer.elapsedMs = timerElapsedMs(ui.timer);
+          ui.timer.running = false;
+        } else {
+          ui.timer = null;
+        }
+      } else {
+        ui.timer = {
+          rowId, mode: 'up', running: true, startedAt: Date.now(), elapsedMs: 0,
+          targetSec: Math.max(5, entry.row[2] || 60), alerted: false
+        };
+      }
+      renderActiveWorkout();
+      return;
+    }
+    if (act === 'timerMode' && ui.timer) {
+      ui.timer.mode = btn.dataset.mode === 'down' ? 'down' : 'up';
+      ui.timer.running = false;
+      ui.timer.elapsedMs = 0;
+      ui.timer.alerted = false;
+      renderActiveWorkout();
+      return;
+    }
+    if (act === 'timerToggle' && ui.timer) {
+      if (ui.timer.running) {
+        ui.timer.elapsedMs = timerElapsedMs(ui.timer);
+        ui.timer.running = false;
+      } else {
+        if (ui.timer.mode === 'down' && timerCurrentSec(ui.timer) === 0) {
+          ui.timer.elapsedMs = 0;
+          ui.timer.alerted = false;
+        }
+        ui.timer.startedAt = Date.now();
+        ui.timer.running = true;
+      }
+      renderActiveWorkout();
+      return;
+    }
+    if (act === 'timerReset' && ui.timer) {
+      ui.timer.running = false;
+      ui.timer.elapsedMs = 0;
+      ui.timer.alerted = false;
+      renderActiveWorkout();
+      return;
+    }
+    if (act === 'timerDone' && ui.timer) {
+      const w = ui.model.workout;
+      const entry = findRowById(w, ui.timer.rowId);
+      if (entry) {
+        const elapsedSec = Math.floor(timerElapsedMs(ui.timer) / 1000);
+        const recorded = ui.timer.mode === 'down'
+          ? (timerCurrentSec(ui.timer) === 0 ? ui.timer.targetSec : Math.max(1, elapsedSec))
+          : Math.max(1, elapsedSec);
+        const clamped = Math.min(86400, recorded);
+        if (clamped !== entry.row[2]) {
+          bridgeSend('edit', { session: w.session, id: entry.row[0], op: 'reps', expected: entry.row[2], value: clamped, token: 0 });
+        }
+        if (entry.row[3] === 0) {
+          const fold = foldFor(w), k = foldKey(entry.group, entry.gi);
+          delete fold.open[k];
+          delete fold.closed[k];
+          saveFold();
+          bridgeSend('edit', { session: w.session, id: entry.row[0], op: 'done', expected: 0, value: 1, token: 0 });
+        }
+      }
+      ui.timer = null;
+      renderActiveWorkout();
+      return;
+    }
+
     // Custom Numeric Keypad
     if (act === 'openPad') {
       const target = btn.dataset.target;
@@ -2151,23 +2692,50 @@
       if (target === 'active') {
         const entry = findRowById(ui.model.workout, Number(btn.dataset.id));
         if (!entry) return;
-        const rawVal = field === 'weight' ? entry.row[1] : entry.row[2];
+        const meta = moveMeta(entry.group);
+        const fields = fieldsForLog(meta.log, hasTimeWeight(entry.group, meta));
+        const mark = (ui.model.workout.marks || {})[entry.row[0]] || {};
+        const rawVal = field === 'weight' ? entry.row[1] : field === 'distance' ? (mark.d || 0) : entry.row[2];
+        const unit = field === 'distance' ? (meta.log === 'weight_distance' || (rawVal > 0 && rawVal < 1000) ? 'm' : 'km') : '';
+        const text = field === 'weight' ? kg(rawVal)
+          : field === 'time' ? formatSec(rawVal)
+          : field === 'distance' ? distInputText(rawVal, unit)
+          : String(rawVal);
         ui.overlay = {
-          type: 'keypad', target: 'active', rowId: entry.row[0], field,
+          type: 'keypad', target: 'active', rowId: entry.row[0], field, log: meta.log, fields, unit,
           expected: rawVal, title: entry.group.name + ' · 第 ' + (entry.si + 1) + ' 组',
-          text: field === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+          text, fresh: true
         };
       } else {
         const gi = Number(btn.dataset.gi), si = Number(btn.dataset.si);
         const g = ui.draft.moves[gi], s = g.sets[si];
-        const rawVal = field === 'weight' ? s[1] : s[2];
+        const meta = moveMeta(g);
+        const fields = fieldsForLog(meta.log, hasTimeWeight(g, meta));
+        const rawVal = field === 'weight' ? s[1] : field === 'distance' ? (s[5] || 0) : s[2];
+        const unit = field === 'distance' ? (meta.log === 'weight_distance' || (rawVal > 0 && rawVal < 1000) ? 'm' : 'km') : '';
+        const text = field === 'weight' ? kg(rawVal)
+          : field === 'time' ? formatSec(rawVal)
+          : field === 'distance' ? distInputText(rawVal, unit)
+          : String(rawVal);
         ui.overlay = {
-          type: 'keypad', target: 'draft', gi, si, field,
+          type: 'keypad', target: 'draft', gi, si, field, log: meta.log, fields, unit,
           title: g.name + ' · 第 ' + (si + 1) + ' 组',
-          text: field === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+          text, fresh: true
         };
       }
       renderOverlay();
+      return;
+    }
+    if (act === 'padUnit' && ui.overlay?.type === 'keypad' && ui.overlay.field === 'distance') {
+      const ov = ui.overlay;
+      const nextUnit = btn.dataset.unit === 'm' ? 'm' : 'km';
+      if (ov.unit !== nextUnit) {
+        const meters = parseDistMeters(ov.text, ov.unit);
+        ov.unit = nextUnit;
+        ov.text = distInputText(meters || 0, nextUnit);
+        ov.fresh = true;
+        renderOverlay();
+      }
       return;
     }
     if (act === 'padKey') {
@@ -2175,12 +2743,17 @@
       const k = btn.dataset.val;
       if (k === '⌫') { ov.text = ov.fresh ? '' : ov.text.slice(0, -1); ov.fresh = false; }
       else if (k === '.') { if (ov.fresh) { ov.text = '0.'; ov.fresh = false; } else if (!ov.text.includes('.')) ov.text += '.'; }
-      else {
+      else if (k === ':') {
+        if (ov.fresh) { ov.text = '0:'; ov.fresh = false; }
+        else if ((ov.text.match(/:/g) || []).length < 2) ov.text += ':';
+      } else {
         if (ov.fresh) { ov.text = k === '00' ? '0' : k; ov.fresh = false; }
         else {
           const next = ov.text + k;
           if (ov.field === 'weight' && next.includes('.') && next.split('.')[1].length > 1) return;
-          if (next.length > 5) return;
+          if (ov.field === 'distance' && ov.unit === 'km' && next.includes('.') && next.split('.')[1].length > 2) return;
+          const maxLen = ov.field === 'time' ? 8 : (ov.field === 'distance' ? 7 : 5);
+          if (next.length > maxLen) return;
           ov.text = next;
         }
       }
@@ -2190,10 +2763,21 @@
     if (act === 'padStep') {
       const ov = ui.overlay;
       const delta = Number(btn.dataset.val);
-      const cur = parseFloat(ov.text) || 0;
-      const max = ov.field === 'weight' ? 500 : 999;
-      const next = Math.max(0, Math.min(max, Math.round((cur + delta) * 10) / 10));
-      ov.text = ov.field === 'weight' ? (Number.isInteger(next) ? String(next) : next.toFixed(1)) : String(Math.round(next));
+      if (ov.field === 'time') {
+        const cur = parseTimeText(ov.text) || 0;
+        const next = Math.max(0, Math.min(86400, cur + delta));
+        ov.text = formatSec(next);
+      } else if (ov.field === 'distance') {
+        const curMeters = parseDistMeters(ov.text, ov.unit) || 0;
+        const deltaMeters = ov.unit === 'km' ? Math.round(delta * 1000) : Math.round(delta);
+        const next = Math.max(0, Math.min(500000, curMeters + deltaMeters));
+        ov.text = distInputText(next, ov.unit);
+      } else {
+        const cur = parseFloat(ov.text) || 0;
+        const max = ov.field === 'weight' ? 500 : 999;
+        const next = Math.max(0, Math.min(max, Math.round((cur + delta) * 10) / 10));
+        ov.text = ov.field === 'weight' ? (Number.isInteger(next) ? String(next) : next.toFixed(1)) : String(Math.round(next));
+      }
       ov.fresh = false;
       renderOverlay();
       return;
@@ -2221,16 +2805,24 @@
     if (act === 'addFromDetail') {
       const ex = resolveEx(btn.dataset.key);
       if (!ex) return;
+      const meta = defaultMetaFor(ex);
+      const defs = defaultValuesFor(ex, meta);
       if (isActive()) {
-        bridgeSend('addMove', { session: ui.model.workout.session, key: ex.k, name: ex.n.slice(0, 60), weight: ex.w, reps: ex.r, sets: 4 });
+        const payload = attachMeta({
+          session: ui.model.workout.session, key: ex.k, name: ex.n.slice(0, 60),
+          weight: defs.weight, reps: defs.reps, sets: 4
+        }, meta);
+        if (defs.distance > 0) payload.distance = defs.distance;
+        bridgeSend('addMove', payload);
         ui.overlay = null;
         ui.mode = 'active';
         render();
       } else {
-        const sets = [[0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0]];
+        const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
+        const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: [mk(), mk(), mk(), mk()] }, meta);
         ui.overlay = null;
         ui.mode = 'active';
-        bridgeSend('start', { template: { id: 0, name: ex.n.slice(0, 28), restSeconds: defaultRest(), moves: [{ key: ex.k, name: ex.n.slice(0, 60), sets }] } });
+        bridgeSend('start', { template: { id: 0, name: ex.n.slice(0, 28), restSeconds: defaultRest(), moves: [move] } });
       }
       return;
     }
@@ -2254,16 +2846,18 @@
       const from = ui.overlay && ui.overlay.type === 'picker' ? ui.overlay : null;
       const query = from ? from.query : ui.libQuery;
       const part = (from ? from.part : ui.libPart);
-      ui.overlay = { type: 'customEx', name: (query || '').trim().slice(0, 30), part: part === '全部' ? '' : part, equip: '', back: from, error: '' };
+      ui.overlay = { type: 'customEx', name: (query || '').trim().slice(0, 30), part: part === '全部' ? '' : part, equip: '', log: 'weight_reps', back: from, error: '' };
       renderOverlay();
       const input = document.getElementById('custom-name');
       if (input && !input.value) input.focus();
       return;
     }
-    if (act === 'customPart' || act === 'customEquip') {
+    if (act === 'customPart' || act === 'customEquip' || act === 'customLog') {
       const ov = ui.overlay;
       ov.name = document.getElementById('custom-name').value;
-      if (act === 'customPart') ov.part = btn.dataset.val; else ov.equip = btn.dataset.val;
+      if (act === 'customPart') ov.part = btn.dataset.val;
+      else if (act === 'customEquip') ov.equip = btn.dataset.val;
+      else ov.log = btn.dataset.val;
       ov.error = '';
       renderOverlay();
       return;
@@ -2272,7 +2866,7 @@
     if (act === 'editCustomEx') {
       const own = customList.find(c => c.k === btn.dataset.key);
       if (!own) return;
-      ui.overlay = { type: 'customEx', edit: own.k, name: own.n, part: own.p, equip: own.e, detail: ui.overlay, error: '' };
+      ui.overlay = { type: 'customEx', edit: own.k, name: own.n, part: own.p, equip: own.e, log: own.lt || 'weight_reps', detail: ui.overlay, error: '' };
       renderOverlay();
       return;
     }
@@ -2378,20 +2972,35 @@
   /** Adds or swaps in the chosen exercise for the picker `ov` came from. */
   function chooseExercise(ov, ex) {
     const safeName = ex.n.slice(0, 60);
+    const meta = defaultMetaFor(ex);
+    const defs = defaultValuesFor(ex, meta);
     if (ov.mode === 'add') {
-      bridgeSend('addMove', { session: ui.model.workout.session, key: ex.k, name: safeName, weight: ex.w, reps: ex.r, sets: 4 });
+      const payload = attachMeta({
+        session: ui.model.workout.session, key: ex.k, name: safeName,
+        weight: defs.weight, reps: defs.reps, sets: 4
+      }, meta);
+      if (defs.distance > 0) payload.distance = defs.distance;
+      bridgeSend('addMove', payload);
     } else if (ov.mode === 'replace') {
-      bridgeSend('replace', { session: ui.model.workout.session, index: ov.gi, key: ex.k, name: safeName, weight: ex.w, reps: ex.r });
+      const payload = attachMeta({
+        session: ui.model.workout.session, index: ov.gi, key: ex.k, name: safeName,
+        weight: defs.weight, reps: defs.reps
+      }, meta);
+      if (defs.distance > 0) payload.distance = defs.distance;
+      bridgeSend('replace', payload);
     } else if (ov.mode === 'draftAdd') {
       if (ui.draft.moves.length < 24) {
-        ui.draft.moves.push({ key: ex.k, name: safeName, sets: [[0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0], [0, ex.w, ex.r, 0]] });
+        const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
+        ui.draft.moves.push(attachMeta({ key: ex.k, name: safeName, sets: [mk(), mk(), mk(), mk()] }, meta));
       }
     } else if (ov.mode === 'draftReplace') {
       const old = ui.draft.moves[ov.gi];
       const count = old ? old.sets.length : 4;
       const sets = [];
-      for (let i = 0; i < count; i++) sets.push([0, ex.w, ex.r, 0]);
-      ui.draft.moves[ov.gi] = { key: ex.k, name: safeName, sets };
+      for (let i = 0; i < count; i++) {
+        sets.push(defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0]);
+      }
+      ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets }, meta);
     }
     closeOverlay();
     if (ov.mode === 'draftAdd' || ov.mode === 'draftReplace') render();
@@ -2410,6 +3019,9 @@
       : same ? '动作库里已有「' + same.n + '」，可以直接搜索使用' : twin ? '已经有叫「' + twin.n + '」的自定义动作' : '';
     if (ov.error) { renderOverlay(); return; }
     const entry = { k: key, n: name, p: ov.part, e: ov.equip };
+    const logOpt = LOG_OPTIONS.find(o => o.log === ov.log);
+    if (logOpt && logOpt.log !== 'weight_reps') entry.log = logOpt.log;
+    if (logOpt && logOpt.load !== 'total') entry.load = logOpt.load;
     const index = customList.findIndex(c => c.k === key);
     syncCustom(index >= 0 ? customList.map(c => c.k === key ? entry : c) : customList.concat(entry));
     bridgeSend('saveCustomExercise', { exercise: entry });
@@ -2421,9 +3033,20 @@
   }
 
   function keypadValue(ov) {
+    if (ov.field === 'time') return parseTimeText(ov.text);
+    if (ov.field === 'distance') return parseDistMeters(ov.text, ov.unit);
     const num = parseFloat(ov.text);
     if (Number.isNaN(num)) return null;
     return ov.field === 'weight' ? Math.max(0, Math.min(5000, Math.round(num * 10))) : Math.max(0, Math.min(999, Math.round(num)));
+  }
+
+  function setDraftDistance(s, meters) {
+    if (meters > 0) {
+      if (s.length < 5) s[4] = '';
+      s[5] = meters;
+    } else if (s.length > 5) {
+      s.length = s[4] ? 5 : 4;
+    }
   }
 
   // The sets of this exercise above (dir -1) or below (dir 1) the one being edited. During a workout
@@ -2459,16 +3082,30 @@
     if (!ov || ov.type !== 'keypad') return;
     const val = keypadValue(ov);
     if (val === null) return;
-    const index = ov.field === 'weight' ? 1 : 2;
     const targets = fillTargets(ov, dir);
     commitKeypad(false);
     if (ov.target === 'active') {
       const session = ui.model.workout.session;
-      targets.forEach(s => {
-        if (s[index] !== val) bridgeSend('edit', { session, id: s[0], op: ov.field, expected: s[index], value: val, token: 0 });
-      });
+      const marks = ui.model.workout.marks || {};
+      if (ov.field === 'distance') {
+        targets.forEach(s => {
+          const cur = (marks[s[0]] && marks[s[0]].d) || 0;
+          if (cur !== val) bridgeSend('markSet', { session, id: s[0], d: val });
+        });
+      } else {
+        const index = ov.field === 'weight' ? 1 : 2;
+        const op = ov.field === 'weight' ? 'weight' : 'reps';
+        targets.forEach(s => {
+          if (s[index] !== val) bridgeSend('edit', { session, id: s[0], op, expected: s[index], value: val, token: 0 });
+        });
+      }
     } else {
-      targets.forEach(s => { s[index] = val; });
+      if (ov.field === 'distance') {
+        targets.forEach(s => setDraftDistance(s, val));
+      } else {
+        const index = ov.field === 'weight' ? 1 : 2;
+        targets.forEach(s => { s[index] = val; });
+      }
       renderTemplateEditor();
     }
   }
@@ -2476,37 +3113,54 @@
   function commitKeypad(switchField) {
     const ov = ui.overlay;
     if (!ov || ov.type !== 'keypad') return;
-    const isW = ov.field === 'weight';
+    const f = ov.field;
     const val = keypadValue(ov);
     if (val !== null) {
       if (ov.target === 'active') {
         if (val !== ov.expected) {
-          bridgeSend('edit', { session: ui.model.workout.session, id: ov.rowId, op: ov.field, expected: ov.expected, value: val, token: 0 });
+          if (f === 'distance') {
+            bridgeSend('markSet', { session: ui.model.workout.session, id: ov.rowId, d: val });
+          } else {
+            const op = f === 'weight' ? 'weight' : 'reps';
+            bridgeSend('edit', { session: ui.model.workout.session, id: ov.rowId, op, expected: ov.expected, value: val, token: 0 });
+          }
         }
       } else {
         const s = ui.draft.moves[ov.gi].sets[ov.si];
-        s[isW ? 1 : 2] = val;
+        if (f === 'distance') setDraftDistance(s, val);
+        else s[f === 'weight' ? 1 : 2] = val;
         renderTemplateEditor();
       }
     }
-    if (!switchField) { closeOverlay(); return; }
+    const fields = ov.fields || ['weight', 'reps'];
+    const nextField = switchField && fields.length > 1 ? fields.find(x => x !== f) : null;
+    if (!nextField) { closeOverlay(); return; }
 
-    const nextField = isW ? 'reps' : 'weight';
     if (ov.target === 'active') {
       const entry = findRowById(ui.model.workout, ov.rowId);
       if (!entry) return closeOverlay();
-      const rawVal = nextField === 'weight' ? entry.row[1] : entry.row[2];
+      const mark = (ui.model.workout.marks || {})[entry.row[0]] || {};
+      const rawVal = nextField === 'weight' ? entry.row[1] : nextField === 'distance' ? (mark.d || 0) : entry.row[2];
+      const unit = nextField === 'distance' ? (ov.log === 'weight_distance' || (rawVal > 0 && rawVal < 1000) ? 'm' : 'km') : '';
+      const text = nextField === 'weight' ? kg(rawVal)
+        : nextField === 'time' ? formatSec(rawVal)
+        : nextField === 'distance' ? distInputText(rawVal, unit)
+        : String(rawVal);
       ui.overlay = {
-        type: 'keypad', target: 'active', rowId: ov.rowId, field: nextField,
-        expected: rawVal, title: ov.title,
-        text: nextField === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+        type: 'keypad', target: 'active', rowId: ov.rowId, field: nextField, log: ov.log, fields, unit,
+        expected: rawVal, title: ov.title, text, fresh: true
       };
     } else {
       const s = ui.draft.moves[ov.gi].sets[ov.si];
-      const rawVal = nextField === 'weight' ? s[1] : s[2];
+      const rawVal = nextField === 'weight' ? s[1] : nextField === 'distance' ? (s[5] || 0) : s[2];
+      const unit = nextField === 'distance' ? (ov.log === 'weight_distance' || (rawVal > 0 && rawVal < 1000) ? 'm' : 'km') : '';
+      const text = nextField === 'weight' ? kg(rawVal)
+        : nextField === 'time' ? formatSec(rawVal)
+        : nextField === 'distance' ? distInputText(rawVal, unit)
+        : String(rawVal);
       ui.overlay = {
-        type: 'keypad', target: 'draft', gi: ov.gi, si: ov.si, field: nextField,
-        title: ov.title, text: nextField === 'weight' ? kg(rawVal) : String(rawVal), fresh: true
+        type: 'keypad', target: 'draft', gi: ov.gi, si: ov.si, field: nextField, log: ov.log, fields, unit,
+        title: ov.title, text, fresh: true
       };
     }
     renderOverlay();
@@ -2705,9 +3359,9 @@
     render();
   };
 
-  // Live 500ms ticker for elapsed workout clock & rest countdown
+  // Live 250ms ticker for elapsed workout clock, rest countdown, and inline set timer
   setInterval(function () {
-    if (!isActive()) return;
+    if (!isActive()) { ui.timer = null; return; }
     const w = ui.model.workout;
     const el = document.getElementById('active-elapsed');
     if (el) el.textContent = formatDur(Date.now() - w.startedAt);
@@ -2719,7 +3373,24 @@
     if (w.restUntil > 0 && w.restUntil >= Date.now() - 1500) {
       renderRestBar();
     }
-  }, 500);
+    if (ui.timer && ui.timer.running) {
+      const cur = timerCurrentSec(ui.timer);
+      const text = formatSec(cur);
+      const clock = document.getElementById('inline-timer-clock');
+      if (clock) clock.textContent = text;
+      const tbtn = document.getElementById('timer-btn-' + ui.timer.rowId);
+      if (tbtn && !tbtn.classList.contains('val-timer-mini')) tbtn.textContent = '⏸ ' + text;
+      if (ui.timer.mode === 'down' && cur <= 0) {
+        ui.timer.elapsedMs = ui.timer.targetSec * 1000;
+        ui.timer.running = false;
+        if (!ui.timer.alerted) {
+          ui.timer.alerted = true;
+          try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch (ignored) {}
+        }
+        renderActiveWorkout();
+      }
+    }
+  }, 250);
 
   if (INS) INS.init({
     model: () => ui.model, esc, kg, gifHtml, resolveEx, render, closeOverlay: () => { if (ui.overlay) closeOverlay(); },

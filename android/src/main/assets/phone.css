@@ -1291,3 +1291,130 @@ button {
 .media-busy small { font-size: 11px; color: var(--muted); font-weight: 600; }
 .media-spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--border-strong); border-top-color: var(--accent); animation: media-spin .9s linear infinite; }
 @keyframes media-spin { to { transform: rotate(360deg); } }
+
+/* Multi-log-type rows, inline stopwatch/countdown timer, and keypad extensions */
+.set-head.set-cols-1, .set-row.set-cols-1 { grid-template-columns: 40px 1fr 84px; }
+.set-head.set-cols-1-draft, .set-row.set-cols-1-draft { grid-template-columns: 40px 1fr 38px; }
+.set-head.set-cols-2-draft, .set-row.set-cols-2-draft { grid-template-columns: 40px 1fr 1fr 38px; }
+.set-head.set-cols-wt, .set-row.set-cols-wt { grid-template-columns: 36px 0.9fr 0.9fr 34px 78px; }
+.val-btn.val-muted { color: var(--muted); font-weight: 700; }
+.val-btn.val-assist { color: var(--rest); }
+.val-btn.val-timer {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.val-btn.val-timer.running {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.val-btn.val-timer-mini {
+  padding: 0;
+  min-width: 34px;
+  height: 36px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.set-sub-note {
+  grid-column: 2 / -1;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inline-timer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--accent-border);
+}
+.inline-timer.done-alert {
+  border-color: var(--rest);
+  background: var(--rest-soft, var(--surface-2));
+}
+.inline-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inline-timer-modes {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--surface-deep);
+  padding: 3px;
+  border-radius: 9px;
+}
+.inline-timer-mode {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.inline-timer-mode.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.inline-timer-clock {
+  font-size: 26px;
+  font-weight: 900;
+  color: var(--ink-strong);
+  letter-spacing: 0.5px;
+}
+.inline-timer.done-alert .inline-timer-clock { color: var(--rest); }
+.inline-timer-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.inline-timer-ops .btn { flex: 1; padding: 8px 6px; font-size: 12px; }
+.keypad-unit-seg {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.keypad-unit-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.keypad-unit-btn.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.ex-log-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.ex-log-tag.recovery {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

@@ -14,6 +14,16 @@
   const PREV = { week: '上周', month: '上月', year: '去年', half: '上半年' };
   const TYPE_TAG = { warmup: '热身', drop: '递减', failure: '力竭' };
   const METRICS = [['e1rm', '估算 1RM'], ['top', '最大重量'], ['volume', '训练容量'], ['reps', '总次数']];
+  const METRICS_BY_LOG = {
+    weight_reps: METRICS,
+    bw_reps: [['reps', '总次数'], ['maxReps', '单组最多'], ['top', '最大附加']],
+    assisted_reps: [['minAssist', '最少辅助'], ['maxReps', '单组最多'], ['reps', '总次数']],
+    reps: [['maxReps', '单组最多'], ['reps', '总次数']],
+    time: [['maxTime', '单组最长'], ['duration', '累计时长']],
+    weight_time: [['top', '最大负重'], ['maxTime', '单组最长'], ['duration', '累计时长']],
+    distance_time: [['distance', '总距离'], ['duration', '时长'], ['bestPace', '最快配速']],
+    weight_distance: [['top', '最大负重'], ['distance', '总距离']],
+  };
 
   let ctx = null;
   const state = { stack: [], period: 'month', metric: 'e1rm', recordsAll: false, preview: null, busy: false, reportsAll: false, reportMetric: 'workouts' };
@@ -26,6 +36,36 @@
   function sex() { return personal().bodySex === 'female' ? 'female' : 'male'; }
   function num(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function kgText(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+  function secText(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return h > 0 ? h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0')
+      : String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+  function distText(meters) {
+    const m = Math.max(0, Math.round(meters || 0));
+    if (m >= 1000) {
+      const km = m / 1000;
+      return (Number.isInteger(km) ? String(km) : km.toFixed(km < 10 ? 2 : 1).replace(/\.?0+$/, '')) + ' km';
+    }
+    return m + ' m';
+  }
+  function paceText(secPerKm) {
+    const p = Math.round(secPerKm || 0);
+    return p > 0 ? Math.floor(p / 60) + "'" + String(p % 60).padStart(2, '0') + '"/km' : '—';
+  }
+  function setBrief(s, log) {
+    const lt = log || s.log || 'weight_reps';
+    const side = s.side ? (s.side === 'L' ? '左 ' : '右 ') : '';
+    if (lt === 'bw_reps') return side + (s.weight > 0 ? '+' + kgText(s.weight) + ' kg × ' : '自重 × ') + s.reps;
+    if (lt === 'assisted_reps') return side + (s.weight > 0 ? '−' + kgText(s.weight) + ' kg × ' : '自重 × ') + s.reps;
+    if (lt === 'reps') return side + s.reps + ' 次';
+    if (lt === 'time') return side + (s.weight > 0 ? '+' + kgText(s.weight) + ' kg · ' : '') + secText(s.reps);
+    if (lt === 'weight_time') return side + (s.weight > 0 ? kgText(s.weight) + ' kg · ' : '') + secText(s.reps);
+    if (lt === 'distance_time') return side + (s.distance > 0 ? distText(s.distance) + ' · ' : '') + secText(s.reps);
+    if (lt === 'weight_distance') return side + (s.weight > 0 ? kgText(s.weight) + ' kg · ' : '') + distText(s.distance || 0);
+    return side + (s.weight > 0 ? kgText(s.weight) + ' kg × ' + s.reps : '自重 × ' + s.reps);
+  }
   function volume(kg) { return kg >= 10000 ? (kg / 1000).toFixed(1) + ' t' : num(kg) + ' kg'; }
   function minutes(ms) { return Math.max(0, Math.round(ms / 60000)); }
   function duration(ms) {
@@ -182,20 +222,91 @@
       '<span class="tabular">' + detail + '</span></span><span class="ins-go">›</span></button>';
   }
 
+  function recordHeadline(r) {
+    if (r.log === 'bw_reps') {
+      return (r.maxAdded ? '最大附加 +' + kgText(r.maxAdded.value) + ' kg × ' + r.maxAdded.reps : '') +
+        (r.maxAdded && r.maxReps ? ' · ' : '') + (r.maxReps ? '单组最多 ' + r.maxReps.value + ' 次' : '');
+    }
+    if (r.log === 'assisted_reps') {
+      return (r.minAssist ? '最少辅助 −' + kgText(r.minAssist.value) + ' kg × ' + r.minAssist.reps : '') +
+        (r.minAssist && r.maxReps ? ' · ' : '') + (r.maxReps ? '最多 ' + r.maxReps.value + ' 次' : '');
+    }
+    if (r.log === 'reps') return r.maxReps ? '单组最多 ' + r.maxReps.value + ' 次' + (r.bestTotalReps ? ' · 单次 ' + r.bestTotalReps.value + ' 次' : '') : '';
+    if (r.log === 'time') return r.maxTime ? '最长 ' + secText(r.maxTime.value) + (r.bestSessionTime ? ' · 累计 ' + secText(r.bestSessionTime.value) : '') : '';
+    if (r.log === 'weight_time') {
+      return (r.maxWeight ? '最大 ' + kgText(r.maxWeight.value) + ' kg' : '') +
+        (r.maxWeight && r.maxTime ? ' · ' : '') + (r.maxTime ? '最长 ' + secText(r.maxTime.value) : '');
+    }
+    if (r.log === 'distance_time') {
+      return (r.maxDistance ? '最远 ' + distText(r.maxDistance.value) : '') +
+        (r.maxDistance && r.bestPace ? ' · ' : '') + (r.bestPace ? '最快 ' + paceText(r.bestPace.value) : '');
+    }
+    if (r.log === 'weight_distance') {
+      return (r.maxWeight ? '最大 ' + kgText(r.maxWeight.value) + ' kg' : '') +
+        (r.maxWeight && r.maxDistance ? ' · ' : '') + (r.maxDistance ? '最远 ' + distText(r.maxDistance.value) : '');
+    }
+    if (r.maxWeight) return '最大 ' + kgText(r.maxWeight.value) + ' kg × ' + r.maxWeight.reps + (r.e1rm ? ' · 1RM ≈ ' + kgText(r.e1rm.value) + ' kg' : '');
+    return r.maxReps ? '最多 ' + r.maxReps.value + ' 次' : '';
+  }
+
   function recordsCard(list) {
     const records = S.records(list);
-    const rows = Object.keys(records).map(k => records[k]).filter(r => r.maxWeight || r.maxReps).sort((a, b) => b.last - a.last);
+    const rows = Object.keys(records).map(k => records[k]).filter(r => recordHeadline(r)).sort((a, b) => b.last - a.last);
     if (!rows.length) return '';
     const shown = state.recordsAll ? rows : rows.slice(0, 8);
     return '<section class="card"><div class="ins-card-head"><h2>个人纪录</h2><span class="profile-note">' + rows.length + ' 个动作</span></div>' +
-      shown.map(r => exerciseRow(r.key, r.name, r.maxWeight
-        ? '最大 ' + kgText(r.maxWeight.value) + ' kg × ' + r.maxWeight.reps + (r.e1rm ? ' · 1RM ≈ ' + kgText(r.e1rm.value) + ' kg' : '')
-        : '最多 ' + r.maxReps.value + ' 次')).join('') +
+      shown.map(r => exerciseRow(r.key, r.name, recordHeadline(r))).join('') +
       (rows.length > 8 ? '<button type="button" class="btn btn-ghost btn-sm" data-act="insRecordsAll">' +
         (state.recordsAll ? '收起' : '显示全部 ' + rows.length + ' 个') + '</button>' : '') + '</section>';
   }
 
   // ---------------------------------------------------------------- single exercise page
+
+  function exerciseTiles(r, last, log) {
+    const tail = tile('训练次数', r.sessions, '首次 ' + shortDay(r.first)) +
+      tile('最近一次', shortDay(r.last), last.sets + ' 组');
+    if (log === 'bw_reps') {
+      return (r.maxAdded ? tile('最大附加', '+' + kgText(r.maxAdded.value) + ' kg', '× ' + r.maxAdded.reps + ' · ' + shortDay(r.maxAdded.date), 'accent') : tile('最大附加', '纯自重', '')) +
+        (r.maxReps ? tile('单组最多', r.maxReps.value + ' 次', shortDay(r.maxReps.date), r.maxAdded ? '' : 'accent') : tile('单组最多', '—', '')) +
+        (r.bestTotalReps ? tile('单次总次数', r.bestTotalReps.value + ' 次', shortDay(r.bestTotalReps.date)) : tile('单次总次数', '—', '')) +
+        tail;
+    }
+    if (log === 'assisted_reps') {
+      return (r.minAssist ? tile('最少辅助', '−' + kgText(r.minAssist.value) + ' kg', '× ' + r.minAssist.reps + ' · ' + shortDay(r.minAssist.date), 'accent') : tile('最少辅助', '—', '')) +
+        (r.maxReps ? tile('单组最多', r.maxReps.value + ' 次', shortDay(r.maxReps.date)) : tile('单组最多', '—', '')) +
+        tail;
+    }
+    if (log === 'reps') {
+      return (r.maxReps ? tile('单组最多', r.maxReps.value + ' 次', shortDay(r.maxReps.date), 'accent') : tile('单组最多', '—', '')) +
+        (r.bestTotalReps ? tile('单次总次数', r.bestTotalReps.value + ' 次', shortDay(r.bestTotalReps.date)) : tile('单次总次数', '—', '')) +
+        tail;
+    }
+    if (log === 'time') {
+      return (r.maxTime ? tile('单组最长', secText(r.maxTime.value), shortDay(r.maxTime.date), 'accent') : tile('单组最长', '—', '')) +
+        (r.bestSessionTime ? tile('单次累计', secText(r.bestSessionTime.value), shortDay(r.bestSessionTime.date)) : tile('单次累计', '—', '')) +
+        tail;
+    }
+    if (log === 'weight_time') {
+      return (r.maxWeight ? tile('最大负重', kgText(r.maxWeight.value) + ' kg', shortDay(r.maxWeight.date), 'accent') : tile('最大负重', '—', '')) +
+        (r.maxTime ? tile('单组最长', secText(r.maxTime.value), shortDay(r.maxTime.date)) : tile('单组最长', '—', '')) +
+        tail;
+    }
+    if (log === 'distance_time') {
+      return (r.maxDistance ? tile('最远距离', distText(r.maxDistance.value), shortDay(r.maxDistance.date), 'accent') : tile('最远距离', '—', '')) +
+        (r.bestPace ? tile('最快配速', paceText(r.bestPace.value), shortDay(r.bestPace.date)) : tile('最快配速', '—', '≥400m 起计')) +
+        tail;
+    }
+    if (log === 'weight_distance') {
+      return (r.maxWeight ? tile('最大负重', kgText(r.maxWeight.value) + ' kg', shortDay(r.maxWeight.date), 'accent') : tile('最大负重', '—', '')) +
+        (r.maxDistance ? tile('最远距离', distText(r.maxDistance.value), shortDay(r.maxDistance.date)) : tile('最远距离', '—', '')) +
+        tail;
+    }
+    return (r.maxWeight ? tile('最大重量', kgText(r.maxWeight.value) + ' kg', '× ' + r.maxWeight.reps + ' · ' + shortDay(r.maxWeight.date), 'accent') : tile('最多次数', r.maxReps ? r.maxReps.value + ' 次' : '—', r.maxReps ? shortDay(r.maxReps.date) : '', 'accent')) +
+      (r.e1rm ? tile('估算 1RM', kgText(r.e1rm.value) + ' kg', kgText(r.e1rm.weight) + ' × ' + r.e1rm.reps) : tile('估算 1RM', '—', '')) +
+      (r.bestSet ? tile('单组最佳', num(r.bestSet.value) + ' kg', kgText(r.bestSet.weight) + ' × ' + r.bestSet.reps) : tile('单组最佳', '—', '')) +
+      (r.bestSession ? tile('单次容量', volume(r.bestSession.value), shortDay(r.bestSession.date)) : tile('单次容量', '—', '')) +
+      tail;
+  }
 
   function renderExercise(page) {
     const list = history();
@@ -213,18 +324,16 @@
     if (!h.points.length) return html + empty('还没有这个动作的训练记录。完成一组后，这里会显示纪录和曲线。') + '</div></div>';
 
     const r = h.records;
-    html += '<section class="ins-tiles">' +
-      (r.maxWeight ? tile('最大重量', kgText(r.maxWeight.value) + ' kg', '× ' + r.maxWeight.reps + ' · ' + shortDay(r.maxWeight.date), 'accent') : tile('最多次数', r.maxReps.value + ' 次', shortDay(r.maxReps.date), 'accent')) +
-      (r.e1rm ? tile('估算 1RM', kgText(r.e1rm.value) + ' kg', kgText(r.e1rm.weight) + ' × ' + r.e1rm.reps) : tile('估算 1RM', '—', '')) +
-      (r.bestSet ? tile('单组最佳', num(r.bestSet.value) + ' kg', kgText(r.bestSet.weight) + ' × ' + r.bestSet.reps) : tile('单组最佳', '—', '')) +
-      (r.bestSession ? tile('单次容量', volume(r.bestSession.value), shortDay(r.bestSession.date)) : tile('单次容量', '—', '')) +
-      tile('训练次数', r.sessions, '首次 ' + shortDay(r.first)) +
-      tile('最近一次', shortDay(r.last), last.sets + ' 组') + '</section>';
+    const log = (r && r.log) || (last && last.log) || (ex && ex.lt) || 'weight_reps';
+    const tabs = METRICS_BY_LOG[log] || METRICS;
+    const metric = tabs.some(t => t[0] === state.metric) ? state.metric : tabs[0][0];
 
-    html += '<section class="card"><div class="ins-card-head"><h2>变化曲线</h2></div>' + seg(METRICS, state.metric, 'insMetric', 'metric') +
-      chart(h.points, state.metric) + '</section>';
+    html += '<section class="ins-tiles">' + exerciseTiles(r, last, log) + '</section>';
 
-    const reps = S.REP_MAX.filter(n => r.repMax[n]);
+    html += '<section class="card"><div class="ins-card-head"><h2>变化曲线</h2></div>' + seg(tabs, metric, 'insMetric', 'metric') +
+      chart(h.points, metric) + '</section>';
+
+    const reps = log === 'weight_reps' ? S.REP_MAX.filter(n => r.repMax[n]) : [];
     if (reps.length) {
       html += '<section class="card"><div class="ins-card-head"><h2>次数纪录</h2><span class="profile-note">至少完成该次数的最大重量</span></div>' +
         '<div class="ins-repmax">' + reps.map(n => '<div><span>' + n + 'RM</span><b class="tabular">' + kgText(r.repMax[n].value) + '</b><small>' +
@@ -235,26 +344,61 @@
       h.points.slice().reverse().slice(0, 30).map(pt => '<button type="button" class="ins-log" data-act="insSummary" data-session="' + esc(pt.session) + '">' +
         '<span class="ins-log-day tabular">' + shortDay(pt.date) + '<small>' + new Date(pt.date).getFullYear() + '</small></span>' +
         '<span class="ins-log-sets">' + pt.detail.map(s => '<span class="ins-set' + (s.type ? ' ' + s.type : '') + ' tabular">' +
-          kgText(s.weight) + '×' + s.reps + (s.rpe ? ' @' + s.rpe : '') + (s.type ? '<em>' + TYPE_TAG[s.type] + '</em>' : '') + '</span>').join('') + '</span>' +
+          esc(setBrief(s, pt.log)) + (s.rpe ? ' @' + s.rpe : '') + (s.type ? '<em>' + TYPE_TAG[s.type] + '</em>' : '') + '</span>').join('') + '</span>' +
         '<span class="ins-go">›</span></button>').join('') + '</section>';
     return html + '</div></div>';
   }
 
+  function metricPointValue(p, metric) {
+    if (metric === 'e1rm') return p.e1rm;
+    if (metric === 'top') return p.top.weight;
+    if (metric === 'volume') return p.volume;
+    if (metric === 'reps') return p.reps;
+    if (metric === 'maxReps') return Math.max(0, ...(p.detail || []).filter(s => s.type !== 'warmup').map(s => s.reps));
+    if (metric === 'minAssist') return p.minAssist || 0;
+    if (metric === 'maxTime') return Math.max(0, ...(p.detail || []).filter(s => s.type !== 'warmup').map(s => s.reps));
+    if (metric === 'duration') return p.duration || 0;
+    if (metric === 'distance') return p.distance || 0;
+    if (metric === 'bestPace') return p.bestPace || 0;
+    return 0;
+  }
+
   function chart(points, metric) {
-    const pts = points.slice(-30).map(p => ({ t: p.date, v: metric === 'e1rm' ? p.e1rm : metric === 'top' ? p.top.weight : metric === 'volume' ? p.volume : p.reps }))
-      .filter(p => p.v > 0);
+    const lowerBetter = metric === 'minAssist' || metric === 'bestPace';
+    const pts = points.slice(-30).map(p => ({ t: p.date, v: metricPointValue(p, metric) })).filter(p => p.v > 0);
     if (pts.length < 2) return '<p class="profile-note">再练一次，就能看到变化曲线。</p>';
     const W = 320, H = 150, L = 8, R = 8, T = 14, B = 22;
     const lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
     const span = hi - lo || Math.max(1, hi * 0.1);
     const t0 = pts[0].t, t1 = pts[pts.length - 1].t, tspan = t1 - t0 || 1;
-    const xy = pts.map(p => [L + (p.t - t0) / tspan * (W - L - R), T + (1 - (p.v - lo) / span) * (H - T - B)]);
+    const xy = pts.map(p => [
+      L + (p.t - t0) / tspan * (W - L - R),
+      T + (lowerBetter ? (p.v - lo) / span : 1 - (p.v - lo) / span) * (H - T - B)
+    ]);
     const line = xy.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
     const area = 'M' + xy[0][0].toFixed(1) + ',' + (H - B) + ' L' + line.replace(/ /g, ' L') + ' L' + xy[xy.length - 1][0].toFixed(1) + ',' + (H - B) + ' Z';
-    const unit = metric === 'reps' ? ' 次' : ' kg';
-    const fmt = v => metric === 'volume' ? volume(v) : kgText(Math.round(v * 10) / 10) + unit;
+    const fmt = v => {
+      if (metric === 'volume') return volume(v);
+      if (metric === 'reps' || metric === 'maxReps') return Math.round(v) + ' 次';
+      if (metric === 'minAssist') return '−' + kgText(Math.round(v * 10) / 10) + ' kg';
+      if (metric === 'maxTime' || metric === 'duration') return secText(v);
+      if (metric === 'distance') return distText(v);
+      if (metric === 'bestPace') return paceText(v);
+      return kgText(Math.round(v * 10) / 10) + ' kg';
+    };
     const first = pts[0].v, lastV = pts[pts.length - 1].v;
     const change = lastV - first;
+    const diffText = () => {
+      const sign = change > 0 ? '+' : change < 0 ? '−' : '';
+      const abs = Math.abs(change);
+      if (metric === 'volume') return (change > 0 ? '+' : '') + num(change) + ' kg';
+      if (metric === 'reps' || metric === 'maxReps') return sign + Math.round(abs) + ' 次';
+      if (metric === 'maxTime' || metric === 'duration') return sign + secText(abs);
+      if (metric === 'distance') return sign + distText(abs);
+      if (metric === 'bestPace') return sign + secText(abs) + '/km';
+      return sign + kgText(Math.round(abs * 10) / 10) + ' kg';
+    };
+    const bestLabel = lowerBetter ? '最佳 ' + fmt(lo) : '最高 ' + fmt(hi);
     return '<svg class="ins-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="变化曲线">' +
       '<line class="ins-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + T + '" y2="' + T + '"/>' +
       '<line class="ins-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '"/>' +
@@ -262,9 +406,8 @@
       xy.map(([x, y]) => '<circle class="ins-dot" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3"/>').join('') +
       '<text class="ins-axis" x="' + L + '" y="' + (H - 6) + '">' + shortDay(t0) + '</text>' +
       '<text class="ins-axis" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + shortDay(t1) + '</text>' +
-      '<text class="ins-axis" x="' + (W - R) + '" y="' + (T - 3) + '" text-anchor="end">最高 ' + esc(fmt(hi)) + '</text></svg>' +
-      '<div class="trend-summary"><span>' + esc(fmt(first)) + '</span><b>' + (change > 0 ? '+' : '') +
-      (metric === 'volume' ? num(change) + ' kg' : kgText(Math.round(change * 10) / 10) + unit) + '</b><span>' + esc(fmt(lastV)) + '</span></div>';
+      '<text class="ins-axis" x="' + (W - R) + '" y="' + (T - 3) + '" text-anchor="end">' + esc(bestLabel) + '</text></svg>' +
+      '<div class="trend-summary"><span>' + esc(fmt(first)) + '</span><b>' + esc(diffText()) + '</b><span>' + esc(fmt(lastV)) + '</span></div>';
   }
 
   // ---------------------------------------------------------------- workout summary
@@ -329,12 +472,17 @@
         }).join('') + '</section>';
     }
 
+    const exNotes = [];
+    if (sum.warmups) exNotes.push('热身 ' + sum.warmups + ' 组未计入');
+    if (sum.recoverySets) exNotes.push('恢复 ' + sum.recoverySets + ' 组不计入热力图');
     html += '<section class="card"><div class="ins-card-head"><h2>动作</h2>' +
-      (sum.warmups ? '<span class="profile-note">另有 ' + sum.warmups + ' 组热身未计入</span>' : '') + '</div>' +
+      (exNotes.length ? '<span class="profile-note">' + exNotes.join(' · ') + '</span>' : '') + '</div>' +
       (sum.exercises.length ? sum.exercises.map(ex => {
         const v = d.vs.byKey[ex.key];
+        const bestText = ex.top ? setBrief(ex.top, ex.log) : '';
         return exerciseRow(ex.key, ex.name,
-          ex.sets + ' 组 · 最佳 ' + kgText(ex.top.weight) + ' kg × ' + ex.top.reps + ' · ' + volume(ex.volume) +
+          ex.sets + ' 组' + (bestText ? ' · 最佳 ' + esc(bestText) : '') +
+          (ex.volume > 0 ? ' · ' + volume(ex.volume) : '') +
           (v && v.pct != null ? ' · 比上次 ' + pctHtml(v.pct) : ''),
           d.prKeys.has(ex.key) ? '<span class="ins-pr-badge">PR</span>' : '');
       }).join('') : '<p class="profile-note">本次没有完成的正式组。</p>') + '</section>';
@@ -343,16 +491,24 @@
     return html + '</div></div>';
   }
 
-  /** Records per exercise, the headline kind first (max weight, then e1RM, set, session, reps). */
+  /** Records per exercise, the headline kind first. */
   function groupRecords(prs) {
-    const order = { maxWeight: 0, e1rm: 1, bestSet: 2, bestSession: 3, maxReps: 4 };
+    const order = {
+      maxWeight: 0, maxAdded: 1, minAssist: 2, e1rm: 3, bestSet: 4, bestSession: 5,
+      maxTime: 6, bestSessionTime: 7, maxDistance: 8, bestPace: 9, maxReps: 10, bestTotalReps: 11
+    };
     const by = new Map();
     for (const p of prs) { if (!by.has(p.key)) by.set(p.key, []); by.get(p.key).push(p); }
-    return Array.from(by.values()).map(list => list.sort((a, b) => order[a.kind] - order[b.kind]));
+    return Array.from(by.values()).map(list => list.sort((a, b) => (order[a.kind] ?? 99) - (order[b.kind] ?? 99)));
   }
 
   function prValue(p) {
-    if (p.kind === 'maxReps') return p.value + ' 次';
+    if (p.kind === 'maxReps' || p.kind === 'bestTotalReps') return p.value + ' 次';
+    if (p.kind === 'maxAdded') return '+' + kgText(p.value) + ' kg';
+    if (p.kind === 'minAssist') return '−' + kgText(p.value) + ' kg';
+    if (p.kind === 'maxTime' || p.kind === 'bestSessionTime') return secText(p.value);
+    if (p.kind === 'maxDistance') return distText(p.value);
+    if (p.kind === 'bestPace') return paceText(p.value);
     if (p.kind === 'bestSession') return volume(p.value);
     if (p.kind === 'bestSet') return num(p.value) + ' kg';
     return kgText(p.value) + ' kg';
@@ -996,8 +1152,8 @@
 
   const SET_TAG = { warmup: '热身', drop: '递减', failure: '力竭' };
 
-  function setText(set) {
-    return (set.weight > 0 ? kgText(set.weight) + ' kg × ' + set.reps : '自重 × ' + set.reps);
+  function setText(set, log) {
+    return setBrief(set, log || set.log);
   }
 
   /**
@@ -1087,7 +1243,7 @@
         let cx = P, rowTop = y;
         ex.sets.forEach((set, i) => {
           const tag = SET_TAG[set.type] || '';
-          const label = setText(set);
+          const label = setText(set, ex.log);
           g.font = '700 13px ' + font;
           const lw = g.measureText(label).width;
           g.font = '600 10px ' + font;

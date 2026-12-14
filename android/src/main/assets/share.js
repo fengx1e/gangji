@@ -11,12 +11,15 @@
 (function (root) {
   const MARK = 'GANGJI-PLAN-1:';
   const PATTERN = /GANGJI-PLAN-1:([A-Za-z0-9_-]{8,60000})/;
-  const KEY = /^[a-z][a-z0-9_-]{0,23}$/;
+  const KEY = /^[a-z][a-z0-9_-]{0,63}$/;
   const CUSTOM_KEY = /^cx_[0-9a-f]{8}$/;
   const PARTS = ['胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
   const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
   const TYPES = ['warmup', 'drop', 'failure'];
-  const MAX_MOVES = 24, MAX_SETS = 30;
+  const LOG_TYPES = ['weight_reps', 'bw_reps', 'assisted_reps', 'reps', 'time', 'weight_time', 'distance_time', 'weight_distance'];
+  const SIDES_TYPES = ['both', 'single', 'alternating'];
+  const LOAD_TYPES = ['total', 'per_hand', 'one', 'added', 'assist', 'none'];
+  const MAX_MOVES = 24, MAX_SETS = 30, MAX_TIME = 86400, MAX_DISTANCE = 500000;
 
   function loose(name) {
     return String(name).trim().normalize('NFKC').toLowerCase().replace(/\s+/g, '')
@@ -48,28 +51,85 @@
     return Number.isInteger(v) ? String(v) : v.toFixed(1);
   }
 
+  function secText(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return h > 0 ? h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0')
+      : String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+
+  function distText(meters) {
+    const m = Math.max(0, Math.round(meters || 0));
+    if (m >= 1000) {
+      const km = m / 1000;
+      return (Number.isInteger(km) ? String(km) : km.toFixed(km < 10 ? 2 : 1).replace(/\.?0+$/, '')) + 'km';
+    }
+    return m + 'm';
+  }
+
+  function isTimed(log) { return log === 'time' || log === 'weight_time' || log === 'distance_time'; }
+
+  function setBrief(log, s) {
+    const w = s[1] || 0, c2 = s[2] || 0, d = s[5] || 0;
+    if (log === 'bw_reps') return (w > 0 ? '+' + kgText(w) + 'kg×' : '自重×') + c2;
+    if (log === 'assisted_reps') return (w > 0 ? '−' + kgText(w) + 'kg×' : '自重×') + c2;
+    if (log === 'reps') return c2 + '次';
+    if (log === 'time') return (w > 0 ? '+' + kgText(w) + 'kg ' : '') + secText(c2);
+    if (log === 'weight_time') return (w > 0 ? kgText(w) + 'kg ' : '') + secText(c2);
+    if (log === 'distance_time') return (d > 0 ? distText(d) + ' ' : '') + secText(c2);
+    if (log === 'weight_distance') return (w > 0 ? kgText(w) + 'kg ' : '') + distText(d);
+    return (w > 0 ? kgText(w) + 'kg×' : '') + c2;
+  }
+
   /** One line per exercise: name, then sets as "4×10 60kg" when they are all the same. */
   function moveLine(move) {
+    const log = LOG_TYPES.includes(move.log) ? move.log : 'weight_reps';
     const work = move.sets.filter(s => s[4] !== 'warmup');
     const rows = work.length ? work : move.sets;
-    const same = rows.every(s => s[1] === rows[0][1] && s[2] === rows[0][2]);
-    const sets = same
-      ? rows.length + '×' + rows[0][2] + (rows[0][1] > 0 ? ' ' + kgText(rows[0][1]) + 'kg' : '')
-      : rows.map(s => (s[1] > 0 ? kgText(s[1]) + 'kg×' : '') + s[2]).join(' / ');
+    const same = rows.every(s => s[1] === rows[0][1] && s[2] === rows[0][2] && (s[5] || 0) === (rows[0][5] || 0));
+    let sets;
+    if (log === 'weight_reps') {
+      sets = same
+        ? rows.length + '×' + rows[0][2] + (rows[0][1] > 0 ? ' ' + kgText(rows[0][1]) + 'kg' : '')
+        : rows.map(s => (s[1] > 0 ? kgText(s[1]) + 'kg×' : '') + s[2]).join(' / ');
+    } else {
+      sets = same ? rows.length + '组 ' + setBrief(log, rows[0]) : rows.map(s => setBrief(log, s)).join(' / ');
+    }
     const warm = move.sets.length - work.length;
     return '· ' + move.name + '  ' + sets + (warm && work.length ? '（另 ' + warm + ' 组热身）' : '');
   }
 
+  function packMeta(obj) {
+    const out = {};
+    const lt = obj.log || obj.lt, sd = obj.sides || obj.sd, ld = obj.load || obj.ld;
+    if (lt && lt !== 'weight_reps' && LOG_TYPES.includes(lt)) out.lt = lt;
+    if (sd && sd !== 'both' && SIDES_TYPES.includes(sd)) out.sd = sd;
+    if (ld && ld !== 'total' && LOAD_TYPES.includes(ld)) out.ld = ld;
+    return Object.keys(out).length ? out : null;
+  }
+
   /**
-   * The text to copy. `plan` is a phone template ({name, restSeconds, moves: [{key, name, sets: [[id, w, r, done(, type)]]}]});
+   * The text to copy. `plan` is a phone template ({name, restSeconds, moves: [{key, name, log?, sides?, load?, sets: [[id, w, r, done(, type(, dist))]]}]});
    * `customOf(key)` returns the user's own exercise for a key, or null.
    */
   function encode(plan, customOf) {
-    const moves = plan.moves.map(m => [m.key, m.name, m.sets.map(s => TYPES.includes(s[4]) ? [s[1], s[2], s[4]] : [s[1], s[2]])]);
+    const moves = plan.moves.map(m => {
+      const sets = m.sets.map(s => {
+        const type = TYPES.includes(s[4]) ? s[4] : null;
+        const dist = int(s[5], 1, MAX_DISTANCE) ? s[5] : 0;
+        if (dist > 0) return [s[1], s[2], type || '', dist];
+        return type ? [s[1], s[2], type] : [s[1], s[2]];
+      });
+      const meta = packMeta(m);
+      return meta ? [m.key, m.name, sets, meta] : [m.key, m.name, sets];
+    });
     const custom = [];
     for (const m of plan.moves) {
       const own = customOf ? customOf(m.key) : null;
-      if (own && !custom.some(c => c[0] === own.k)) custom.push([own.k, own.n, own.p, own.e]);
+      if (own && !custom.some(c => c[0] === own.k)) {
+        const meta = packMeta(own);
+        custom.push(meta ? [own.k, own.n, own.p, own.e, meta] : [own.k, own.n, own.p, own.e]);
+      }
     }
     const payload = { n: plan.name, r: plan.restSeconds, m: moves };
     if (custom.length) payload.c = custom;
@@ -99,17 +159,37 @@
     for (const m of data.m) {
       if (!Array.isArray(m) || typeof m[0] !== 'string' || !KEY.test(m[0]) || !text(m[1], 64) ||
           !Array.isArray(m[2]) || m[2].length < 1 || m[2].length > MAX_SETS) return null;
+      const meta = m[3] && typeof m[3] === 'object' ? m[3] : null;
+      const log = meta && LOG_TYPES.includes(meta.lt) ? meta.lt : 'weight_reps';
+      const maxC2 = isTimed(log) ? MAX_TIME : 999;
       const sets = [];
       for (const s of m[2]) {
-        if (!Array.isArray(s) || !int(s[0], 0, 5000) || !int(s[1], 0, 999)) return null;
-        sets.push(TYPES.includes(s[2]) ? [0, s[0], s[1], 0, s[2]] : [0, s[0], s[1], 0]);
+        if (!Array.isArray(s) || !int(s[0], 0, 5000) || !int(s[1], 0, maxC2)) return null;
+        const type = TYPES.includes(s[2]) ? s[2] : '';
+        const dist = s.length > 3 ? s[3] : 0;
+        if (s.length > 3 && !int(dist, 0, MAX_DISTANCE)) return null;
+        if (dist > 0) sets.push([0, s[0], s[1], 0, type, dist]);
+        else sets.push(type ? [0, s[0], s[1], 0, type] : [0, s[0], s[1], 0]);
       }
-      moves.push({ key: m[0], name: m[1].trim(), sets });
+      const move = { key: m[0], name: m[1].trim(), sets };
+      if (meta) {
+        if (LOG_TYPES.includes(meta.lt) && meta.lt !== 'weight_reps') move.log = meta.lt;
+        if (SIDES_TYPES.includes(meta.sd) && meta.sd !== 'both') move.sides = meta.sd;
+        if (LOAD_TYPES.includes(meta.ld) && meta.ld !== 'total') move.load = meta.ld;
+      }
+      moves.push(move);
     }
     const custom = [];
     for (const c of Array.isArray(data.c) ? data.c.slice(0, MAX_MOVES) : []) {
       if (Array.isArray(c) && CUSTOM_KEY.test(c[0]) && text(c[1], 30) && PARTS.includes(c[2]) && EQUIPS.includes(c[3])) {
-        custom.push({ k: c[0], n: c[1].trim(), p: c[2], e: c[3] });
+        const item = { k: c[0], n: c[1].trim(), p: c[2], e: c[3] };
+        const meta = c[4] && typeof c[4] === 'object' ? c[4] : null;
+        if (meta) {
+          if (LOG_TYPES.includes(meta.lt) && meta.lt !== 'weight_reps') item.log = meta.lt;
+          if (SIDES_TYPES.includes(meta.sd) && meta.sd !== 'both') item.sides = meta.sd;
+          if (LOAD_TYPES.includes(meta.ld) && meta.ld !== 'total') item.load = meta.ld;
+        }
+        custom.push(item);
       }
     }
     return { name: data.n.trim(), restSeconds: data.r, moves, custom };
