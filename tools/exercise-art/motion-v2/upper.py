@@ -93,7 +93,8 @@ class FreeUpper:
             if self.support == "bench_chest":
                 self.chest_pad = self.bench()
         elif self.posture == "standing" and self.support == "none":
-            self.stand((0.149, -0.023))
+            stance = 0.195 if self.kind == "dumbbell" and params.get("stance") == "shoulder_width" else 0.149
+            self.stand((stance, -0.023))
         else:
             raise ValueError("Unsupported stance/support for this rollout")
         self.width = grip_width(ex, pose) if self.kind == "barbell" else None

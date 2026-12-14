@@ -786,7 +786,8 @@ class UpperDumbbells(Dumbbells):
             height = 0.42 if self.floor_back else 0.77
             frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
         elif self.posture == "seated":
-            frame_camera(scene, (3.45, -4.15, 1), (0, -0.04, 0.70), 3.8, 66)
+            view = (1.26, -5.18, 1.58) if self.action == "弯举" and self.angle < -20 else (3.45, -4.15, 1)
+            frame_camera(scene, view, (0, -0.04, 0.70), 3.8, 66)
         else:
             super().camera(scene)
 
