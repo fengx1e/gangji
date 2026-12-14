@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+const window = {};
+for (const file of ['catalog','stats','gym-catalog','gyms','review']) {
+  const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
+  runInNewContext(readFileSync(url, 'utf8'), {window});
+}
+const { GangjiReview:review, GangjiGyms:gyms, GangjiEquipment:equipment } = window;
+
+test('every built-in movement has exactly one rule and every requirement exists', () => {
+  const known = new Set(Object.values(equipment.groups).flatMap(group => Object.keys(group)));
+  const ids = Object.values(equipment.exercises).flat();
+  assert.equal(ids.length, new Set(ids).size);
+  assert.deepEqual(ids.sort(), Array.from(window.EXERCISE_LIST, ex => ex.k).sort());
+  for (const codes of gyms.requirements.values()) for (const code of codes) assert.ok(known.has(code), code);
+});
+
+test('no filter, bodyweight, combinations, bench variants and custom movements', () => {
+  const has = (k,...equipment) => gyms.filter({equipment})({k});
+  assert.ok(gyms.filter(null)({custom:true}));
+  assert.ok(has('push-up'));
+  assert.ok(!has('pull-ups'));
+  assert.ok(has('pull-ups','pull'));
+  assert.ok(!has('barbell-bench-press','bb','bench'));
+  assert.ok(has('barbell-bench-press','bb','rack','incline'));
+  assert.ok(!has('dumbbell-incline-bench-press','db','bench'));
+  assert.ok(has('dumbbell-bench-press','db','incline'));
+  assert.ok(!gyms.filter({equipment:[]})({custom:true,k:'push-up'}));
+  assert.ok(!has('missing'));
+});
+
+const now = new Date(2026,0,4,18).getTime();
+function session(days) {
+  const startedAt = new Date(2026,0,4-days).getTime();
+  return {startedAt, endedAt:startedAt+3600000, name:'私密', notes:{x:'私密'},
+    moves:[{name:'哑铃卧推',key:'press',load:'per_hand',sets:[[1,100,15,1],[2,185,8,1],[3,185,8,1],[4,180,6,0]]}],
+    kept:[{name:'跑步',key:'run',log:'distance_time',sets:[[5,0,300,1]]}],
+    marks:{1:{t:'warmup'},5:{d:1000}}};
+}
+test('local calendar ranges include today, ignore unfinished and future sessions, retain replaced sets', () => {
+  const history = [7,6,0,30,29,-1].map(session).concat({...session(0),endedAt:0});
+  const data = review.report(history,'last',now);
+  assert.equal(data.range,'2026-01-04');
+  assert.equal(data.count,3);
+  assert.equal(data.duration,60);
+  assert.equal(review.report(history,'week',now).rows.length,2);
+  assert.equal(review.report(history,'month',now).rows.length,4);
+  const text = review.prompt(data,{period:'last',mode:'review'});
+  assert.match(text,/每手18.5kg×8次×2组/);
+  assert.match(text,/1000米·300秒/);
+  assert.doesNotMatch(text,/15次|6次|私密|安排恢复|身体记录/);
+});
+test('include only chosen measurements, equipment labels and optional targets', () => {
+  const latest = review.latest({measurements:[
+    {day:'2025-12-30',weight:70,height:180},{day:'2026-01-04',weight:71.2},{day:'2026-01-05',weight:72}
+  ]},{height:{label:'身高',unit:'cm'},weight:{label:'体重',unit:'kg'}},now);
+  assert.equal(latest.height,'身高 180cm（2025-12-30）');
+  const text = review.prompt(review.report([],'week',now),{mode:'plan',period:'week',days:3,minutes:45,
+    template:{name:'私密',moves:[{key:'a',name:'划船',sets:[[0,100,10,0,'warmup'],[0,300,8,0]]}]},
+    body:[latest.weight],gear:gyms.names({name:'私密',equipment:['db']})});
+  assert.match(text,/体重 71.2kg（2026-01-04）/);
+  assert.match(text,/3 天.*\n.*45 分钟/);
+  assert.match(text,/可用器材：哑铃/);
+  assert.match(text,/暂无已保存训练/);
+  assert.match(text,/划船 30kg×8次/);
+  assert.doesNotMatch(text,/10kg|私密|身高/);
+});
+test('log formats distinguish assistance, sides, RPE, timed holds, distance and bodyweight', () => {
+  for (const [log,expected] of Object.entries({assisted_reps:'辅助5kg×12次',weight_time:'5kg·12秒',
+    time:'5kg·12秒',weight_distance:'5kg·40米',bw_reps:'自重+5kg×12次',reps:'12次'})) {
+    assert.equal(review.setText({log,weight:5,reps:12,distance:40,side:'R',rpe:8}), '右'+expected+' RPE8');
+  }
+});
+test('long prompts stop at movement boundaries and disclose omitted detail', () => {
+  const text = review.prompt(review.report(Array.from({length:600},()=>session(0)),'week',now),{period:'week'});
+  assert.ok(text.length <= 20000);
+  assert.match(text,/共 600 次/);
+  assert.match(text,/部分明细因篇幅省略/);
+});

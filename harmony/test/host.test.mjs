@@ -116,6 +116,20 @@ test('real Vela events and Android wire format agree, stale events rejected', ()
   assert.throws(() => actual.send('previewEvent',{event:actual.event('done',1)}));
 });
 
+test('gym profiles survive reload and invalid edits leave saved equipment intact', () => {
+  const p = phone(false);
+  const gyms = {active:'home', items:[{id:'home',name:'家里',equipment:['db','incline']}]};
+  p.send('saveGyms',{gyms});
+  p.boot();
+  assert.deepEqual(p.frame.personal.gyms,gyms);
+  assert.throws(() => p.send('saveGyms',{gyms:{...gyms,active:'missing'}}));
+  p.boot();
+  assert.deepEqual(p.frame.personal.gyms,gyms);
+  p.send('saveGyms',{gyms:{active:'',items:[]}});
+  p.boot();
+  assert.deepEqual(p.frame.personal.gyms,{active:'',items:[]});
+});
+
 test('time, distance, set metadata and notes survive a reload, wire stays four columns', () => {
   const p = phone();
   p.start({id:0,name:'跑步',restSeconds:60,moves:[]});
