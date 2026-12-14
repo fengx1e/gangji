@@ -150,6 +150,9 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced
             store(obj)
         if u in correction_knots:
             corrections[u] = elbow_delta(body, pose)
+            fold = getattr(getattr(setup, "__self__", None), "correct_fold", None)
+            if fold:
+                fold(body, pose, u, corrections[u])
 
     for name in names:
         body.modifiers[name].show_viewport = True

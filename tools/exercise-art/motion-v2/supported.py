@@ -361,13 +361,54 @@ class Side(UpperDumbbells):
         if self.hold:
             return unit(0.14, -0.18, 1), unit(-0.01, 0.03, 1)
         if self.action == "肩袖旋转":
-            a = radians(-10 + 79 * u)
-            return unit(1, -0.28, 0.22), unit(-0.16, -cos(a), sin(a))
+            a = radians(-11 + 92 * u)
+            return unit(1, -0.28, 0.14), unit(-0.15, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (118 if self.incline else 76) * u
         )
         return unit(cos(a), -0.12, sin(a)), unit(cos(a - 0.14), -0.27, sin(a - 0.14))
+
+    def correct_fold(self, body, pose, u, delta):
+        """Compress the two sides of the axillary fold without opening the skin."""
+        if self.action != "肩袖旋转":
+            return
+        import bpy
+        from corrective import ramp
+
+        graph = bpy.context.evaluated_depsgraph_get()
+        verts = body.data.vertices
+        co = np.empty((len(verts), 3), np.float32)
+        body.evaluated_get(graph).data.vertices.foreach_get("co", co.ravel())
+        if not hasattr(self, "arm_influence"):
+            groups = {
+                g.index
+                for g in body.vertex_groups
+                if g.name.startswith("upperarm") and g.name.endswith(".L")
+            }
+            self.arm_influence = np.array(
+                [sum(g.weight for g in v.groups if g.group in groups) for v in verts]
+            )
+        m = np.array(body.matrix_world)
+        sh = np.array(pose.bone_world_head("upperarm01.L"))
+        x, y, z = (co @ m[:3, :3].T + m[:3, 3] - sh).T
+        area = (
+            ramp(0.01, 0.062, x)
+            * ramp(0.24, 0.17, x)
+            * ramp(0.134, 0.062, abs(y + 0.02))
+            * ramp(0.10, 0.047, abs(z + 0.032))
+        )
+        side = np.tanh((self.arm_influence - 0.43) * 6)
+        amount = side * area * np.clip(0.010 - side * (z + 0.031), 0, 0.026)
+        direction = body.matrix_world.inverted().to_3x3() @ Vector((0, 0, 1))
+        body.crazyspace_eval(graph, bpy.context.scene)
+        try:
+            for i in np.flatnonzero(abs(amount) > 0.00001):
+                delta[i] += body.crazyspace_displacement_to_original(
+                    vertex_index=int(i), displacement=direction * float(amount[i])
+                )
+        finally:
+            body.crazyspace_eval_clear()
 
     def handle_axis(self, f, s, u, axis):
         return Vector((1, 0, 0)) if self.action == "肩袖旋转" else Vector((0, 1, 0))

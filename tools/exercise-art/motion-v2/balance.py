@@ -42,6 +42,9 @@ class Balance(Dumbbells):
         )
         self.kick = self.params.get("stance") == "kickstand"
         self.sidebend = self.kind_of == "side_bend"
+        if self.sidebend:
+            self.balanced = "circuit"
+            self.poses = (1, 32, 68)
         if self.free:
             self.fixed["R"] = False
             self.ankles["L"].x = 0.084
@@ -70,6 +73,12 @@ class Balance(Dumbbells):
     def place(self, u):
         p = self.p
         tilt = 0
+        if self.sidebend:
+            u = (
+                ramp(u / 0.35)
+                - 1.35 * ramp((u - 0.35) / 0.4)
+                + 0.35 * ramp((u - 0.75) / 0.25)
+            )
         self.phase = u
         if self.step:
             x, y, z = (
@@ -164,6 +173,7 @@ class Balance(Dumbbells):
                 0.08 - 0.53 * u, -0.32 + 0.42 * u, -1
             )
         if self.sidebend:
+            u = self.phase
             return unit(0.34 - 0.12 * u, -0.082, -1), unit(0.12 - 0.08 * u, -0.12, -1)
         return unit(s * 0.3, -0.15 + 0.18 * u, -1), unit(s * 0.06, -0.31 + 0.43 * u, -1)
 
@@ -178,12 +188,12 @@ class Balance(Dumbbells):
 
             hip = self.p.bone_world_head("upperleg01." + side)
             rot = palm_rotation(
-                self.p.rig, side, unit(0, 1, 0), unit(0.13, -0.39, -1), sign
+                self.p.rig, side, unit(0, 0.44, -1), unit(0.23, -1, -0.44), sign
             )
             solve(
                 self.p,
                 side,
-                hip + Vector((sign * (0.098 - 0.036 * self.phase), -0.05, 0.116)),
+                hip + Vector((sign * (0.095 - 0.034 * self.phase), 0.043, 0.138)),
                 rot,
                 Vector((sign, 0.62, 0.08)),
             )

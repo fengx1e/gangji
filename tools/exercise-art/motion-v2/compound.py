@@ -8,7 +8,7 @@ from batch_templates import UpperDumbbells, bent_leg, pose_matrix, ramp, unit
 from hand_grip import _palm_frame_in_wrist_local
 from mathutils import Vector
 from rigging import SIDES, palm_rotation, solve
-from studio import frame_camera
+from studio import frame_camera, update
 from variants import patch
 
 
@@ -227,7 +227,7 @@ class Circuit(Plank):
         self.fixed = dict.fromkeys(self.fixed, False)
         self.posture = "plank"
         self.poses = (6, 25, 65) if self.rows else (1, 23, 64)
-        self.ankles = {s: Vector((d * 0.239, 0.762, 0.158)) for s, d in SIDES}
+        self.ankles = {s: Vector((d * 0.239, 0.755, 0.158)) for s, d in SIDES}
         self.place(0 if self.rows else 16 / 89)
         for s, _ in SIDES:
             self.ankles[s].z += 0.001 - float(patch(self, "foot." + s)[:, 2].min())
@@ -247,15 +247,11 @@ class Circuit(Plank):
             if self.rows
             else dict.fromkeys(self.ankles, 0)
         )
-        self.lift = pulse(t, 34, 47, 82) if self.rows else pulse(t, 38, 63, 89)
-        self.clean = (
-            min(1, max(0, (t - 34) / 13)) if t < 64 else max(0, min(1, (82 - t) / 13))
-        )
+        self.clean = max(0, min(1, (t - 34) / 13, (82 - t) / 13))
         self.press = (
             min(1, max(0, (t - 54) / 10)) if t < 64 else max(0, 1 - (t - 64) / 9)
         )
-        if self.rows:
-            self.lift = ramp(self.clean)
+        self.lift = ramp(self.clean) if self.rows else pulse(t, 38, 63, 89)
         self.squat = pulse(t, 47, 51, 55) if self.rows else 0
         self.p.set_pelvis(
             (
@@ -273,14 +269,17 @@ class Circuit(Plank):
             head_pitch_deg=-11 * (1 - self.lift),
             flex_x_deg=23 * (self.planted - self.lift),
         )
+        update()
+        self.ankle_targets = {}
         for s, d in SIDES:
             a = self.ankles[s].lerp(Vector((d * 0.204, -0.098, 0.069)), self.planted)
-            a.z += 0.063 * sin(pi * self.planted)
+            a.z += 0.049 * sin(pi * self.planted)
             pole = unit(
                 d * (0.08 + 0.07 * self.planted),
                 -0.02 - 0.98 * self.planted,
                 -1 + self.planted,
             )
+            self.ankle_targets[s] = a.copy()
             bent_leg(self.p, s, a, pole, 41 * (1 - self.planted))
 
     def foot_measurements(self, u, side):
