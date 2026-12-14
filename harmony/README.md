@@ -4,7 +4,7 @@
 
 ## 在手机上试用
 
-用 DevEco Studio 打开解压后的 `Gangji-DevEco.zip` 根目录，里面已包含手机资源，无需再准备 Android 工程。只连接目标手机并开启 USB 调试，在 File → Project Structure → Project → Signing Configs 中使用自己的华为开发者账号[自动签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)，然后选中 entry 和目标手机运行。未签名的 HAP 不能直接安装。测试包沿用 `com.strengthvela.training`，遇到已有同名应用或签名冲突时请保留原应用与数据。
+用 DevEco Studio 打开解压后的 `Gangji-DevEco.zip` 根目录，里面已包含手机资源，无需再准备 Android 工程。只连接目标手机并开启 USB 调试，在 File → Project Structure → Project → Signing Configs 中使用自己的华为开发者账号[自动签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)，然后选中 entry 和目标手机运行。未签名的 HAP 不能直接安装。鸿蒙手机应用在开发者中心登记的包名为 `com.strengthvela.gangji`。Android 和 Vela 继续使用 `com.strengthvela.training`。此前沿用旧包名的鸿蒙本地构建与新包使用独立数据目录，无法直接覆盖迁移。请保留原应用与数据。
 
 建议先用测试数据验证以下流程。
 
@@ -12,6 +12,10 @@
 2. 点重量改成 52.5 kg、次数改成 8，完成第一组。在休息中返回桌面再进应用，核对已完成组和剩余秒数。跳过休息，结束并保存，检查小结和历史。
 3. 新开空白训练后放弃，历史应无新增。试用「我的」里的体重记录、主题和「关于杠迹」里的本次读写状态。日志只在内存里保留最近 20 条。
 4. 关闭应用后重进，确认模板、历史、主题、身体记录仍在。不要卸载或清除数据来模拟重启。
+
+## 定向邀请测试
+
+使用独立工程和对应包名的发布证书、发布 Profile 构建 release APP。调试签名的 HAP 仅供调试。签名配置、私钥及证书均留在本机，上传前检查 `pack.info`、签名和版本号。更新沿用已登记的应用，按后台规则递增版本号。选择指定外部测试群组，核对名单后再提交。勿启用可转发的公开链接。
 
 ## 训练通知（0.1.1）
 

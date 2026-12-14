@@ -10,7 +10,7 @@ function phoneAssets(hap) {
   if (!hap) return name => ({path:resolve(__dirname, '../entry/src/main/resources/rawfile/phone', name)});
   const read = name => execFileSync('tar', ['-xOf',resolve(hap),name], { maxBuffer:4*1024*1024 });
   const { app, module } = JSON.parse(read('module.json').toString());
-  assert.equal(app.bundleName,'com.strengthvela.training');
+  assert.equal(app.bundleName,'com.strengthvela.gangji');
   assert.deepEqual(module.deviceTypes,['phone']);
   assert.deepEqual(module.requestPermissions || [],[]);
   const api = JSON.parse(read('pack.info').toString()).summary.modules[0].apiVersion;
