@@ -23,6 +23,14 @@ def bench_constructor(ex):
         from bench_press import Elevated
 
         return Elevated
+    if ex.motion == "髋外展/内收":
+        from bench_side import Adduct
+
+        return Adduct
+    if ex.motion in ("臀推/桥", "卷腹", "仰卧起坐"):
+        from bench_mat import Decline, Thrust
+
+        return Thrust if ex.motion == "臀推/桥" else Decline
     if ex.motion == "踝部屈伸":
         from bench_calf import Heel
 

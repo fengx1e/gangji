@@ -65,7 +65,7 @@ class Heel(FreeBody):
             else 0
         )
         rise = 0.158 * sin(radians(angle)) + delta
-        base = 0.842 if self.bent else 0.913 if self.donkey else 0.868
+        base = 0.842 if self.bent else 0.929 if self.donkey else 0.868
         y = 0.01 - 0.051 * h
         self.p.set_pelvis(
             (0.078 * shift, y, base + 0.103 + rise),
