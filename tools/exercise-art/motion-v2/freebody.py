@@ -141,6 +141,18 @@ class FreeBody:
 
 
 def floor_constructor(ex):
+    if ex.motion == "俯卧撑":
+        from push_floor import push_variant
+
+        return push_variant(ex)
+    if ex.motion == "肩部平举":
+        from mat_work import Scapula
+
+        return Scapula
+    if ex.motion == "踝部屈伸":
+        from mat_work import Pivots
+
+        return Pivots
     if ex.motion == "深蹲":
         from free_squats import squat
 
@@ -148,3 +160,47 @@ def floor_constructor(ex):
     from free_legs import HingeBody, StrideBody
 
     return {"弓步/分腿蹲": StrideBody, "髋铰链": HingeBody}.get(ex.motion)
+
+
+def flat_frame(s, angle=0):
+    return rot((angle + 10) * s, "Z") @ rot(15.5)
+
+
+def spread_hand(p, side, s):
+    """Open the thumb and splay all four fingers on the hand support plane."""
+    from math import sqrt
+
+    from rigging import palm_rotation
+
+    frame = flat_frame(s) @ palm_rotation(p.rig, side, unit(s, 0, 0), unit(0, -1, 0), s)
+    local = frame.to_4x4() @ p.pose["wrist." + side].matrix.inverted()
+    # Use rest lengths; express the desired heights in the wrist frame.
+    for part in range(1, 4):
+        for finger in range(1, 6):
+            name = f"finger{finger}-{part}." + side
+            pb = p.pose[name]
+            a = local @ pb.head
+            before = local @ pb.tail - a
+            dz = (
+                (-7, -14, -17.7)
+                if finger == 1
+                else (-9, -15, -20.5)
+                if finger == 5
+                else (-9, -15, -19.3)
+            )[part - 1] * 0.001 - a.z
+            lateral = (
+                (-0.849, -0.708, -0.484)[part - 1]
+                if finger == 1
+                else (-0.164, -0.016, 0.126, 0.334)[finger - 2]
+            ) * s
+            flat = sqrt(max(1e-9, before.length_squared - dz * dz))
+            direction = Vector(
+                (flat * lateral, -flat * sqrt(1 - lateral * lateral), dz)
+            )
+            old = local @ pb.matrix
+            result = (
+                before.rotation_difference(direction).to_matrix() @ old.to_3x3()
+            ).to_4x4()
+            result.translation = a
+            pb.matrix = local.inverted() @ result
+        update()

@@ -142,7 +142,8 @@ def prescribed_seconds(steps, lowering_first=False):
             if frames > 180:
                 continue
             if any(
-                w in phrase for w in ("下放", "回落", "离心", "下降", "还原", "放回")
+                w in phrase
+                for w in ("下放", "回落", "离心", "下降", "还原", "放回", "落回")
             ):
                 if lowering_first:
                     up = frames

@@ -2,6 +2,7 @@
 
 from math import cos, pi, radians, sin
 
+import numpy as np
 from bar_power import window
 from batch_templates import bent_leg, ramp, unit
 from freebody import FreeBody, rot
@@ -222,6 +223,7 @@ class CalfPad(Folded):
         self.posture = "fold"
         self.width = 0.126
         self.h = 0.05
+        self.fixed = dict.fromkeys(self.fixed, False)
         self.foot_floor = dict.fromkeys(self.fixed, self.h)
         self.ankles = {k: Vector((s * self.width, 0, 0.067 + self.h)) for k, s in SIDES}
         self.place(0)
@@ -241,7 +243,7 @@ class CalfPad(Folded):
             "Shin roller",
             0.048,
             0.472,
-            (0, front - 0.043, 0.181),
+            (0, front - 0.0495, 0.181),
             (0, 90, 0),
             mat="pad",
         )
@@ -252,12 +254,21 @@ class CalfPad(Folded):
 
     def place(self, u):
         a = 6 + 73 * u
+        elevation = 11 * u
+        lift = rise(elevation)
         r = self.p.upper_leg_len
-        knee = Vector((0, -0.036, self.ankles["L"].z + self.p.lower_leg_len - 0.00155))
+        knee = Vector(
+            (0, -0.036, self.ankles["L"].z + self.p.lower_leg_len - 0.00155 + lift)
+        )
         pos = knee + rot(-a) @ Vector((0, 0.0494, r - 0.0036))
         self.p.set_pelvis(pos, pitch_deg=-a)
         self.p.set_spine(head_pitch_deg=8 * u)
-        self.feet(self.ankles, {}, 0.032, 0.028)
+        self.feet(
+            {k: v + Vector((0, -0.004 * u, lift)) for k, v in self.ankles.items()},
+            dict.fromkeys(self.ankles, elevation),
+            0.032,
+            0.028,
+        )
 
     def camera(self, scene):
         frame_camera(scene, (5.74, -1.38, 1.03), (0, 0.303, 0.856), 4.48, 67)
@@ -283,10 +294,11 @@ class Toes(FreeBody):
 
     def place(self, u):
         self.p.set_pelvis(
-            (0, 0.252 - 0.037 * u, 0.864 - 0.514 * u), pitch_deg=70 - 57 * u
+            (0, 0.252 - 0.037 * u, 0.864 - 0.514 * u - 0.013 * sin(pi * u)),
+            pitch_deg=70 - 56 * u,
         )
         self.p.set_spine(
-            flex_x_deg=64 - 4 * u - 3 * sin(pi * u), head_pitch_deg=-25 + 7 * u
+            flex_x_deg=64 - 14 * u - 2 * sin(pi * u), head_pitch_deg=-25 - 21 * u
         )
         self.feet(self.ankles, {}, 0.72, 0.32)
 
@@ -296,7 +308,7 @@ class Toes(FreeBody):
             self.palm(
                 side,
                 (s * 0.23, -0.217, 0.147),
-                unit(0.348 * s, -1, 0),
+                unit((0.348 + 0.937 * u * u) * s, -1, 0),
                 unit(0, -0.22, -1),
                 unit(0, 1, 0),
                 True,
@@ -308,6 +320,13 @@ class Toes(FreeBody):
                 pen[part + " / knee." + side] = 1000 * patches[part + side].overlap(
                     patches["leg." + side]
                 )
+            if u > 0.999:
+                elbow = np.array(self.joint("lowerarm01", side))
+                zone = p[ids["upper." + side]]
+                zone = zone[np.linalg.norm(zone - elbow, axis=1) < 0.086]
+                contact["elbow guide." + side] = 1000 * min(
+                    patches["leg." + side].bvh.find_nearest(v)[3] for v in zone
+                )
             foot = p[ids["foot." + side]]
             toes = foot[foot[:, 1] < -0.145]
             pen["foot / hand." + side] = 1000 * patches["hand." + side].overlap(
@@ -318,4 +337,4 @@ class Toes(FreeBody):
             )
 
     def camera(self, scene):
-        frame_camera(scene, (4.78, -3.56, 1.08), (0, -0.065, 0.452), 2.65, 68)
+        frame_camera(scene, (3.26, -4.89, 0.62), (0, -0.065, 0.452), 2.58, 68)
