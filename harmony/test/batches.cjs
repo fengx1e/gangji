@@ -16,12 +16,12 @@ await tab('history');await tool('logDay');await p.fill('#t-keyword','杠铃卧�
 assert.equal((await state()).history.length,1);
 await tap('[data-act=historyDetail]');await tool('impression');await p.selectOption('#t-rating','适中');await tap('#t-ok');
 assert.ok((await state()).history[0].notes._session.includes('适中'));
-await tool('dashboard');await tool('reconcile');await p.fill('#t-into','barbell-incline-bench-press');await tool('mergeInto');await tap('#t-ok');
+await tool('reconcile');await p.fill('#t-into','barbell-incline-bench-press');await tool('mergeInto');await tap('#t-ok');
 assert.equal((await state()).history[0].moves[0].key,'barbell-incline-bench-press');
-await tool('undoJournal');assert.equal((await state()).history[0].moves[0].key,'barbell-bench-press');
-await tool('dashboard');await tool('yearMap');assert.ok(await p.locator('.dates button').count()>=365);await tool('close');
-await tool('dashboard');await tool('radar');await shot('radar');await tool('close');
-await tool('dashboard');await tool('recovery');await tool('targetMuscle');await p.fill('#t-high','10');await tap('#t-ok');
+await tab('history');await tool('undoJournal');assert.equal((await state()).history[0].moves[0].key,'barbell-bench-press');
+await tab('analysis');await tap('[data-tool=analysisMode][data-ref=progress]');await tool('yearMap');assert.ok(await p.locator('.dates button').count()>=365);await tool('close');
+await p.locator('.rm-panel svg').scrollIntoViewIfNeeded();await shot('radar');
+await tap('[data-ref=muscles]');await tool('targetMuscle');await p.fill('#t-high','10');await tap('#t-ok');
 await tab('train');await tool('schedule');await p.selectOption('#t-method','rotate');await tap('#t-ok');
 await tool('presets');await shot('courses');await tool('close');
 await tool('folders');await tool('editFolder');await p.fill('#t-folder','健身房');await tap('#t-ok');

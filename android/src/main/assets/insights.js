@@ -142,14 +142,11 @@
     return d.getFullYear() + '年';
   }
 
-  function renderStats() {
-    const list = history();
-    const kind = state.period;
-    const now = Date.now();
-    let html = header('训练统计') + '<div class="scroll-pane"><div class="page-pad ins-page">' +
+  function progressDetails() {
+    const list = history(), kind = state.period, now = Date.now();
+    if (!list.length) return empty('完成第一次训练后，这里会显示周期对比和个人纪录。');
+    let html = '<div class="ins-page rm-stack"><h2>周期对比</h2>' +
       seg(PERIODS, kind, 'insPeriod', 'kind');
-    if (!list.length) return html + empty('完成第一次训练后，这里会显示统计、纪录和训练部位。') + '</div></div>';
-
     const p = S.period(list, kind, now);
     const c = p.current, ch = p.changeSameSpan;
     html += '<div class="ins-range"><span>' + esc(rangeLabel(kind, p, list)) + '</span>' +
@@ -162,12 +159,6 @@
       tile('总次数', num(c.reps), delta(ch && ch.reps, kind, ' 次')) +
       tile('训练时长', hours(c.duration), c.workouts ? '平均 ' + duration(c.duration / c.workouts) : '') +
       '</section>';
-
-    const reports = S.availableReports(list, now).filter(r => r.available);
-    html += reports.map(r => '<button type="button" class="card ins-report-card" data-act="insReport" data-kind="' + r.kind +
-      '" data-year="' + r.year + '" data-month="' + (r.month || '') + '" data-half="' + (r.half || '') + '">' +
-      '<span class="ins-report-tag">' + (r.kind === 'month' ? '月报' : r.kind === 'half' ? '年中总结' : '年度总结') + '</span>' +
-      '<b>' + esc(reportTitle(r)) + '</b><span class="ins-go">查看 ›</span></button>').join('');
 
     const streak = S.streakWeeks(list, now);
     const rest = S.restDays(list, now);
@@ -184,8 +175,6 @@
       milestoneBar('累计容量', ms.tonnes, ms.next.tonnes, ' 吨') + '</section>';
 
     if (c.workouts) {
-      // Set counts only mean something against a weekly scale, so the body map lives on the week view alone.
-      if (kind === 'week') html += weekBodyCard(list, now, '本周训练部位');
       html += partsCard(c.parts);
       // A week is too short for a favourites list; it starts at the month view.
       if (kind !== 'week') html += '<section class="card"><div class="ins-card-head"><h2>最常练的动作</h2></div>' +
@@ -193,9 +182,21 @@
     } else {
       html += empty('这段时间还没有训练。');
     }
-    // Records are all-time bests, so they belong to the 全部 view only.
-    if (kind === 'all') html += recordsCard(list);
-    return html + '</div></div>';
+    return html + recordsCard(list) + '</div>';
+  }
+
+  function reportsPage() {
+    const list = history(), now = Date.now();
+    let html = '<div class="rm-stack"><button type="button" class="btn btn-accent-soft review-shortcut" data-act="openReview">AI 训练复盘<small>生成提示词 ›</small></button>';
+    if (!list.length) return html + empty('保存训练后，这里会按月份和年份汇总报告。') + '</div>';
+    const reports = S.availableReports(list, now).filter(r => r.available);
+    if (reports.length) html += '<h2>近期报告</h2>';
+    html += reports.map(r => '<button type="button" class="card ins-report-card" data-act="insReport" data-kind="' + r.kind +
+      '" data-year="' + r.year + '" data-month="' + (r.month || '') + '" data-half="' + (r.half || '') + '">' +
+      '<span class="ins-report-tag">' + (r.kind === 'month' ? '月报' : r.kind === 'half' ? '年中总结' : '年度总结') + '</span>' +
+      '<b>' + esc(reportTitle(r)) + '</b><span class="ins-go">查看 ›</span></button>').join('');
+
+    return html + historyReports() + '</div>';
   }
 
   function milestoneBar(label, value, next, unit) {
@@ -1455,7 +1456,6 @@
 
   function renderPage() {
     const page = state.stack[state.stack.length - 1];
-    if (page.page === 'stats') return renderStats();
     if (page.page === 'exercise') return renderExercise(page);
     if (page.page === 'summary') return renderSummary(page);
     if (page.page === 'report') return renderReport(page);
@@ -1489,7 +1489,6 @@
   function handle(act, btn) {
     const ds = btn.dataset;
     switch (act) {
-      case 'insStats': ctx.closeOverlay(); open({ page: 'stats' }); return;
       case 'insExercise': ctx.closeOverlay(); open({ page: 'exercise', key: ds.key }); return;
       case 'insSummary': ctx.closeOverlay(); open({ page: 'summary', session: ds.session }); return;
       case 'insStory': open({ page: 'story', kind: ds.kind, year: Number(ds.year), month: Number(ds.month) || 0, half: Number(ds.half) || 0 }); return;
@@ -1558,7 +1557,7 @@
     init(c) { ctx = c; },
     active() { return state.stack.length > 0; },
     reset() { state.stack = []; state.preview = null; },
-    open, renderInto, handle, back, homeReports, historyReports,
+    open, renderInto, handle, back, homeReports, progressDetails, reportsPage,
     poster, // exposed for tests and previews
     iconSvg,
   };

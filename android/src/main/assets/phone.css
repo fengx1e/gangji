@@ -104,7 +104,7 @@ html, body {
 
 .tab-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--header-bg);
   border-top: 1px solid var(--border);
   padding: 6px 12px 10px;

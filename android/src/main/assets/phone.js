@@ -614,7 +614,7 @@
   let lastPage = '';
   function render() {
     const active = isActive();
-    const page = ui.mode + ':' + ui.tab + ':' + (ui.profilePage || '') + ':' + (INS && INS.active() ? 'ins' : '');
+    const page = ui.mode + ':' + ui.tab + ':' + (ui.tab === 'analysis' ? ui.analysisMode : ui.profilePage || '') + ':' + (INS && INS.active() ? 'ins' : '');
     const pane = bodyEl.querySelector('.scroll-pane');
     const keep = page === lastPage && pane ? pane.scrollTop : 0;
     lastPage = page;
@@ -637,6 +637,7 @@
       if (INS && INS.active()) INS.renderInto(bodyEl);
       else if (ui.tab === 'train') renderTrainTab();
       else if (ui.tab === 'library') renderLibraryTab();
+      else if (ui.tab === 'analysis') bodyEl.innerHTML = T.analysisPage();
       else if (ui.tab === 'profile') renderProfileTab();
       else renderHistoryTab();
       const next = keep && bodyEl.querySelector('.scroll-pane');
@@ -1629,13 +1630,13 @@
       nameAndSexRow(info.name) +
       bodyFields().map(key => metricInput(key, latest[key])).join('') + '</div>' +
       '<button class="btn btn-primary" type="submit">保存今日记录</button></form>' +
-      '<section class="card profile-card"><h2>身体趋势</h2><div class="trend-panel" id="body-trend">' + bodyTrend(entries) + '</div>' +
+      '<section class="card profile-card"><div class="card-head"><h2>身体趋势</h2>' + T.btn('bodyGoal','设置目标') + '</div><div class="trend-panel" id="body-trend">' + bodyTrend(entries) + '</div>' +
       (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
         '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
         '<span class="profile-note">暂无身体记录</span>') + '</section>' +
       T.row(T.html('profile')) +
       '<section class="card menu-card">' + menuRow('openGyms', '我的健身房', GYMS.current(info)?.name || '不限场地') +
-        menuRow('openReview', 'AI 训练复盘', '生成提示词') + '</section>' +
+        menuRow('calculators', '计算工具', '1RM、FFMI 与能量') + '</section>' +
       (app.localOnly ? '' : photoWallRow()) +
       '<section class="card menu-card">' +
       '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
@@ -1759,7 +1760,6 @@
         '<div class="page-head">' +
           '<h1 class="page-title">历史</h1>' +
           '<div style="display:flex;align-items:center;gap:6px;">' +
-            '<button type="button" class="btn btn-sm btn-accent-soft btn-pill" data-act="insStats">统计</button>' +
             '<button type="button" class="icon-btn" data-act="calPrev">‹</button>' +
             '<span class="tabular" style="font-size:14px;font-weight:800;padding:0 4px;">' + y + '年 ' + m + '月</span>' +
             '<button type="button" class="icon-btn" data-act="calNext">›</button>' +
@@ -1770,7 +1770,6 @@
           '<div><div class="cal-stat-label">本月容量</div><div class="cal-stat-val lime tabular">' + mVol + ' kg</div></div>' +
           '<div><div class="cal-stat-label">完成组数</div><div class="cal-stat-val amber tabular">' + mSets + ' 组</div></div>' +
         '</div>' +
-        '<button type="button" class="btn btn-accent-soft review-shortcut" data-act="openReview">AI 训练复盘<small>生成提示词 ›</small></button>' +
         '<div class="cal-card">' +
           '<div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
           '<div class="cal-grid">' + cells + '</div>' +
@@ -1778,7 +1777,6 @@
         T.html('history',ui.selDate) +
         '<div class="section-bar"><span>当日记录</span></div>' +
         summaryHtml +
-        (INS ? INS.historyReports() : '') +
       '</div></div>';
   }
 
@@ -1983,7 +1981,7 @@
         '<div class="step-row"><span class="step-num">0' + (idx + 1) + '</span><span>' + esc(st) + '</span></div>'
       ).join('');
       const tips = (ex.tp || []).map(t => '<div class="step-row"><span class="step-num">·</span><span>' + esc(t) + '</span></div>').join('');
-      const canAdd = ui.mode === 'tabs' && ui.tab === 'library';
+      const canAdd = ui.mode === 'tabs' && (ui.tab === 'library' || ui.tab === 'analysis');
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
         '<div class="sheet">' +
@@ -2005,7 +2003,7 @@
           (hasHistory(ex.k) ? '<button type="button" class="btn btn-accent-soft btn-wide" data-act="insExercise" data-key="' + esc(ex.k) + '">纪录与变化曲线</button>' : '') +
           (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
           (ex.custom ? '<button type="button" class="btn btn-wide" data-act="editCustomEx" data-key="' + esc(ex.k) + '">修改名称和类别</button>' : '') +
-          (ex.custom && canAdd ? '<button type="button" class="btn btn-ghost btn-wide" data-act="deleteCustomEx" data-key="' + esc(ex.k) + '">删除这个自定义动作</button>' : '') +
+          (ex.custom && canAdd && ui.tab === 'library' ? '<button type="button" class="btn btn-ghost btn-wide" data-act="deleteCustomEx" data-key="' + esc(ex.k) + '">删除这个自定义动作</button>' : '') +
         '</div>';
       return;
     }
@@ -2601,6 +2599,7 @@
     if (Date.now() < drag.until) { ev.preventDefault(); ev.stopPropagation(); return; }
     const tabBtn = ev.target.closest('.tab-btn');
     if (tabBtn && tabBtn.dataset.tab) {
+      if (tabBtn.dataset.tab === 'analysis' && !ui.analysisMode) ui.analysisMode = 'muscles';
       ui.tab = tabBtn.dataset.tab;
       ui.profilePage = null;
       if (INS) INS.reset();
@@ -2615,6 +2614,7 @@
     if (!btn) return;
     const act = btn.dataset.act;
 
+    if (act === 'calculators') { T.open('calculators'); return; }
     if (act === 'openReview') { ui.overlay = { type:'review' }; renderOverlay(); return; }
     if (act === 'openGyms') {
       ui.overlay = { type:'gyms', back: ui.overlay?.type === 'picker' ? ui.overlay : null };

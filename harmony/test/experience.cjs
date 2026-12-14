@@ -51,7 +51,8 @@ const { resolve } = require('node:path');
     const cell=p.locator('.cal-cell').filter({hasText:'5km'}).first();
     await cell.click();
     assert.match(await p.locator('[data-act=historyDetail]').first().innerText(),/5 km/);
-    await tool('dashboard');await tool('radar');await tool('close');
+    await tab('analysis');await tap('[data-tool=analysisMode][data-ref=progress]');assert.equal(await p.locator('.rm-day').count(),84);
+    assert.equal(await p.locator('.rm-panel svg').count(),1);
     await tab('profile');assert.ok((await p.locator('#body').innerText()).includes('71.8'));
     await tab('library');
     for(const size of [[390,844],[320,640],[430,932]]){

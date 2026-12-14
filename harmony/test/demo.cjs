@@ -161,7 +161,8 @@ function phoneAssets(hap) {
     await packaged.locator('#lib-search').fill('哑铃卧推');
     assert.match(await packaged.innerText('#lib-right'), /哑铃卧推/);
     await packaged.reload();
-    await packaged.locator('[data-tab=history]').click();
+    await packaged.locator('[data-tab=analysis]').click();
+    await packaged.locator('[data-ref=reports]').click();
     await packaged.locator('[data-act=openReview]').click();
     await packaged.locator('[data-range=week]').click();
     await packaged.locator('#review-next').click();

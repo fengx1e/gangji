@@ -60,7 +60,7 @@
       header('我的健身房', '<div class="sheet-body">' + option('', '不限场地', '显示完整动作库') +
         items.map(g => option(g.id, g.name, names(g).length ? names(g).length + ' 种器材 · ' +
           names(g).slice(0,3).join('、') : '无需专用器材')).join('') +
-        '<div class="profile-note">场地筛选只影响选动作和替换推荐。选择「不限场地」可查看和添加自定义动作。场地仅保存在本机和本地备份中。</div></div>',
+        '<div class="profile-note">场地筛选会影响选动作、课表库和动作推荐。选择「不限场地」可查看和添加自定义动作。场地仅保存在本机和本地备份中。</div></div>',
         items.length < 20 ? btn('new', '＋ 添加健身房', 'btn btn-primary') : '');
     }
     function edit(gym) {

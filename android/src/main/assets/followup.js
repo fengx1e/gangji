@@ -21,7 +21,7 @@ GangjiTools.register(T=>{
         close();if(!model().app.localOnly)send('source',{url});
       });
   });
-  slot('moreInsights',()=>btn('reconcile','整理重复动作'));
+  slot('archive',()=>model().history.length?btn('reconcile','整理重复动作'):'');
   set('reconcile',()=>{
     const keys=new Map();
     for(const w of model().history)for(const g of w.moves)keys.set(g.key,g.name);

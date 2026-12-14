@@ -3,9 +3,6 @@ GangjiTools.register(T=>{
   const {model,ctx,prefs,save,stats,btn,row,note,select,input,esc,val,num,el,set,slot,close,show}=T;
   const names={chest:'胸',deltoids:'肩',triceps:'三头',biceps:'二头',forearm:'前臂',abs:'腹直肌',obliques:'腹斜肌',neck:'颈部','upper-back':'上背','lower-back':'下背',trapezius:'斜方肌',gluteal:'臀部',quadriceps:'股四头肌',adductors:'内收肌',hamstring:'腘绳肌',calves:'小腿',tibialis:'胫骨前肌'};
   const history=()=>model().history||[];
-  slot('archive',()=>btn('dashboard','进度分析'));
-  set('dashboard',()=>show('进度分析',row(btn('yearMap','全年热力图',ctx.ui.calYear),btn('calculators','计算工具'))+
-    row(btn('recovery','肌群与恢复'),btn('radar','训练雷达'),btn('bodyGoal','身体目标'))+T.html('moreInsights')));
   set('yearMap',year=>{
     const hits=new Map();
     for(const w of history()){const d=stats.dayKey(w.startedAt);hits.set(d,(hits.get(d)||0)+stats.working(w).length);}
@@ -27,60 +24,64 @@ GangjiTools.register(T=>{
     const [y,m]=date.split('-').map(Number);
     Object.assign(ctx.ui,{calYear:y,calMonth:m,selDate:date,tab:'history'});close();ctx.refresh();
   });
-  const start=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getTime();};
-  function load(from,to){
-    const values={};
-    for(const key in names)values[key]={sets:0,direct:0,last:0};
-    for(const w of history()){
-      if(w.startedAt>=to)continue;
-      for(const s of stats.working(w)){
-        const x=ctx.resolve(s.key);if(!x||x.rc)continue;
-        for(const [muscle,factor] of Object.entries(x.m||{})){
-          const v=values[muscle];if(!v||!factor)continue;
-          v.last=Math.max(v.last,w.endedAt);
-          if(w.startedAt<from)continue;
-          const n=s.side?0.5:1;
-          if(factor===1)v.direct+=n;
-          v.sets+=factor*n;
-        }
-      }
+  function heatmap(data){
+    const d=new Date(GangjiLoad.monday(data.now));
+    d.setDate(d.getDate()-11*7);
+    let blocks='';
+    for(let i=0;i<84;i++){
+      const date=stats.dayKey(d),n=data.days.get(date)||0;
+      const shade=n>=16?4:n>=10?3:n>=5?2:n?1:0;
+      blocks+='<button type="button" aria-label="'+date+' · '+n+' 组" data-tool="day" data-ref="'+date+
+        '" class="rm-day shade-'+shade+'"'+(+d>data.now?' disabled':'')+'></button>';
+      d.setDate(d.getDate()+1);
     }
-    return values;
+    return '<div class="rm-heat">'+blocks+'</div>';
   }
-  set('recovery',()=>{
-    const values=load(start(),Date.now()),targets=prefs().targets||{};
-    const rows=Object.keys(names).map(k=>{
-      const v=values[k],target=targets[k]||{};
-      const hours=v.last?Math.max(0,Math.floor((Date.now()-v.last)/3600000)):null;
-      return '<section><b>'+names[k]+' · '+v.sets+' 折算组</b>'+note('直接 '+v.direct+' 组'+(target.hi?' · 目标 '+target.lo+'–'+target.hi:'')+
-        (target.hide?'':hours===null?' · 暂无记录':' · 距上次 '+hours+' 小时')+
-        (target.feel?' · '+target.feel:''))+btn('targetMuscle','目标与主观恢复',k)+'</section>';
+  function radar(data){
+    const axes=['chest','upper-back','deltoids','quadriceps','gluteal','abs'],v=data.muscles;
+    const max=Math.max(1,...axes.flatMap(k=>[v[k].current,v[k].previous]));
+    const point=(i,r)=>[160+Math.sin(i*Math.PI/3)*r,130-Math.cos(i*Math.PI/3)*r];
+    const poly=(r,attrs)=>'<polygon points="'+axes.map((k,i)=>point(i,92*r(k)).join(',')).join(' ')+'" '+attrs+'/>';
+    const chart='<svg viewBox="0 0 320 264" role="img" aria-label="两周肌群折算组数对比">'+
+      [.25,.5,.75,1].map(r=>poly(()=>r,'stroke="var(--border-strong)" fill="none"')).join('')+
+      axes.map((_,i)=>'<line x1="160" y1="130" x2="'+point(i,92)[0]+'" y2="'+point(i,92)[1]+'" stroke="var(--border)"/>').join('')+
+      poly(k=>v[k].previous/max,'stroke="var(--muted)" fill="none" stroke-width="2" stroke-dasharray="4 3"')+
+      poly(k=>v[k].current/max,'stroke="var(--accent)" fill="var(--accent-soft)" stroke-width="2"')+
+      axes.map((k,i)=>{
+        const [x,y]=point(i,117);
+        return '<text x="'+x+'" y="'+(y-2)+'" text-anchor="middle" fill="currentColor" font-size="12">'+names[k]+
+          '</text><text x="'+x+'" y="'+(y+14)+'" text-anchor="middle" font-size="11" fill="var(--muted)">'+
+          Number(v[k].current.toFixed(2))+' / '+Number(v[k].previous.toFixed(2))+'</text>';
+      }).join('')+'</svg>';
+    return chart;
+  }
+  slot('progressOverview',data=>{
+    const n=data.totals;
+    const numbers=[[n.sessions,'训练次数'],[n.sets,'完成组数'],[n.minutes,'有效分钟']];
+    const goals=Object.entries(prefs().bodyGoals||{}).filter(([k,g])=>g&&ctx.metrics[k]);
+    const rows=goals.map(([k,[low,high]])=>{
+      const m=ctx.metrics[k],latest=model().personal.latest?.[k];
+      return '<div class="rm-goal"><b>'+esc(m.label)+'</b><span>'+(latest?Number(latest)+' '+m.unit:'未记录')+
+        '</span><span>目标 '+Number(low)+(low===high?'':'–'+Number(high))+' '+m.unit+'</span></div>';
     }).join('');
-    show('本周训练负荷',note('周一至今。主练计 1 组，辅助按动作权重折算，左右分记各计一半。距上次训练的时间仅供参考。')+rows);
+    return '<section class="rm-panel"><header><h2>本周训练</h2>'+btn('yearMap','全年热力图 ›',new Date(data.now).getFullYear())+'</header>'+
+      '<div class="rm-numbers">'+numbers.map(([v,label])=>'<div><b>'+v+'</b>'+label+'</div>').join('')+'</div>'+
+      heatmap(data)+note('近 12 周 · 从左到右，每列从周一开始。点日期查看记录。')+'</section>'+
+      '<section class="rm-panel"><h2>肌群训练雷达</h2><div class="rm-key"><span>最近 7 天</span><span>前 7 天</span> · 折算组</div>'+
+      radar(data)+'</section>'+
+      GangjiInsights.progressDetails()+
+      '<section class="rm-panel"><header><h2>身体目标</h2>'+btn('bodyGoal',goals.length?'调整 ›':'设置 ›')+'</header>'+
+      (rows||note('可为体重、腰围等指标设置一个目标范围。'))+'</section>';
   });
   set('targetMuscle',k=>{
     const goals=prefs().targets||{},g=goals[k]||{};
     show(names[k]+' · 本周目标',row(input('low','最低组数',g.lo||0,'number'),input('high','上限 · 0 清除',g.hi||0,'number'))+
-      select('feel','当前感受',{'':'未记录','疲劳':'疲劳','一般':'一般','良好':'良好'},g.feel)+select('hide','距上次训练',{0:'显示',1:'隐藏'},+!!g.hide),
+      select('feel','当前感受',{'':'未记录','疲劳':'疲劳','一般':'一般','良好':'良好'},g.feel)+select('hide','近期负荷和上次时间',{0:'显示',1:'隐藏'},+!!g.hide),
       '保存',()=>{
         const lo=num('low',0,300,.5),hi=num('high',0,300,.5);
         if(hi&&hi<lo)throw Error('上限应不小于下限');
-        save('targets',{...goals,[k]:{lo,hi,feel:val('feel'),hide:val('hide')==='1'}});close();
+        save('targets',{...goals,[k]:{lo,hi,feel:val('feel'),feelDay:val('feel')?stats.dayKey(Date.now()):'',hide:val('hide')==='1'}});close();
       });
-  });
-  set('radar',()=>{
-    const end=Date.now(),week=7*86400000,a=load(end-week,end),b=load(end-2*week,end-week);
-    const keys=['chest','upper-back','deltoids','quadriceps','gluteal','abs'];
-    const max=Math.max(1,...keys.flatMap(k=>[a[k].sets,b[k].sets]));
-    const point=(i,r)=>[160+Math.sin(i*Math.PI/3)*r,132-Math.cos(i*Math.PI/3)*r];
-    const poly=(r,attrs)=>'<polygon points="'+keys.map((k,i)=>point(i,100*r(k)).join(',')).join(' ')+'" '+attrs+'/>';
-    show('肌群训练雷达','<svg viewBox="0 0 320 270" style="width:100%;height:260px">'+
-      [.25,.5,.75,1].map(r=>poly(()=>r,'stroke="var(--border-strong)" fill="none"')).join('')+
-      poly(k=>b[k].sets/max,'stroke="var(--muted)" fill="none" stroke-width="2" stroke-dasharray="4 3"')+
-      poly(k=>a[k].sets/max,'stroke="var(--accent)" fill="var(--accent-soft)" stroke-width="2"')+
-      keys.map((k,i)=>{const [x,y]=point(i,119);return '<text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" fill="currentColor" font-size="12">'+names[k]+'</text>';}).join('')+'</svg>'+
-      note('实线为最近 7×24 小时，虚线为之前等长时段。共同最高刻度 '+max+' 折算组。')+
-      note(keys.map(k=>names[k]+'  '+a[k].sets+' / '+b[k].sets).join('\n')));
   });
   set('bodyGoal',()=>{
     const metrics=ctx.metrics,goals=prefs().bodyGoals||{};
