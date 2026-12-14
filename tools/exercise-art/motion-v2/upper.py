@@ -323,6 +323,8 @@ class FreeUpper:
     def camera(self, scene):
         if self.gear.cord:
             frame_camera(scene, (4.3, 3.0, 0.85), (0, -0.62, 1.02), 5.0, 69)
+        elif self.row and self.support == "bench_hand":
+            frame_camera(scene, (5.3, -0.95, 1.18), (0, -0.04, 0.83), 4.0, 67)
         elif self.row:
             frame_camera(scene, (4.6, 2.9, 1.10), (0, -0.04, 0.88), 4.0, 67)
         else:

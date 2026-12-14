@@ -742,6 +742,9 @@ class UpperDumbbells(Dumbbells):
             )
         if self.action == "弯举":
             if self.angle < -20:
+                if self.grip == "supinated":
+                    angle = radians(25 + 98 * u)
+                    return unit(s * 0.35, 0.025, -1), unit(s * 0.105, -sin(angle), -cos(angle))
                 angle = radians(21 + 113 * u)
                 return unit(s * 0.29, 0.025, -1), unit(-s * 0.08, -sin(angle), -cos(angle))
             return unit(s * 0.34, -0.09, -1), unit(
@@ -751,8 +754,8 @@ class UpperDumbbells(Dumbbells):
             )
         if self.action == "三头伸展":
             if self.variant == "kickback":
-                return unit(s * 0.29, 0.91, -0.28), unit(
-                    s * 0.11, sin(radians(-3 + 68 * u)), -cos(radians(-3 + 68 * u))
+                return unit(s * 0.29, 0.96, -0.014), unit(
+                    s * 0.19, sin(radians(-3 + 88 * u)), -cos(radians(-3 + 88 * u))
                 )
             if self.posture == "supine":
                 return unit(s * 0.40, 0.13, 0.91), unit(
@@ -784,7 +787,7 @@ class UpperDumbbells(Dumbbells):
         if self.ex.motion == "三头伸展" and self.posture in ("standing", "seated"):
             frame_camera(scene, (4.2, 3.2, 1.25), (0, 0, 0.9 if self.posture == "seated" else 1.07), 4.58, 66)
         elif self.ex.motion == "三头伸展" and self.posture == "hinge":
-            frame_camera(scene, (3.5, 4.3, 2.25), (0, 0, 0.76), 3.95, 66)
+            frame_camera(scene, (4.8, 2.18, 1.07), (0, 0, 0.79), 4.05, 66)
         elif self.posture == "supine":
             height = 0.42 if self.floor_back else 0.77
             frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
