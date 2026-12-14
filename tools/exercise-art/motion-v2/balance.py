@@ -107,9 +107,9 @@ class Balance(Dumbbells):
             if self.free and side == "R":
                 hip = p.bone_world_head("upperleg01.R")
                 if self.step:
-                    a.y -= 0.375 * u**2
+                    a.y -= (0.34 if self.high else 0.375) * u**2
                     a.z += self.height * u + (
-                        0.406 * u * u + 0.006 * sin(pi * u)
+                        0.481 * u * u + 0.008 * sin(pi * u)
                         if self.high
                         else 0.211 * sin(pi * u)
                     )
@@ -147,7 +147,7 @@ class Balance(Dumbbells):
             m = pose_matrix(77 * u)
             return m @ unit(0.84, -1, -0.78), m @ unit(0.09, 0.03, 1)
         if self.kind_of == "swing":
-            a = radians(22 - 57 * sin(pi * u) + 76 * u)
+            a = radians(22 - 57 * sin(pi * u) + 76 * u - 18 * max(0, 2 * u - 1) ** 2)
             return unit(0.069, -sin(a), -cos(a)), unit(
                 -0.57, -sin(a + 0.22), -cos(a + 0.25)
             )

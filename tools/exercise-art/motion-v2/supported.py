@@ -239,7 +239,11 @@ class Side(UpperDumbbells):
         self.hold = self.params.get("cycle") == "hold"
         self.incline = self.params.get("bench_angle_deg") or 0
         self.roll = -90 + (
-            26.86 if self.hold else 14.23 if self.plank else self.incline or 7.67
+            26.86
+            if self.hold
+            else 14.23
+            if self.plank
+            else self.incline or (10.13 if self.action == "肩袖旋转" else 7.67)
         )
         self.axis = Matrix.Rotation(radians(self.roll), 3, "Y")
         self.h = (
@@ -267,6 +271,16 @@ class Side(UpperDumbbells):
             self.chest_pad = self.pf.pad(
                 "Slope", (0.882, 0.37, 0.065), center, (0, self.incline, 0)
             )
+            headrest = center + self.axis @ Vector((-0.133, 0, 0.865))
+            self.pf.pad(
+                "Head support", (0.272, 0.35, 0.063), headrest, (0, self.incline, 0)
+            )
+            self.pf.box(
+                "Incline rail",
+                (1.12, 0.063, 0.065),
+                center + self.axis @ Vector((-0.19, 0, 0.42)),
+                (0, self.incline, 0),
+            )
             for x in [center.x - 0.27, center.x + 0.27]:
                 z = center.z - (x - center.x) * 0.57735 - 0.052
                 self.pf.box("Trestle", (0.07, 0.13, z), (x, 0, z / 2))
@@ -288,7 +302,14 @@ class Side(UpperDumbbells):
             hip = self.p.bone_world_head("upperleg01." + s)
             target = hip + self.axis @ Vector(
                 (
-                    (-0.055 if self.hold else 0.002) * d
+                    (
+                        -0.055
+                        if self.hold
+                        else -0.048
+                        if self.action == "肩袖旋转"
+                        else 0.002
+                    )
+                    * d
                     + (0.09 if self.incline else 0),
                     0.027 if self.plank else 0.179,
                     -0.809 if self.plank else -0.693,
@@ -317,11 +338,7 @@ class Side(UpperDumbbells):
             (0.016, -0.246, -0.225)
             if self.plank
             else self.axis
-            @ Vector(
-                (0.038, -0.141, 0.233)
-                if self.incline or self.action == "肩袖旋转"
-                else (0.045, -0.082, 0.18)
-            )
+            @ Vector((0.038, -0.141, 0.233) if self.incline else (0.045, -0.082, 0.18))
         )
         self.p.pose_arm_relaxed(
             side,
@@ -337,7 +354,7 @@ class Side(UpperDumbbells):
             return unit(1, -0.266, 0.358), unit(-0.02, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
-            + (94 if self.incline else 76) * u
+            + (118 if self.incline else 76) * u
         )
         return unit(cos(a), -0.12, sin(a)), unit(cos(a - 0.14), -0.27, sin(a - 0.14))
 

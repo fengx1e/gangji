@@ -119,6 +119,7 @@ class Plank(UpperDumbbells):
 class Roman(UpperDumbbells):
     def setup(self):
         self.posture = "hinge"
+        self.poses = (1, 38, 83)
         self.ankles = {s: Vector((d * 0.134, 0.575, 0.257)) for s, d in SIDES}
         self.foot_floor = dict.fromkeys(self.fixed, None)
         self.place(0)
