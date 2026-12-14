@@ -575,7 +575,7 @@ class UpperDumbbells(Dumbbells):
             self.put_legs(self.ankles)
 
     def idle(self, side, sign):
-        if self.action == "卧姿推举" and self.grip == "neutral":
+        if self.ex.motion == "卧姿推举" and self.grip == "neutral":
             shoulder = self.p.bone_world_head("upperarm01." + side)
             self.p.pose_arm_relaxed(
                 side, shoulder + Vector((sign * 0.176, -0.5, -0.1)), (sign, 0, -0.4)
@@ -584,7 +584,7 @@ class UpperDumbbells(Dumbbells):
             super().idle(side, sign)
 
     def put_hand(self, side, sign, arm, fore, amount):
-        if self.action != "卧姿推举" or self.params.get("grip_width") != "narrow":
+        if self.ex.motion != "卧姿推举" or self.params.get("grip_width") != "narrow":
             return super().put_hand(side, sign, arm, fore, amount)
         # A squeeze press drives both inner plates along a shared vertical track.
         axis = Vector((0, 1, 0))
