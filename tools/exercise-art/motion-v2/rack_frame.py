@@ -20,7 +20,14 @@ def rack_template(ex):
         from rack_legs import Elevation
 
         return Elevation
-    if ex.motion == "引体向上":
+    if (
+        ex.motion == "臂屈伸（双杠/凳）"
+        or ex.params.get("core_variant") == "straight_arm_support"
+    ):
+        from rack_dips import Dips
+
+        return Dips
+    if ex.motion in {"引体向上", "直臂/屈臂悬垂"}:
         from rack_pull import Pull
 
         return Pull
@@ -121,9 +128,9 @@ class Rack(FreeBody):
         turn = palm_rotation(self.rig, side, axis, aim, s)
         self.handles[side] = pos, axis, offset, turn
 
-    def dip_frame(self):
+    def dip_frame(self, height=1.313):
         pf = self.pf
-        self.height = 1.313
+        self.height = height
         self.span = 0.258
         for side, s in SIDES:
             x = self.span * s

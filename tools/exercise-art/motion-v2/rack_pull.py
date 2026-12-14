@@ -17,6 +17,8 @@ class Pull(Rack):
         self.ell = self.params.get("leg_shape") == "l_sit"
         self.archer = self.params.get("upper_variant") == "archer"
         self.commando = self.params.get("upper_variant") == "commando"
+        self.dead = self.params.get("core_variant") == "dead_hang"
+        self.flexed = self.params.get("core_variant") == "bent_arm_hang"
         self.negative = self.params.get("cycle") == "eccentric"
         self.pause = self.params.get("cycle") == "paused"
         if self.seated:
@@ -55,7 +57,7 @@ class Pull(Rack):
         if self.pause:
             self.balanced = tuple(window(i, 0, 22, 55, 89) for i in range(90))
             self.poses = (1, 12, 23)
-        if self.negative:
+        if self.negative or self.flexed:
             from variants import patch
 
             self.place(0.0)
@@ -80,6 +82,9 @@ class Pull(Rack):
 
             self.balanced = tuple(lower(i) for i in range(90))
             self.poses = (1, 31, 60)
+        if self.flexed or self.dead:
+            self.balanced = tuple(window(i, 0, 17, 68, 89) for i in range(90))
+            self.poses = (1, 10, 31)
 
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)
@@ -90,7 +95,7 @@ class Pull(Rack):
                 contact["lateral elbow overrun." + side] = 1000 * max(
                     0, abs(dx) - 0.071
                 )
-        if self.negative and u < 0.00001:
+        if (self.negative or self.flexed) and u < 0.00001:
             from qa_check import signed
 
             for side, s in SIDES:
@@ -101,7 +106,9 @@ class Pull(Rack):
     def camera(self, scene):
         from studio import frame_camera
 
-        if self.seated:
+        if self.dead:
+            frame_camera(scene, (3.34, -6.168, 1.02), (0, 0.093, 1.111), 5.698, 67)
+        elif self.seated:
             frame_camera(scene, (4.5, 5.69, 1.33), (0, -0.024, 0.861), 4.629, 71)
         elif self.suspended:
             frame_camera(scene, (5.04, 4.753, 1.012), (0, 0.077, 1.281), 6.418, 69)
@@ -151,6 +158,11 @@ class Pull(Rack):
 
     def place(self, u):
         t = abs(u)
+        if self.dead:
+            self.trunk(-2, 7 + 7 * t, 2 + 4 * t, head=2 + 5 * t)
+            self.align(0, 0.063, self.height_for(0, 0.063, reach=0.484))
+            self.legs(2, 6, 0.059, 19)
+            return
         lift = 13 - 22 * t if self.scap else 10 - 16 * t
         if self.commando:
             self.trunk(-4 - 13 * t, lift, 7 + 18 * t, head=-6 + 19 * t)
@@ -198,6 +210,8 @@ class Pull(Rack):
         else:
             if self.suspended:
                 self.legs(-3, 21, 0.101)
+            elif self.flexed:
+                self.legs(4 + 12 * t, 8, 0.061, -4 + 29 * t)
             elif self.negative:
                 self.legs(4, 8, 0.091, -4 + 26 * t)
             elif self.chin:

@@ -87,14 +87,20 @@ class Belt:
                 0.002,
                 self.load,
             )
-            pf.place_frame_bar(
-                "Load strap",
-                (s * 0.043, 0, 0),
-                (s * 0.035, 0, -self.drop),
-                0.0065,
-                "steel",
-                self.load,
-            )
+            pin = (s * 0.035, 0, -self.drop)
+            if dip:
+                # A two-point plate hanger keeps its webbing in front of the knees.
+                clip = (s * 0.033, -0.094, -self.drop + 0.053)
+                pf.place_frame_bar(
+                    "Plate hanger", clip, pin, 0.007, "frame_mid", self.load
+                )
+                pf.place_frame_bar(
+                    "Load strap", (s * 0.041, 0, 0), clip, 0.0065, "steel", self.load
+                )
+            else:
+                pf.place_frame_bar(
+                    "Load strap", (s * 0.043, 0, 0), pin, 0.0065, "steel", self.load
+                )
         pf.cyl(
             "Pin",
             0.019,
