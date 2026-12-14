@@ -13,16 +13,21 @@ from studio import frame_camera, update
 from variants import patch
 
 
-def humerus(pose, side, angle):
+def humerus(pose, side, angle, fore=False):
     """Distribute external rotation away from the armpit without moving either joint."""
     from mathutils import Matrix
 
-    a = pose.pose["upperarm01." + side]
-    b = pose.pose["upperarm02." + side]
+    prefix = "lowerarm" if fore else "upperarm"
+    a = pose.pose[prefix + "01." + side]
+    b = pose.pose[prefix + "02." + side]
     distal = b.matrix.copy()
     mat = a.matrix.copy()
     roll = Matrix.Rotation(
-        radians(angle), 3, (pose.pose["lowerarm01." + side].head - a.head).normalized()
+        radians(angle),
+        3,
+        (
+            pose.pose[("wrist." if fore else "lowerarm01.") + side].head - a.head
+        ).normalized(),
     )
     mat = (roll @ mat.to_3x3()).to_4x4()
     mat.translation = a.head.copy()
@@ -59,7 +64,7 @@ class ShoulderLoad(BarRig):
                 a.matrix_world = (
                     self.rig.matrix_world @ self.p.pose["foot." + side].matrix
                 )
-                if getattr(self, "direction", None) == "backward":
+                if getattr(self, "direction", None) == "backward" or self.alternating:
                     c = self.p.pose["foot." + side].constraints.new("COPY_LOCATION")
                     c.target = a
                     c.owner_space = c.target_space = "WORLD"
@@ -75,10 +80,10 @@ class ShoulderLoad(BarRig):
             (0, -0.082 if front else 0.083, 0.078 if front else 0.054)
         )
         for side, s in SIDES:
-            finger = unit(0, -1.55, 0.3) if front else unit(0, -1.24, 1)
-            pole = unit(0.89 * s, -1, 0.12) if front else unit(0.79 * s, -0.10, -0.36)
+            finger = unit(0, -1, 0.185) if front else unit(0, -1.24, 1)
+            pole = unit(1.16 * s, -1, 0.05) if front else unit(0.79 * s, -0.10, -0.36)
             self.reach(side, self.axis(side), basis @ finger, basis @ pole)
-            humerus(self.p, side, (34 if front else 26) * s)
+            humerus(self.p, side, (57 if front else 26) * s)
         return [self.bar, *self.goals.values()]
 
     def sample(self, u):

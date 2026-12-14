@@ -57,19 +57,23 @@ class Bench(Support):
         )
         if self.chest_pad and self.incline == 0:
             self.chest_pad.scale.x *= 0.771
+        if self.grip == "supinated":
+            self.half = 0.306
         self.sh = self.joint("upperarm01")
         self.start_y = self.sh.y - (0.126 if self.incline < 0 else 0.041)
         self.end_y = self.sh.y + (
             0.013
             if self.jm
-            else -0.134
+            else -0.111
             if self.incline == 60
-            else -0.131
+            else (-0.154 if self.half <= 0.23 else -0.131)
             if self.incline > 0
             else -0.14
             if self.incline < 0
             else -0.102
             if self.wide
+            else -0.243
+            if self.grip == "supinated"
             else -0.173
         )
         if self.params["cycle"] == "paused":
@@ -117,7 +121,11 @@ class Bench(Support):
         z = self.start_z + (self.end_z - self.start_z) * u
         self.bar.location = (0, y, z)
         for side, s in SIDES:
-            f = unit(0, 0.95 * u if self.jm else 0.03, 1)
+            f = unit(
+                0,
+                0.95 * u if self.jm else -0.24 if self.grip == "supinated" else 0.03,
+                1,
+            )
             pole = unit(
                 (
                     0.43
@@ -133,14 +141,30 @@ class Bench(Support):
                 -0.16,
             )
             if self.incline == 60:
-                pole = unit(s * 0.84, -1, -0.5 - 1.5 * u)
+                pole = unit(s * 1.58, -0.68, -0.48 - 1.9 * u)
+            if (
+                self.incline == 0
+                and not self.floor_back
+                and not (self.wide or self.jm)
+                and self.half > 0.23
+                and self.grip != "supinated"
+            ):
+                pole = unit(
+                    s * (0.71 if self.half > 0.23 else 0.28), -1, -0.19 - 2.12 * u * u
+                )
+            if self.incline == 30 and self.half > 0.23:
+                pole = unit(
+                    s * (0.835 if self.half > 0.23 else 0.37), -1, -0.18 - 1.75 * u * u
+                )
             if self.grip == "supinated":
-                pole = unit(0.715 * s, -1, -0.54)
+                pole = unit(0.39 * s, -1, -0.79)
             self.reach(side, self.axis(side), f, pole)
             if self.incline > 0 or self.grip == "supinated":
                 from bar_legs import humerus
 
                 humerus(self.p, side, 22 * s * u)
+                if self.grip == "supinated":
+                    humerus(self.p, side, 34 * s * u, fore=True)
         return [self.bar, *self.goals.values()]
 
     def sample(self, u):
