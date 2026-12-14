@@ -55,11 +55,11 @@ class CableExtension(PulleyBody):
         if self.cross:
             return (-0.845, -0.178, 1.795), (-1, 0, 0)
         if self.over:
-            return (0.633 if self.one else 0, 0.93, 1.732 if self.high else 0.143), (
-                0,
-                1,
-                0,
-            )
+            return (
+                0.528 if self.one else 0,
+                0.864 if self.one else 0.93,
+                1.732 if self.high else 0.143,
+            ), (0, 1, 0)
         return (0.248 if self.one else 0, -0.849, 1.842), (0, -1, 0)
 
     def path(self, side, s, u):
@@ -101,6 +101,8 @@ class CableExtension(PulleyBody):
                         (s * (-0.154 if self.one else -0.233 + 0.176 * u**2), 0, 0)
                     )
                 ).normalized()
+                if self.one:
+                    axis = unit(-0.528, 0, 0) + grip_axis(b, "neutral", s)
         else:
             a = unit(
                 s * 0.208,
@@ -132,6 +134,10 @@ class CableExtension(PulleyBody):
         if self.cross:
             return frame_camera(
                 scene, (2.13, -5.942, 1.948), (-0.519, -0.094, 0.932), 4.621, 69
+            )
+        if self.over and self.one:
+            return frame_camera(
+                scene, (4.61, -3.86, 1.324), (0.285, 0.257, 0.958), 4.745, 69
             )
         if self.over:
             return frame_camera(

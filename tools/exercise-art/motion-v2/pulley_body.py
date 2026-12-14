@@ -5,6 +5,7 @@ from batch_templates import unit
 from cable_rig import Run, bar, d_grip
 from freebody import FreeBody
 from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
+from mathutils import Vector
 from rigging import SIDES, grip_axis, palm_rotation, solve, wrist_goal
 from studio import frame_camera, update
 
@@ -21,6 +22,10 @@ def cable_constructor(ex):
         from cable_press import Lying
 
         return Lying
+    if ex.motion in ("肩部平举", "过头推举", "耸肩"):
+        from cable_raise import Shoulder
+
+        return Shoulder
     if ex.motion == "三头伸展":
         from cable_tri import CableExtension
 
@@ -178,3 +183,36 @@ class PulleyBody(FreeBody):
 
     def camera(self, scene):
         frame_camera(scene, (5.23, 3.53, 1.56), (0, -0.486, 0.914), 4.34, 68)
+
+    def post_grip(self, side, pos, mast, axis=None):
+        """Mount a vertical support bar and constrain the bracing hand to it."""
+        from assemblies import Grip
+
+        axis = unit(0, 0, -1) if axis is None else axis
+        pos = Vector(pos)
+        holder = self.pf.empty("Stabilizer." + side, pos)
+        grip = self.pf.cyl(
+            "Cable grip.rail", RADIUS, 0.398, parent=holder, mat="steel", bevel=0
+        )
+        self.gear.grips[side] = Grip(holder, grip, holder)
+        self.goals[side] = wrist_goal(self.p, self.pf, side, holder)
+        for dz in (-0.184, 0.184):
+            base = pos + Vector((0, 0, dz))
+            self.pf.place_frame_bar(
+                "Stabilizer mount", base, (mast[0], mast[1], base.z), 0.017, mat="frame"
+            )
+        apply_anatomical_grip(self.rig, side, RADIUS, style="pulldown")
+        _, v, w, c = _palm_frame_in_wrist_local(self.rig, side)
+        self.brace = (side, pos, axis, c + v * 0.004 + w * (RADIUS + THICKNESS))
+
+    def brace_post(self):
+        side, pos, axis, offset = self.brace
+        s = 1 if side == "L" else -1
+        aim = pos - self.joint("upperarm01", side)
+        turn = palm_rotation(self.rig, side, axis, aim, s)
+        wrist = pos - turn @ offset
+        solve(self.p, side, wrist, turn, unit(s, 0.4, -1))
+        goal = self.goals[side]
+        goal.location = wrist - pos
+        goal.rotation_mode = "QUATERNION"
+        goal.rotation_quaternion = turn.to_quaternion()

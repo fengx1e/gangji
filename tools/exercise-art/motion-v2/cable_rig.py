@@ -262,3 +262,23 @@ class Braid:
                 abs(2 * z.length - self.span),
             )
         return 1000 * err
+
+
+def skin_crossings(body, template):
+    """Check cable centerlines too. A thin tube can miss every sampled vertex."""
+    import bpy
+
+    mesh = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    inv = mesh.matrix_world.inverted()
+    lines = [run.draw for run in template.runs.values()]
+    if getattr(template, "rope", None):
+        lines.extend(template.rope.tail.values())
+    hits = {}
+    for item in lines:
+        mat = inv @ item.matrix_world
+        start, end = mat @ Vector((0, 0, -0.5)), mat @ Vector((0, 0, 0.5))
+        ray = end - start
+        hit, point, _, _ = mesh.ray_cast(start, ray.normalized(), distance=ray.length)
+        if hit:
+            hits[item.name] = list(mesh.matrix_world @ point)
+    return hits
