@@ -117,12 +117,12 @@
   // fold/unfold wins and survives app switches and WebView reloads.
   function loadFold() {
     try {
-      const saved = JSON.parse(localStorage.getItem('gangji-fold') || 'null');
+      const saved = JSON.parse(localStorage.getItem(window.GangjiExperience?.foldKey || 'gangji-fold') || 'null');
       if (saved && typeof saved.session === 'string' && saved.open && saved.closed) return saved;
     } catch (ignored) {}
     return { session: '', open: {}, closed: {} };
   }
-  function saveFold() { try { localStorage.setItem('gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
+  function saveFold() { try { localStorage.setItem(window.GangjiExperience?.foldKey || 'gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
   function foldFor(w) {
     if (ui.fold.session !== w.session) { ui.fold = { session: w.session, open: {}, closed: {} }; saveFold(); }
     return ui.fold;
@@ -338,6 +338,22 @@
     if (v >= 10000) return (v / 1000).toFixed(1) + 't';
     if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
     return Math.round(v) + 'kg';
+  }
+
+  // A distance, timed or unweighted workout has no meaningful tonnage.
+  function trainingMetric(records) {
+    const kg=records.reduce((sum,w)=>sum+calcVolume(w),0);
+    if (kg) return {label:'容量',value:kg+' kg',short:compactVol(kg)};
+    let meters=0,seconds=0,reps=0;
+    for(const w of records)for(const s of STATS.working(w)){
+      if(s.log.includes('distance'))meters+=s.distance;
+      if(s.log.includes('time'))seconds+=s.reps;
+      else if(s.log!=='weight_distance')reps+=s.reps;
+    }
+    if(meters)return {label:'距离',value:formatDist(meters),short:formatDist(meters).replace(' ','')};
+    if(seconds)return {label:'计时',value:formatSec(seconds),short:seconds>=60?Math.round(seconds/60)+'分':seconds+'秒'};
+    if(reps)return {label:'次数',value:reps+' 次',short:reps+'次'};
+    return {label:'容量',value:'0 kg',short:'—'};
   }
 
   function shortPlan(name) {
@@ -877,7 +893,7 @@
     const savedTop = prevScroll ? prevScroll.scrollTop : 0;
     const w = ui.model.workout;
     const c = calcCounts(w);
-    const vol = calcVolume(w);
+    const metric = trainingMetric([w]);
     const vs = liveCompare(w);
     const focus = currentFocus(w);
     const online = !!ui.model.online;
@@ -1031,7 +1047,7 @@
         '</div>' +
         '<div class="metric-strip">' +
           '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(T.elapsed(w)) + '</span></div>' +
-          '<div class="metric-box"><span class="metric-label">容量</span><span class="metric-val lime tabular">' + vol + 'kg</span></div>' +
+          '<div class="metric-box"><span class="metric-label">' + metric.label + '</span><span class="metric-val lime tabular">' + metric.value.replace(" ","") + '</span></div>' +
           '<div class="metric-box"><span class="metric-label">进度</span><span class="metric-val tabular">' + c.done + '/' + c.total + '</span></div>' +
         '</div>' +
         (vs.total.previous > 0 ? '<div class="vs-line tabular">比上次「' + esc(w.name) + '」 ' + (liveVs(vs.total) || '<span class="vs-pct down">还没开始</span>') +
@@ -1154,19 +1170,19 @@
   }
 
   // ==================== SPLIT-RAIL EXERCISE LIBRARY (Left Vertical Body Parts + Right Equipment Groups) ====================
-  function groupedMatches(part, query) {
+  function groupedMatches(part, query, library) {
     const q = (query || '').trim().toLowerCase();
     const matched = [];
     const allowed = GYMS.filter(GYMS.current(ui.model.personal));
     const all = customList.length ? customList.concat(LIST) : LIST;
     for (let i = 0; i < all.length; i++) {
       const ex = all[i];
-      if (!allowed(ex)||ui.overlay?.type!=='picker'&&!T.search.filter(ex)) continue;
+      if (!allowed(ex) || (library && !T.search.filter(ex))) continue;
       if (part !== '全部' && ex.p !== part) continue;
       if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q) || T.search.matches(ex,q) || MUSCLES.matches(ex, q))) continue;
       matched.push(ex);
     }
-    T.search.sort(matched);
+    if (library) T.search.sort(matched);
     const groups = Object.create(null);
     for (let i = 0; i < EQUIPS.length; i++) groups[EQUIPS[i]] = [];
     for (let i = 0; i < matched.length; i++) {
@@ -1191,14 +1207,19 @@
   }
 
   function buildGroupedListHtml(part, query, limit, itemAct) {
-    const { matched, groups } = groupedMatches(part, query);
+    const { matched, groups } = groupedMatches(part, query, itemAct === 'exDetail');
+    const filter = itemAct === 'exDetail' && T.search.mode;
+    if (filter && !matched.length) {
+      const tip = filter === 'fav' ? '这里还没有匹配的收藏。可在动作详情里收藏。' : '这里还没有匹配的训练记录。完成并保存训练后再来看看。';
+      return '<div class="custom-entry empty">' + tip + T.btn('filter','查看全部动作','all') + '</div>';
+    }
     if (!matched.length && GYMS.current(ui.model.personal)) {
       return '<div class="custom-entry empty">当前场地没有匹配动作<button type="button" class="btn btn-sm" data-act="openGyms">切换场地或查看全部</button></div>';
     }
     if (!matched.length) return customEntryHtml(query, true);
 
     let rendered = 0;
-    let html = !GYMS.current(ui.model.personal) && part === '全部' && !(query || '').trim() ? customTopHtml() : '';
+    let html = !filter && !GYMS.current(ui.model.personal) && part === '全部' && !(query || '').trim() ? customTopHtml() : '';
     for (let i = 0; i < EQUIPS.length; i++) {
       const eq = EQUIPS[i];
       const items = groups[eq];
@@ -1222,7 +1243,7 @@
     // Scrolling near the end loads the next page by itself; the button stays for a tap.
     if (matched.length > rendered) {
       html += '<button type="button" class="btn btn-sm btn-ghost lib-more" data-act="loadMoreLib">继续加载（还有 ' + (matched.length - rendered) + ' 个）</button>';
-    } else if (!GYMS.current(ui.model.personal)) {
+    } else if (!filter && !GYMS.current(ui.model.personal)) {
       html += customEntryHtml(query, false);
     }
     return html;
@@ -1232,7 +1253,7 @@
   const EQUIP_MARK = { 杠铃: '杠', 哑铃: '哑', 绳索: '绳', 固定器械: '器', 自重: '自', 其他: '其' };
 
   function equipIndexHtml(target, part, query) {
-    const { groups } = groupedMatches(part, query);
+    const { groups } = groupedMatches(part, query, target === 'lib-right');
     const present = EQUIPS.filter(eq => groups[eq].length);
     return '<nav class="equip-index' + (present.length < 2 ? ' hidden' : '') + '" data-target="' + target + '" aria-label="器械快速定位">' +
       present.map((eq, i) => '<button type="button" class="equip-mark' + (i === 0 ? ' on' : '') + '" data-equip="' + eq + '" aria-label="' + eq + '">' + EQUIP_MARK[eq] + '</button>').join('') +
@@ -1261,7 +1282,7 @@
     if (!box || !st) return;
     let section = box.querySelector('.equip-group[data-equip="' + eq + '"]');
     if (!section) { // not drawn yet: draw everything up to and including that group
-      const { groups } = groupedMatches(st.s[st.part], st.s[st.query]);
+      const { groups } = groupedMatches(st.s[st.part], st.s[st.query], target === 'lib-right');
       let need = 0;
       for (const name of EQUIPS) { need += groups[name].length; if (name === eq) break; }
       st.s[st.limit] = Math.max(st.s[st.limit], need);
@@ -1699,12 +1720,12 @@
       const isSel = dk === ui.selDate;
       const isToday = dk === todayStr;
       const cls = 'cal-cell' + (isSel ? ' selected' : has ? ' trained' : isToday ? ' today' : '');
-      const dayVol = has ? recs.reduce((n, r) => n + calcVolume(r), 0) : 0;
+      const dayMetric = has ? trainingMetric(recs).short : "";
       const planText = has ? shortPlan(recs[0].name) : '';
       cells +=
         '<button type="button" class="' + cls + '" data-act="calDay" data-date="' + dk + '">' +
           '<span class="cal-day-num tabular">' + d + '</span>' +
-          (has ? '<span class="cal-plan">' + esc(planText) + '</span><span class="cal-vol tabular">' + compactVol(dayVol) + '</span>' : '') +
+          (has ? '<span class="cal-plan">' + esc(planText) + '</span><span class="cal-vol tabular">' + dayMetric + '</span>' : '') +
         '</button>';
     }
 
@@ -1712,7 +1733,7 @@
     const summaryHtml = selRecs.length
       ? selRecs.map(r => {
           const c = calcCounts(r);
-          const durMin = Math.max(1, Math.round(((r.endedAt || r.startedAt) - (r.startedAt || r.endedAt)) / 60000));
+          const durMin = Math.max(1, Math.round(T.elapsed(r) / 60000)), metric = trainingMetric([r]);
           return (
             '<section class="card" style="cursor:pointer;" data-act="historyDetail" data-session="' + esc(r.session) + '">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
@@ -1722,8 +1743,8 @@
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
                   '<div style="text-align:right;">' +
-                    '<div class="tabular" style="font-size:16px;font-weight:800;color:var(--accent);">' + calcVolume(r) + ' kg</div>' +
-                    '<div style="font-size:11px;color:var(--dim);">总容量</div>' +
+                    '<div class="tabular" style="font-size:16px;font-weight:800;color:var(--accent);">' + metric.value + '</div>' +
+                    '<div style="font-size:11px;color:var(--dim);">总' + metric.label + '</div>' +
                   '</div>' +
                   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>' +
                 '</div>' +
@@ -2301,7 +2322,7 @@
           '<div style="text-align:center;padding:4px 0;">' +
             '<div style="font-size:12px;font-weight:800;color:var(--accent);">训练总结</div>' +
             '<h3 class="sheet-title" style="margin-top:4px;">结束「' + esc(w.name) + '」？</h3>' +
-            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur(T.elapsed(w)) + '</div>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · ' + trainingMetric([w]).value + ' · 用时 ' + formatDur(T.elapsed(w)) + '</div>' +
           '</div>' +
           (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="doFinish" data-upd="1">保存记录并同步更新模板</button>' : '') +
           '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="doFinish" data-upd="0">保存本次训练记录</button>' +
@@ -2322,7 +2343,7 @@
           '<div style="text-align:center;padding:4px 0;">' +
             '<div style="font-size:12px;font-weight:800;color:var(--accent);">手表已结束训练</div>' +
             '<h3 class="sheet-title" style="margin-top:4px;">「' + esc(w.name) + '」已保存</h3>' +
-            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur((w.endedAt || Date.now()) - w.startedAt) + '</div>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · ' + trainingMetric([w]).value + ' · 用时 ' + formatDur(T.elapsed(w)) + '</div>' +
           '</div>' +
           (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="watchDone" data-upd="1">同步更新模板并查看小结</button>' : '') +
           '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="watchDone" data-upd="0">' + (changed ? '不更新模板，查看小结' : '训练小结与分享图') + '</button>' +
@@ -2382,7 +2403,7 @@
       if (!rec) return closeOverlay();
       const c = calcCounts(rec);
       const dk = dateKey(new Date(rec.startedAt || rec.endedAt));
-      const durMin = Math.max(1, Math.round(((rec.endedAt || rec.startedAt) - (rec.startedAt || rec.endedAt)) / 60000));
+      const durMin = Math.max(1, Math.round(T.elapsed(rec) / 60000)), metric = trainingMetric([rec]);
       const groups = completedGroups(rec);
       const recMarks = rec.marks || {};
       const bodyRows = groups.map(g => {
@@ -2412,7 +2433,7 @@
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="cal-stats">' +
-            '<div><div class="cal-stat-label">总容量</div><div class="cal-stat-val lime tabular">' + calcVolume(rec) + ' kg</div></div>' +
+            '<div><div class="cal-stat-label">总' + metric.label + '</div><div class="cal-stat-val lime tabular">' + metric.value + '</div></div>' +
             '<div><div class="cal-stat-label">完成组</div><div class="cal-stat-val tabular">' + c.done + '/' + c.total + '</div></div>' +
             '<div><div class="cal-stat-label">动作数</div><div class="cal-stat-val tabular">' + groups.length + ' 个</div></div>' +
           '</div>' +

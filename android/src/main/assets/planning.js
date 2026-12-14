@@ -89,12 +89,18 @@ GangjiTools.register(T=>{
   ];
   function preset(i){
     const [name,...keys]=catalog[i],allowed=GangjiGyms.filter(GangjiGyms.current(model().personal));
-    return {id:0,name,restSeconds:90,moves:keys.map(ctx.resolve).filter(x=>x&&allowed(x)).map(x=>{
+    return {id:0,name,restSeconds:90,moves:keys.map(k=>{const x=ctx.resolve(k);if(x?.k!==k)throw Error('课表动作需更新 · '+k);return x;}).filter(allowed).map(x=>{
       const meta=ctx.meta(x);
       return {key:x.k,name:x.n,...meta,sets:Array.from({length:3},()=>[0,0,meta.log.includes('time')?30:8,0])};
     })};
   }
-  set('presets',()=>show('课表库',note('仅列当前场地能做的动作。导入前请按照个人情况设置重量，可多次另存。')+
+  set('presets',()=>show('课表库',note('杠迹自编示例 · 按当前场地筛选。导入前请确认重量与组次。')+btn('courseSources','课表依据与适用范围')+
     catalog.map((_,i)=>{const p=preset(i);return p.moves.length?'<section>'+btn('preset',p.name,i)+note(p.moves.map(g=>g.name).join('、'))+'</section>':'';}).join('')));
+  set('courseSources',()=>show('课表依据与适用范围',
+    note('推、拉、腿三套初始计划和这里的五个组合由杠迹编排，用于展示动作搭配与记录方式。示例重量、组次和休息没有针对个人评估。')+
+    note('器械筛选可能移除部分动作。这里按单次训练展示，不能仅凭一个组合判断整周的肌群覆盖。')+
+    note('延伸阅读 · 美国运动医学会（ACSM）2026 年健康成人抗阻训练立场声明。该文讨论总体训练原则，未验证这里的具体课表。')+
+    input('source','PubMed · PMID 41843416','https://pubmed.ncbi.nlm.nih.gov/41843416/','text','readonly')+
+    btn('presets','返回课表库')));
   set('preset',i=>{close();ctx.draft(preset(i));});
 });

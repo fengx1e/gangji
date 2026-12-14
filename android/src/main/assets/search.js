@@ -18,15 +18,23 @@ GangjiTools.register(T=>{
     }
     return recent;
   }
-  const favorites=()=>new Set(prefs().favorites||[]);
-  T.search={matches,filter(ex){
+  let savedKeys, favoriteSet;
+  function favorites(){
+    const keys=prefs().favorites;
+    if(!favoriteSet||savedKeys!==keys){
+      favoriteSet=new Set(keys||[]);
+      savedKeys=keys;
+    }
+    return favoriteSet;
+  }
+  T.search={matches,get mode(){return mode;},filter(ex){
     if(!mode)return true;
     return mode==='fav'?favorites().has(ex.k):used().has(ex.k);
   },sort(items){
     if(mode==='used'||mode==='time')items.sort((a,b)=>used().get(b.k)[mode==='time'?'time':'count']-used().get(a.k)[mode==='time'?'time':'count']);
   }};
   slot('library',()=>row(...Object.entries({all:'全部',fav:'收藏',time:'最近',used:'常用'}).map(([id,text])=>btn('filter',((mode||'all')===id?'✓ ':'')+text,id))));
-  set('filter',id=>{mode=id==='all'?'':id;ctx.ui.libLimit=40;ctx.refresh();});
+  set('filter',id=>{mode=id==='all'?'':id;ctx.ui.libLimit=40;ctx.refresh();document.getElementById('lib-right')?.scrollTo(0,0);});
   slot('detail',ex=>btn('favorite',favorites().has(ex.k)?'已收藏 · 移除':'☆ 收藏动作',ex.k));
   slot('detail',ex=>ex.custom?btn('mapTargets','标记主练与辅助',ex.k):'');
   set('mapTargets',key=>{
@@ -41,7 +49,7 @@ GangjiTools.register(T=>{
       });
   });
   set('favorite',k=>{
-    const f=favorites();if(f.has(k))f.delete(k);else f.add(k);
+    const f=new Set(favorites());if(f.has(k))f.delete(k);else f.add(k);
     save('favorites',[...f]);
     ctx.dismiss();
   });

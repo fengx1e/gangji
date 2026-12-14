@@ -25,8 +25,18 @@ export function makeDemo(markup, resources, output) {
   mkdirSync(output, {recursive:true});
   writeFileSync(join(output, 'Gangji-Demo.html'), html);
   // A single-file phone preview has its own storage and no simulated watch.
+  const experience = read(join(here,'experience.js'));
+  const ribbon = `<style>
+    body{max-width:460px;margin:auto}
+    #app{height:calc(100% - 34px)}
+    #preview-bar{height:34px;display:flex;gap:14px;align-items:center;padding:0 15px;
+      border-bottom:1px solid var(--border);background:var(--surface);color:var(--muted);font-weight:600;font-size:12px}
+    #preview-bar span{flex:1}
+    #preview-bar button{height:100%;background:none;color:var(--accent);font:inherit;border:0;padding:0}
+  </style><script>${experience}</script>`;
   const phone = app.replace('<html data-demo ', '<html data-phone-preview ')
-    .replace('</head>', '<style>body{max-width:460px;margin:auto} .app-shell{position:relative}</style></head>')
+    .replace('</head>', () => ribbon + '</head>')
     .replace('</body>', () => '<template>' + licenses.replaceAll('&','&amp;').replaceAll('<','&lt;') + '</template></body>');
   writeFileSync(join(output, 'Gangji-Phone.html'), phone);
+  writeFileSync(join(output, 'Gangji-Experience.html'), phone.replace('<html data-phone-preview ', '<html data-phone-preview data-experience '));
 }

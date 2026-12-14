@@ -10,6 +10,7 @@ final class Workout {
     static final String OK = "ok", CONFLICT = "conflict", CLOSED = "closed", INVALID = "invalid";
     static final int MAX_MOVES = 24, MAX_SETS = 30;
     static final int MAX_WEIGHT = 5000, MAX_REPS = 999, MAX_SECONDS = 86400, MAX_DISTANCE = 500_000;
+    // Only for decoding old nine-row snapshots. Current plans come from StarterPlans.
     static final String[] DEFAULT_KEYS = {"ex_0025", "ex_0294", "ex_0043"};
     static final String[] DEFAULT_NAMES = {"杠铃卧推", "哑铃二头弯举", "杠铃全蹲"};
     static final java.util.Set<String> LOG_TYPES = java.util.Set.of(
@@ -87,16 +88,6 @@ final class Workout {
     }
     static JSONArray set(int id, int weight, int reps, int done) {
         return new JSONArray().put(id).put(weight).put(reps).put(done);
-    }
-    static JSONObject defaultTemplate() {
-        JSONArray groups = new JSONArray();
-        int[] weights = {400, 100, 500};
-        for (int i = 0; i < DEFAULT_KEYS.length; i++) {
-            JSONArray rows = new JSONArray();
-            for (int j = 0; j < 3; j++) rows.put(set(0, weights[i], 10, 0));
-            groups.put(exercise(DEFAULT_KEYS[i], DEFAULT_NAMES[i], rows));
-        }
-        return Wire.object("id", 0, "name", "全身力量", "restSeconds", 90, "moves", groups);
     }
     void start(JSONObject template, long now) {
         if (active()) return;

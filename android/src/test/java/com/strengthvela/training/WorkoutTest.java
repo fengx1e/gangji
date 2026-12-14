@@ -123,7 +123,7 @@ public class WorkoutTest {
         JSONObject late = edit(state, "reps", firstId, 10, 12, START + 2_000);
         state.end(START + 3_000, true);
         assertEquals("closed", state.apply(late, START + 4_000));
-        state.start(Workout.defaultTemplate(), START + 5_000);
+        state.start(LegacyFixture.defaultTemplate(), START + 5_000);
         assertEquals("closed", state.apply(late, START + 6_000));
         assertEquals(10, state.find(state.selected).optInt(2));
     }
@@ -141,7 +141,7 @@ public class WorkoutTest {
         assertEquals("closed", state.apply(finish, START + 6_000));
         assertEquals(endedRevision, state.rev);
 
-        state.start(Workout.defaultTemplate(), START + 7_000);
+        state.start(LegacyFixture.defaultTemplate(), START + 7_000);
         assertEquals("closed", state.apply(finish, START + 8_000));
         assertTrue(state.active());
     }
@@ -294,7 +294,7 @@ public class WorkoutTest {
 
     private static Workout started() {
         Workout state = new Workout();
-        state.start(Workout.defaultTemplate(), START);
+        state.start(LegacyFixture.defaultTemplate(), START);
         return state;
     }
 
