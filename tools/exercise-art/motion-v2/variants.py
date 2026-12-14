@@ -79,6 +79,8 @@ class Variations(UpperDumbbells):
         self.sequence = p.get("phase_sequence", [])
         self.turn = self.action == "弯举" and self.grip == "rotating"
         self.extra_contacts = {}
+        if self.sequence:
+            self.poses = (1, 18 if self.sequence[0] == "curl" else 14, 38)
         if self.turn or self.axis == "diagonal":
             self.balanced = "circuit"
             self.poses = (1, 32, 58)
@@ -272,12 +274,12 @@ class Variations(UpperDumbbells):
             )
         if self.variant == "arnold":
             return unit(
-                s * (0.18 + 0.64 * sin(3.14 * u)), -1 + 0.87 * u, -0.34 + 1.34 * u
-            ), unit(-s * 0.09, -0.13 + 0.08 * u, 1)
+                s * (0.16 + 0.58 * sin(3.14 * u)), -0.70 + 0.6 * u, -0.79 + 1.79 * u
+            ), unit(-s * 0.135, -0.36 + 0.31 * u, 1)
         if self.sequence[0] == "curl":
             a = radians(20 + 104 * ramp(u / 0.48))
             v = ramp((u - 0.45) / 0.55)
-            return unit(s * 0.34, -0.22, -1).slerp(unit(s * 0.28, -0.04, 1), v), unit(
+            return unit(s * 0.232, -0.21, -1).slerp(unit(s * 0.28, -0.04, 1), v), unit(
                 -s * 0.03, -sin(a), -cos(a)
             ).lerp(unit(-s * 0.12, 0, 1), v)
         lift = ramp(u / 0.32)
@@ -306,7 +308,7 @@ class SharedPress(UpperDumbbells):
         self.bell.rotation_mode = "QUATERNION"
         if self.action == "立式推胸":
             theta = 0
-            offset = Vector((0, -0.27 - 0.237 * u, -0.185 + 0.05 * u))
+            offset = Vector((0, -0.297 - 0.214 * u, -0.185 + 0.05 * u))
         elif self.action == "仰卧上拉":
             theta = -98 * u
             offset = Matrix.Rotation(radians(theta), 3, "X") @ Vector((0, -0.08, 0.456))
@@ -322,7 +324,7 @@ class SharedPress(UpperDumbbells):
 
     def cup_pole(self, s):
         if self.action == "立式推胸":
-            return s * 1.81, 0.36, -1
+            return s * 2.35, 0.30, -1
         if self.action == "仰卧上拉":
             return s * 0.75, 0.35, -0.2
         return s * 0.36, -0.75, 0.64

@@ -113,7 +113,11 @@ class HipExtension:
             )
             anchor = pf.empty(
                 "Bridge palm." + side,
-                (s * (0.122 if self.single else 0.106), 0, 0.07),
+                (
+                    s * (0.122 if self.single else 0.106),
+                    0,
+                    0.073 if self.single else 0.07,
+                ),
                 parent=self.bell,
             )
             self.gear.grips[side] = Grip(anchor, head, self.bell)

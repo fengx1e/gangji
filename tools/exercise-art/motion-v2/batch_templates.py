@@ -109,7 +109,7 @@ class Dumbbells:
                 _, v, w, c = _palm_frame_in_wrist_local(pose.rig, side)
                 self.grip_offsets[side] = c + v * 0.050 + w * 0.035
             else:
-                self.gear.dumbbell(side)
+                self.gear.dumbbell(side, 0.084 if self.ex.motion == "前臂旋转" else 0)
                 apply_anatomical_grip(pose.rig, side, RADIUS, style="pulldown")
             self.goals[side] = wrist_goal(
                 pose, self.pf, side, self.gear.grips[side].target
@@ -411,7 +411,7 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
-            return unit(s * 0.44, -1, -0.69), unit(s * 0.28, 0.56, 0.88)
+            return unit(s * 0.32, -1, -0.74), unit(s * 0.17, 0.48, 0.97)
         if self.action != "squat":
             if self.grip == "pronated":
                 return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(

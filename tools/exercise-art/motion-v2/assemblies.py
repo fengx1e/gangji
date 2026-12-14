@@ -52,18 +52,24 @@ class Equipment:
             self.grips[side] = Grip(target, shaft, bar)
         return bar
 
-    def dumbbell(self, side):
+    def dumbbell(self, side, offset=0):
         pf = self.factory
         hold = pf.empty("Dumbbell." + side)
         shaft = pf.cyl(
-            "Dumbbell grip." + side, RADIUS, 0.118, rot=(0, 90, 0), parent=hold, bevel=0
+            "Dumbbell grip." + side,
+            RADIUS,
+            0.118 + offset,
+            (offset / 2, 0, 0),
+            rot=(0, 90, 0),
+            parent=hold,
+            bevel=0,
         )
         for sign in (-1, 1):
             pf.cyl(
                 f"Dumbbell head {side}.{sign}",
                 0.049,
                 0.057,
-                (sign * 0.087, 0, 0),
+                (sign * 0.087 + max(sign, 0) * offset, 0, 0),
                 (0, 90, 0),
                 mat="plate",
                 segs=8,
@@ -73,7 +79,7 @@ class Equipment:
                 f"Dumbbell end {side}.{sign}",
                 0.024,
                 0.004,
-                (sign * 0.117, 0, 0),
+                (sign * 0.117 + max(sign, 0) * offset, 0, 0),
                 (0, 90, 0),
                 mat="steel",
                 parent=hold,
@@ -98,7 +104,7 @@ class Equipment:
         )
         pf.cyl(
             "Goblet lower head",
-            0.047 if overhead else 0.060,
+            0.044 if overhead else 0.060,
             0.054,
             (0, 0, -0.103),
             mat="plate",

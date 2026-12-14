@@ -49,7 +49,11 @@ class Balance(Dumbbells):
             self.height = 0.38 if self.high else 0.17
             self.foot_floor["L"] = self.height
             self.ankles["L"] = Vector((0.105, -0.399, self.height + 0.067))
-            self.gear.platform(self.height, -0.485, (0.67, 0.4))
+            self.gear.platform(
+                self.height,
+                -0.499 if self.high else -0.485,
+                (0.67, 0.335 if self.high else 0.4),
+            )
         if self.kick:
             self.ankles["R"].y = -0.112
             self.ankles["L"].y = 0.13
@@ -158,12 +162,14 @@ class Balance(Dumbbells):
         if self.kick or self.sidebend:
             hip = self.p.bone_world_head("upperleg01." + side)
             self.p.pose_arm_relaxed(
-                side, hip + Vector((sign * 0.172, -0.09, 0.11)), (sign, 0.36, 0)
-            )
-        elif self.sidebend:
-            sh = self.p.bone_world_head("upperarm01." + side)
-            self.p.pose_arm_relaxed(
-                side, sh + Vector((-0.11, 0.02, 0.227)), (-1, 0.15, 0)
+                side,
+                hip
+                + Vector(
+                    (sign * 0.126, -0.072, 0.15)
+                    if self.sidebend
+                    else (sign * 0.172, -0.09, 0.11)
+                ),
+                (sign, 0.36, 0),
             )
         else:
             super().idle(side, sign)

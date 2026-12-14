@@ -1,0 +1,202 @@
+"""Foot-held loads rotate around the ankle or knee, independently of the palms."""
+
+from math import cos, radians, sin
+
+from assemblies import Equipment
+from batch_templates import UpperDumbbells, bent_leg, pose_matrix, unit
+from mathutils import Vector
+from qa_check import signed
+from rigging import SIDES
+from studio import frame_camera, update
+from variants import patch
+
+
+class Pinch:
+    kind = "dumbbell"
+    alternating = False
+    balanced = True
+
+    def __init__(self, scene, pose, body, ex):
+        self.gear = Equipment(scene)
+        self.pf = self.gear.factory
+        self.body = body
+        self.p = pose
+        self.goals = {}
+        pose.reset_pose()
+        pose.rig.rotation_mode = "QUATERNION"
+        self.seated = ex.motion == "踝部屈伸"
+        self.low = ex.params["support"] == "floor_mat"
+        self.chest_pad = None
+        self.floor_back = self.low
+        self.z = 0.534 if self.seated else 0.127 if self.low else 0.62
+        self.x = 0.08
+        self.targets = {}
+        self.bell = self.pf.empty("Foot clamp")
+        self.bell.rotation_mode = "QUATERNION"
+        self.pf.cyl(
+            "Dumbbell shaft", 0.011, 0.108, (0, -0.062, 0), (90, 0, 0), parent=self.bell
+        )
+        self.cheek = self.pf.cyl(
+            "Dumbbell inner",
+            0.041,
+            0.035,
+            parent=self.bell,
+            rot=(90, 0, 0),
+            mat="plate",
+        )
+        self.pf.cyl(
+            "Dumbbell outer",
+            0.041,
+            0.035,
+            (0, -0.124, 0),
+            (90, 0, 0),
+            parent=self.bell,
+            mat="plate",
+        )
+        self.extra_contacts = {s + " bell": ("foot." + s, self.cheek) for s, _ in SIDES}
+        for s, _ in SIDES:
+            goal = self.pf.empty("Ankle." + s)
+            goal.rotation_mode = "QUATERNION"
+            self.targets[s] = goal
+        self.sample(0)
+        if self.low:
+            self.z += 0.002 - float(patch(self, "trunk")[:, 2].min())
+        else:
+            h = float(patch(self, "trunk")[:, 2].min())
+            length, y = (0.265, 0.115) if self.seated else (0.942, -0.146)
+            self.chest_pad = self.pf.pad(
+                "Cushion", (0.325, length, 0.065), (0, y, h - 0.033)
+            )
+            self.pf.box(
+                "Bench", (0.085, length * 0.68, h - 0.066), (0, y, (h - 0.066) / 2)
+            )
+            self.pf.box("Base", (0.49, length, 0.044), (0, y, 0.022))
+        for _ in range(3):
+            self.sample(0)
+            dist = float(signed(patch(self, "foot.L"), self.cheek).min())
+            self.x += 0.001 - dist
+
+    def sample(self, u):
+        p = self.p
+        p.set_pelvis((0, 0, self.z), pitch_deg=4 if self.seated else 90)
+        p.set_spine(head_pitch_deg=0 if self.seated else -18)
+        if self.seated:
+            angle = -24 * u
+            a = Vector((0, -0.517, 0.071 + 0.054 * sin(radians(-angle))))
+        else:
+            t = radians(24 + 82 * u)
+            a = Vector((0, 0.413 + 0.387 * cos(t), self.z - 0.015 + 0.387 * sin(t)))
+            angle = 74 + 24 + 82 * u
+        for s, d in SIDES:
+            ankle = a + Vector((d * self.x, 0, 0))
+            pole = unit(0.035 * d, -1, 0.1) if self.seated else unit(0.03 * d, 0.04, -1)
+            bent_leg(p, s, ankle, pole, angle)
+            self.targets[s].matrix_world = (
+                p.rig.matrix_world @ p.pose["foot." + s].matrix
+            )
+            sh = p.bone_world_head("upperarm01." + s)
+            pos = (
+                (0.168 * d, -0.137, -0.376)
+                if self.seated
+                else (-0.13 * d, -0.178, -0.029)
+                if self.low
+                else (-0.016 * d, 0.132, -0.131)
+            )
+            p.pose_arm_relaxed(s, sh + Vector(pos), (d, 0.32, 0.018))
+        rot = pose_matrix(angle)
+        self.bell.rotation_quaternion = rot.to_quaternion()
+        self.bell.location = a + rot @ Vector((0, -0.138, -0.021))
+        update()
+        return [self.bell, *self.targets.values()]
+
+    def foot_measurements(self, u, side):
+        return self.targets[side], 0 if self.seated else None
+
+    def camera(self, scene):
+        if self.seated:
+            frame_camera(scene, (2.73, -4.4, 1.27), (0, -0.18, 0.66), 3.32, 67)
+        else:
+            frame_camera(
+                scene,
+                (4.47, 2.92, 1.98),
+                (0, 0.025, 0.47 if self.low else 0.63),
+                4.14,
+                67,
+            )
+
+
+class Raise(UpperDumbbells):
+    def setup(self):
+        self.seated = self.params["body_setup"] == "seated"
+        self.posture = self.params["body_setup"]
+        self.fixed = dict.fromkeys(self.fixed, False)
+        self.extra_contacts = {}
+        self.h = 0.115
+        self.x = 0.16 if self.seated else 0.094
+        self.y = -0.42 if self.seated else -0.038
+        self.stop = self.gear.platform(self.h, self.y - 0.185, (0.54, 0.155))
+        self.offsets = []
+        self.place(0)
+        if self.seated:
+            self.seat()
+        else:
+            self.idle("R", -1)
+            x = float(patch(self, "hand.R")[:, 0].min())
+            self.extra_contacts["brace"] = (
+                "hand.R",
+                self.pf.pad("Wall", (0.05, 0.32, 1.6), (x - 0.025, -0.132, 0.8)),
+            )
+        for t in [0, 0.25, 0.5, 0.75, 1]:
+            self.place(t)
+            self.offsets.append(
+                0.001 - float(signed(patch(self, "foot.L"), self.stop).min())
+            )
+        for side in ("L", "R") if self.seated else ("L",):
+            self.extra_contacts["step." + side] = ("foot." + side, self.stop)
+
+    def place(self, u):
+        import numpy as np
+
+        angle = -11 + 36 * u
+        delta = (
+            float(np.interp(u, [0, 0.25, 0.5, 0.75, 1], self.offsets))
+            if len(self.offsets) == 5
+            else 0
+        )
+        rise = 0.158 * sin(radians(angle)) + delta
+        self.p.set_pelvis(
+            (0, 0.073, 0.558) if self.seated else (0.078, 0.025, 0.861 + self.h + rise),
+            pitch_deg=19 if self.seated else 0,
+        )
+        for s, d in SIDES:
+            a = Vector(
+                (
+                    d * self.x,
+                    self.y - 0.067 * sin(radians(angle)),
+                    self.h + 0.071 + rise,
+                )
+            )
+            if s == "R" and not self.seated:
+                a += Vector((-0.048, 0.17, 0.114))
+            bent_leg(self.p, s, a, unit(d * 0.11, -1, 0), angle)
+
+    def foot_measurements(self, u, side):
+        return self.foot_anchors[side], None
+
+    def arm_path(self, side, s, u):
+        if self.seated:
+            return unit(s * 0.27, -0.26, -1), unit(-s * 0.37, -1, 0.2 + 0.52 * u)
+        return unit(0.31, -0.1, -1), unit(0.085, -0.12, -1)
+
+    def idle(self, side, sign):
+        sh = self.p.bone_world_head("upperarm01.R")
+        self.p.pose_arm_relaxed("R", sh + Vector((-0.428, -0.154, -0.032)), (0, 0, -1))
+
+    def camera(self, scene):
+        frame_camera(
+            scene,
+            (4.52, -3.13, 1.03),
+            (0, -0.1, 0.72 if self.seated else 0.95),
+            3.35 if self.seated else 4.35,
+            67,
+        )
