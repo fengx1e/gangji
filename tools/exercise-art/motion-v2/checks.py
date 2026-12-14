@@ -82,6 +82,14 @@ def check(scene, pose, body, control, template, out):
         if f == 1:
             mesh, p = geometry(body)
             ids, parts = segmentation(body, mesh)
+            for surface in getattr(template, "skin_patches", ()):
+                triangles = np.empty((len(mesh.loop_triangles), 3), np.int32)
+                mesh.loop_triangles.foreach_get("vertices", triangles.ravel())
+                mask = np.zeros(len(p), dtype=bool)
+                mask[ids[surface]] = True
+                region = triangles[np.sum(mask[triangles], axis=1) >= 2]
+                verts, local = np.unique(region, return_inverse=True)
+                parts[surface] = (verts, local.reshape((-1, 3)))
             initial = matrices()
             feet = {s: h("foot." + s) for s, _ in SIDES}
         cache_key = round(travel, 7)

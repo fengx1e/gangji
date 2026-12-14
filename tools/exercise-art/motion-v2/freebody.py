@@ -100,7 +100,7 @@ class FreeBody:
         center = (self.joint("upperarm01", "L") + self.joint("upperarm01", "R")) * 0.5
         return self.palm(
             side,
-            center + basis @ Vector((s * 0.030, -0.218, -0.075)),
+            center + basis @ Vector((s * 0.0355, -0.218, -0.075)),
             basis @ unit(0.58 * s, 0, -1),
             basis @ unit(0, -0.20, 1),
             basis @ unit(-s, 0, 0),
@@ -141,6 +141,10 @@ class FreeBody:
 
 
 def floor_constructor(ex):
+    if ex.motion == "深蹲":
+        from free_squats import squat
+
+        return squat(ex)
     from free_legs import HingeBody, StrideBody
 
     return {"弓步/分腿蹲": StrideBody, "髋铰链": HingeBody}.get(ex.motion)
