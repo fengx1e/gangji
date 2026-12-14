@@ -173,10 +173,20 @@ class Elevation(Rack):
             self.legs(3 + 155 * u, 4, 0.058, 32)
         else:
             self.legs(
-                3 + (87 if self.ell else 92 if self.chair else 114) * u,
+                3
+                + (
+                    89
+                    if self.ell and self.hanging
+                    else 87
+                    if self.ell
+                    else 92
+                    if self.chair
+                    else 114
+                )
+                * u,
                 4,
                 0.056,
-                41 if self.ell else 21,
+                (73 if self.hanging else 41) if self.ell else 21,
             )
 
     def arms(self, u):
@@ -194,6 +204,18 @@ class Elevation(Rack):
     def measure(self, u, p, ids, patches, pen, contact):
         from qa_check import signed
 
+        super().measure(u, p, ids, patches, pen, contact)
+        if self.ell and self.hanging and u > 0.999999:
+            import numpy as np
+
+            for side, s in SIDES:
+                ankle = np.asarray(self.joint("foot", side))
+                verts = p[ids["foot." + side]]
+                toe = verts[np.linalg.norm(verts - ankle, axis=1) > 0.18].mean(axis=0)
+                contact["hip level / foot." + side] = 1000 * abs(
+                    ankle[2] - self.joint("upperleg01", side).z
+                )
+                contact["toe alignment." + side] = 1000 * abs(toe[2] - ankle[2])
         if self.pike or self.high:
             for side, s in SIDES:
                 for part in ("leg", "foot"):

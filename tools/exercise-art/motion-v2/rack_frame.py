@@ -27,6 +27,18 @@ def rack_template(ex):
         from rack_dips import Dips
 
         return Dips
+    if ex.motion == "悬垂反向划船":
+        from rack_lever import Row
+
+        return Row
+    if ex.params.get("core_variant") == "human_flag":
+        from rack_flag import Flag
+
+        return Flag
+    if ex.motion == "杆上水平保持":
+        from rack_lever import Lever
+
+        return Lever
     if ex.motion in {"引体向上", "直臂/屈臂悬垂"}:
         from rack_pull import Pull
 
@@ -165,7 +177,7 @@ class Rack(FreeBody):
 
     def overhead(self):
         if getattr(self, "seated", False):
-            self.gap = 0.565
+            self.gap = getattr(self, "rack_span", 0.565)
             pf = self.pf
             for side, s in SIDES:
                 x = s * self.gap
@@ -269,9 +281,9 @@ class Rack(FreeBody):
         self.rig.location += Vector((x, y, z)) - self.shoulders()
         update()
 
-    def height_for(self, x, y, side="L", reach=0.482, below=True):
+    def height_for(self, x, y, side="L", reach=0.482, below=True, turn=None):
         local = self.joint("upperarm01", side) - self.shoulders()
-        d = self.wrist(side) - Vector((x, y, 0)) - local
+        d = self.wrist(side, turn) - Vector((x, y, 0)) - local
         return d.z + (-1 if below else 1) * sqrt(
             max(0, reach**2 - d.x * d.x - d.y * d.y)
         )
@@ -306,6 +318,10 @@ class Rack(FreeBody):
             bent_leg(self.p, side, a, unit(s * 0.48, -1, 0), 44, 0.043)
 
     def measure(self, u, p, ids, patches, pen, contact):
+        for side, s in SIDES:
+            pen["foot / floor." + side] = max(
+                0, -1000 * p[ids["foot." + side], 2].min()
+            )
         if self.belt:
             self.belt.measure(self, contact, p, ids)
         if getattr(self, "crossed", False):

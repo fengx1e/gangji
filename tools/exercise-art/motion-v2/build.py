@@ -173,6 +173,9 @@ def teaching_clip(folder, key, report, steps=()):
     elif report["motion"] == "引体向上" and params.get("cycle") == "paused":
         peak, release, finish = 23, 56, 90
         durations = (34, 60, 75, 0)
+    elif report["motion"] == "悬垂反向划船":
+        peak, release, finish = 24, 54, 90
+        durations = (34, 30, 75, 0)
     elif report["poses"] == [1, 14, 37] and report["motion"] == "悬垂/撑架举腿":
         peak, release, finish = 27, 57, 90
         durations = prescribed_seconds(steps)
