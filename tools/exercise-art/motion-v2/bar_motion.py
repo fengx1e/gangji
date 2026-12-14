@@ -205,7 +205,7 @@ class BarRow(BarRig):
             lean(
                 6
                 + (
-                    (79 if self.params["equipment"] == "ez_bar" else 84)
+                    (72 if self.params["equipment"] == "ez_bar" else 84)
                     if self.lower
                     else 99
                 )
@@ -442,6 +442,10 @@ class Seal(BarRig):
 
 
 def bar_constructor(ex):
+    if ex.motion == "髋铰链":
+        from bar_lifts import Pull
+
+        return Pull
     if ex.motion == "划船" and ex.params.get("trajectory") == "fixed_pivot":
         return LeverRow
     if ex.motion == "划船" and ex.params.get("body_setup") == "prone":

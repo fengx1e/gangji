@@ -12,6 +12,16 @@ SIDES = (("L", 1), ("R", -1))
 
 
 def signal(frame, alternating, balanced=False):
+    if balanced == "knee_pause":
+        # Controlled pull to below the knee, one-second pause and finish.
+        def ease(x):
+            return 0.5 - 0.5 * cos(pi * max(0, min(1, x)))
+
+        return (
+            0.31 * ease((frame - 1) / 12)
+            + 0.69 * ease((frame - 43) / 16)
+            - ease((frame - 62) / 27)
+        )
     if balanced == "tempo":
         phase = (frame - 1) / 58 if frame <= 59 else max(0, min(1, (86 - frame) / 23))
         return (1 - cos(pi * phase)) / 2
