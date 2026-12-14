@@ -525,6 +525,10 @@ def bar_constructor(ex):
         from bar_special import SpecialSquat
 
         return SpecialSquat
+    if ex.motion in ("臀推/桥", "登阶/下阶", "踝部屈伸"):
+        from bar_supports import Bridge, Calf, Step
+
+        return {"臀推/桥": Bridge, "登阶/下阶": Step, "踝部屈伸": Calf}[ex.motion]
     if ex.motion in ("三头伸展", "过头推举", "肩部平举"):
         from bar_overhead import Extension, Raise, Vertical
 
