@@ -358,7 +358,7 @@ class SquatHinge(Dumbbells):
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
             if not self.heel and self.balanced != "tempo":
-                return unit(s * 0.34, -1, -0.73), unit(-s * 0.035, 0.41, 1)
+                return unit(s * 0.4, -1, -0.65), unit(-s * 0.035, 0.245, 1)
             return unit(s * 0.34, -0.81, -0.83), unit(-s * 0.09, 0, 1)
         if self.action != "squat":
             if self.grip == "pronated":
@@ -396,6 +396,17 @@ def bent_leg(p, side, ankle, pole, tilt):
 
 class Lunge(Dumbbells):
     leg_motion = True
+
+    def __init__(self, scene, pose, body, ex):
+        super().__init__(scene, pose, body, ex)
+        if self.direction == "backward" and not self.shared:
+            for side, target in self.foot_anchors.items():
+                if self.fixed[side]:
+                    continue
+                constraint = pose.pose["foot." + side].constraints.new("COPY_LOCATION")
+                constraint.name = "Rear foot contact"
+                constraint.target = target
+                constraint.owner_space = constraint.target_space = "WORLD"
 
     def setup(self):
         self.direction = self.params.get("step_direction")
@@ -444,7 +455,7 @@ class Lunge(Dumbbells):
         if self.direction == "backward" and not self.shared:
             shift = 0.622
             tilts[moving] = 22 * part
-            pos[moving].z += 0.051 * part
+            pos[moving].z += 0.058 * part
         loft = 0.075 * sin(np.pi * part)
         if self.direction == "lateral":
             pos[moving].x += (0.745 if moving == "L" else -0.745) * part

@@ -176,9 +176,9 @@ class DynamicPress(UpperDumbbells):
         if self.action == "负重姿势保持":
             return lockout(s)
         if self.posture == "supine":
-            a = radians(14 + 144 * u)
-            return unit(s * 0.25, -cos(a), sin(a)), unit(
-                s * 0.09, -cos(a + 0.12), sin(a + 0.12)
+            a = radians(30 + 128 * u)
+            return unit(s * (0.143 + 0.107 * u), -cos(a), sin(a)), unit(
+                s * (-0.157 + 0.247 * u), -cos(a + 0.12), sin(a + 0.12)
             )
         if self.sequence and self.sequence[0] == "upright_row":
             if u <= 0.33:
@@ -193,8 +193,10 @@ class DynamicPress(UpperDumbbells):
             return upright(s, 1)[0].lerp(lockout(s)[0], t), unit(
                 -s * 0.11 * t, -0.63 * (1 - t), 0.97
             )
-        t = ramp((u - 0.5) / 0.5)
-        return unit(s * 0.71, -0.42, -0.46).lerp(lockout(s)[0], t), unit(
+        # A normalized linear blend accelerates abruptly near the middle of
+        # this wide shoulder arc. Spherical interpolation keeps roll smooth.
+        t = ramp((u - 0.435) / 0.565)
+        return unit(s * 0.71, -0.42, -0.46).slerp(lockout(s)[0], t), unit(
             -s * 0.18, -0.09, 1
         )
 
@@ -205,13 +207,13 @@ class SideFlexion(UpperDumbbells):
         super().place(u)
         if self.action == "风车式":
             self.p.set_pelvis(
-                (0.13 * u, 0.045 + 0.136 * u, 0.869 - 0.085 * u),
-                pitch_deg=31 * u,
-                roll_deg=-26 * u,
+                (0.15 * u, 0.045 + 0.186 * u, 0.869 - 0.058 * u),
+                pitch_deg=62 * u,
+                roll_deg=-18 * u,
             )
             self.p.set_spine(
-                twist_z_deg=32 * u, side_y_deg=-19 * u,
-                head_yaw_deg=33 + 27 * u, head_pitch_deg=-42 - 12 * u,
+                twist_z_deg=46 * u, side_y_deg=-24 * u,
+                head_yaw_deg=33 + 34 * u, head_pitch_deg=-42 - 18 * u,
             )
             self.put_legs(self.ankles)
         else:
@@ -223,7 +225,7 @@ class SideFlexion(UpperDumbbells):
         if self.action == "风车式":
             shoulder = self.p.bone_world_head("upperarm01." + side)
             knee = self.p.bone_world_head("lowerleg01." + side)
-            aim = knee + Vector((sign * (0.195 - 0.27 * self.reach), -0.14, -0.12))
+            aim = knee + Vector((sign * (0.195 - 0.29 * self.reach), -0.146, -0.25))
             point = shoulder + (aim - shoulder).normalized() * 0.544
         self.p.pose_arm_relaxed(side, point, (sign, 0.2, 0))
 
@@ -328,12 +330,19 @@ class SupportedWrist(UpperDumbbells):
     thigh_support = True
 
     def place(self, u):
+        self.close_feet = self.mode == "bilateral" and self.grip == "supinated"
         for side, s in SIDES:
-            self.ankles[side].x = s * 0.232
-        self.p.set_pelvis(self.base_xyz, pitch_deg=46)
+            self.ankles[side].x = s * (0.062 if self.close_feet else 0.232)
+        self.p.set_pelvis(self.base_xyz, pitch_deg=48.5 if self.close_feet else 46)
+        if self.close_feet:
+            for side, s in SIDES:
+                self.p.pose_leg(side, self.ankles[side], (s * 0.48, -1, 0.02), (0, -1, 0))
+            return
         self.put_legs(self.ankles)
 
     def arm_path(self, side, s, u):
+        if self.close_feet:
+            return unit(s * 0.065, -0.15, -1), unit(-s * 0.3, -1, -0.15)
         return unit(s * 0.055, -0.15, -1), unit(-s * 0.19, -1, -0.12)
 
     def hand_direction(self, fore, u):
