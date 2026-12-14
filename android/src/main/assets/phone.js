@@ -52,6 +52,8 @@
   const PHOTOS = window.GangjiPhotos;
   const SHARE = window.GangjiShare;
   const STATS = window.GangjiStats;
+  const MUSCLES = window.GangjiMuscles;
+  function muscleLabels(ex) { return MUSCLES.html(ex, esc); }
 
   // The user's own exercises, shaped like catalog entries so lists, details and pickers treat them alike.
   let CUSTOM = Object.create(null);
@@ -986,6 +988,7 @@
                       '</div>' +
                     '</div>' +
                     '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
+                    muscleLabels(ex) +
                     metaBadgesHtml(meta, splitGroup) +
                     exVsLine(w, g, vs.byKey[g.key]) +
                   '</div>' +
@@ -1082,7 +1085,8 @@
           '<div class="ex-head" data-drag-handle>' +
             '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
               gifHtml(g.key, 'gif-sm') +
-              '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+              '<div class="ex-text"><div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                muscleLabels(resolveEx(g.key)) + '</div>' +
             '</div>' +
             '<div class="ex-tools">' +
               '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
@@ -1145,7 +1149,7 @@
       const ex = all[i];
       if (!allowed(ex)) continue;
       if (part !== '全部' && ex.p !== part) continue;
-      if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q))) continue;
+      if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q) || MUSCLES.matches(ex, q))) continue;
       matched.push(ex);
     }
     const groups = Object.create(null);
@@ -1194,8 +1198,8 @@
         const ex = slice[j];
         html +=
           '<button type="button" class="lib-item" data-act="' + itemAct + '" data-key="' + esc(ex.k) +
-            '" aria-label="' + esc(ex.n) + '">' + gifHtml(ex.k, 'gif-grid') +
-            '<span class="lib-item-name">' + esc(ex.n) + '</span>' + (ex.custom ? '<span class="custom-badge">自定义</span>' : '') + '</button>';
+            '"><span aria-hidden="true">' + gifHtml(ex.k, 'gif-grid') + '</span>' +
+            '<span class="lib-item-name">' + esc(ex.n) + '</span>' + muscleLabels(ex) + (ex.custom ? '<span class="custom-badge">自定义</span>' : '') + '</button>';
       }
       html += '</div></section>';
     }
@@ -1844,6 +1848,7 @@
               gifHtml(m.key, 'gif-md') +
               '<div style="min-width:0;flex:1;">' +
                 '<div class="lib-item-name">' + esc(m.name) + '</div>' +
+                muscleLabels(ex) +
                 '<div class="lib-item-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + m.sets.length + ' 组 · ' + esc(formatSetBrief(moveMeta(m), first[1], first[2], first[5] || 0)) + '</div>' +
               '</div>' +
             '</div>' +
@@ -1933,10 +1938,11 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div class="sheet-head">' +
-            '<div style="min-width:0;"><h3 class="sheet-title">' + esc(ex.n) + '</h3><div class="page-sub">' + esc(ex.p + ' · ' + ex.e + ' · ' + ex.t) + '</div></div>' +
+            '<div style="min-width:0;"><h3 class="sheet-title">' + esc(ex.n) + '</h3><div class="page-sub">' + esc(ex.p + ' · ' + ex.e + (ex.custom ? ' · ' + ex.t : '')) + '</div></div>' +
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="sheet-body">' +
+            muscleLabels(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
               '<div style="font-size:11px;color:var(--dim);">' + esc(ATTRIBUTION) + '</div>' +
@@ -2099,6 +2105,8 @@
         });
         const itemsHtml = recs.length ? recs.map(r => {
           const ex = r.ex;
+          const targetPrefix = '主练' + ex.t + ' · ';
+          const reason = !ex.custom && r.reason.startsWith(targetPrefix) ? r.reason.slice(targetPrefix.length) : r.reason;
           let lastNote = '';
           if (r.last) {
             const lm = { log: r.last.log || (ex.lt || 'weight_reps'), load: r.last.load || (ex.ld || 'total'), sides: r.last.sides || (ex.sd || 'both') };
@@ -2115,7 +2123,8 @@
                     '<span class="replace-item-name">' + esc(ex.n) + '</span>' +
                     (r.recent ? '<span class="replace-recent-badge">最近练过</span>' : '') +
                   '</div>' +
-                  '<div class="replace-item-reason tabular">' + esc(r.reason + lastNote) + '</div>' +
+                  muscleLabels(ex) +
+                  '<div class="replace-item-reason tabular">' + esc(reason + lastNote) + '</div>' +
                 '</div>' +
               '</div>' +
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
@@ -2154,7 +2163,7 @@
             '</div>' +
             GYMS.selector(ui.model.personal, esc) +
             '<div class="search-wrap"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
-              '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、部位或器械…" value="' + esc(ov.query) + '"></div>' +
+              '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、肌群或器械…" value="' + esc(ov.query) + '"></div>' +
             chipsHtml +
           '</div>' +
           bodyHtml +
@@ -2229,6 +2238,7 @@
         const work = m.sets.filter(s => s[4] !== 'warmup'), first = (work[0] || m.sets[0]);
         return '<div class="lib-item"><div class="lib-item-main">' + gifHtml(m.key, 'gif-md') +
           '<div style="min-width:0;flex:1;"><div class="lib-item-name">' + esc(m.name) + '</div>' +
+          muscleLabels(known) +
           '<div class="lib-item-sub tabular">' + m.sets.length + ' 组 · ' + esc(formatSetBrief(moveMeta(m), first[1], first[2], first[5] || 0)) +
           (own ? ' · <b class="custom-badge">新的自定义动作</b>' : known ? '' : ' · 动作库没有，按名称记录') + '</div></div></div></div>';
       }).join('');
