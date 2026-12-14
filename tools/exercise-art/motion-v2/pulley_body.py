@@ -46,6 +46,14 @@ def cable_constructor(ex):
         from cable_lat import Lat, SplitLat
 
         return SplitLat if ex.params["equipment"] == "lever" else Lat
+    if ex.motion in ("躯干旋转", "抗旋推"):
+        from cable_turn import Chop
+
+        return Chop
+    if ex.motion in ("反向飞鸟", "直立划船", "腕部屈伸"):
+        from cable_upper import HighElbow
+
+        return HighElbow
     if ex.motion == "髋铰链":
         from cable_hinge import Hinge
 
