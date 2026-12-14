@@ -295,10 +295,11 @@ class Variations(UpperDumbbells):
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
-                a = radians(30 + 115 * u)
-                lateral = 0.18 - 0.525 * u**1.5
-                return unit(s * lateral, -0.768 * (1 + lateral**2) ** 0.5, -1), unit(
-                    -s * 0.92 * u, -sin(a), -cos(a)
+                # Keep the humerus hanging in one plane throughout the diagonal curl.
+                a = radians(10 + 132 * u)
+                lateral = 0.23 - 0.22 * u
+                return unit(s * lateral, -0.475 * (1 + lateral**2) ** 0.5, -1), unit(
+                    -s * 1.03 * u, -sin(a), -cos(a)
                 )
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
