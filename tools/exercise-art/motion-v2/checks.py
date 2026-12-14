@@ -50,7 +50,14 @@ def check(scene, pose, body, control, template, out):
         scene.frame_set(f)
         rotations = {}
         for side, _ in SIDES:
-            for part in ("clavicle", "upperarm01", "upperarm02", "lowerarm01", "lowerarm02", "wrist"):
+            for part in (
+                "clavicle",
+                "upperarm01",
+                "upperarm02",
+                "lowerarm01",
+                "lowerarm02",
+                "wrist",
+            ):
                 key = part + "." + side
                 bone = rig.pose.bones.get(key)
                 if bone is None:
@@ -87,16 +94,27 @@ def check(scene, pose, body, control, template, out):
             patches = {k: Patch(p, v) for k, v in parts.items()}
             contact = {}
             drift = 0.0
-            if getattr(template, "sequence", []) == ["front_raise", "pullover"] and abs(travel) < 1e-6:
+            if (
+                getattr(template, "sequence", []) == ["front_raise", "pullover"]
+                and abs(travel) < 1e-6
+            ):
                 for side in grips:
                     thigh = p[ids["leg." + side]]
                     weights = [o for o in solids if o.parent == grips[side].carrier]
-                    contact["bell / thigh." + side] = abs(min(float(signed(thigh, o).min()) for o in weights)) * 1000
+                    contact["bell / thigh." + side] = (
+                        abs(min(float(signed(thigh, o).min()) for o in weights)) * 1000
+                    )
             if hasattr(template, "pivot") and hasattr(template, "bell"):
                 load = [obj for obj in solids if obj.parent == template.bell]
-                zones = ("trunk", "leg.L") if template.single else ("trunk", "leg.L", "leg.R")
+                zones = (
+                    ("trunk", "leg.L")
+                    if template.single
+                    else ("trunk", "leg.L", "leg.R")
+                )
                 hip = p[np.concatenate([ids[key] for key in zones])]
-                contact["hip / weight"] = abs(min(float(signed(hip, obj).min()) for obj in load)) * 1000
+                contact["hip / weight"] = (
+                    abs(min(float(signed(hip, obj).min()) for obj in load)) * 1000
+                )
             for side, _ in SIDES:
                 if getattr(template, "thigh_support", False) and side in grips:
                     # Query the actual forearm surface, not the wrist joint.
@@ -108,7 +126,11 @@ def check(scene, pose, body, control, template, out):
                     for sample in leg[leg[:, 2] > 0.42]:
                         near, normal, _, distance = fore.bvh.find_nearest(sample)
                         if distance < 0.08:
-                            distances.append(distance if (Vector(sample) - near).dot(normal) >= 0 else -distance)
+                            distances.append(
+                                distance
+                                if (Vector(sample) - near).dot(normal) >= 0
+                                else -distance
+                            )
                     gap = min(distances, default=0.08) * 1000
                     pen["forearm / thigh." + side] = max(0, -gap)
                     contact["forearm / thigh." + side] = abs(gap)
@@ -176,6 +198,7 @@ def check(scene, pose, body, control, template, out):
                         "Bar collar",
                         "Bar shaft",
                         "Dumbbell",
+                        "Goblet",
                         "Cable grip",
                         "Handle bail",
                     )
@@ -225,6 +248,10 @@ def check(scene, pose, body, control, template, out):
                 max(row["contact_mm"].items(), key=lambda x: x[1]),
                 flush=True,
             )
+    if len(rows) == 90:
+        for name, item in peaks.items():
+            if item["degrees"] > 22:
+                err(item["frame"], "rotation_step_deg", name, item["degrees"])
     loop = float(np.abs(matrices() - initial).max())
     if loop > 1e-6:
         err(90, "loop_matrix", "skeleton", loop)

@@ -71,10 +71,13 @@ class UpperArc(UpperDumbbells):
 
     def camera(self, scene):
         if self.action == "耸肩" and self.posture == "prone":
-            frame_camera(scene, (0.86, 5.6, 2.7), (0, -0.04, 0.86), 4.35, 67)
+            frame_camera(scene, (4.5, -3.1, 1.8), (0, -0.04, 0.86), 4.35, 67)
             return
         if self.action == "面拉":
             frame_camera(scene, (0.3, -5.0, 3.4), (0, -0.2, 0.75), 4.05, 66)
+            return
+        if self.action == "反向飞鸟" and self.posture == "seated":
+            frame_camera(scene, (3.45, -4.0, 1.46), (0, -0.15, 0.65), 4.55, 67)
             return
         if self.action in ("反向飞鸟", "面拉", "耸肩"):
             z = 0.7 if self.posture == "seated" else 0.86
@@ -102,7 +105,9 @@ class UpperArc(UpperDumbbells):
             return unit(s * 0.32, 0.015, -1), unit(s * 0.12, -0.08, -1)
         if self.action == "直立划船":
             if self.params.get("target") == "upper_chest":
-                return upright(s, u)[0], unit(-s * (0.11 + 0.48 * u), -0.58, -1 + 0.82 * u)
+                return upright(s, u)[0], unit(
+                    -s * (0.11 + 0.48 * u), -0.58, -1 + 0.82 * u
+                )
             return upright(s, u)
         if self.action == "夹胸/飞鸟":
             angle = radians(2 + 89 * u)
@@ -212,8 +217,10 @@ class SideFlexion(UpperDumbbells):
                 roll_deg=-18 * u,
             )
             self.p.set_spine(
-                twist_z_deg=37 * u, side_y_deg=-21 * u,
-                head_yaw_deg=33 + 34 * u, head_pitch_deg=-42 - 18 * u,
+                twist_z_deg=37 * u,
+                side_y_deg=-21 * u,
+                head_yaw_deg=33 + 34 * u,
+                head_pitch_deg=-42 - 18 * u,
             )
             self.put_legs(self.ankles)
         else:
@@ -336,7 +343,9 @@ class SupportedWrist(UpperDumbbells):
         self.p.set_pelvis(self.base_xyz, pitch_deg=43.5 if self.close_feet else 46)
         if self.close_feet:
             for side, s in SIDES:
-                self.p.pose_leg(side, self.ankles[side], (s * 0.24, -1, 0.02), (0, -1, 0))
+                self.p.pose_leg(
+                    side, self.ankles[side], (s * 0.24, -1, 0.02), (0, -1, 0)
+                )
             return
         self.put_legs(self.ankles)
 

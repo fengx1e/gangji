@@ -54,7 +54,9 @@ class Dumbbells:
         self.sides = (
             ("L",) if self.mode == "unilateral" and not self.leg_motion else ("L", "R")
         )
-        self.shared = (
+        if getattr(self, "single_load", False):
+            self.sides = ("L",)
+        self.shared = getattr(self, "common_load", False) or (
             self.leg_motion
             and self.params.get("load_count") == 1
             and self.params.get("load_position") in ("goblet", "between_legs")
@@ -63,6 +65,7 @@ class Dumbbells:
         if (
             self.grip not in ("neutral", "supinated", "pronated")
             and not self.shared
+            and not hasattr(self, "handle_axis")
             and (
                 ex.motion != "过头推举" or self.params.get("upper_variant") != "arnold"
             )
@@ -88,8 +91,21 @@ class Dumbbells:
             self.bell = self.gear.goblet()
         for side in self.sides:
             if self.shared:
+                # Cupped fingertips turn in above the rim. A cylindrical power
+                # grip would drive the proximal phalanges through the plate.
+                from hand_grip import CLOSED_GRIP_ANGLES_L
+
+                angles = {
+                    bone: (
+                        flex * (0.42 if bone.startswith("finger1") else 0.29),
+                        roll * 0.6,
+                        spread * 0.6,
+                    )
+                    for bone, (flex, roll, spread) in CLOSED_GRIP_ANGLES_L.items()
+                }
+                apply_anatomical_grip(pose.rig, side, angles_override=angles)
                 _, v, w, c = _palm_frame_in_wrist_local(pose.rig, side)
-                self.grip_offsets[side] = c + v * 0.007 + w * 0.019
+                self.grip_offsets[side] = c + v * 0.050 + w * 0.035
             else:
                 self.gear.dumbbell(side)
                 apply_anatomical_grip(pose.rig, side, RADIUS, style="pulldown")
@@ -150,10 +166,15 @@ class Dumbbells:
         plane = 0
         if self.ex.motion == "夹胸/飞鸟":
             plane = -1
-        elif self.ex.motion == "反向飞鸟" or self.params.get("arm_path") == "lateral_lift":
+        elif (
+            self.ex.motion == "反向飞鸟"
+            or self.params.get("arm_path") == "lateral_lift"
+        ):
             plane = 1
         axis = grip_axis(f, self.grip, sign, plane)
-        if self.grip == "rotating":
+        if hasattr(self, "handle_axis"):
+            axis = self.handle_axis(f, sign, amount, axis)
+        elif self.grip == "rotating":
             axis = Matrix.Rotation(radians(sign * 180 * (1 - amount)), 3, f) @ axis
         axis = (axis - f * axis.dot(f)).normalized()
         rot = palm_rotation(p.rig, side, axis, f, sign)
@@ -173,13 +194,27 @@ class Dumbbells:
         p = self.p
         g = self.gear.grips[side]
         point = g.target.matrix_world.translation
-        along = UP
-        tangent = Vector((0, -1, 0))
+        basis = self.bell.matrix_world.to_quaternion()
+        along = basis @ unit(sign * 0.29, 0, 1)
+        tangent = basis @ Vector((0, -1, 0))
+        if self.params.get("load_position") == "between_legs":
+            along, tangent = unit(-sign * 0.29, 0, -1), Vector((0, 1, 0))
         rotation = palm_rotation(p.rig, side, tangent, along, sign)
         wrist = point - rotation @ self.grip_offsets[side]
-        tuck = getattr(self, "action", None) == "squat" and self.params.get("load_position") == "goblet"
-        pole = (sign * 0.09, -0.72, -1) if tuck else (sign * 0.44, -0.18, -1)
-        solve(p, side, wrist, rotation, Vector(pole))
+        tuck = (
+            getattr(self, "action", None) == "squat"
+            and self.params.get("load_position") == "goblet"
+        )
+        pole = (sign * 0.24, -0.35, -1) if tuck else (sign * 0.44, -0.18, -1)
+        if self.params.get("load_position") == "between_legs":
+            pole = (sign * 1, -0.44, -0.2)
+        solve(
+            p,
+            side,
+            wrist,
+            rotation,
+            Vector(self.cup_pole(sign) if hasattr(self, "cup_pole") else pole),
+        )
         goal = self.goals[side]
         goal.location = wrist - point
         goal.rotation_mode = "QUATERNION"
@@ -202,10 +237,12 @@ class Dumbbells:
                 self.p.bone_world_head("upperarm01.L")
                 + self.p.bone_world_head("upperarm01.R")
             ) / 2
-            if self.params.get("load_position") == "between_legs":
-                self.bell.location = shoulders + Vector((0, -0.325, -0.555))
+            if hasattr(self, "shared_path"):
+                self.shared_path(shoulders, u)
+            elif self.params.get("load_position") == "between_legs":
+                self.bell.location = shoulders + Vector((0, -0.32, -0.65))
             elif getattr(self, "action", None) == "squat":
-                self.bell.location = shoulders + Vector((0, -0.268, -0.174))
+                self.bell.location = shoulders + Vector((0, -0.278, -0.139))
             else:
                 self.bell.location = shoulders + Vector((0, -0.265, -0.209))
             update()
@@ -327,24 +364,36 @@ class SquatHinge(Dumbbells):
             fraction = {"stiff_leg": 0.99, "rdl": 0.978}.get(self.action, 0.97)
             reach = (self.p.upper_leg_len + self.p.lower_leg_len) * fraction
             delta = self.p.bone_world_head("upperleg01.L") - self.ankles["L"]
-            self.p.rig.location.z += (reach**2 - delta.x**2 - delta.y**2) ** 0.5 - delta.z
+            self.p.rig.location.z += (
+                reach**2 - delta.x**2 - delta.y**2
+            ) ** 0.5 - delta.z
             update()
         self.p.set_spine(head_pitch_deg=-12 * u)
         if self.action != "squat":
             for side, sign in SIDES:
                 tilt = 28 if side == "R" and self.kickstand else 0
-                bent_leg(self.p, side, self.ankles[side], unit(0.09 * sign, -1, 0), tilt)
+                bent_leg(
+                    self.p, side, self.ankles[side], unit(0.09 * sign, -1, 0), tilt
+                )
             return
         for side, sign in SIDES:
             spread = 0.65 if self.shared else 0.22
-            bent_leg(self.p, side, self.ankles[side], unit(sign * spread, -1, 0), 13 if self.heel else 0)
+            bent_leg(
+                self.p,
+                side,
+                self.ankles[side],
+                unit(sign * spread, -1, 0),
+                13 if self.heel else 0,
+            )
 
     def camera(self, scene):
         if self.params.get("load_position") == "overhead":
             frame_camera(scene, (3.8, -4.5, 1.4), (0, 0, 1.075), 4.65, 65)
         elif self.action == "squat" and self.shared:
             frame_camera(scene, (1.35, -5.45, 1.02), (0, -0.03, 0.86), 4.1, 67)
-        elif self.action == "squat" and self.params.get("load_position") == "front_rack" and not self.heel and self.balanced != "tempo":
+        elif (
+            self.action == "squat" and self.params.get("load_position") == "front_rack"
+        ):
             frame_camera(scene, (5.21, -1.75, 1.12), (0, -0.03, 0.86), 4.1, 67)
         elif self.kickstand:
             frame_camera(scene, (5.42, 1.36, 0.85), (0, -0.03, 0.86), 4.1, 67)
@@ -357,13 +406,15 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
-            if not self.heel and self.balanced != "tempo":
-                return unit(s * 0.4, -1, -0.65), unit(-s * 0.035, 0.245, 1)
-            return unit(s * 0.34, -0.81, -0.83), unit(-s * 0.09, 0, 1)
+            return unit(s * 0.48, -1, -0.65), unit(-s * 0.03, 0.28, 1)
         if self.action != "squat":
             if self.grip == "pronated":
-                return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(s * 0.10, -0.39 + 0.51 * u, -1)
-            return unit(s * 0.29, -0.16 + 0.27 * u, -1), unit(s * 0.04, -0.30 + 0.5 * u, -1)
+                return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(
+                    s * 0.10, -0.39 + 0.51 * u, -1
+                )
+            return unit(s * 0.29, -0.16 + 0.27 * u, -1), unit(
+                s * 0.04, -0.30 + 0.5 * u, -1
+            )
         spread = 0.36
         return unit(s * spread, -0.10, -1), unit(s * 0.13, -0.24, -1)
 
@@ -473,11 +524,19 @@ class Lunge(Dumbbells):
         split = self.direction == "none"
         opening = 1 if split else ramp(amt / 0.45)
         side_step = self.direction == "lateral"
-        lateral = (0.365 * opening + 0.255 * dip) * (1 if u >= 0 else -1) if side_step else 0
-        start = 0.790 if split else 0.868 - 0.087 * opening
+        lateral = (
+            (0.365 * opening + 0.255 * dip) * (1 if u >= 0 else -1) if side_step else 0
+        )
+        start = (
+            0.790
+            if split
+            else 0.868
+            - (0.10 if self.direction == "backward" and self.shared else 0.087)
+            * opening
+        )
         bottom = 0.613 if side_step else 0.491
         if self.front_lift:
-            bottom = 0.429
+            bottom = 0.426
         self.p.set_pelvis(
             (
                 lateral,
@@ -505,7 +564,13 @@ class Lunge(Dumbbells):
         if self.direction == "lateral":
             frame_camera(scene, (1.7, -5.3, 1.10), (0.25, 0, 0.86), 4.1, 67)
         else:
-            frame_camera(scene, (5.4, -0.85, 0.92), (0, -0.03, 0.86), 4.1, 67)
+            frame_camera(
+                scene,
+                (5.4, -0.85, 0.44 if self.front_lift else 0.92),
+                (0, -0.03, 0.86),
+                4.1,
+                67,
+            )
 
 
 class UpperDumbbells(Dumbbells):
@@ -530,7 +595,11 @@ class UpperDumbbells(Dumbbells):
             raise ValueError("当前抬臂只支持单平面至肩高")
         if self.action == "卧姿推举" and self.posture != "supine":
             raise ValueError("卧姿推举需要背部支撑")
-        if self.action == "三头伸展" and self.variant not in ("standard", "kickback"):
+        if self.action == "三头伸展" and self.variant not in (
+            "standard",
+            "kickback",
+            "tate",
+        ):
             raise ValueError("泰特推举需要肘部外展与前臂交叉约束")
         if self.action == "过头推举" and self.variant not in ("standard", "arnold"):
             raise ValueError("当前过头推举不支持阿诺德的动态转掌")
@@ -639,7 +708,9 @@ class UpperDumbbells(Dumbbells):
         rot = palm_rotation(self.p.rig, side, axis, UP, sign)
         _, v, w, c = _palm_frame_in_wrist_local(self.p.rig, side)
         shoulder = self.p.bone_world_head("upperarm01." + side)
-        center = Vector((sign * 0.049, shoulder.y - 0.16, shoulder.z + 0.29 + 0.27 * amount))
+        center = Vector(
+            (sign * 0.049, shoulder.y - 0.16, shoulder.z + 0.29 + 0.27 * amount)
+        )
         wrist = center - rot @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
         item = self.gear.grips[side]
         orient_prop(item.carrier, center, axis, UP)
@@ -720,7 +791,9 @@ class UpperDumbbells(Dumbbells):
                     self.pf.box(name + " base", (0.51, 0.088, 0.044), (0, y, 0.022))
                     self.pf.box(name + " post", (0.074, 0.073, 0.36), (0, y, 0.218))
                 self.pf.box(
-                    "Bench rail", (0.075, rear + 0.065, 0.06), (0, (rear - 0.065) / 2, 0.065)
+                    "Bench rail",
+                    (0.075, rear + 0.065, 0.06),
+                    (0, (rear - 0.065) / 2, 0.065),
                 )
             else:
                 self.pf.box("Decline post", (0.072, 0.08, 0.37), (0, -0.07, 0.185))
@@ -755,15 +828,19 @@ class UpperDumbbells(Dumbbells):
         if self.action == "卧姿推举":
             floor = self.support == "floor_mat"
             start = unit(s * 0.84, -0.49, -0.09 if floor else -0.20)
-            if self.grip == "neutral" and self.mode == "bilateral" and self.angle == -90:
+            if (
+                self.grip == "neutral"
+                and self.mode == "bilateral"
+                and self.angle == -90
+            ):
                 start = unit(s * 0.48, -0.88, -0.16)
             end = unit(s * 0.33, -0.11, 0.94)
             return start.lerp(end, u), unit(-s * (0.19 + 0.08 * u), 0.035, 0.96)
         if self.action == "过头推举":
             if self.grip == "neutral":
-                return unit(s * (0.47 - 0.23 * u), -0.62 + 0.53 * u, -0.53 + 1.51 * u), unit(
-                    -s * 0.12, -0.025, 0.99
-                )
+                return unit(
+                    s * (0.47 - 0.23 * u), -0.62 + 0.53 * u, -0.53 + 1.51 * u
+                ), unit(-s * 0.12, -0.025, 0.99)
             if self.variant == "arnold":
                 return unit(
                     s * (0.43 + 0.31 * sin(np.pi * u) - 0.10 * u),
@@ -776,10 +853,14 @@ class UpperDumbbells(Dumbbells):
         if self.action == "弯举":
             if self.angle < -20:
                 if self.grip == "supinated":
-                    angle = radians(29 + 77 * u)
-                    return unit(s * 0.34, 0.025, -1), unit(s * 0.04, -sin(angle), -cos(angle))
+                    angle = radians(23 + 104 * u)
+                    return unit(s * 0.36, -0.205, -1), unit(
+                        s * 0.026, -sin(angle), -cos(angle)
+                    )
                 angle = radians(21 + 113 * u)
-                return unit(s * 0.29, 0.025, -1), unit(-s * 0.08, -sin(angle), -cos(angle))
+                return unit(s * 0.29, 0.025, -1), unit(
+                    -s * 0.08, -sin(angle), -cos(angle)
+                )
             return unit(s * 0.34, -0.09, -1), unit(
                 s * 0.04,
                 -sin(radians(29 + (77 if self.grip == "supinated" else 86) * u)),
@@ -802,9 +883,9 @@ class UpperDumbbells(Dumbbells):
         angle = radians(33 + 55 * u)
         fore = radians(42 + 54 * u)
         if self.posture == "standing" and self.axis == "anterior_lift":
-            return unit(s * 0.24, -sin(radians(15 + 73*u)), -cos(radians(15 + 73*u))), unit(
-                -s * 0.14, -sin(radians(21 + 75*u)), -cos(radians(21 + 75*u))
-            )
+            return unit(
+                s * 0.24, -sin(radians(15 + 73 * u)), -cos(radians(15 + 73 * u))
+            ), unit(-s * 0.14, -sin(radians(21 + 75 * u)), -cos(radians(21 + 75 * u)))
         if self.axis == "lateral_lift":
             angle = radians(21 + 67 * u)
             fore = radians(5 + 75 * u)
@@ -818,14 +899,24 @@ class UpperDumbbells(Dumbbells):
 
     def camera(self, scene):
         if self.ex.motion == "三头伸展" and self.posture in ("standing", "seated"):
-            frame_camera(scene, (4.2, 3.2, 1.25), (0, 0, 0.9 if self.posture == "seated" else 1.07), 4.58, 66)
+            frame_camera(
+                scene,
+                (4.2, 3.2, 1.25),
+                (0, 0, 0.9 if self.posture == "seated" else 1.07),
+                4.58,
+                66,
+            )
         elif self.ex.motion == "三头伸展" and self.posture == "hinge":
             frame_camera(scene, (4.8, 2.18, 1.07), (0, 0, 0.79), 4.05, 66)
         elif self.posture == "supine":
             height = 0.42 if self.floor_back else 0.77
             frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
         elif self.posture == "seated":
-            view = (1.26, -5.18, 1.58) if self.action == "弯举" and self.angle < -20 else (3.45, -4.15, 1)
+            view = (
+                (0.12, -5.18, 1.1)
+                if self.action == "弯举" and self.angle < -20
+                else (3.45, -4.15, 1)
+            )
             frame_camera(scene, view, (0, -0.04, 0.70), 3.8, 66)
         else:
             super().camera(scene)

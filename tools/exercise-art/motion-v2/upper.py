@@ -93,7 +93,11 @@ class FreeUpper:
             if self.support == "bench_chest":
                 self.chest_pad = self.bench()
         elif self.posture == "standing" and self.support == "none":
-            stance = 0.195 if self.kind == "dumbbell" and params.get("stance") == "shoulder_width" else 0.149
+            stance = (
+                0.195
+                if self.kind == "dumbbell" and params.get("stance") == "shoulder_width"
+                else 0.149
+            )
             self.stand((stance, -0.023))
         else:
             raise ValueError("Unsupported stance/support for this rollout")
@@ -149,7 +153,12 @@ class FreeUpper:
         p.set_pelvis((0.052, 0.133, 0.835), pitch_deg=68 if straddle else 64)
         ankle = 0.067
         for _ in range(2):
-            p.pose_leg("L", (0.21, 0.035 if straddle else 0.236, ankle), (0.15, -1, 0), (0.06, -1, 0))
+            p.pose_leg(
+                "L",
+                (0.21, 0.035 if straddle else 0.236, ankle),
+                (0.15, -1, 0),
+                (0.06, -1, 0),
+            )
             if straddle:
                 p.pose_leg(
                     "R",
@@ -501,8 +510,12 @@ class Push:
 def build(scene, pose, body, exercise, out):
     from batch_templates import batch_constructor
     from dumbbell_motion import StrictCurl
+    from variants import variant_for
 
-    if exercise.motion == "划船":
+    variant = variant_for(exercise) if exercise.asset_group == "dumbbells" else None
+    if variant:
+        constructor = variant
+    elif exercise.motion == "划船":
         constructor = Row
     elif (
         exercise.motion == "弯举"
@@ -563,4 +576,4 @@ def build(scene, pose, body, exercise, out):
     )
     if getattr(template, "on_dumbbell", False):
         poses = (1, 31, 90)
-    return control, poses, 0.0, side
+    return control, getattr(template, "poses", poses), 0.0, side
