@@ -82,6 +82,36 @@ class Equipment:
         self.grips[side] = Grip(target, shaft, hold)
         return hold
 
+    def goblet(self):
+        """One vertical dumbbell with separate supports under the top bell."""
+        pf = self.factory
+        bell = pf.empty("Goblet dumbbell")
+        pf.cyl("Goblet shaft", RADIUS, 0.177, parent=bell, mat="steel")
+        upper = pf.cyl(
+            "Goblet upper head",
+            0.060,
+            0.054,
+            (0, 0, 0.103),
+            mat="plate",
+            segs=12,
+            parent=bell,
+        )
+        pf.cyl(
+            "Goblet lower head",
+            0.060,
+            0.054,
+            (0, 0, -0.103),
+            mat="plate",
+            segs=12,
+            parent=bell,
+        )
+        for side, sign in (("L", 1), ("R", -1)):
+            socket = pf.empty(
+                "Goblet palm " + side, (sign * 0.071, 0, 0.096), parent=bell
+            )
+            self.grips[side] = Grip(socket, upper, bell)
+        return bell
+
     def cable(self, side, pulley, facing_sign):
         pf = self.factory
         anchor = Vector(pulley)

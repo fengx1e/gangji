@@ -11,8 +11,11 @@ from studio import update
 SIDES = (("L", 1), ("R", -1))
 
 
-def signal(frame, alternating):
+def signal(frame, alternating, balanced=False):
     if not alternating:
+        if balanced:
+            step = min(frame - 1, 37) if frame <= 46 else max(0, 83 - frame)
+            return (1 - cos(pi * step / 37)) / 2
         return travel(frame)
     # Each half begins and ends at the extended pose, with a short handover.
     f = frame - 1
@@ -79,7 +82,7 @@ def solve(pose, side, wrist, rotation, pole):
     return elbow
 
 
-def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
+def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced=False):
     from corrective import elbow_delta
 
     control = factory.empty("Rep drive")
@@ -90,7 +93,9 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
     correction_knots = {0.0, 0.22, 0.4, 0.6, 0.78, 0.9, 1.0}
     if alternating:
         correction_knots |= {-u for u in correction_knots}
-    values = sorted({signal(f, alternating) for f in range(1, 91)} | correction_knots)
+    values = sorted(
+        {signal(f, alternating, balanced) for f in range(1, 91)} | correction_knots
+    )
     # The elbow correction operates in original topology. QA re-enables
     # the mask and samples the rendered subdivision surfaces.
     names = ("Hide helpers", "Subdivision")
@@ -147,7 +152,7 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
     scene.frame_start, scene.frame_end = 1, 90
     scene.render.fps, scene.render.fps_base = 30, 1
     for f in range(1, 91):
-        control["travel"] = signal(f, alternating)
+        control["travel"] = signal(f, alternating, balanced)
         control.keyframe_insert(data_path='["travel"]', frame=f)
     for point in control.animation_data.action.fcurves[0].keyframe_points:
         point.interpolation = "LINEAR"

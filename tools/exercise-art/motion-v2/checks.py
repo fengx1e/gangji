@@ -47,7 +47,13 @@ def check(scene, pose, body, control, template, out):
     for f in range(1, 91):
         scene.frame_set(f)
         travel = float(control["travel"])
-        if abs(travel - signal(f, template.alternating)) > 1e-6:
+        if (
+            abs(
+                travel
+                - signal(f, template.alternating, getattr(template, "balanced", False))
+            )
+            > 1e-6
+        ):
             err(f, "driver", "scalar", travel)
         if f == 1:
             mesh, p = geometry(body)
@@ -74,20 +80,28 @@ def check(scene, pose, body, control, template, out):
                     pen[a + " / " + b] = patches[a].overlap(patches[b]) * 1000
                 foot = p[ids["foot." + side]]
                 z = template.high_foot if push else 0
-                contact["foot." + side] = float(abs(foot[:, 2].min() - z) * 1000)
+                expected = feet[side]
+                if hasattr(template, "foot_measurements"):
+                    target, z = template.foot_measurements(travel, side)
+                    expected = target.matrix_world.translation
+                if z is not None:
+                    contact["foot." + side] = float(abs(foot[:, 2].min() - z) * 1000)
                 if push and template.high_foot:
                     contact["foot_platform." + side] = float(
                         abs(signed(foot, template.pad).min()) * 1000
                     )
-                drift = max(drift, (h("foot." + side) - feet[side]).length * 1000)
+                drift = max(drift, (h("foot." + side) - expected).length * 1000)
                 hand = p[ids["hand." + side]]
                 if side in grips:
                     g = grips[side]
                     _, v, w, c = _palm_frame_in_wrist_local(rig, side)
+                    offset = getattr(template, "grip_offsets", {}).get(
+                        side, c + v * 0.004 + w * (RADIUS + THICKNESS)
+                    )
                     anchor = (
                         rig.matrix_world
                         @ rig.pose.bones["wrist." + side].matrix
-                        @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
+                        @ offset
                     )
                     contact["grip_center." + side] = (
                         anchor - g.target.matrix_world.translation
@@ -103,6 +117,12 @@ def check(scene, pose, body, control, template, out):
                         contact["hand_platform." + side] = float(
                             abs(signed(hand, template.pad).min()) * 1000
                         )
+            for label, (patch, support) in getattr(
+                template, "extra_contacts", {}
+            ).items():
+                contact[label] = float(abs(signed(p[ids[patch]], support).min()) * 1000)
+            if getattr(template, "floor_back", False):
+                contact["back / floor"] = float(abs(p[ids["trunk"], 2].min()) * 1000)
             if template.chest_pad is not None:
                 contact["chest_pad"] = float(
                     abs(signed(p[ids["trunk"]], template.chest_pad).min()) * 1000

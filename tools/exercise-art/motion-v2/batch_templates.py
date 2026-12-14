@@ -1,0 +1,640 @@
+"""Parameterized dumbbell drives for the first nine production batches."""
+
+from math import cos, radians, sin
+
+import numpy as np
+from assemblies import RADIUS, THICKNESS, Equipment, orient_prop
+from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
+from mathutils import Matrix, Vector
+from qa_check import geometry, segmentation
+from rigging import SIDES, lock, palm_rotation, solve, wrist_goal
+from studio import frame_camera, update
+
+X = Vector((1, 0, 0))
+UP = Vector((0, 0, 1))
+
+
+def unit(x, y, z):
+    return Vector((x, y, z)).normalized()
+
+
+def ramp(u):
+    return (1 - cos(np.pi * max(0, min(1, u)))) / 2
+
+
+def stance_width(ex):
+    return {
+        "hip_width": 0.129,
+        "shoulder_width": 0.166,
+        "wide": 0.213,
+        "sumo": 0.245,
+        "staggered": 0.14,
+        "split": 0.112,
+        "kickstand": 0.118,
+    }.get(ex.params.get("stance"), 0.15)
+
+
+def pose_matrix(profile):
+    return Matrix.Rotation(radians(profile), 3, "X")
+
+
+class Dumbbells:
+    kind = "dumbbell"
+    balanced = True
+
+    def __init__(self, scene, pose, body, ex):
+        self.p, self.body, self.ex = pose, body, ex
+        self.gear = Equipment(scene)
+        self.pf = self.gear.factory
+        self.params = ex.params
+        if ex.asset_group != "dumbbells" or self.params["equipment"] != "dumbbell":
+            raise ValueError("该模板当前只接哑铃资产组")
+        self.mode = self.params["limb_mode"]
+        self.alternating = self.mode == "alternating"
+        self.sides = (
+            ("L",) if self.mode == "unilateral" and not self.leg_motion else ("L", "R")
+        )
+        self.shared = (
+            self.leg_motion
+            and self.params.get("load_count") == 1
+            and self.params.get("load_position") in ("goblet", "between_legs")
+        )
+        self.grip = ex.setting("grip", "crush" if self.shared else "neutral")
+        if (
+            self.grip not in ("neutral", "supinated", "pronated")
+            and not self.shared
+            and (
+                ex.motion != "过头推举" or self.params.get("upper_variant") != "arnold"
+            )
+        ):
+            raise ValueError("本装配尚无该合持或转腕握姿")
+        expected = 1 if self.shared else len(self.sides)
+        if ex.setting("load_count", expected) != expected:
+            raise ValueError("当前持械件数需要另做握点")
+        self.grip_offsets = {}
+        self.width = stance_width(ex)
+        self.ankles = {
+            side: Vector((s * self.width, -0.034, 0.067)) for side, s in SIDES
+        }
+        self.chest_pad = None
+        self.goals = {}
+        self.foot_anchors = {}
+        self.foot_floor = {s: 0.0 for s, _ in SIDES}
+        self.fixed = dict.fromkeys(("L", "R"), True)
+        self.p.reset_pose()
+        self.p.rig.rotation_mode = "QUATERNION"
+        self.setup()
+        if self.shared:
+            self.bell = self.gear.goblet()
+        for side in self.sides:
+            if self.shared:
+                _, v, w, c = _palm_frame_in_wrist_local(pose.rig, side)
+                self.grip_offsets[side] = c + v * 0.007 + w * 0.019
+            else:
+                self.gear.dumbbell(side)
+                apply_anatomical_grip(pose.rig, side, RADIUS, style="pulldown")
+            self.goals[side] = wrist_goal(
+                pose, self.pf, side, self.gear.grips[side].target
+            )
+        self.sample(0)
+        for side, _ in SIDES:
+            if self.fixed[side]:
+                anchor = lock(pose, self.pf, "foot." + side)
+            else:
+                anchor = self.pf.empty("Moving foot target." + side)
+                anchor.rotation_mode = "QUATERNION"
+                anchor.matrix_world = (
+                    pose.rig.matrix_world @ pose.pose["foot." + side].matrix
+                )
+            self.foot_anchors[side] = anchor
+
+    def setup(self):
+        raise NotImplementedError
+
+    def put_legs(self, ankles, tilts=None):
+        for side, sign in SIDES:
+            tilt = 0 if tilts is None else radians(tilts[side])
+            yaw = 0.12 * sign
+            self.p.pose_leg(
+                side,
+                ankles[side],
+                (sign * 0.14, -1, 0.02),
+                (yaw, -cos(tilt), -sin(tilt)),
+                (0, -sin(tilt), cos(tilt)),
+            )
+
+    def calibrate_feet(self, pose_at_rest):
+        # Calibrate independent foot skin anchors to the floor or tread.
+        for _ in range(2):
+            pose_at_rest()
+            _, xyz = geometry(self.body)
+            for side, s in SIDES:
+                mask = (
+                    (xyz[:, 0] * s > 0.03)
+                    & (xyz[:, 2] < 0.25)
+                    & (abs(xyz[:, 1] - self.ankles[side].y) < 0.24)
+                )
+                self.ankles[side].z += self.foot_floor[side] - float(xyz[mask, 2].min())
+
+    def put_hand(self, side, sign, arm, fore, amount):
+        p = self.p
+        sh = p.bone_world_head("upperarm01." + side)
+        el = sh + arm.normalized() * p.upper_arm_len
+        wrist = el + fore.normalized() * p.lower_arm_len
+        axis = X * sign
+        f = fore.normalized()
+        # Front raises and pressing keep the hand aligned with the forearm.
+        # Use a forward-facing tangent when the arm points out sideways.
+        if abs(axis.dot(f)) > 0.9999:
+            axis = Vector((0, 1, 0)) * sign
+        if self.grip == "supinated":
+            axis = -axis
+        elif self.grip == "neutral":
+            axis = Matrix.Rotation(radians(sign * 90), 3, f) @ axis
+        elif self.grip == "rotating":
+            axis = Matrix.Rotation(radians(sign * 180 * (1 - amount)), 3, f) @ axis
+        axis = (axis - f * axis.dot(f)).normalized()
+        rot = palm_rotation(p.rig, side, axis, f, sign)
+        _, v, w, c = _palm_frame_in_wrist_local(p.rig, side)
+        center = wrist + rot @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
+        item = self.gear.grips[side]
+        tangent = f if abs(f.dot(axis)) < 0.999 else Vector((0, 1, 0))
+        orient_prop(item.carrier, center, axis, tangent)
+        solve(p, side, wrist, rot, el - sh)
+        goal = self.goals[side]
+        goal.location = wrist - center
+        goal.rotation_mode = "QUATERNION"
+        goal.rotation_quaternion = rot.to_quaternion()
+        return item.carrier, goal
+
+    def cup(self, side, sign):
+        p = self.p
+        g = self.gear.grips[side]
+        point = g.target.matrix_world.translation
+        along = UP
+        tangent = Vector((0, -1, 0))
+        rotation = palm_rotation(p.rig, side, tangent, along, sign)
+        wrist = point - rotation @ self.grip_offsets[side]
+        solve(p, side, wrist, rotation, Vector((sign * 0.44, -0.18, -1)))
+        goal = self.goals[side]
+        goal.location = wrist - point
+        goal.rotation_mode = "QUATERNION"
+        goal.rotation_quaternion = rotation.to_quaternion()
+        return goal
+
+    def idle(self, side, sign):
+        p = self.p
+        sh = p.bone_world_head("upperarm01." + side)
+        down = 0.26 if getattr(self, "posture", None) == "supine" else -0.449
+        p.pose_arm_relaxed(
+            side, sh + Vector((sign * 0.112, -0.044, down)), (sign * 0.7, 0.33, 0)
+        )
+
+    def sample(self, u):
+        self.place(u)
+        objects = []
+        if self.shared:
+            shoulders = (
+                self.p.bone_world_head("upperarm01.L")
+                + self.p.bone_world_head("upperarm01.R")
+            ) / 2
+            if self.params.get("load_position") == "between_legs":
+                self.bell.location = shoulders + Vector((0, -0.26, -0.61))
+            else:
+                self.bell.location = shoulders + Vector((0, -0.265, -0.209))
+            update()
+            objects.append(self.bell)
+            objects.extend(self.cup(side, sign) for side, sign in SIDES)
+        else:
+            for side, sign in SIDES:
+                if side not in self.sides:
+                    self.idle(side, sign)
+                    continue
+                amount = (
+                    max(0, sign * u)
+                    if self.alternating and not self.leg_motion
+                    else abs(u)
+                )
+                objects.extend(
+                    self.put_hand(
+                        side, sign, *self.arm_path(side, sign, amount), amount
+                    )
+                )
+        for side, anchor in self.foot_anchors.items():
+            if not self.fixed[side]:
+                anchor.matrix_world = (
+                    self.p.rig.matrix_world @ self.p.pose["foot." + side].matrix
+                )
+                objects.append(anchor)
+        update()
+        return objects
+
+    def foot_measurements(self, u, side):
+        return self.foot_anchors[side], self.foot_floor[side]
+
+    def camera(self, scene):
+        frame_camera(scene, (3.65, -4.2, 1.05), (0, -0.03, 0.86), 4.1, 67)
+
+
+class SquatHinge(Dumbbells):
+    leg_motion = True
+
+    def setup(self):
+        if self.ex.motion == "深蹲":
+            if self.params["lower_variant"] != "squat" or self.params.get(
+                "foot_contact"
+            ) not in ("floor", "heel_block"):
+                raise ValueError("深蹲需另做单腿或受限脚踝装配")
+            if self.params.get("load_position") not in (
+                "side",
+                "front_rack",
+                "goblet",
+                "between_legs",
+            ):
+                raise ValueError("深蹲需指定体侧、肩前、杯式或两腿间负重")
+            self.action = "squat"
+        else:
+            action = self.params.get("lower_variant")
+            if action not in ("hip_hinge", "rdl", "stiff_leg") or self.params.get(
+                "stance"
+            ) in ("single_leg", "cross_step"):
+                raise ValueError(
+                    "当前髋铰链仅支持对称双脚、双哑铃，不覆盖摆荡或交叉姿势"
+                )
+            self.action = action
+        if self.params.get("tempo") or "tempo" in self.params.get("modifiers", []):
+            raise ValueError("节奏深蹲需要独立的慢下放周期")
+        self.kickstand = self.params.get("stance") == "kickstand"
+        if self.kickstand:
+            self.ankles["L"].y = -0.102
+            self.ankles["R"].y = 0.132
+            self.ankles["R"].z = 0.106
+        self.root_z = 0.865
+        self.heel = self.params.get("foot_contact") == "heel_block"
+        if self.heel:
+            for side, step in SIDES:
+                ankle = self.ankles[side]
+                self.foot_floor[side] = 0.0
+                self.pf.box(
+                    "Heel wedge." + side,
+                    (0.14, 0.14, 0.035),
+                    (ankle.x, ankle.y + 0.014, 0.0175),
+                    rot=(13, 0, 0),
+                    mat="rubber",
+                )
+        if self.params.get("support") not in ("none", "step", None):
+            raise ValueError("未知脚部支撑")
+        if self.params.get("support") is None and self.ex.motion == "髋铰链":
+            self.gear.platform(0.10, -0.04, (0.65, 0.53))
+            for side, _ in SIDES:
+                self.foot_floor[side] = 0.1
+                self.ankles[side].z += 0.1
+            self.root_z += 0.10
+        self.calibrate_feet(lambda: self.place(0))
+        if self.action == "squat":
+            for ankle in self.ankles.values():
+                ankle.z += 0.003
+
+    def place(self, u):
+        if self.action == "squat":
+            depth, pitch, back = 0.254, 23, 0.19
+        elif self.action == "hip_hinge":
+            depth, pitch, back = 0.241, 54, 0.21
+        elif self.action == "stiff_leg":
+            depth, pitch, back = 0.09, 66, 0.19
+        else:
+            depth, pitch, back = 0.12, 63, 0.19
+        self.p.set_pelvis(
+            (0.035 if self.kickstand else 0, 0.033 + back * u, self.root_z - depth * u),
+            pitch_deg=pitch * u,
+        )
+        self.p.set_spine(head_pitch_deg=-12 * u)
+        self.put_legs(self.ankles, {"L": 0, "R": 16} if self.kickstand else None)
+
+    def camera(self, scene):
+        if self.action == "squat":
+            super().camera(scene)
+        else:
+            frame_camera(scene, (4.6, 3.1, 1.5), (0, 0.02, 0.86), 3.8, 65)
+
+    def arm_path(self, side, s, u):
+        if self.params.get("load_position") == "front_rack":
+            return unit(s * 0.27, -0.7, -0.65), unit(-s * 0.1, -0.09, 1)
+        spread = 0.36 if self.action == "squat" else 0.41
+        return unit(s * spread, -0.10, -1), unit(s * 0.13, -0.24, -1)
+
+
+class Lunge(Dumbbells):
+    leg_motion = True
+
+    def setup(self):
+        self.direction = self.params.get("step_direction")
+        if self.direction not in ("none", "forward", "backward", "lateral"):
+            raise ValueError("交叉与行进弓步需要独立的步态")
+        self.front_lift = self.params.get("foot_contact") == "front_on_step"
+        self.rear_lift = self.params.get("foot_contact") == "rear_on_bench"
+        if self.rear_lift:
+            raise ValueError("后脚背垫高仍需专用足背约束")
+        if self.alternating and self.front_lift:
+            raise ValueError("交替动作与单侧台阶支撑冲突")
+        self.high_front = 0.10 if self.front_lift else 0
+        if self.front_lift:
+            self.gear.platform(0.1, -0.32, (0.36, 0.32))
+        self.plant = {
+            "L": Vector((self.width, -0.335, 0.067 + self.high_front)),
+            "R": Vector((-self.width, 0.295, 0.101)),
+        }
+        if self.direction == "none":
+            self.ankles = {k: v.copy() for k, v in self.plant.items()}
+        else:
+            self.fixed["R" if self.direction == "backward" else "L"] = False
+            if self.alternating:
+                self.fixed = dict.fromkeys(self.fixed, False)
+        self.foot_floor["L"] = self.high_front
+        self.calibrate_feet(lambda: self.place(0))
+        if self.front_lift:
+            self.ankles["L"].z += 0.004
+
+    def steps(self, u):
+        amount = abs(u)
+        moving = "L" if self.direction in ("forward", "lateral") else "R"
+        if u < 0:
+            moving = "R" if moving == "L" else "L"
+        pos = {k: v.copy() for k, v in self.ankles.items()}
+        tilts = dict.fromkeys(self.ankles, 0.0)
+        if self.direction == "none":
+            tilts["R"] = 15
+            return pos, tilts, 0, None
+        part = ramp(amount / 0.37)
+        shift = -0.35 if self.direction == "forward" else 0.42
+        loft = 0.075 * sin(np.pi * part)
+        if self.direction == "lateral":
+            pos[moving].x += (0.38 if moving == "L" else -0.38) * part
+        else:
+            pos[moving].y += shift * part
+        pos[moving].z += loft
+        return pos, tilts, loft, moving
+
+    def place(self, u):
+        amt = abs(u)
+        pos, tilts, _, _ = self.steps(u)
+        dip = amt if self.direction == "none" else ramp((amt - 0.31) / 0.69)
+        mid = (pos["L"].y + pos["R"].y) / 2
+        lateral = (
+            0.21 * ramp(amt / 0.55) * (1 if u >= 0 else -1)
+            if self.direction == "lateral"
+            else 0
+        )
+        self.p.set_pelvis(
+            (
+                lateral,
+                mid + 0.011,
+                (0.790 if self.direction == "none" else 0.828)
+                - 0.164 * dip
+                + self.high_front * 0.40,
+            ),
+            pitch_deg=10 * dip,
+        )
+        self.put_legs(pos, tilts)
+
+    def foot_measurements(self, u, side):
+        _, _, loft, moving = self.steps(u)
+        return self.foot_anchors[side], loft if moving == side else self.foot_floor[
+            side
+        ]
+
+    def arm_path(self, side, s, u):
+        return unit(s * 0.25, 0.06, -1), unit(s * 0.07, -0.15, -1)
+
+
+class UpperDumbbells(Dumbbells):
+    leg_motion = False
+
+    def setup(self):
+        self.posture = self.params["body_setup"]
+        self.action = self.ex.motion
+        self.position = self.params.get("arm_setup")
+        self.variant = self.params.get("upper_variant", "standard")
+        self.support = self.params["support"]
+        self.axis = self.params.get("arm_path")
+        self.angle = 0
+        self.base_xyz = (0, 0.045, 0.869)
+        if self.action == "肩部平举" and (
+            self.axis not in ("lateral_lift", "anterior_lift", "scapular_lift")
+            or any(
+                x in self.params.get("modifiers", [])
+                for x in ("press_to_tilt", "full_arc")
+            )
+        ):
+            raise ValueError("当前抬臂只支持单平面至肩高")
+        if self.action == "卧姿推举" and self.posture != "supine":
+            raise ValueError("卧姿推举需要背部支撑")
+        if self.action == "三头伸展" and self.variant not in ("standard", "kickback"):
+            raise ValueError("泰特推举需要肘部外展与前臂交叉约束")
+        if self.action == "过头推举" and self.variant not in ("standard", "arnold"):
+            raise ValueError("当前过头推举不支持阿诺德的动态转掌")
+        if self.posture not in ("standing", "seated", "supine", "hinge"):
+            raise ValueError("侧卧、坐地或俯卧推举需配套的支撑装配")
+        if self.posture == "hinge":
+            if self.variant != "kickback":
+                raise ValueError("俯身装配仅用于肘伸后踢")
+            self.angle = 61
+            self.base_xyz = (0, 0.19, 0.84)
+        if self.posture == "seated":
+            self.base_xyz = (0, 0.10, 0.535)
+            self.ankles = {s: Vector((sg * 0.147, -0.37, 0.067)) for s, sg in SIDES}
+            self.angle = (
+                (self.params.get("bench_angle_deg") or 83) - 90
+                if self.support == "bench_back"
+                else 2
+            )
+            if self.action == "弯举":
+                if self.variant != "standard":
+                    raise ValueError("集中及牧师凳弯举需要肘部固定装配")
+                bench = self.params.get("bench_angle_deg")
+                if bench is not None:
+                    self.angle = bench - 90
+            self.calibrate_feet(lambda: self.place(0))
+            self.seat()
+        elif self.posture == "supine":
+            height = 0.0 if self.support == "floor_mat" else 0.425
+            self.floor_back = self.support == "floor_mat"
+            if self.support not in ("floor_mat", "bench_back"):
+                raise ValueError("卧姿需要地面或训练凳")
+            incline = self.params.get("bench_incline")
+            grade = (
+                0
+                if incline in ("flat", None)
+                else self.ex.setting("bench_angle_deg", 30)
+            )
+            self.angle = grade - 90
+            self.base_xyz = (0, 0.04, height + 0.134)
+            self.ankles = {s: Vector((sg * 0.175, -0.46, 0.067)) for s, sg in SIDES}
+            if grade < 0:
+                platform = 0.34
+                self.gear.platform(platform, -0.47, (0.53, 0.37))
+                for s, _ in SIDES:
+                    self.foot_floor[s] = platform
+                    self.ankles[s].z += platform
+                self.pf.cyl(
+                    "Decline ankle pad",
+                    0.038,
+                    0.43,
+                    (0, -0.533, platform + 0.151),
+                    (0, 90, 0),
+                    mat="pad",
+                )
+            self.lie(height)
+        else:
+            if self.support != "none":
+                raise ValueError("站姿与俯身装配未实现这个附加支撑")
+            self.calibrate_feet(lambda: self.place(0))
+
+    def place(self, u):
+        self.p.set_pelvis(self.base_xyz, pitch_deg=self.angle)
+        self.p.set_spine(
+            head_pitch_deg=11
+            if self.posture == "supine"
+            else -10
+            if self.posture == "hinge"
+            else 0
+        )
+        self.put_legs(self.ankles)
+
+    def trunk_geometry(self):
+        self.place(0)
+        sub = self.body.modifiers["Subdivision"]
+        old, sub.levels = sub.levels, sub.render_levels
+        mesh, xyz = geometry(self.body)
+        ids, _ = segmentation(self.body, mesh)
+        sub.levels = old
+        return xyz[ids["trunk"]]
+
+    def seat(self):
+        xyz = self.trunk_geometry()
+        _, skin = geometry(self.body)
+        eligible = (
+            (np.abs(skin[:, 0]) < 0.205)
+            & (skin[:, 1] > 0.015)
+            & (skin[:, 1] < 0.325)
+            & (skin[:, 2] > 0.30)
+        )
+        height = float(skin[eligible, 2].min() + 0.0005)
+        pf = self.pf
+        pf.pad("Seat cushion", (0.40, 0.30, 0.062), (0, 0.17, height - 0.031))
+        pf.box(
+            "Seat column", (0.065, 0.08, height - 0.07), (0, 0.17, (height - 0.07) / 2)
+        )
+        pf.box("Seat floor support", (0.49, 0.23, 0.045), (0, 0.17, 0.0225))
+        if self.support == "bench_back":
+            self.back_panel(xyz)
+
+    def back_panel(self, xyz):
+        p = self.p
+        shoulder = (
+            sum((p.bone_world_head("upperarm01." + s) for s, _ in SIDES), Vector()) / 2
+        )
+        direction = pose_matrix(self.angle) @ UP
+        normal = pose_matrix(self.angle) @ Vector((0, -1, 0))
+        center = shoulder - direction * 0.155
+        q = xyz - np.asarray(center)
+        ok = (abs(q @ np.asarray(direction)) < 0.22) & (abs(q[:, 0]) < 0.147)
+        center += normal * float((q[ok] @ np.asarray(normal)).min() + 0.0008)
+        self.chest_pad = self.pf.pad(
+            "Backrest",
+            (0.32, 0.46, 0.060),
+            center - normal * 0.030,
+            rot=(self.angle + 90, 0, 0),
+        )
+        self.pf.box(
+            "Backrest column",
+            (0.055, 0.065, max(0.10, center.z - 0.41)),
+            (0, center.y + 0.075, max(0.08, (center.z + 0.39) / 2)),
+        )
+
+    def lie(self, height):
+        xyz = self.trunk_geometry()
+        if abs(self.angle + 90) > 1:
+            self.back_panel(xyz)
+            self.pf.pad("Bench seat", (0.35, 0.30, 0.055), (0, -0.07, height - 0.0275))
+        else:
+            fit = float(xyz[:, 2].min())
+            pos = list(self.base_xyz)
+            pos[2] += height - fit + (0.0044 if self.support == "floor_mat" else 0.0007)
+            self.base_xyz = tuple(pos)
+            if self.support == "bench_back":
+                self.chest_pad = self.pf.pad(
+                    "Bench pad", (0.37, 0.95, 0.065), (0, 0.355, height - 0.0325)
+                )
+                for y in (0.035, 0.64):
+                    self.pf.box(
+                        "Bench support " + str(y),
+                        (0.07, 0.09, height - 0.066),
+                        (0, y, (height - 0.066) / 2),
+                    )
+                    self.pf.box(
+                        "Bench foot " + str(y), (0.43, 0.09, 0.045), (0, y, 0.0225)
+                    )
+        self.calibrate_feet(lambda: self.place(0))
+
+    def arm_path(self, side, s, u):
+        if self.action == "卧姿推举":
+            floor = self.support == "floor_mat"
+            start = unit(s * 0.84, -0.49, -0.09 if floor else -0.20)
+            end = unit(s * 0.33, -0.11, 0.94)
+            return start.lerp(end, u), unit(-s * (0.19 + 0.08 * u), 0.035, 0.96)
+        if self.action == "过头推举":
+            if self.variant == "arnold":
+                return unit(
+                    s * (0.43 + 0.31 * sin(np.pi * u) - 0.10 * u),
+                    -0.57 + 0.48 * u,
+                    -0.57 + 1.50 * u,
+                ), unit(-s * 0.11, -0.13 + 0.07 * u, 0.97)
+            return unit(s * (0.82 - 0.50 * u), -0.20, -0.54 + 1.48 * u), unit(
+                -s * 0.17, -0.06, 0.97
+            )
+        if self.action == "弯举":
+            return unit(s * 0.34, 0.025 if self.angle < -20 else -0.09, -1), unit(
+                s * 0.04,
+                -sin(radians(29 + (77 if self.grip == "supinated" else 86) * u)),
+                -cos(radians(29 + (77 if self.grip == "supinated" else 86) * u)),
+            )
+        if self.action == "三头伸展":
+            if self.variant == "kickback":
+                return unit(s * 0.29, 0.91, -0.28), unit(
+                    s * 0.11, sin(radians(-3 + 68 * u)), -cos(radians(-3 + 68 * u))
+                )
+            if self.posture == "supine":
+                return unit(s * 0.40, 0.13, 0.91), unit(
+                    s * 0.14, sin(radians(20 + 99 * u)), cos(radians(20 + 99 * u))
+                )
+            return unit(s * 0.27, -0.10, 1), unit(
+                s * 0.18, sin(radians(15 + 117 * u)), cos(radians(15 + 117 * u))
+            )
+        angle = radians(33 + 55 * u)
+        fore = radians(42 + 54 * u)
+        if self.axis == "anterior_lift":
+            return unit(s * 0.38, -sin(angle), -cos(angle)), unit(
+                s * 0.11, -sin(fore), -cos(fore)
+            )
+        return unit(s * sin(angle), -0.14, -cos(angle)), unit(
+            s * sin(fore), -0.32, -cos(fore)
+        )
+
+    def camera(self, scene):
+        if self.posture == "supine":
+            frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, 0.42), 3.72, 65)
+        elif self.posture == "seated":
+            frame_camera(scene, (3.45, -4.15, 1), (0, -0.04, 0.70), 3.8, 66)
+        else:
+            super().camera(scene)
+
+
+def batch_constructor(motion):
+    if motion == "弓步/分腿蹲":
+        return Lunge
+    if motion in ("深蹲", "髋铰链"):
+        return SquatHinge
+    if motion in ("卧姿推举", "过头推举", "三头伸展", "肩部平举", "弯举"):
+        return UpperDumbbells
+    return None

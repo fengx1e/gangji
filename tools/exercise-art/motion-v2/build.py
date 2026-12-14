@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, time_ns
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -183,11 +183,29 @@ def main():
     keys = data.batch(args.batch) if args.batch is not None else [args.key]
     records, failures = [], []
     for key in keys:
+        started = time_ns()
         try:
             data.exercise(key)
             records.append(run(key, args))
-        except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
-            failures.append({"key": key, "error": str(error)})
+        except (
+            ValueError,
+            KeyError,
+            AssertionError,
+            OSError,
+            subprocess.CalledProcessError,
+        ) as error:
+            failure = {"key": key, "error": str(error), "violations": []}
+            try:
+                report = args.out / stem(key) / "qa-report.json"
+            except ValueError:
+                print(f"{key}: {error}", file=sys.stderr)
+                failures.append(failure)
+                continue
+            if report.exists() and report.stat().st_mtime_ns >= started:
+                failure["violations"] = json.loads(report.read_text(encoding="utf8"))[
+                    "violations"
+                ]
+            failures.append(failure)
             print(f"{key}: {error}", file=sys.stderr)
     if args.batch is not None:
         name = f"batch-{args.batch:03}"
@@ -196,6 +214,15 @@ def main():
             "batch": args.batch,
             "passed": [r["exercise"] for r in records],
             "failures": failures,
+            "checks": {
+                r["exercise"]: {
+                    "summary": r["summary"],
+                    "defaults": r["defaults"],
+                    "deferred": r["deferred"],
+                    "violations": r["violations"],
+                }
+                for r in records
+            },
         }
         (args.out / (name + ".json")).write_text(
             json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf8"

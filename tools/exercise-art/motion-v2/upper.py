@@ -48,21 +48,39 @@ class FreeUpper:
                 f"Unsupported upper-body scene assembly {ex.asset_group}/{ex.scene}"
             )
         if not self.row and (
-            params.get("upper_variant") != "standard"
+            params.get("upper_variant") not in ("standard", "spider")
             or "leg_drive" in params.get("modifiers", [])
         ):
             raise ValueError("This curl variant requires a separate drive path")
         self.grip = ex.setting(
             "grip", "neutral" if self.kind in ("dumbbell", "cable") else "supinated"
         )
+        if self.grip not in ("neutral", "pronated", "supinated"):
+            raise ValueError("握法需要独立的动态转腕或合持装配")
         self.support = params["support"]
+        if (
+            "strict" in params.get("modifiers", [])
+            or params.get("bench_incline") == "flat"
+            and self.row
+            and self.support == "bench_chest"
+        ):
+            raise ValueError("当前装配缺少贴墙或架高平凳的固定点")
+
         self.posture = params["body_setup"]
         self.pitch = 0
         self.chest_pad = None
+        self.extra_contacts = {}
+        self.brace = False
         self.rest_cord = None
         pose.reset_pose()
         pose.rig.rotation_mode = "QUATERNION"
-        if self.posture in ("hinge", "prone"):
+        if (
+            self.row
+            and self.support in ("bench_hand", "bench_knee")
+            and self.mode == "unilateral"
+        ):
+            self.table_brace()
+        elif self.posture in ("hinge", "prone"):
             self.pitch = (
                 48 if self.support == "none" else 90 - ex.setting("bench_angle_deg", 30)
             )
@@ -107,7 +125,7 @@ class FreeUpper:
         for side, _ in SIDES:
             if side in self.sides:
                 apply_anatomical_grip(pose.rig, side, RADIUS, style="pulldown")
-            else:
+            elif not self.brace:
                 sh = pose.bone_world_head("upperarm01." + side)
                 pose.pose_arm_relaxed(
                     side, sh + Vector((-0.08, -0.04, -0.55)), (-0.4, 0.3, 0)
@@ -119,6 +137,74 @@ class FreeUpper:
         self.anchors = {
             f"foot.{side}": lock(pose, self.pf, "foot." + side) for side, _ in SIDES
         }
+
+    def table_brace(self):
+        self.brace = True
+        p = self.p
+        pf = self.pf
+        straddle = self.support == "bench_knee"
+        p.set_pelvis((0.052, 0.133, 0.835), pitch_deg=68 if straddle else 64)
+        ankle = 0.067
+        for _ in range(2):
+            p.pose_leg("L", (0.21, 0.035, ankle), (0.15, -1, 0), (0.06, -1, 0))
+            if straddle:
+                p.pose_leg(
+                    "R",
+                    (-0.27, 0.56, 0.63),
+                    (-0.09, -0.48, -1),
+                    (-0.04, 0.65, -0.76),
+                    (0, 0.76, 0.65),
+                )
+            else:
+                p.pose_leg("R", (-0.17, 0.10, ankle), (-0.14, -1, 0), (-0.06, -1, 0))
+            _mesh, coords = geometry(self.body)
+            chosen = (coords[:, 0] > 0.04) if straddle else np.ones(len(coords), bool)
+            ankle -= float(coords[chosen, 2].min())
+        z = 0.49
+        y = -0.10 if straddle else -0.43
+        span = 1.00 if straddle else 0.42
+        if straddle:
+            knee = p.bone_world_head("lowerleg01.R")
+            mask = (
+                (abs(coords[:, 1] - knee.y) < 0.065)
+                & (abs(coords[:, 0] - knee.x) < 0.068)
+                & (coords[:, 2] > 0.28)
+            )
+            z = float(coords[mask, 2].min()) + 0.001
+        pad = pf.pad("Row support pad", (0.30, span, 0.058), (-0.32, y, z - 0.029))
+        for sy in (-1, 1):
+            loc = y + sy * span * 0.32
+            pf.box(
+                "Row bench column " + str(sy),
+                (0.058, 0.066, z - 0.06),
+                (-0.32, loc, (z - 0.06) / 2),
+            )
+            pf.box(
+                "Row bench foot " + str(sy), (0.40, 0.086, 0.036), (-0.32, loc, 0.018)
+            )
+        rotation = palm_rotation(p.rig, "R", Vector((-1, 0, 0)), Vector((0, -1, 0)), -1)
+        w = Vector((-0.289, -0.37 if straddle else -0.43, z + 0.035))
+        for _ in range(2):
+            solve(p, "R", w, rotation, Vector((-0.65, 0.55, 0.1)))
+            _, xyz = geometry(self.body)
+            scope = (
+                (xyz[:, 0] < -0.205)
+                & (xyz[:, 0] > -0.48)
+                & (abs(xyz[:, 1] - w.y) < 0.15)
+                & (xyz[:, 2] > z - 0.10)
+                & (xyz[:, 2] < z + 0.11)
+            )
+            w.z += z - float(xyz[scope, 2].min())
+        solve(p, "R", w, rotation, Vector((-0.65, 0.55, 0.1)))
+        lock(p, pf, "wrist.R")
+        self.extra_contacts["bench.hand.R"] = ("hand.R", pad)
+        if straddle:
+            self.extra_contacts["bench.knee.R"] = ("leg.R", pad)
+        self.raised_support = straddle
+
+    def foot_measurements(self, u, side):
+        z = None if getattr(self, "raised_support", False) and side == "R" else 0
+        return self.anchors["foot." + side], z
 
     def stand(self, stance):
         x, y = stance
@@ -251,7 +337,9 @@ class Curl(FreeUpper):
     row = False
 
     def arm_path(self, u):
-        return lean(-5 + 8 * u), lean(-31 - (76 if self.width else 90) * u)
+        return lean(-5 + 8 * u), lean(
+            -31 - (76 if self.width or self.grip == "supinated" else 90) * u
+        )
 
 
 class Push:
@@ -377,10 +465,22 @@ class Push:
 
 
 def build(scene, pose, body, exercise, out):
-    constructors = {"划船": Row, "弯举": Curl, "俯卧撑": Push}
-    if exercise.motion not in constructors:
+    from batch_templates import batch_constructor
+
+    if exercise.motion == "划船":
+        constructor = Row
+    elif exercise.motion == "弯举" and exercise.params["body_setup"] in (
+        "standing",
+        "prone",
+    ):
+        constructor = Curl
+    elif exercise.motion == "俯卧撑":
+        constructor = Push
+    else:
+        constructor = batch_constructor(exercise.motion)
+    if constructor is None:
         raise ValueError(f"No motion entry for {exercise.motion}")
-    template = constructors[exercise.motion](scene, pose, body, exercise)
+    template = constructor(scene, pose, body, exercise)
     control = bind(
         scene,
         pose,
@@ -390,6 +490,7 @@ def build(scene, pose, body, exercise, out):
         template.goals,
         template.alternating,
         isinstance(template, Push),
+        getattr(template, "balanced", False),
     )
     template.camera(scene)
     check(scene, pose, body, control, template, out)
@@ -402,5 +503,11 @@ def build(scene, pose, body, exercise, out):
             return "L"
         return "both"
 
-    poses = (1, 23, 68) if template.alternating else (1, 16, 31)
+    poses = (
+        (1, 23, 68)
+        if template.alternating
+        else (1, 19, 38)
+        if getattr(template, "balanced", False)
+        else (1, 16, 31)
+    )
     return control, poses, 0.0, side

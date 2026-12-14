@@ -11,9 +11,9 @@ def read(path):
 
 
 def stem(key):
-    if not re.fullmatch(r"[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*", key):
-        raise ValueError(f"Invalid key: {key!r}")
-    return key.replace(":", "_")
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", key):
+        raise ValueError(f"Expected an App catalog key, got {key!r}")
+    return key
 
 
 @dataclass
