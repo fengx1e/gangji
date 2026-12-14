@@ -219,7 +219,7 @@
 
   function exercisePref(key) {
     const prefs = ui.model.personal && ui.model.personal.exercisePrefs;
-    return (prefs && key && prefs[key]) || {};
+    return (prefs && key && prefs[STATS.storedKey(prefs, key)]) || {};
   }
 
   function defaultMetaFor(ex) {
@@ -422,8 +422,15 @@
   function planVolume(tpl) { return STATS ? STATS.templateVolume(tpl) : 0; }
 
   /** Total and per-exercise volume against last time, for the workout in progress. */
+  // Live Android patches retain the same history. Full reloads and the Harmony host replace it.
+  let reference;
   function liveCompare(w) {
-    return STATS ? STATS.compareVolumes(w, ui.model.history || []) : { total: { pct: null }, byKey: {} };
+    const history = ui.model.history;
+    if (!reference || reference.history !== history || reference.session !== w.session ||
+        reference.name !== w.name || reference.start !== w.startedAt) {
+      reference = { history, session: w.session, name: w.name, start: w.startedAt, base: STATS.comparisonBase(w, history) };
+    }
+    return STATS.compareVolumes(w, history, reference.base);
   }
 
   /**
@@ -473,30 +480,6 @@
     return { vol: Math.round(vol), reps, dur, dist, minAssist };
   }
 
-  function lastExerciseMetric(w, key, log) {
-    const t = w.startedAt || Date.now();
-    const earlier = (ui.model.history || []).filter(x => x && x.session !== w.session && (x.startedAt || x.endedAt || 0) < t)
-      .sort((a, b) => (b.startedAt || b.endedAt || 0) - (a.startedAt || a.endedAt || 0));
-    for (const x of earlier) {
-      const own = STATS ? STATS.working(x).filter(s => s.key === key) : [];
-      if (!own.length) continue;
-      if (log === 'bw_reps' || log === 'reps') {
-        const total = own.reduce((a, s) => a + STATS.setReps(s), 0);
-        if (total > 0) return total;
-      } else if (log === 'assisted_reps') {
-        const vals = own.filter(s => s.weight > 0).map(s => s.weight);
-        if (vals.length) return Math.min.apply(null, vals);
-      } else if (log === 'time' || log === 'weight_time') {
-        const total = own.reduce((a, s) => a + STATS.setDuration(s), 0);
-        if (total > 0) return total;
-      } else if (log === 'distance_time' || log === 'weight_distance') {
-        const total = own.reduce((a, s) => a + STATS.setDistance(s), 0);
-        if (total > 0) return total;
-      }
-    }
-    return 0;
-  }
-
   /** Under an exercise in the workout: this time so far against the last time it was trained. */
   function exVsLine(w, g, v) {
     const meta = moveMeta(g);
@@ -505,7 +488,7 @@
       if (!(v.now > 0)) return '<div class="ex-vs tabular">上次 ' + volText(v.previous) + '</div>';
       return '<div class="ex-vs tabular">' + liveVs(v) + ' · ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
     }
-    const prev = lastExerciseMetric(w, g.key, meta.log);
+    const prev = reference.base.metrics.get(STATS.canonicalKey(g.key) + '/' + meta.log);
     if (!(prev > 0)) return '';
     const cur = groupTotals(w, g);
     if (meta.log === 'bw_reps' || meta.log === 'reps') {
@@ -1955,7 +1938,8 @@
       const showSplit = meta.sides === 'single';
       const showTimeW = meta.log === 'time' && ((ex && ex.ld === 'added') || meta.load === 'added');
       const twOn = hasTimeWeight(g, meta);
-      const note = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[g.key]) || '';
+      const notes = ui.model.personal?.notes || {};
+      const note = notes[STATS.storedKey(notes, g.key)] || '';
       const loadOptA = ex && ex.ld === 'one'
         ? { val: 'one', title: '单只重量', sub: '单手使用一只（容量×1）' }
         : { val: 'per_hand', title: '每只重量', sub: '记录单手重量（容量×2）' };
@@ -2985,7 +2969,7 @@
       return;
     }
     if (act === 'moveOpenNote') {
-      const key = btn.dataset.key;
+      const key = STATS.storedKey(ui.model.personal?.notes, btn.dataset.key);
       const text = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[key]) || '';
       ui.overlay = { type: 'note', key, text };
       renderOverlay();
@@ -3296,7 +3280,8 @@
     const defs = defaultValuesFor(ex, meta);
     const isRep = ov.mode === 'replace' || ov.mode === 'draftReplace';
     // When replacing, prefill the replacement exercise's own last-used values rather than carrying over the old exercise's weight.
-    const prev = isRep && STATS && STATS.lastUsedSet ? STATS.lastUsedSet(ui.model.history || [], ex.k) : null;
+    const last = isRep ? STATS.lastUsedSet(ui.model.history || [], ex.k) : null;
+    const prev = last && last.load === meta.load && last.sides === meta.sides ? last : null;
     const initWeight = prev && prev.log === meta.log ? Math.max(0, Math.min(5000, Math.round((prev.weight || 0) * 10))) : defs.weight;
     const initReps = prev && prev.log === meta.log && prev.reps > 0 ? prev.reps : defs.reps;
     const initDist = prev && prev.log === meta.log && prev.distance > 0 ? prev.distance : defs.distance;
@@ -3532,6 +3517,7 @@
     const previousPersonal = ui.model.personal;
     const previousPhotos = JSON.stringify(ui.model.photos || []);
     const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [], ui.model.exerciseMedia || []]);
+    if (reference && reference.history !== frame.history) reference = null;
     ui.model = frame;
     syncCustom(frame.personal?.customExercises);
     if (PHOTOS) PHOTOS.sync();

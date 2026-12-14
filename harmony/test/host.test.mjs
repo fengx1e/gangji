@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import core from '../core/build/web/core.js';
 import createPhone from '../web/host.js';
-import { eventFor, current, readState } from '../../vela/src/common/protocol.js';
+import { eventFor, current, readState, preview } from '../../vela/src/common/protocol.js';
 
 function phone(demo = true) {
   let data = '', time = 1800000000000, frame, wire, host;
@@ -25,7 +25,7 @@ test('original plans, restart during rest, skip, archive, delete and re-open', (
   const p = phone();
   assert.equal(p.frame.templates.length, 3);
   p.start();
-  assert.equal(p.frame.workout.moves[0].key, 'ex_0025');
+  assert.equal(p.frame.workout.moves[0].key, 'barbell-bench-press');
   p.send('edit', { op:'done', id:1, expected:0, value:1 });
   const {session, restToken:token, restUntil:until} = p.frame.workout;
   assert.equal(until, 1800000090000);
@@ -112,4 +112,19 @@ test('custom plans, body records, settings and custom exercises use local data o
   assert.throws(() => p.send('saveProfile',{weight:600}));
   p.send('deleteMeasurement',{day:p.frame.personal.measurements[0].day});
   assert.deepEqual(p.frame.personal.latest,{});
+});
+
+test('shared core and offline watch agree on left/right pairs and following drop', () => {
+  const p = phone();
+  p.start({name:'单臂',restSeconds:90,moves:[{key:'row', name:'划船',sides:'single',load:'one',
+    sets:[[0,100,10,0,'',0,'L'],[0,120,8,0,'',0,'R'],[0,80,10,0,'drop'],[0,90,10,0]]}]});
+  for (let id=1; id<=3; id++) {
+    const before = preview(p.wire,[p.event('done',1)]);
+    p.send('edit',{op:'done',id,expected:0,value:1});
+    assert.equal(before.selected,p.wire.selected);
+    assert.equal(before.restUntil,p.wire.restUntil);
+    assert.equal(before.restUntil > 0,id===3);
+  }
+  p.boot();
+  assert.equal(p.frame.workout.marks[2].side,'R');
 });

@@ -20,6 +20,20 @@
 
   // ---- catalog ---------------------------------------------------------------
 
+  // Lookup aliases never rewrite stored history, names, template keys or load snapshots.
+  let aliases = root.LEGACY_EXERCISE_KEYS || {};
+  function setAliases(map) { aliases = map || {}; catalogCache = null; }
+  function canonicalKey(key) {
+    return Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : key;
+  }
+  function storedKey(items, key) {
+    if (!items) return key;
+    if (Object.hasOwn(items, key)) return key;
+    const primary = canonicalKey(key);
+    if (Object.hasOwn(items, primary)) return primary;
+    return Object.keys(items).find(k => canonicalKey(k) === primary) || primary;
+  }
+
   let catalogCache = null;
   let customEntries = [];
   /** The user's own exercises ({k, p, log?, sides?, load?}), counted under their chosen body part. */
@@ -161,7 +175,7 @@
         if (row[3] !== 1) continue;
         const mark = markOf(w, row[0]);
         out.push({
-          id: row[0], key: g.key, name: g.name, weight: row[1] / 10, reps: row[2],
+          id: row[0], key: canonicalKey(g.key), name: g.name, weight: row[1] / 10, reps: row[2],
           type: mark.t || '', rpe: mark.rpe || 0,
           log: meta.log, sides: meta.sides, load: meta.load,
           distance: mark.d || 0, side: mark.side || '',
@@ -293,27 +307,48 @@
    * (the same plan); each exercise is against the last workout, of any plan, in which it had working volume.
    * Works for a workout still in progress: it then compares what is done so far.
    */
-  function compareVolumes(w, list) {
-    const t = when(w);
-    const earlier = (list || []).filter(x => x && x.session !== w.session && when(x) < t).sort((a, b) => when(b) - when(a));
-    const nowBy = exerciseVolumes(w);
-    let total = 0;
-    for (const k in nowBy) total += nowBy[k];
-    const same = earlier.find(x => x.name === w.name);
-    const sameTotal = same ? Object.values(exerciseVolumes(same)).reduce((a, b) => a + b, 0) : 0;
-    const keys = [];
-    for (const g of (w.kept || []).concat(w.moves || [])) if (g && g.key && !keys.includes(g.key)) keys.push(g.key);
-    const byKey = Object.create(null);
-    for (const key of keys) {
-      let previous = 0, at = 0;
-      for (const x of earlier) {
-        const v = exerciseVolumes(x)[key];
-        if (v > 0) { previous = v; at = when(x); break; }
+  function comparisonBase(w, list) {
+    const t = when(w), metrics = new Map(), volumes = new Map();
+    let sameTotal = 0, found = false;
+    const earlier = (list || []).filter(x => x && x.session !== w.session && when(x) < t).sort((a,b) => when(b) - when(a));
+    for (const x of earlier) {
+      const sums = new Map(), byKey = Object.create(null);
+      for (const s of working(x)) {
+        const id = s.key + '/' + s.log;
+        byKey[s.key] = (byKey[s.key] || 0) + setVolume(s);
+        if (metrics.has(id)) continue;
+        const n = sums.get(id) || 0;
+        if (s.log === 'assisted_reps') {
+          if (s.weight > 0) sums.set(id, n ? Math.min(n, s.weight) : s.weight);
+        } else if (s.log !== 'weight_reps') {
+          sums.set(id, n + (s.log === 'distance_time' || s.log === 'weight_distance'
+            ? setDistance(s) : setDuration(s) || setReps(s)));
+        }
       }
-      const now = nowBy[key] || 0;
-      byKey[key] = { now, previous, at, pct: percent(now, previous) };
+      for (const [id, value] of sums) if (value > 0) metrics.set(id, value);
+      for (const key in byKey) {
+        const value = Math.round(byKey[key]);
+        if (value > 0 && !volumes.has(key)) volumes.set(key, { value, at: when(x) });
+      }
+      if (!found && x.name === w.name) {
+        sameTotal = Object.values(byKey).reduce((sum, v) => sum + Math.round(v), 0);
+        found = true;
+      }
     }
-    return { total: { now: total, previous: sameTotal, at: same ? when(same) : 0, pct: percent(total, sameTotal) }, byKey };
+    return { sameTotal, metrics, volumes };
+  }
+
+  function compareVolumes(w, list, base = comparisonBase(w, list)) {
+    const nowBy = exerciseVolumes(w), byKey = Object.create(null);
+    const total = Object.values(nowBy).reduce((a,b) => a + b, 0);
+    for (const g of (w.kept || []).concat(w.moves || [])) {
+      if (!g || !g.key) continue;
+      const key = canonicalKey(g.key), last = base.volumes.get(key);
+      const previous = last?.value || 0, now = nowBy[key] || 0;
+      byKey[g.key] = byKey[key] = { now, previous, at: last?.at || 0, pct: percent(now, previous) };
+    }
+    const previous = base.sameTotal;
+    return { total: { now: total, previous, pct: percent(total, previous) }, byKey };
   }
 
   // A single plan row denotes both sides. Never collapse unequal or unpaired prescriptions.
@@ -497,6 +532,7 @@
 
   /** One exercise over time: a point per workout (top set, best e1RM, volume, duration, distance, pace) plus its records. */
   function exerciseHistory(history, key) {
+    key = canonicalKey(key);
     const points = [];
     for (const w of chronological(history)) {
       const own = working(w).filter(s => s.key === key);
@@ -884,6 +920,7 @@
 
   /** Latest completed working set for `key` across `history`, used to prefill weight/reps/distance on replace. */
   function lastUsedSet(history, key) {
+    key = canonicalKey(key);
     if (!key || !Array.isArray(history) || !history.length) return null;
     const ordered = history.slice().sort((a, b) => when(b) - when(a));
     for (const w of ordered) {
@@ -919,7 +956,7 @@
     const source = map[sourceKey];
     const now = o.now || Date.now();
     const cutoff = now - 90 * DAY;
-    const exclude = new Set(Array.isArray(o.excludeKeys) ? o.excludeKeys : (o.excludeKeys instanceof Set ? Array.from(o.excludeKeys) : []));
+    const exclude = new Set(Array.from(o.excludeKeys || [], canonicalKey));
     const equipFilter = o.equipFilter || '';
     const limit = o.limit || 12;
 
@@ -995,7 +1032,7 @@
   }
 
   const api = {
-    sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
+    canonicalKey, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
     exerciseVolumes, compareVolumes, templateVolume, splitPlanRows,
