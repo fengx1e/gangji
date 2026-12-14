@@ -140,16 +140,25 @@
     if (!e.isPrimary || e.button !== 0) return;
     const bar = e.target.closest('.glass-track');
     const state = states.get(bar);
-    if (!state || bar.matches('.equip-index,.glass-scroll,.replace-chips,.custom-seg,.rest-grid,.trend-filters')) return;
-    drag = { state, id: e.pointerId, x: e.clientX, y: e.clientY, vertical: bar.matches('.muscle-rail') };
+    if (!state || bar.matches('.equip-index,.glass-scroll,.replace-chips,.custom-seg,.rest-grid')) return;
+    drag = { state, id: e.pointerId, x: e.clientX, y: e.clientY, vertical: bar.matches('.muscle-rail'), grid: bar.matches('.trend-filters') };
   });
+  function nearestCell(buttons, x, y) {
+    let best, distance = Infinity;
+    for (const btn of buttons) {
+      const r = btn.getBoundingClientRect();
+      const d = (x - r.left - r.width / 2) ** 2 + (y - r.top - r.height / 2) ** 2;
+      if (d < distance) { best = btn; distance = d; }
+    }
+    return best;
+  }
   document.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
-    const { state, vertical } = drag;
+    const { state, vertical, grid } = drag;
     const { bar } = state;
     const delta = vertical ? e.clientY - drag.y : e.clientX - drag.x;
     if (!drag.moved) {
-      if (Math.abs(delta) < 6) return;
+      if (Math.abs(delta) < 6 && !(grid && Math.abs(e.clientY - drag.y) >= 6)) return;
       drag.moved = true;
       if (document.contains(bar) && !bar.hasPointerCapture(e.pointerId)) bar.setPointerCapture(e.pointerId);
       bar.classList.add('glass-dragging');
@@ -158,7 +167,8 @@
     const pointer = vertical ? e.clientY - bounds.top - bar.clientTop : e.clientX - bounds.left - bar.clientLeft;
     const axis = vertical ? 'y' : 'x', size = vertical ? 'h' : 'w';
     const buttons = Array.from(bar.querySelectorAll('button'));
-    const next = buttons.find(btn => {
+    // Body metrics may wrap. Use the nearest cell in both axes, including an incomplete final row.
+    const next = grid ? nearestCell(buttons, e.clientX, e.clientY) : buttons.find(btn => {
       const r = rect(btn, bar, bounds);
       return pointer <= r[axis] + r[size] + 1;
     }) || buttons[buttons.length - 1];
@@ -169,6 +179,13 @@
     }
     const pos = rect(next, bar, bounds);
     const start = rect(buttons[0], bar, bounds);
+    if (grid) {
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      pos.x = clamp(pointer - pos.w / 2, start.x, bar.clientWidth - start.x - pos.w);
+      pos.y = clamp(e.clientY - bounds.top - bar.clientTop - pos.h / 2, start.y, bar.clientHeight - start.y - pos.h);
+      if (!reduced.matches) place(state, pos, false);
+      return;
+    }
     const last = rect(buttons[buttons.length - 1], bar, bounds);
     pos[axis] = Math.max(start[axis], Math.min(last[axis] + last[size] - pos[size], pointer - pos[size] / 2));
     if (!reduced.matches) place(state, pos, false);
@@ -180,7 +197,7 @@
     if (!over) return;
     state.bar.classList.remove('glass-dragging');
     over.classList.remove('glass-hover');
-    if (e.type === 'pointerup' && !over.matches('.on,.active')) over.click();
+    if (e.type === 'pointerup' && !over.matches('.on,.active,.btn-primary,.btn-amber')) over.click();
     if (state.bar.isConnected) update(state, true);
   }
   document.addEventListener('pointerup', finish);

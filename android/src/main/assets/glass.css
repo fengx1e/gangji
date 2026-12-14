@@ -117,7 +117,8 @@
   .muscle-rail.glass-track { width: 49px; margin-left: 3px; }
   .equip-index.glass-track { margin-right: 2px; width: 31px; }
 }
-.glass-track:is(.custom-seg, .move-menu-opts, .trend-filters, .rest-grid) { --glass-radius: 15px; }
+.glass-track:is(.custom-seg, .move-menu-opts, .trend-filters:has(button:nth-child(5)), .rest-grid) { --glass-radius: 15px; }
+.trend-filters.glass-track > button[aria-pressed=true] { touch-action:none; }
 .rest-grid.glass-track {
   --accent: var(--rest);
 }

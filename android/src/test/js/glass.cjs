@@ -108,8 +108,26 @@ const { resolve } = require('node:path');
     await click('[data-tab=profile]');
     await checkEnd('.tab-bar', 'right');
     await aligned('.name-sex-row .ins-seg');
-    await click('[data-act=bodyMetric][data-key=waist]');
+    await click('[data-act=openMeasurements]');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const metric = key => '[data-act=bodyMetric][data-key='+key+']';
+    const lens = await first('.trend-filters .glass-lens').elementHandle();
+    await click(metric('waist'));
+    assert.ok(await lens.evaluate(el => el.isConnected && el.getAnimations().length));
+    await checkEnd('.trend-filters','right');
+    await swipe(metric('waist'),metric('weight'));
+    await checkEnd('.trend-filters','left');
+    assert.equal(await first('.trend-filters [aria-pressed=true]').getAttribute('data-key'),'weight');
+    await page.evaluate(() => strengthUpdate({workout:null,history:[],templates:[],
+      personal:{fields:['bodyFat','waist','arm','hip','thigh','chest','skeletalMuscle']}}));
     await aligned('.trend-filters');
+    await swipe(metric('weight'),metric('hip'),true);
+    await aligned('.trend-filters');
+    assert.equal(await first('.trend-filters [aria-pressed=true]').getAttribute('data-key'),'weight');
+    await swipe(metric('weight'),metric('hip'));
+    await aligned('.trend-filters');
+    assert.equal(await first('.trend-filters [aria-pressed=true]').getAttribute('data-key'),'hip');
+    await page.emulateMedia({reducedMotion:'reduce'});
     await page.evaluate(() => {
       const moves = [
         {key:'dumbbell-bench-press',name:'哑铃卧推',sets:[[1,100,8,0]]},

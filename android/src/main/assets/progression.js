@@ -1,9 +1,8 @@
 'use strict';
 GangjiTools.register(T=>{
-  const {ctx,model,stats,slot,set,btn,clone,show,note,close}=T;
+  const {ctx,model,stats,slot,set,btn,clone,show,note,close,esc}=T;
   const plan=id=>model().templates.find(p=>p.id===+id);
-  function suggestion(p){
-    const past=model().history.filter(r=>r.templateId===p.id).slice(0,2);
+  function suggestion(p,past){
     const edits=[];
     if(past.length<2)return edits;
     p.moves.forEach((g,i)=>{
@@ -21,15 +20,51 @@ GangjiTools.register(T=>{
         return Math.min(500,Math.max(0,old+step*change));
       });
       if(weights.every((v,j)=>Math.round(v*10)===targets[j][1]))return;
-      edits.push({i,weights,why:g.name+(change>0?' · 连续两次达到上限且 RPE ≤ 8':' · 连续两次低于下限且 RPE ≥ 9')+' → '+weights.join(' / ')+' kg'});
+      edits.push({i,change,old:targets.map(s=>s[1]/10),weights:weights.map(w=>Math.round(w*10)/10)});
     });
     return edits;
   }
+  // Collapse only consecutive sets with identical before/after weights.
+  function loadRow(g,edit){
+    const runs=[];
+    edit.weights.forEach((next,j)=>{
+      const old=edit.old[j],last=runs.at(-1);
+      if(last&&last.old===old&&last.next===next)last.end++;
+      else runs.push({start:j+1,end:j+1,old,next});
+    });
+    const unit=g.load==='per_hand'?'kg/只':g.load==='one'?'kg/单只':'kg';
+    return '<div class="pg-move"><b>'+esc(g.name)+'</b>'+runs.map(({old,next,start,end})=>{
+      const sets=runs.length===1?end+' 组':'第 '+start+(end===start?'':'–'+end)+' 组';
+      const change=old===next?'<span>保持</span>':'<span>'+old+'</span><i>→</i>';
+      return '<div class="pg-pair"><small>'+sets+'</small><div>'+change+'<strong>'+next+'</strong> '+unit+'</div></div>';
+    }).join('')+'</div>';
+  }
+  function group(p,edits,direction){
+    const list=edits.filter(e=>e.change===direction);
+    if(!list.length)return '';
+    const up=direction>0;
+    return '<section class="pg-group '+(up?'up':'down')+'"><div class="pg-title"><b>'+
+      (up?'↗ 建议加重':'↘ 建议减载')+'</b><span>'+list.length+' 个动作</span></div>'+
+      '<p>'+(up?'连续两次达到目标上限，RPE ≤ 8':'连续两次低于目标下限，RPE ≥ 9')+'</p>'+
+      list.map(e=>loadRow(p.moves[e.i],e)).join('')+'</section>';
+  }
+  function unchanged(moves,count){
+    if(!moves.length)return '';
+    const reason=!moves.some(g=>(g.log||'weight_reps')==='weight_reps')?'这些动作不按负重与次数调整。':
+      count<2?'已记录 '+count+' 次。完成两次同计划训练，记录正式组的重量、次数和 RPE 后再来查看。':
+      '当前未触发调整。请检查最近两次训练的正式组数和重量是否与计划一致，并记录每组次数和 RPE。';
+    return '<section class="pg-group"><div class="pg-title"><b>保持原计划</b><span>'+moves.length+' 个动作</span></div>'+
+      '<p>'+reason+'</p><div class="pg-same">'+moves.map(g=>esc(g.name)).join('、')+'</div></section>';
+  }
   slot('planCard',p=>btn('progress','查看渐进建议',p.id));
   set('progress',id=>{
-    const p=clone(plan(id)),edits=suggestion(p);
-    if(!edits.length)return show('暂不调整',note('需要同一计划最近两次同重量的正式组、完整 RPE 和次数目标。未满足条件时保持计划。'));
-    show('渐进建议',note(edits.map(e=>e.why).join('\n'))+note('规则估算，可关闭忽略。预览后手动保存才会更新计划。'),'预览调整',()=>{
+    const p=clone(plan(id)),past=model().history.filter(r=>r.templateId===p.id).slice(0,2);
+    const edits=suggestion(p,past),changed=new Set(edits.map(e=>e.i));
+    const dates=past.map(w=>stats.dayKey(w.startedAt).slice(5).replace('-','/')).reverse();
+    const body='<div class="pg-plan"><b>'+esc(p.name)+'</b><span>'+(dates.length?dates.join(' · '):'暂无训练')+'</span></div>'+
+      group(p,edits,1)+group(p,edits,-1)+unchanged(p.moves.filter((_,i)=>!changed.has(i)),past.length);
+    if(!edits.length)return show('渐进建议',body);
+    show('渐进建议',body+note('仅调整正式组重量，预览后保存才会更新计划。'),'预览调整',()=>{
       for(const edit of edits)p.moves[edit.i].sets.filter(s=>s[4]!=='warmup').forEach((s,j)=>s[1]=Math.round(edit.weights[j]*10));
       close();ctx.draft(p);
     });

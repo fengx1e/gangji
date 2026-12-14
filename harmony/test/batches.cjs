@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{const b=await chromium.launch({channel:'chrome'});try{
-const p=await b.newPage({viewport:{width:390,height:844}});
+const p=await b.newPage({viewport:{width:390,height:844},timezoneId:'Asia/Shanghai'});
 p.setDefaultTimeout(2800);
 const error=[];p.on('pageerror',e=>{console.error(e);error.push(e.message)});p.on('console',m=>{if(m.type()==='error')console.log(m.text())});
 const tap=s=>p.locator(s).first().click(),tool=id=>tap('[data-tool="'+id+'"]'),tab=id=>tap('[data-tab="'+id+'"]');
@@ -11,8 +11,13 @@ await p.fill('#t-suggestion','GANGJI-JSON {"name":"候选计划","restSeconds":9
 await tap('#t-ok');assert.equal(await p.inputValue('#draft-name'),'候选计划');
 await p.reload();await tab('profile');await tap('[data-act=openAbout]');await tool('community');
 assert.equal(await p.inputValue('#t-address'),'https://github.com/fengx1e/gangji/issues/new');
+// An early-morning entry belongs to the selected day, even before a full hour has elapsed.
+await p.clock.setFixedTime(new Date('2026-12-15T00:10:00+08:00'));
 await p.reload();
-await tab('history');await tool('logDay');await p.fill('#t-keyword','杠铃卧推');await tap('[data-tool=appendEntry][data-ref=barbell-bench-press]');await p.fill('#t-w1','60');await tap('#t-ok');
+await tab('history');await tool('logDay');
+assert.equal(await p.inputValue('#t-start'),'2026-12-15T00:00');
+assert.equal(await p.inputValue('#t-end'),'2026-12-15T00:10');
+await p.fill('#t-keyword','杠铃卧推');await tap('[data-tool=appendEntry][data-ref=barbell-bench-press]');await p.fill('#t-w1','60');await tap('#t-ok');
 assert.equal((await state()).history.length,1);
 await tap('[data-act=historyDetail]');await tool('impression');await p.selectOption('#t-rating','适中');await tap('#t-ok');
 assert.ok((await state()).history[0].notes._session.includes('适中'));

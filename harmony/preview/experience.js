@@ -123,7 +123,7 @@
        '动作库 · 切换收藏、最近和常用，试试不同场地的器械筛选。',
        '历史 · 按日期查看、补录训练或整理重复动作。',
        '分析 · 点选正背面肌群查看负荷和推荐动作，在训练进度看热力图和周期对比，到训练复盘查看月报、生成 AI 提示词。',
-       '我的 · 切换体重、体脂与腰围，查看目标区间。'].map(t=>'<section>'+T.esc(t)+'</section>').join('')+
+       '我的 · 点趋势图查看身体记录，滑动切换指标。图下方可直接打开两种计算器。'].map(t=>'<section>'+T.esc(t)+'</section>').join('')+
       T.row(T.btn('resetSample','重新生成样本'),T.btn('clearSample','清除样本并退出')));
     for(const reset of [true,false]){
       T.set(reset?'resetSample':'clearSample',()=>T.show(reset?'重置模拟记录':'清除模拟记录',
