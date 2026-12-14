@@ -143,7 +143,16 @@ def prescribed_seconds(steps, lowering_first=False):
                 continue
             if any(
                 w in phrase
-                for w in ("下放", "回落", "离心", "下降", "还原", "放回", "落回")
+                for w in (
+                    "回放",
+                    "下放",
+                    "回落",
+                    "离心",
+                    "下降",
+                    "还原",
+                    "放回",
+                    "落回",
+                )
             ):
                 if lowering_first:
                     up = frames
@@ -173,6 +182,11 @@ def teaching_clip(folder, key, report, steps=()):
     elif report["motion"] == "引体向上" and params.get("cycle") == "paused":
         peak, release, finish = 23, 56, 90
         durations = (34, 60, 75, 0)
+    elif report["asset_group"] == "lever_station" and report["poses"] == [1, 13, 38]:
+        peak, release, finish = 25, 55, 89
+        durations = prescribed_seconds(steps)
+        if sum(durations) <= 90:
+            return
     elif report["motion"] == "悬垂反向划船":
         peak, release, finish = 24, 54, 90
         durations = (34, 30, 75, 0)
@@ -286,7 +300,8 @@ def run(key, args, data=None):
     # Reproducible constraint evaluation during fast switches of foot support.
     ex = (data or Handoff(args.data)).exercise(key)
     transfer = (
-        ex.asset_group in ("barbells", "studio", "benches", "bodyweight_rack")
+        ex.asset_group
+        in ("barbells", "studio", "benches", "bodyweight_rack", "lever_station")
         or ex.params.get("cycle") in ("sequence", "gait")
         or ex.motion
         in ("土耳其起立", "臀推/桥", "挺举", "借力推举", "举重提拉", "跪姿展腹", "耸肩")
