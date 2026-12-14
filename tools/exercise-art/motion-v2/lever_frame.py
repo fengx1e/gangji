@@ -19,6 +19,10 @@ def machine_template(ex):
         from lever_elbow import Elbow
 
         return Elbow
+    if ex.motion in ("卧姿推举", "立式推胸", "过头推举", "臂屈伸（双杠/凳）"):
+        from lever_press import Press
+
+        return Press
     if ex.motion in ("髋铰链", "耸肩"):
         from lever_stand import Ground
 
@@ -78,6 +82,23 @@ class Station(PulleyBody):
             "Backbone", (0.071, abs(post) + 0.07, 0.054), (0, post * 0.5, 0.031)
         )
         return post
+
+    def seat_handle(self):
+        from assemblies import THICKNESS
+        from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
+        from rigging import wrist_goal
+
+        pf = self.pf
+        p = Vector((-0.25, -0.091, 0.535))
+        target = pf.empty("Seat grip target", p)
+        post = pf.cyl("Seat grip", RADIUS, 0.205, p, (90, 0, 0), "grip")
+        pf.box("Seat grip riser", (0.034, 0.036, 0.186), (-0.25, 0.01, 0.449))
+        pf.box("Seat grip cleat", (0.257, 0.037, 0.035), (-0.125, 0.01, 0.365))
+        self.gear.grips["R"] = Grip(target, post, target)
+        self.goals["R"] = wrist_goal(self.p, pf, "R", target)
+        apply_anatomical_grip(self.rig, "R", RADIUS, style="pulldown")
+        _, v, w, c = _palm_frame_in_wrist_local(self.rig, "R")
+        self.brace = ("R", p, unit(0, 1, 0), c + 0.004 * v + w * (RADIUS + THICKNESS))
 
     def rocker(self, key, pivot, sweep, axis=(1, 0, 0)):
         r = Rocker(self.pf, pivot, axis, sweep, "Rocker." + key)

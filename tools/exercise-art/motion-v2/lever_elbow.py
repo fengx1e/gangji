@@ -125,4 +125,11 @@ class Elbow(Station):
             )
 
     def camera(self, scene):
-        frame_station(scene, (5.993, -1.886, 1.87), (0, -0.354, 0.811), 77)
+        frame_station(
+            scene,
+            (2.058, -6.291, 2.342)
+            if self.plate and not self.extension
+            else (5.993, -1.886, 1.87),
+            (0, -0.354, 0.811),
+            77,
+        )
