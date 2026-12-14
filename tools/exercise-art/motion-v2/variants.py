@@ -261,7 +261,7 @@ class Variations(UpperDumbbells):
         area = (
             ramp(0.005, 0.035, -z)
             * ramp(0.215, 0.145, -z)
-            * ramp(-0.195, -0.132, y)
+            * ramp(-0.152, -0.107, y)
             * ramp(0.078, 0.02, y)
             * ramp(-0.19, -0.144, x)
         )
@@ -295,10 +295,10 @@ class Variations(UpperDumbbells):
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
-                a = radians(30 + 128 * u)
-                lateral = 0.18 - 0.887 * u**1.5
-                return unit(s * lateral, -0.79 * (1 + lateral**2) ** 0.5, -1), unit(
-                    -s * 0.515 * u, -sin(a), -cos(a)
+                a = radians(30 + 115 * u)
+                lateral = 0.18 - 0.525 * u**1.5
+                return unit(s * lateral, -0.768 * (1 + lateral**2) ** 0.5, -1), unit(
+                    -s * 0.92 * u, -sin(a), -cos(a)
                 )
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
