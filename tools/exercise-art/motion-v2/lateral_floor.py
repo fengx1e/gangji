@@ -31,7 +31,11 @@ class Lateral(FreeBody):
         self.hold = self.params.get("cycle") == "hold"
         self.clam = self.params.get("lower_variant") == "clam"
         self.inner = self.params.get("hip_direction") == "adduction"
-        self.direction = -1 if self.inner or self.hold else 1
+        self.direction = (
+            -1
+            if self.inner or self.hold and getattr(self, "working_arm", "L") == "L"
+            else 1
+        )
         self.below = "R" if self.direction == 1 else "L"
         self.above = "L" if self.direction == 1 else "R"
         self.skin_patches = ("foot.L", "foot.R", "leg.L", "leg.R")
@@ -101,8 +105,8 @@ class Lateral(FreeBody):
                 if self.plank:
                     a.y = -0.738
                 if self.hold and high:
-                    a = Vector((0.046, -0.744, self.heel + 0.073))
-                    pole = unit(0.85, 0, 0.63)
+                    a = Vector((-0.046 * d, -0.744, self.heel + 0.073))
+                    pole = unit(-0.85 * d, 0, 0.63)
                 if s > 0 and not self.hold:
                     span = 0.806
                     angle = asin((z - hip.z) / span) + radians(
@@ -120,7 +124,7 @@ class Lateral(FreeBody):
             m = rot(-90 * d, "Z") @ flat_frame(-d, 0)
             self.palm(
                 self.below,
-                (-0.312 * d, 0.431, self.pad),
+                (-0.312 * d, 0.465 if self.hold else 0.431, self.pad),
                 unit(-0.027 * d, -0.03, -1),
                 m @ unit(0, -1, 0),
                 m @ unit(0, 0, -1),
@@ -171,6 +175,11 @@ class Lateral(FreeBody):
 
     def measure(self, u, p, ids, patches, pen, contact):
         if self.plank:
+            if self.hold:
+                contact["forearm transverse"] = 1000 * abs(
+                    self.joint("wrist", self.below).y
+                    - self.joint("lowerarm01", self.below).y
+                )
             contact["elbow support"] = 1000 * abs(
                 float(p[ids["fore." + self.below], 2].min())
             )

@@ -80,7 +80,7 @@ class Twist(FreeBody):
             self.ankles[side] = Vector((s * 0.122, -0.487, 0.061))
             spread_hand(self.p, side, s)
         self.place(0)
-        self.h += 0.001 - float(patch(self, "trunk")[:, 2].min())
+        self.h += 0.0055 - float(patch(self, "trunk")[:, 2].min())
         for side, s in SIDES:
             self.ankles[side].z += 0.0006 - float(
                 patch(self, "foot." + side)[:, 2].min()
@@ -89,27 +89,28 @@ class Twist(FreeBody):
     def place(self, u):
         self.p.set_pelvis((0, 0, self.h), pitch_deg=-45)
         self.p.set_spine(
-            flex_x_deg=3 * abs(u),
-            twist_z_deg=48 * u,
-            side_y_deg=-42 * u,
+            flex_x_deg=34 * abs(u),
+            twist_z_deg=89 * u,
+            side_y_deg=-26 * u,
             head_pitch_deg=14,
         )
         for side, s in SIDES:
+            self.p.set_clavicle(
+                side, forward_deg=-14 * max(0, -s * u), lift_deg=3 * max(0, -s * u)
+            )
             bent_leg(self.p, side, self.ankles[side], unit(0.062 * s, 0, 1), -31, 0.07)
 
     def arms(self, u):
         t = abs(u)
         m = rot(69 * u, "Z") @ rot(104 * t - 26)
-        center = Vector((0.327 * u, -0.101 + 0.196 * t, 0.416 - 0.244 * t))
+        center = Vector((0.33 * u, -0.101 + 0.0210 * t, 0.416 - 0.240 * t))
         for side, s in SIDES:
             wrist = center + m @ Vector((s * 0.024, 0, 0))
+            pole = unit(s * 1.21, -0.71, -0.38).lerp(
+                unit(0.3 * s, -1, 0.4) if s * u < 0 else unit(s, -0.29, -0.32), t
+            )
             self.palm(
-                side,
-                wrist,
-                rot(44 * u, "Z") @ unit(s * 1.21, -1.1, -0.39 + 0.87 * max(0, -s * u)),
-                m @ unit(-0.055 * s, -1, 0),
-                m @ unit(-s, 0, 0),
-                True,
+                side, wrist, pole, m @ unit(-0.055 * s, -1, 0), m @ unit(-s, 0, 0), True
             )
 
     def measure(self, u, p, ids, patches, pen, contact):
@@ -140,12 +141,12 @@ class Mat(FreeBody):
         self.sit = self.action == "sit_up"
         self.over = self.action == "v_up"
         self.dead = self.action == "dead_bug"
+        self.work_left = getattr(self, "working_arm", "L") == "L"
         self.hollow = self.action == "hollow"
         self.cross = False
         self.scissor = self.params.get("foot_contact") == "scissor"
-        self.sides = self.action == "straight_leg_raise" and not (
-            self.vee or self.sit or self.over or self.hollow or self.dead
-        )
+        self.sides = self.action == "straight_leg_raise" and not self.vee
+        self.lumbar = self.sides or self.hollow or self.dead
         self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
         self.ankles = {side: Vector((s * 0.128, -0.552, 0.067)) for side, s in SIDES}
         if not self.sit:
@@ -166,13 +167,34 @@ class Mat(FreeBody):
             self.balanced = tuple(window(i, 0, 18, 70, 89) for i in range(90))
             self.poses = (1, 10, 20)
         self.fit = []
-        if not self.sides:
+        if not self.lumbar:
             for u in np.linspace(0.0, 1.0, 9):
                 self.place(float(u))
                 self.arms(float(u))
                 self.fit.append(0.001 - float(patch(self, "trunk")[:, 2].min()))
 
     def spine(self, u):
+        if self.lumbar:
+            from mathutils import Euler
+
+            # Fit the contact band of the evaluated back, from sacrum through L1.
+            # In a hollow hold the thorax curls above it without lifting the waist.
+            v = u if self.hollow else 0.0
+            self.p.set_pelvis((0, 0, 0.0392), pitch_deg=-102.44 - 0.59 * v)
+            self.p.set_spine(head_pitch_deg=-12.06 - 0.5 * v)
+            angles = (
+                -10.64 + 0.87 * v,
+                10 - 0.34 * v,
+                27.24 - 0.59 * v,
+                -3.39 + 10.34 * v,
+                -12.78 + 6.06 * v,
+            )
+            for i, a in enumerate(angles):
+                self.p.pose[f"spine0{5 - i}"].rotation_quaternion = Euler(
+                    (radians(a), 0, 0), "XYZ"
+                ).to_quaternion()
+            update()
+            return
         lean = -90
         flex = 0
         nod = -10
@@ -224,7 +246,7 @@ class Mat(FreeBody):
             thigh = 90 - angle
             shin = thigh
             if self.dead:
-                t = u if s < 0 else 0
+                t = u if (s < 0) == self.work_left else 0
                 thigh = 80 * t
                 shin = 90 + 2 * t
                 x = 0.0
@@ -272,7 +294,7 @@ class Mat(FreeBody):
                 angle = (
                     168
                     if self.vee
-                    else 90 - (83 * u if s > 0 else 0)
+                    else 90 - (83 * u if (s > 0) == self.work_left else 0)
                     if self.dead
                     else 2 + 140 * u
                     if self.over
@@ -287,6 +309,13 @@ class Mat(FreeBody):
     def measure(self, u, p, ids, patches, pen, contact):
         for k in ("foot", "leg"):
             pen[k] = 1000 * patches[k + ".L"].overlap(patches[k + ".R"])
+        if self.lumbar:
+            back = p[ids["trunk"]]
+            for i in range(5):
+                y = 0.045 + i * 0.033
+                contact[f"lumbar strip {i}"] = 1000 * abs(
+                    float(back[(back[:, 1] >= y) & (back[:, 1] < y + 0.033), 2].min())
+                )
         for side, _ in SIDES:
             for k in ("leg", "foot"):
                 pen["hand / " + k + "." + side] = 1000 * patches[
@@ -311,7 +340,7 @@ class Mat(FreeBody):
         if self.alternating:
             pos = (3.34, -3.96, 3.25)
         if self.scissor:
-            pos = (1.45, -3.1, 4.2)
+            pos = (0.074, -2.79, 4.72)
         frame_camera(scene, pos, target, width, 68)
 
 

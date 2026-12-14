@@ -209,6 +209,30 @@ def floor_constructor(ex):
         from floor_sit import Superman
 
         return Superman
+    if ex.motion == "爆发俯卧撑":
+        from dynamic_press import Launch
+
+        return Launch
+    if ex.motion == "俄挺保持":
+        from dynamic_press import Planche
+
+        return Planche
+    if ex.motion == "颈部":
+        from dynamic_press import Neck
+
+        return Neck
+    if ex.motion == "俯撑收腿":
+        from dynamic_press import Tuck
+
+        return Tuck
+    if ex.motion == "倒立肩推":
+        from dynamic_press import Inverted
+
+        return Inverted
+    if ex.motion == "反向北欧挺":
+        from dynamic_press import Knees
+
+        return Knees
     if ex.motion == "深蹲":
         from free_squats import squat
 
