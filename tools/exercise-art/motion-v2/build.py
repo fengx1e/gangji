@@ -161,9 +161,18 @@ def teaching_clip(folder, key, report, steps=()):
     by dwelling on or repeating source frames, with no interpolated geometry.
     """
     params = report["params"]
-    if "tempo" in params.get("modifiers", []) and report["poses"] == [1, 30, 59]:
+    if params.get("upper_variant") == "commando":
+        peak, release, finish = 20, 26, 45
+        durations = (30, 30, 40, 2)
+    elif "tempo" in params.get("modifiers", []) and report["poses"] == [1, 30, 59]:
         peak, release, finish = 59, 63, 86
         durations = (105, 12, 27, 6)
+    elif report["motion"] == "引体向上" and params.get("cycle") == "eccentric":
+        peak, release, finish = 60, 66, 86
+        durations = (150, 12, 29, 9)
+    elif report["motion"] == "引体向上" and params.get("cycle") == "paused":
+        peak, release, finish = 23, 56, 90
+        durations = (34, 60, 75, 0)
     elif params.get("core_variant") == "plank" and any(
         "10–20秒" in step for step in steps
     ):
@@ -199,7 +208,11 @@ def teaching_clip(folder, key, report, steps=()):
     timeline += [peak] * hold
     timeline += [release + round(i * (finish - release) / down) for i in range(down)]
     timeline += [90] * rest
-    if finish == 45:
+    if params.get("upper_variant") == "commando":
+        reverse = [46 + round(i * 18 / up) for i in range(up)]
+        reverse += [64] * hold + [71 + round(i * 19 / down) for i in range(down)]
+        timeline = timeline[:-rest] + [45] * rest + reverse + [90] * rest
+    elif finish == 45:
         timeline = [*range(1, 11), *([11] * 30), *range(15, 46)]
         timeline += [v + 45 for v in timeline]
         assert timeline[-1] == 90
@@ -267,7 +280,7 @@ def run(key, args, data=None):
     # Reproducible constraint evaluation during fast switches of foot support.
     ex = (data or Handoff(args.data)).exercise(key)
     transfer = (
-        ex.asset_group in ("barbells", "studio", "benches")
+        ex.asset_group in ("barbells", "studio", "benches", "bodyweight_rack")
         or ex.params.get("cycle") in ("sequence", "gait")
         or ex.motion
         in ("土耳其起立", "臀推/桥", "挺举", "借力推举", "举重提拉", "跪姿展腹", "耸肩")

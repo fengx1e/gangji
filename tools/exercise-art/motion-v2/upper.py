@@ -546,7 +546,11 @@ def build(scene, pose, body, exercise, out):
     from variants import variant_for
 
     variant = variant_for(exercise) if exercise.asset_group == "dumbbells" else None
-    if exercise.asset_group == "benches":
+    if exercise.asset_group == "bodyweight_rack":
+        from rack_frame import rack_template
+
+        constructor = rack_template(exercise)
+    elif exercise.asset_group == "benches":
         from bench_station import bench_constructor
 
         constructor = bench_constructor(exercise)
@@ -610,6 +614,8 @@ def build(scene, pose, body, exercise, out):
     check(scene, pose, body, control, template, out)
 
     def side(frame):
+        if getattr(template, "both_sides", False):
+            return "both"
         if template.alternating:
             # Match the extended pose and material at the GIF boundary.
             first = frame <= 45 or frame == 90
