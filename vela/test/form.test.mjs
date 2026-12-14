@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { DEFAULT_FORM, FORMS, detectForm } from '../src/common/form.js'
+import { WHEEL, wheelPad } from '../src/common/wheel.js'
+import { DEFAULT_HEIGHT, EDGE, edgeGeometry } from '../src/common/edge.js'
 
 const ux = readFileSync(new URL('../src/pages/index/index.ux', import.meta.url), 'utf8')
 const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'))
@@ -65,7 +67,8 @@ test('style uses only flat Vela single-class selectors (zero descendant combinat
 
 test('every static and form-suffixed class in template is styled, and handlers/bindings exist', () => {
   for (const [, raw] of template.matchAll(/class="([^"]+)"/g)) {
-    const normalized = raw.replace(/\{\{\s*form\s*\}\}/g, '{FORM}')
+    // Whole-binding classes (the wheel's on/off slots) are checked in the wheel test below.
+    const normalized = raw.replace(/\{\{\s*form\s*\}\}/g, '{FORM}').replace(/\{\{[^}]*\}\}/g, '')
     for (const token of normalized.split(/\s+/)) {
       if (!token) continue
       if (token.includes('{FORM}')) {
@@ -130,10 +133,126 @@ test('rest panel content fits its panel on every form', () => {
   }
   const box = (base, form) => m(base, form, 'height') + m(base, form, 'margin-top') + m(base, form, 'margin-bottom')
   for (const form of FORMS) {
-    let used = box('restBadge', form) + box('clock', form) + box('next', form) + box('subLabel', form)
-    if (form !== 'round') used += box('restBar', form)
+    const used0 = box('restBadge', form) + box('clock', form) + box('next', form) + box('subLabel', form)
+    let used = used0
     used += form === 'pill' ? box('restActionsPill', form) : box('restActions', form)
     const panel = px('panel', form, 'height')
     assert.ok(used <= panel, `${form} rest view needs ${used}px but the panel is ${panel}px`)
   }
+})
+
+test('overview wheel: CSS matches the slot table, slots fit the panel, and on/off classes exist', () => {
+  for (const form of FORMS) {
+    const w = WHEEL[form]
+    assert.equal(px('slot', form, 'height'), w.slot, form + ' slot height')
+    assert.equal(px('wheel', form, 'height'), w.view, form + ' wheel height')
+    assert.equal(px('wheelPad', form, 'height'), wheelPad(form), form + ' wheel pad')
+    const title = form === 'round' ? 0 : px('planTitle', form, 'height')
+    assert.ok(title + w.view <= px('panel', form, 'height'), form + ' wheel overflows its panel')
+    assert.ok(px('wheel', form, 'width') <= px('panel', form, 'width'), form + ' wheel wider than panel')
+    for (const on of ['wCardOn', 'wBtnOn']) {
+      assert.ok(px(on, form, 'height') <= w.slot, `${form} ${on} taller than its slot`)
+      assert.ok(px(on, form, 'width') <= px('wheel', form, 'width'), `${form} ${on} wider than the wheel`)
+    }
+    // The middle slot is visibly larger than its neighbours.
+    assert.ok(px('wCardOff', form, 'height') < px('wCardOn', form, 'height'))
+    assert.ok(px('wNameOff', form, 'font-size') < px('wNameOn', form, 'font-size'))
+    for (const base of ['wCard', 'wCardOn', 'wCardOff', 'wName', 'wNameOn', 'wNameOff', 'wCount', 'wCountOn', 'wCountOff', 'wBtn', 'wBtnOn', 'wBtnOff']) {
+      assert.ok(css['.' + base], 'missing .' + base)
+      if (form !== 'round') assert.ok(css['.' + base + '-' + form], `missing .${base}-${form}`)
+      assert.ok(script.includes("cls('" + base + "')"), 'wheelClasses does not build ' + base)
+    }
+  }
+  for (const form of FORMS) {
+    // Capsules: every card and button has half-circle ends.
+    for (const b of ['wCardOn', 'wCardOff', 'wBtnOn', 'wBtnOff']) {
+      assert.equal(px(b, form, 'border-radius'), px(b, form, 'height') / 2, `${form} .${b} is not a capsule`)
+    }
+    // Row cards: name + count fit between the paddings and the 3px border.
+    if (form !== 'pill') {
+      for (const [card, name, count] of [['wCardOn', 'wNameOn', 'wCountOn'], ['wCardOff', 'wNameOff', 'wCountOff']]) {
+        const inner = px(card, form, 'width') - px(card, form, 'padding-left') - px(card, form, 'padding-right') - 6
+        assert.ok(px(name, form, 'width') + px(count, form, 'width') <= inner, `${form} ${card} content overflows`)
+      }
+    }
+  }
+  // Vela does not reset a property the new class leaves out: On and Off must declare the same properties,
+  // or a slot that was dimmed once stays dim after it scrolls back to the middle.
+  for (const pair of ['wCard', 'wName', 'wCount', 'wBtn']) {
+    for (const suffix of ['', '-rect', '-compact', '-pill']) {
+      const on = Object.keys(css['.' + pair + 'On' + suffix] || {}).sort()
+      const off = Object.keys(css['.' + pair + 'Off' + suffix] || {}).sort()
+      assert.deepEqual(on, off, `.${pair}On${suffix} and .${pair}Off${suffix} declare different properties`)
+    }
+  }
+  // Round: the small slots above and below the middle must fit the circle.
+  const r = 233
+  const dy = WHEEL.round.slot + px('wCardOff', 'round', 'height') / 2
+  const chord = 2 * Math.sqrt(r * r - dy * dy)
+  assert.ok(px('wCardOff', 'round', 'width') <= chord, `round side slot ${px('wCardOff', 'round', 'width')} > chord ${chord.toFixed(0)}`)
+})
+
+test('overview list is a natively scrolled <scroll>, so the crown can turn it', () => {
+  assert.match(template, /<scroll id="wheel"[^>]*scroll-y="true"[^>]*onscroll="wheelScroll"/)
+  assert.doesNotMatch(template, /<list[ >]/)
+  assert.match(script, /\n  tapSlot\(index\)/)
+})
+
+test('group view keeps its content inside the round panel', () => {
+  const box = (base, form) => px(base, form, 'height') +
+    Number(String(css['.' + base]['margin-top'] || '0').replace('px', '')) +
+    Number(String(css['.' + base]['margin-bottom'] || '0').replace('px', ''))
+  const used = box('heading', 'round') + box('subLabel', 'round') + box('metrics', 'round') + box('actions', 'round')
+  assert.ok(used <= px('panel', 'round', 'height'), `round group view needs ${used}px`)
+})
+
+test('rest ring and edge countdown are not hidden behind .screen', () => {
+  // 0.4.1 put the ring before .screen, whose black background then covered it on the watch.
+  assert.equal(css['.screen']['background-color'], undefined, '.screen must stay transparent')
+  assert.equal(css['.root']['background-color'], '#000000')
+  const body = template.match(/<div class="root">([\s\S]*?)<div class="screen/)[1]
+  assert.match(body, /class="restRing"/)
+  assert.match(body, /class="edgeLayer"/)
+  assert.ok(px('restRing', 'round', 'stroke-width') >= 12, 'round ring should be thicker')
+})
+
+test('edge countdown CSS matches edge.js and clears the rest content', () => {
+  assert.equal(px('edgeArc', 'round', 'stroke-width'), EDGE.stroke)
+  const band = EDGE.inset + EDGE.stroke
+  for (const form of ['rect', 'compact', 'pill']) {
+    const R = edgeGeometry(form, DEFAULT_HEIGHT[form]).radius
+    assert.equal(px('edgeArc', form, 'radius'), R, form + ' arc radius')
+    assert.equal(px('edgeArc', form, 'width'), 2 * R)
+    assert.equal(px('edgeArc', form, 'center-x'), R)
+    // Rest content stays inside the band, top and bottom too.
+    for (const base of ['clock', 'next', 'subLabel']) assert.ok(px(base, form, 'width') <= 466 - 2 * band, `${form} .${base} under the edge`)
+    assert.ok(px('screen', form, 'padding-top') >= band && px('screen', form, 'padding-bottom') >= band, form + ' padding under the edge')
+  }
+})
+
+test('rest view: nothing touches the 14px rest ring on any screen (8px clearance, fonts unchanged)', async () => {
+  const { makeRestLayout, collisions, CLEARANCE } = await import('./rest-layout.mjs')
+  const r = css['.restRing']
+  const n = v => Number(String(v).replace(/px|deg/, ''))
+  const ring = { left: n(r.left), top: n(r.top), centerX: n(r['center-x']), centerY: n(r['center-y']), radius: n(r.radius), stroke: n(r['stroke-width']) }
+  const layout = makeRestLayout(css)
+  // Worst realistic strings: a workout past one hour, a long next set; status and next are ellipsized.
+  const long = { clock: '01:30', status: '', next: '第 12 组 · 102.5 kg × 12 次' }
+  const cases = [
+    ['round', 466, '14:32 · 1:23:41'], ['round', 480 * 466 / 480, '14:32 · 1:23:41'],
+    ['rect', 554, '14:32  ·  1:23:41'], ['compact', 666, '14:32  ·  1:23:41'],
+    ['pill', 1189, '14:32 1:23:41'], ['pill', 1143, '14:32 1:23:41']
+  ]
+  assert.ok(CLEARANCE >= 8)
+  for (const [form, H, meta] of cases) {
+    const texts = Object.assign({}, long, { meta, next: form === 'pill' ? '102.5kg × 12' : long.next })
+    assert.deepEqual(collisions(form, H, layout(form, H, texts), ring), [], `${form} ${H}`)
+  }
+  // The fonts the user reads during rest stay as they were in 0.4.2.
+  assert.equal(px('clock', 'round', 'font-size'), 80)
+  assert.equal(px('next', 'round', 'font-size'), 27)
+  assert.equal(px('smallBtn', 'round', 'font-size'), 27)
+  assert.equal(px('clockText', 'round', 'font-size'), 22)
+  assert.equal(px('clock', 'pill', 'font-size'), 118)
+  assert.equal(px('btn', 'pill', 'font-size'), 46)
 })

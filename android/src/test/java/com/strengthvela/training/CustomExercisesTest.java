@@ -53,4 +53,30 @@ public class CustomExercisesTest {
                 () -> CustomExercises.put(full, CustomExercises.entry(item("cx_ffffffff", "再一个", "胸部", "其他"))));
         assertEquals(0, CustomExercises.merge(list, new JSONArray().put(item("cx_ffffffff", "再一个", "胸部", "其他"))));
     }
+
+    @Test public void renamingMovesAPlanMoveOnlyForThatKey() throws Exception {
+        org.json.JSONObject plan = new org.json.JSONObject("{\"name\":\"推\",\"moves\":["
+                + "{\"key\":\"cx_1a2b3c4d\",\"name\":\"旧名字\",\"sets\":[]},"
+                + "{\"key\":\"ex_0025\",\"name\":\"杠铃卧推\",\"sets\":[]}]}");
+        org.junit.Assert.assertTrue(Templates.rename(plan, "cx_1a2b3c4d", "新名字"));
+        org.junit.Assert.assertEquals("新名字", plan.getJSONArray("moves").getJSONObject(0).getString("name"));
+        org.junit.Assert.assertEquals("杠铃卧推", plan.getJSONArray("moves").getJSONObject(1).getString("name"));
+        // Nothing to do the second time.
+        org.junit.Assert.assertFalse(Templates.rename(plan, "cx_1a2b3c4d", "新名字"));
+    }
+
+    @Test public void optionalLoggingMetaValidatedAndDefaultsOmitted() throws Exception {
+        JSONObject defaults = CustomExercises.entry(item("cx_11111111", "卧推", "胸部", "杠铃")
+                .put("log", "weight_reps").put("sides", "both").put("load", "total"));
+        assertEquals(4, defaults.length());
+
+        JSONObject custom = CustomExercises.entry(item("cx_22222222", "平板支撑", "核心", "自重")
+                .put("log", "time").put("sides", "single").put("load", "added"));
+        assertEquals("time", custom.getString("log"));
+        assertEquals("single", custom.getString("sides"));
+        assertEquals("added", custom.getString("load"));
+
+        assertThrows(IllegalArgumentException.class, () -> CustomExercises.entry(
+                item("cx_33333333", "坏类型", "核心", "自重").put("log", "invalid")));
+    }
 }

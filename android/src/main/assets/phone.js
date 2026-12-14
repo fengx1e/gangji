@@ -7,8 +7,12 @@
   const BY_KEY = Object.create(null);
   let localMedia = new Set();
   let customMedia = {};
+  /** The custom exercise whose picture or clip the phone is converting and saving, or ''. */
+  let customMediaBusy = '';
   const CUSTOM_MEDIA = 'https://appassets.androidplatform.net/custom-media/';
   for (let i = 0; i < LIST.length; i++) BY_KEY[LIST[i].k] = LIST[i];
+  // Old exercises no longer in the catalog: history that uses them still shows, but the picker leaves them out.
+  for (const ex of window.RETIRED_EXERCISES || []) if (!BY_KEY[ex.k]) BY_KEY[ex.k] = ex;
 
   const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
   const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
@@ -29,7 +33,7 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.4.0';
+  const WATCH_VERSION = '0.4.3';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
   const THEMES = window.GangjiThemes;
   const INS = window.GangjiInsights;
@@ -178,7 +182,8 @@
     const ex = resolveEx(key);
     const own = ex && ex.custom ? customMedia[ex.k] : null;
     if (own) return customMediaHtml(own, ex.n, sizeClass);
-    const file = ex ? ex.k.replace(/^ex_/, '') + '.gif' : '';
+    // Imported media packs are numbered by the old ex_ ids; o is that id on the new entries.
+    const file = ex ? (ex.o || ex.k).replace(/^ex_/, '') + '.gif' : '';
     const url = localMedia.has(file)
       ? 'https://appassets.androidplatform.net/exercise-media/' + file
       : ex?.f;
@@ -190,6 +195,10 @@
 
   function customStage(ex) {
     const has = !!customMedia[ex.k];
+    if (customMediaBusy === ex.k) {
+      return '<div class="detail-stage"><div class="gif-box gif-lg gif-empty media-busy"><span class="media-spinner"></span>' +
+        '<span>正在处理…</span><small>视频会统一转成 MP4，可能要几十秒</small></div></div>';
+    }
     return '<div class="detail-stage">' +
       (has ? gifHtml(ex.k, 'gif-lg')
         : '<button type="button" class="gif-box gif-lg gif-empty media-add" data-act="customMediaOpen" data-key="' + esc(ex.k) + '">' +
@@ -198,7 +207,8 @@
     '</div>';
   }
 
-  /** A custom exercise's own picture, GIF or video. Videos play only in the large view; lists show the poster. */
+  /** A custom exercise's own picture or clip. Clips loop like the catalog's GIFs: the 720 px one in the detail view,
+   *  the 360 px copy in lists (only while on screen). Clips kept unconverted show their poster in lists. */
   function customMediaHtml(media, name, sizeClass) {
     const src = CUSTOM_MEDIA + media.file;
     if (media.type !== 'video') {
@@ -206,8 +216,14 @@
     }
     const poster = media.poster ? CUSTOM_MEDIA + media.poster : '';
     if (sizeClass === 'gif-lg') {
-      return '<div class="gif-box ' + sizeClass + '"><video src="' + esc(src) + '"' + (poster ? ' poster="' + esc(poster) + '"' : '') +
-        ' autoplay loop muted playsinline preload="auto" aria-label="' + esc(name) + '"></video></div>';
+      return '<div class="gif-box media-clip ' + sizeClass + '" data-act="mediaToggle" data-state="加载中"><video src="' + esc(src) + '"' +
+        (poster ? ' poster="' + esc(poster) + '"' : '') +
+        ' autoplay loop muted playsinline disableremoteplayback preload="auto" aria-label="' + esc(name) + '"></video>' +
+        '<span class="media-play" aria-hidden="true"></span></div>';
+    }
+    if (media.small) {
+      return '<div class="gif-box ' + sizeClass + '"><video class="clip-thumb" src="' + esc(CUSTOM_MEDIA + media.small) + '"' +
+        (poster ? ' poster="' + esc(poster) + '"' : '') + ' loop muted playsinline disableremoteplayback preload="none" aria-label="' + esc(name) + '"></video></div>';
     }
     return '<div class="gif-box media-video ' + sizeClass + '">' +
       (poster ? '<img src="' + esc(poster) + '" alt="' + esc(name) + '" loading="lazy">'
@@ -526,19 +542,22 @@
 
           return (
             '<section class="ex-card">' +
+              // The tools sit on the name's row, so the lines under it (parts, volume against last time) get the full width.
               '<div class="ex-head">' +
                 '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
                   gifHtml(g.key, 'gif-sm') +
-                  '<div style="min-width:0;">' +
-                    '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                  '<div class="ex-text">' +
+                    '<div class="ex-title-row">' +
+                      '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                      '<div class="ex-tools">' +
+                        '<button type="button" class="tool-chip" data-act="openPicker" data-mode="replace" data-gi="' + gi + '">换</button>' +
+                        '<button type="button" class="tool-chip" data-act="toggleFold" data-gi="' + gi + '">收起</button>' +
+                        '<button type="button" class="tool-chip danger" data-act="removeMove" data-gi="' + gi + '">✕</button>' +
+                      '</div>' +
+                    '</div>' +
                     '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
                     exVsLine(vs.byKey[g.key]) +
                   '</div>' +
-                '</div>' +
-                '<div class="ex-tools">' +
-                  '<button type="button" class="tool-chip" data-act="openPicker" data-mode="replace" data-gi="' + gi + '">换</button>' +
-                  '<button type="button" class="tool-chip" data-act="toggleFold" data-gi="' + gi + '">收起</button>' +
-                  '<button type="button" class="tool-chip danger" data-act="removeMove" data-gi="' + gi + '">✕</button>' +
                 '</div>' +
               '</div>' +
               '<div class="set-head"><span>组</span><span>重量 (kg)</span><span>次数</span><span>完成</span></div>' +
@@ -678,12 +697,18 @@
       '<button type="button" class="btn btn-sm btn-accent-soft" data-act="newCustomEx">＋ 自定义动作</button></div>';
   }
 
+  /** First thing under 全部: add an exercise the catalog does not have. */
+  function customTopHtml() {
+    return '<button type="button" class="custom-top" data-act="newCustomEx"><b>＋</b>' +
+      '<span><span class="custom-top-title">添加自定义动作</span><small>动作库里没有的，自己命名、选部位和器械</small></span></button>';
+  }
+
   function buildGroupedListHtml(part, query, limit, itemAct) {
     const { matched, groups } = groupedMatches(part, query);
     if (!matched.length) return customEntryHtml(query, true);
 
     let rendered = 0;
-    let html = '';
+    let html = part === '全部' && !(query || '').trim() ? customTopHtml() : '';
     for (let i = 0; i < EQUIPS.length; i++) {
       const eq = EQUIPS[i];
       const items = groups[eq];
@@ -920,6 +945,7 @@
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
       infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称）到你配置的服务器。照片墙的照片只保存在本机，不进入备份和同步') +
+      infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
       infoRow('动作动图', ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card profile-card"><h2>手表</h2>' +
@@ -1333,17 +1359,20 @@
       const seg = (act, list, value) => '<div class="custom-seg">' + list.map(item =>
         '<button type="button" class="chip-btn' + (item === value ? ' on' : '') + '" aria-pressed="' + (item === value) +
         '" data-act="' + act + '" data-val="' + item + '">' + item + '</button>').join('') + '</div>';
+      const returns = ov.back || ov.detail;
       overlayEl.innerHTML =
-        '<div class="overlay-backdrop" data-act="' + (ov.back ? 'customBack' : 'closeOverlay') + '"></div>' +
+        '<div class="overlay-backdrop" data-act="' + (returns ? 'customBack' : 'closeOverlay') + '"></div>' +
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
-          '<div class="sheet-head"><h3 class="sheet-title">自定义动作</h3>' +
-            '<button type="button" class="icon-btn" data-act="' + (ov.back ? 'customBack' : 'closeOverlay') + '" aria-label="返回">✕</button></div>' +
+          '<div class="sheet-head"><h3 class="sheet-title">' + (ov.edit ? '编辑自定义动作' : '自定义动作') + '</h3>' +
+            (returns ? '<button type="button" class="icon-btn" data-act="customBack" aria-label="返回">‹</button>'
+              : '<button type="button" class="icon-btn" data-act="closeOverlay" aria-label="关闭">✕</button>') + '</div>' +
           '<div class="sheet-body custom-form">' +
             '<label class="profile-field full">动作名称<input id="custom-name" maxlength="30" placeholder="例如：绳索单臂反向飞鸟" value="' + esc(ov.name) + '"></label>' +
             '<div class="custom-label">部位</div>' + seg('customPart', PARTS.slice(1), ov.part) +
             '<div class="custom-label">器械</div>' + seg('customEquip', EQUIPS, ov.equip) +
-            '<p class="profile-note">保存后出现在动作库对应部位和器械分组里，可以加入训练和计划。在动作详情里可以添加图片、动图或视频。</p>' +
+            '<p class="profile-note">' + (ov.edit ? '改名后，计划里的这个动作一起改名；已完成的训练记录保留当时的名字。'
+              : '保存后出现在动作库对应部位和器械分组里，可以加入训练和计划。在动作详情里可以添加图片、动图或视频。') + '</p>' +
             (ov.error ? '<p class="form-error">' + esc(ov.error) + '</p>' : '') +
           '</div>' +
           '<button type="button" class="btn btn-primary btn-wide" data-act="saveCustomEx">' + (ov.back ? '保存并添加' : '保存') + '</button>' +
@@ -1360,15 +1389,15 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div class="sheet-head"><h3 class="sheet-title">' + (has ? '更换' : '添加') + '动作演示</h3>' +
-            '<button type="button" class="icon-btn" data-act="customMediaBack" aria-label="返回">✕</button></div>' +
+            '<button type="button" class="icon-btn" data-act="customMediaBack" aria-label="返回">‹</button></div>' +
           '<div class="sheet-body">' +
             '<div class="media-actions">' +
-              '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPick" data-key="' + esc(ex.k) + '">从相册选择<small>图片、GIF 或 MP4 视频</small></button>' +
+              '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPick" data-key="' + esc(ex.k) + '">从相册选择<small>图片、GIF 或视频</small></button>' +
               '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaPhoto" data-key="' + esc(ex.k) + '">拍照</button>' +
               '<button type="button" class="btn btn-wide" data-act="customMediaSource" data-src="customMediaVideo" data-key="' + esc(ex.k) + '">录一段视频<small>最长 30 秒</small></button>' +
               (has ? '<button type="button" class="btn btn-ghost btn-wide" data-act="customMediaRemove" data-key="' + esc(ex.k) + '">移除当前演示</button>' : '') +
             '</div>' +
-            '<p class="profile-note">只保存在这台手机上，不进数据备份，也不会同步到 ChatGPT。照片会去掉拍摄地点等信息。</p>' +
+            '<p class="profile-note">视频和 GIF 会统一转成循环播放的 MP4（最长 30 秒，不带声音），照片存成 JPEG 并去掉拍摄地点等信息。只保存在这台手机上，不进数据备份，也不会同步到 ChatGPT。</p>' +
           '</div>' +
         '</div>';
       return;
@@ -1380,6 +1409,7 @@
       const steps = (ex.s || []).map((st, idx) =>
         '<div class="step-row"><span class="step-num">0' + (idx + 1) + '</span><span>' + esc(st) + '</span></div>'
       ).join('');
+      const tips = (ex.tp || []).map(t => '<div class="step-row"><span class="step-num">·</span><span>' + esc(t) + '</span></div>').join('');
       const canAdd = ui.mode === 'tabs' && ui.tab === 'library';
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
@@ -1395,9 +1425,11 @@
               '<div style="font-size:11px;color:var(--dim);">' + esc(ATTRIBUTION) + '</div>' +
             '</div>') +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
+            (tips ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">注意事项</div>' + tips + '</div>' : '') +
           '</div>' +
           (hasHistory(ex.k) ? '<button type="button" class="btn btn-accent-soft btn-wide" data-act="insExercise" data-key="' + esc(ex.k) + '">纪录与变化曲线</button>' : '') +
           (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
+          (ex.custom ? '<button type="button" class="btn btn-wide" data-act="editCustomEx" data-key="' + esc(ex.k) + '">修改名称和类别</button>' : '') +
           (ex.custom && canAdd ? '<button type="button" class="btn btn-ghost btn-wide" data-act="deleteCustomEx" data-key="' + esc(ex.k) + '">删除这个自定义动作</button>' : '') +
         '</div>';
       return;
@@ -1535,6 +1567,27 @@
           (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="doFinish" data-upd="1">保存记录并同步更新模板</button>' : '') +
           '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="doFinish" data-upd="0">保存本次训练记录</button>' +
           '<button type="button" class="btn btn-ghost btn-wide" data-act="closeOverlay">继续训练</button>' +
+        '</div>';
+      return;
+    }
+
+    if (ov.type === 'watchFinished') {
+      const w = (ui.model.history || []).find(r => r.session === ov.session);
+      if (!w) { ui.overlay = null; renderOverlay(); return; }
+      const c = calcCounts(w);
+      const changed = hasTemplateChanged(w);
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="watchDone" data-skip="1"></div>' +
+        '<div class="sheet">' +
+          '<div class="sheet-handle"></div>' +
+          '<div style="text-align:center;padding:4px 0;">' +
+            '<div style="font-size:12px;font-weight:800;color:var(--accent);">手表已结束训练</div>' +
+            '<h3 class="sheet-title" style="margin-top:4px;">「' + esc(w.name) + '」已保存</h3>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur((w.endedAt || Date.now()) - w.startedAt) + '</div>' +
+          '</div>' +
+          (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="watchDone" data-upd="1">同步更新模板并查看小结</button>' : '') +
+          '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="watchDone" data-upd="0">' + (changed ? '不更新模板，查看小结' : '训练小结与分享图') + '</button>' +
+          '<button type="button" class="btn btn-ghost btn-wide" data-act="watchDone" data-skip="1">稍后再看</button>' +
         '</div>';
       return;
     }
@@ -2070,6 +2123,17 @@
       render();
       return;
     }
+    if (act === 'watchDone') {
+      const session = ui.overlay && ui.overlay.session;
+      ui.overlay = null;
+      if (!session) { render(); return; }
+      ui.watchSeen = session;
+      if (btn.dataset.upd === '1') bridgeSend('updatePlanFrom', { session: session });
+      bridgeSend('watchFinishedSeen', { session: session });
+      if (btn.dataset.skip !== '1' && INS) { INS.reset(); INS.open({ page: 'summary', session: session }); return; }
+      render();
+      return;
+    }
     if (act === 'openDiscard') { ui.overlay = { type: 'discard' }; renderOverlay(); return; }
     if (act === 'doDiscard') {
       bridgeSend('discard', { session: ui.model.workout.session });
@@ -2205,6 +2269,21 @@
       return;
     }
     if (act === 'saveCustomEx') { saveCustomExercise(); return; }
+    if (act === 'editCustomEx') {
+      const own = customList.find(c => c.k === btn.dataset.key);
+      if (!own) return;
+      ui.overlay = { type: 'customEx', edit: own.k, name: own.n, part: own.p, equip: own.e, detail: ui.overlay, error: '' };
+      renderOverlay();
+      return;
+    }
+    if (act === 'mediaToggle') {
+      // Like a GIF it just plays; a tap only starts it again if the phone held it back. Test builds can pause it.
+      const video = btn.querySelector('video');
+      if (!video) return;
+      if (video.paused) video.play().catch(err => { btn.classList.add('blocked'); btn.dataset.state = '无法自动播放 · ' + err.name; });
+      else if (document.documentElement.classList.contains('debug-media')) video.pause();
+      return;
+    }
     if (act === 'customMediaOpen') { ui.overlay = { type: 'customMedia', key: btn.dataset.key, back: ui.overlay }; renderOverlay(); return; }
     if (act === 'customMediaBack') { ui.overlay = (ui.overlay && ui.overlay.back) || null; renderOverlay(); return; }
     if (act === 'customMediaSource') {
@@ -2221,7 +2300,7 @@
       return;
     }
     if (act === 'customBack') {
-      const back = ui.overlay && ui.overlay.back;
+      const back = ui.overlay && (ui.overlay.back || ui.overlay.detail);
       ui.overlay = back || null;
       renderOverlay();
       return;
@@ -2323,17 +2402,20 @@
     const ov = ui.overlay;
     const name = document.getElementById('custom-name').value.trim().replace(/\s+/g, ' ');
     ov.name = name;
-    const key = SHARE ? SHARE.customKey(name) : '';
+    // Editing keeps the exercise's key, so its history, notes and demo stay with it.
+    const key = ov.edit || (SHARE ? SHARE.customKey(name) : '');
     const same = name && LIST.find(ex => SHARE.loose(ex.n) === SHARE.loose(name));
+    const twin = name && ov.edit && customList.find(c => c.k !== ov.edit && SHARE.loose(c.n) === SHARE.loose(name));
     ov.error = !name ? '请填写动作名称' : name.length > 30 ? '动作名称最多 30 个字' : !ov.part ? '请选择部位' : !ov.equip ? '请选择器械'
-      : same ? '动作库里已有「' + same.n + '」，可以直接搜索使用' : '';
+      : same ? '动作库里已有「' + same.n + '」，可以直接搜索使用' : twin ? '已经有叫「' + twin.n + '」的自定义动作' : '';
     if (ov.error) { renderOverlay(); return; }
     const entry = { k: key, n: name, p: ov.part, e: ov.equip };
-    syncCustom(customList.filter(c => c.k !== key).concat(entry));
+    const index = customList.findIndex(c => c.k === key);
+    syncCustom(index >= 0 ? customList.map(c => c.k === key ? entry : c) : customList.concat(entry));
     bridgeSend('saveCustomExercise', { exercise: entry });
     const ex = resolveEx(key);
     if (ov.back) { chooseExercise(ov.back, ex); return; }
-    ui.overlay = { type: 'exDetail', key };
+    ui.overlay = ov.edit && ov.detail ? Object.assign({}, ov.detail, { key }) : { type: 'exDetail', key };
     if (ui.mode === 'tabs' && ui.tab === 'library') fillGrouped('lib-right', false);
     renderOverlay();
   }
@@ -2442,9 +2524,12 @@
     if (PHOTOS) PHOTOS.sync();
     if (THEMES) THEMES.apply(frame.personal?.theme);
     localMedia = new Set(frame.exerciseMedia || []);
-    const previousCustomMedia = JSON.stringify(customMedia);
+    const previousCustomMedia = JSON.stringify(customMedia) + customMediaBusy;
     customMedia = frame.customMedia || {};
-    const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia);
+    customMediaBusy = frame.customMediaBusy || '';
+    // Test builds show how custom clips are doing; release builds show them like the catalog's own GIFs.
+    document.documentElement.classList.toggle('debug-media', !!frame.debug);
+    const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia) + customMediaBusy;
     const nowActive = isActive();
 
     if (!ui.booted) {
@@ -2457,6 +2542,24 @@
       ui.mode = 'tabs';
       ui.tab = 'train';
       ui.overlay = null;
+    }
+    // Saved on the watch: offer the same plan update and summary/share as finishing on the phone.
+    const watchDone = frame.watchFinished || '';
+    if (watchDone && watchDone !== ui.watchSeen && !(ui.overlay && ui.overlay.type === 'watchFinished')) {
+      const record = (frame.history || []).find(r => r.session === watchDone);
+      if (!record) {
+        ui.watchSeen = watchDone;
+        bridgeSend('watchFinishedSeen', { session: watchDone });
+      } else {
+        ui.mode = 'tabs';
+        ui.tab = 'history';
+        const day = new Date(record.endedAt || Date.now());
+        ui.calYear = day.getFullYear();
+        ui.calMonth = day.getMonth() + 1;
+        ui.selDate = dateKey(day);
+        if (INS && INS.active()) INS.reset();
+        ui.overlay = { type: 'watchFinished', session: watchDone };
+      }
     }
 
     // Avoid tearing down an open keypad or picker when background heartbeat/status arrives
@@ -2494,6 +2597,52 @@
     ui.lastRev = rev;
     render();
   };
+
+  // Custom exercise clips: media events do not bubble, so listen while they travel down.
+  // List clips play only while at least a quarter of them is on screen, so a long list never runs many decoders.
+  const clipWatcher = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) entry.target.play().catch(() => {});
+      else entry.target.pause();
+    }
+  }, { threshold: 0.25 }) : null;
+  const clipsIn = node => node.nodeType !== 1 ? [] : node.matches('video.clip-thumb') ? [node] : node.querySelectorAll('video.clip-thumb');
+  new MutationObserver(changes => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) for (const video of clipsIn(node)) {
+        if (clipWatcher) clipWatcher.observe(video); else video.play().catch(() => {});
+      }
+      if (clipWatcher) for (const node of change.removedNodes) for (const video of clipsIn(node)) clipWatcher.unobserve(video);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  const clipState = (video, text) => {
+    const box = video.parentElement;
+    if (box && box.classList.contains('media-clip')) box.dataset.state = text;
+  };
+  const ERRORS = { 1: '已中止', 2: '网络/读取错误', 3: '解码失败', 4: '格式不支持' };
+  document.addEventListener('playing', event => {
+    const video = event.target;
+    if (video.tagName !== 'VIDEO') return;
+    video.dataset.playing = '1';
+    video.parentElement.classList.remove('blocked');
+    clipState(video, '播放中 · ' + video.videoWidth + '×' + video.videoHeight + ' · ' + (video.duration || 0).toFixed(1) + ' 秒');
+  }, true);
+  document.addEventListener('pause', event => {
+    if (event.target.tagName !== 'VIDEO') return;
+    delete event.target.dataset.playing;
+    clipState(event.target, '已暂停');
+  }, true);
+  document.addEventListener('waiting', event => {
+    if (event.target.tagName === 'VIDEO') clipState(event.target, '缓冲中');
+  }, true);
+  document.addEventListener('error', event => {
+    const video = event.target;
+    if (video.tagName !== 'VIDEO') return;
+    const code = video.error ? video.error.code : 0;
+    clipState(video, '出错 · ' + (ERRORS[code] || '未知') + (video.error && video.error.message ? ' · ' + video.error.message : ''));
+    if (video.parentElement) video.parentElement.classList.add('failed');
+  }, true);
 
   document.addEventListener('submit', function (event) {
     const form = event.target;

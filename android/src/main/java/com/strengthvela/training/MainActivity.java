@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
-            "importPlan", "saveCustomExercise", "deleteCustomExercise");
+            "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom", "saveExercisePref");
     /** Shared plans carry this mark; see share.js. */
     private static final String PLAN_MARK = "GANGJI-PLAN-1:";
     private static final int MAX_CLIP_CHARS = 60_000;
@@ -76,6 +76,8 @@ public final class MainActivity extends Activity {
     private JSONArray photoList = new JSONArray();
     private CustomMedia customMedia;
     private JSONObject customMediaList = new JSONObject();
+    /** The custom exercise whose picture or clip is being converted and saved, or "". */
+    private String customMediaBusy = "";
     private String islandStatus = "";
     private String backgroundStatus = "";
     private FrameLayout safeArea;
@@ -101,10 +103,13 @@ public final class MainActivity extends Activity {
         photoList = photos.list();
         customMedia = new CustomMedia(this);
         customMediaList = customMedia.list();
+        upgradeCustomMedia();
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setAllowFileAccess(false);
+        // Exercise clips are muted loops on our own page: let them start without a tap.
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -246,8 +251,10 @@ public final class MainActivity extends Activity {
         JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
                 "history", history, "status", status, "online", training.link.watchResponding(),
                 "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
-                "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot());
+                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "customMediaBusy", customMediaBusy,
+                "debug", (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
+                "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot(),
+                "watchFinished", training.watchFinished());
         String json = frame.toString();
         if (json.equals(lastFrame)) return;
         lastFrame = json;
@@ -307,6 +314,16 @@ public final class MainActivity extends Activity {
             case "start" -> { training.start(Templates.parse(command.getJSONObject("template"), true)); changeService(true); }
             case "finish" -> { if (current(command)) training.end(true, command.optBoolean("update")); }
             case "discard" -> { if (current(command)) training.end(false, false); }
+            case "watchFinishedSeen" -> { training.watchFinishedSeen(command.optString("session")); sendState(); }
+            case "updatePlanFrom" -> {
+                // Same plan update as "finish" with update=true, for a workout the watch already saved.
+                Workout record = training.store.historyEntry(command.getString("session"));
+                if (record == null) throw new IllegalArgumentException("找不到这条训练记录");
+                if (record.templateId <= 0) throw new IllegalArgumentException("这次训练不是从计划开始的");
+                training.store.saveTemplate(record.template());
+                toast("计划已更新");
+                sendState();
+            }
             case "deleteHistory" -> {
                 if (training.store.deleteHistory(command.getString("session"))) toast("训练记录已删除");
                 sendState();
@@ -368,7 +385,13 @@ public final class MainActivity extends Activity {
                 sendState();
                 toast("已导入计划「" + plan.getString("name") + "」");
             }
-            case "saveCustomExercise" -> { personal.saveCustomExercise(command.getJSONObject("exercise")); sendState(); }
+            case "saveCustomExercise" -> {
+                JSONObject exercise = command.getJSONObject("exercise");
+                personal.saveCustomExercise(exercise);
+                // A renamed exercise takes its new name in the plans too; past workouts keep the name they had.
+                training.store.renameInTemplates(exercise.getString("k"), exercise.getString("n").trim());
+                sendState();
+            }
             case "deleteCustomExercise" -> {
                 String key = command.getString("key");
                 personal.deleteCustomExercise(key);
@@ -406,6 +429,10 @@ public final class MainActivity extends Activity {
             }
             case "deleteMeasurement" -> { personal.deleteMeasurement(command.getString("day")); sendState(); toast("身体记录已删除"); }
             case "saveBodyFields" -> { personal.saveFields(command.getJSONArray("fields")); sendState(); toast("记录项已更新"); }
+            case "saveExercisePref" -> {
+                personal.saveExercisePref(command.getString("key"), command.optJSONObject("pref"));
+                sendState();
+            }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
             case "saveTheme" -> {
                 String themeId = command.getString("theme");
@@ -444,11 +471,14 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
-            case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote" -> training.structure(command);
+            case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote", "setMoveMeta" -> training.structure(command);
             case "addMove", "replace" -> {
                 Templates.validateMove(command);
-                if (command.optInt("weight", -1) < 0 || command.optInt("weight") > 5000
-                        || command.optInt("reps", -1) < 0 || command.optInt("reps") > 999) throw new IllegalArgumentException();
+                int maxSecond = Workout.maxCol2(Workout.logOf(command));
+                int dist = command.optInt("distance", 0);
+                if (command.optInt("weight", -1) < 0 || command.optInt("weight") > Workout.MAX_WEIGHT
+                        || command.optInt("reps", -1) < 0 || command.optInt("reps") > maxSecond
+                        || dist < 0 || dist > Workout.MAX_DISTANCE) throw new IllegalArgumentException();
                 training.structure(command);
             }
             case "source" -> {
@@ -671,7 +701,7 @@ public final class MainActivity extends Activity {
         if (!CustomMedia.validKey(key)) return;
         pendingMediaKey(key);
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/mp4", "video/webm"});
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
         try {
             startActivityForResult(intent, CUSTOM_MEDIA_PICK);
         } catch (ActivityNotFoundException missing) {
@@ -699,24 +729,43 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Once: demos saved by 0.4.1 become square, converted and get a copy for the lists. */
+    private void upgradeCustomMedia() {
+        new Thread(() -> {
+            int redone = customMedia.upgrade(new File(getFilesDir(), "custom-media-v2.done"));
+            if (redone == 0) return;
+            JSONObject next = customMedia.list();
+            runOnUiThread(() -> {
+                training.log("自定义动作演示已更新为正方形 · " + redone + " 个");
+                if (isDestroyed()) return;
+                customMediaList = next;
+                sendState();
+            });
+        }, "custom-media-upgrade").start();
+    }
+
     private void saveCustomMedia(String key, CustomMedia.Source source, Runnable after) {
-        toast("正在保存…");
+        customMediaBusy = key;
+        sendState();
         new Thread(() -> {
             String error = null;
+            CustomMedia.Saved saved = null;
             try {
-                customMedia.save(key, source);
+                saved = customMedia.save(key, source);
             } catch (IOException | RuntimeException | OutOfMemoryError failed) {
                 error = failed.getMessage() == null ? failed.getClass().getSimpleName() : failed.getMessage();
             }
             if (after != null) after.run();
             JSONObject next = customMedia.list();
-            String problem = error;
+            String problem = error, unconverted = saved == null ? null : saved.unconverted();
             runOnUiThread(() -> {
                 if (problem != null) training.log("自定义动作媒体保存失败 · " + problem);
+                if (unconverted != null) training.log("自定义动作媒体未转换，按原文件保存 · " + unconverted);
+                if (key.equals(customMediaBusy)) customMediaBusy = "";
                 if (isDestroyed()) return;
                 customMediaList = next;
                 sendState();
-                toast(problem == null ? "已保存" : "保存失败：" + problem);
+                toast(problem != null ? "保存失败：" + problem : unconverted != null ? "已保存（没能转换格式，按原文件保存）" : "已保存");
             });
         }, "save-custom-media").start();
     }

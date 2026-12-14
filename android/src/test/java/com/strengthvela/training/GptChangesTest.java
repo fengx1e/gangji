@@ -252,4 +252,31 @@ public class GptChangesTest {
         GptChanges.apply(phone, pin.undo(), NOW);
         assertEquals("旧备注", phone.notes.get("ex_0025"));
     }
+
+    @Test public void supportsV2LoggingFieldsDistanceAndLongKeys() throws JSONException {
+        Phone phone = new Phone();
+        String longKey = "single-leg-dumbbell-romanian-deadlift-elevated";
+        JSONObject add = op("{\"id\":\"c2\",\"type\":\"addWorkout\",\"workout\":{\"epoch\":\"e\",\"rev\":1,\"session\":\"gpt-v2\",\"name\":\"有氧\","
+                + "\"startedAt\":1766226600000,\"endedAt\":1766229600000,\"restSeconds\":60,\"moves\":["
+                + "{\"key\":\"" + longKey + "\",\"name\":\"跑步机跑步\",\"log\":\"distance_time\",\"sides\":\"both\",\"load\":\"none\","
+                + "\"sets\":[[1,0,1800,1]]}],\"kept\":[],\"marks\":{\"1\":{\"d\":5000}},\"notes\":{},\"nextId\":2}}");
+        GptChanges.Applied applied = GptChanges.apply(phone, add, NOW);
+        Workout saved = phone.workout("gpt-v2");
+        assertNotNull(saved);
+        assertEquals("distance_time", saved.moves.getJSONObject(0).getString("log"));
+        assertEquals(1800, saved.moves.getJSONObject(0).getJSONArray("sets").getJSONArray(0).getInt(2));
+        assertEquals(5000, saved.distanceOf(1));
+
+        GptChanges.Applied tpl = GptChanges.apply(phone, op("{\"type\":\"saveTemplate\",\"name\":\"跑步计划\",\"restSeconds\":60,\"moves\":["
+                + "{\"key\":\"" + longKey + "\",\"name\":\"跑步机跑步\",\"log\":\"distance_time\",\"sides\":\"both\",\"load\":\"none\","
+                + "\"sets\":[[0,0,1800,0,\"\",5000]]}]}"), NOW);
+        JSONObject savedTpl = phone.templates().getJSONObject(0);
+        assertEquals("distance_time", savedTpl.getJSONArray("moves").getJSONObject(0).getString("log"));
+        assertEquals(5000, savedTpl.getJSONArray("moves").getJSONObject(0).getJSONArray("sets").getJSONArray(0).getInt(5));
+
+        GptChanges.apply(phone, applied.undo(), NOW);
+        assertNull(phone.workout("gpt-v2"));
+        GptChanges.apply(phone, tpl.undo(), NOW);
+        assertEquals(0, phone.templates().length());
+    }
 }
