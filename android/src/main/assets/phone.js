@@ -1226,7 +1226,7 @@
     const { groups } = groupedMatches(part, query);
     const present = EQUIPS.filter(eq => groups[eq].length);
     return '<nav class="equip-index' + (present.length < 2 ? ' hidden' : '') + '" data-target="' + target + '" aria-label="器械快速定位">' +
-      present.map(eq => '<button type="button" class="equip-mark" data-equip="' + eq + '" aria-label="' + eq + '">' + EQUIP_MARK[eq] + '</button>').join('') +
+      present.map((eq, i) => '<button type="button" class="equip-mark' + (i === 0 ? ' on' : '') + '" data-equip="' + eq + '" aria-label="' + eq + '">' + EQUIP_MARK[eq] + '</button>').join('') +
       '<span class="equip-bubble hidden" aria-hidden="true"></span></nav>';
   }
 
@@ -1261,7 +1261,7 @@
     }
     if (section) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top;
     const bubble = index.querySelector('.equip-bubble');
-    if (bubble) { bubble.textContent = eq; bubble.classList.remove('hidden'); }
+    if (bubble && equipDrag?.index === index) { bubble.textContent = eq; bubble.classList.remove('hidden'); }
     markEquip(box, eq);
   }
 
@@ -1287,15 +1287,15 @@
   }
   document.addEventListener('pointerdown', e => {
     const index = e.target.closest && e.target.closest('.equip-index');
-    if (!index) return;
+    if (!index || !e.isPrimary || e.button !== 0) return;
     e.preventDefault();
-    equipDrag = { index, last: '' };
+    equipDrag = { index, id: e.pointerId, last: '' };
     try { index.setPointerCapture(e.pointerId); } catch (ignored) { /* synthetic events have no active pointer */ }
     const mark = equipAt(e.clientX, e.clientY);
     if (mark) { equipDrag.last = mark.dataset.equip; jumpToEquip(index, mark.dataset.equip); }
   });
   document.addEventListener('pointermove', e => {
-    if (!equipDrag) return;
+    if (!equipDrag || e.pointerId !== equipDrag.id) return;
     const rect = equipDrag.index.getBoundingClientRect();
     // Keep tracking when the finger drifts sideways off the narrow strip.
     const mark = equipAt(rect.left + rect.width / 2, Math.min(rect.bottom - 2, Math.max(rect.top + 2, e.clientY)));
@@ -1305,14 +1305,21 @@
       if (navigator.vibrate) try { navigator.vibrate(8); } catch (ignored) { /* optional */ }
     }
   });
-  function endEquipDrag() {
-    if (!equipDrag) return;
+  function endEquipDrag(e) {
+    if (!equipDrag || e.pointerId !== equipDrag.id) return;
     const bubble = equipDrag.index.querySelector('.equip-bubble');
     if (bubble) bubble.classList.add('hidden');
     equipDrag = null;
   }
   document.addEventListener('pointerup', endEquipDrag);
   document.addEventListener('pointercancel', endEquipDrag);
+  document.addEventListener('lostpointercapture', e => {
+    if (e.target === equipDrag?.index || !equipDrag?.index.isConnected) endEquipDrag(e);
+  });
+  document.addEventListener('click', e => {
+    const mark = e.detail === 0 && e.target.closest('.equip-mark');
+    if (mark) jumpToEquip(mark.parentElement, mark.dataset.equip);
+  });
   function loadMore(target) {
     const st = groupedState(target);
     if (!st) return;
@@ -1322,7 +1329,8 @@
   document.addEventListener('scroll', e => {
     const box = e.target;
     if (!box || (box.id !== 'lib-right' && box.id !== 'pick-right')) return;
-    if (!equipDrag) markEquip(box);
+    if (equipDrag?.index.isConnected) return;
+    markEquip(box);
     if (box.scrollTop + box.clientHeight > box.scrollHeight - 600 && box.querySelector('.lib-more')) loadMore(box.id);
   }, true);
 
@@ -3071,7 +3079,8 @@
     if (act === 'libPart') {
       ui.libPart = btn.dataset.part;
       ui.libLimit = PAGE_SIZE;
-      renderLibraryTab();
+      btn.parentElement.querySelectorAll('.rail-btn').forEach(item => item.classList.toggle('active', item === btn));
+      fillGrouped('lib-right', true);
       return;
     }
     if (act === 'loadMoreLib') {
@@ -3128,7 +3137,8 @@
     if (act === 'pickPart') {
       ui.overlay.part = btn.dataset.part;
       ui.overlay.limit = PAGE_SIZE;
-      renderOverlay();
+      btn.parentElement.querySelectorAll('.rail-btn').forEach(item => item.classList.toggle('active', item === btn));
+      fillGrouped('pick-right', true);
       return;
     }
     if (act === 'chooseEx') {

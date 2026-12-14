@@ -1,0 +1,99 @@
+// Run with Node, Playwright and local Chrome. All frames use synthetic data.
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const { resolve } = require('node:path');
+
+(async () => {
+  const browser = await chromium.launch({channel:'chrome', headless:true});
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844}, hasTouch:true});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.setDefaultTimeout(3500);
+    await page.goto(pathToFileURL(resolve(__dirname, '../../main/assets/phone.html')).href);
+    const first = sel => page.locator(sel).first();
+    const click = sel => first(sel).click();
+    async function aligned(selector) {
+      await first(selector).waitFor();
+      await page.waitForFunction(sel => {
+        const track = document.querySelector(sel);
+        const a = track.querySelector('button[aria-pressed=true]')?.getBoundingClientRect();
+        const b = track.querySelector('.glass-lens')?.getBoundingClientRect();
+        return a && b && a.width && ['left','top','width','height'].every(k => Math.abs(a[k]-b[k]) <= 1);
+      }, selector);
+    }
+    const input = await page.context().newCDPSession(page);
+    async function swipe(from, to, cancel = false) {
+      const a = await first(from).boundingBox(), b = await first(to).boundingBox();
+      const touch = (type, t) => input.send('Input.dispatchTouchEvent', {type, touchPoints: t == null ? [] : [{
+        x:(1-t)*(a.x+a.width/2)+t*(b.x+b.width/2), y:(1-t)*(a.y+a.height/2)+t*(b.y+b.height/2)
+      }]});
+      await touch('touchStart', 0);
+      for (let i=1; i<=8; i++) await touch('touchMove', i/8);
+      await touch(cancel ? 'touchCancel' : 'touchEnd');
+    }
+    await aligned('.tab-bar');
+    await swipe('[data-tab=train]', '[data-tab=profile]', true);
+    await aligned('.tab-bar');
+    assert.equal(await first('.tab-btn.active').getAttribute('data-tab'), 'train');
+    await swipe('[data-tab=train]', '[data-tab=library]');
+    await aligned('.muscle-rail');
+    await swipe('[data-part=全部]', '[data-part=背部]');
+    await aligned('.muscle-rail');
+    assert.equal(await first('.rail-btn.active').innerText(), '背部');
+    await swipe('.equip-mark', '.equip-mark[data-equip=自重]');
+    await aligned('.equip-index');
+    assert.equal(await first('.equip-mark.on').getAttribute('data-equip'), '自重');
+    await click('[data-part=全部]');
+    await click('[data-act=newCustomEx]');
+    await click('[data-act=customPart][data-val=手臂]');
+    await aligned('.custom-seg');
+    await click('button[data-act=closeOverlay]');
+    await click('[data-tab=history]');
+    await click('[data-act=insStats]');
+    await click('[data-kind=year]');
+    assert.ok(await page.evaluate(() => document.querySelector('.ins-seg .glass-lens').getAnimations().length));
+    await aligned('.ins-seg');
+    await page.emulateMedia({ reducedMotion:'reduce' });
+    await click('[data-kind=week]');
+    assert.equal(await page.evaluate(() => document.querySelector('.ins-seg .glass-lens').getAnimations().length), 0);
+    await aligned('.ins-seg');
+    await page.setViewportSize({width:320,height:640});
+    await aligned('.tab-bar');
+    await page.evaluate(() => strengthUpdate({workout:null,history:[],templates:[],personal:{fields:['bodyFat','waist']}}));
+    await click('[data-tab=profile]');
+    await click('[data-act=bodyMetric][data-key=waist]');
+    await aligned('.trend-filters');
+    await page.evaluate(() => {
+      const moves = [
+        {key:'dumbbell-bench-press',name:'哑铃卧推',sets:[[1,100,8,0]]},
+        {key:'timeTest',name:'计时',log:'time',sets:[[2,0,45,0]]},
+        {key:'distTest',name:'距离',log:'distance_time',sets:[[3,0,60,0]]}
+      ];
+      strengthUpdate({workout:{epoch:'phone',session:'sample',rev:1,name:'训练',startedAt:Date.now(),
+        endedAt:0,selected:1,restSeconds:90,restUntil:0,moves,marks:{},kept:[],notes:{}},
+        history:[],templates:[],personal:{},logs:[],online:false});
+    });
+    await click('[data-act=openPicker][data-mode=replace]');
+    await click('[data-act=pickEquip][data-equip=其他]');
+    await aligned('.replace-chips');
+    await click('[data-act=pickToggleAll]');
+    await click('#overlay [data-part=下肢]');
+    await aligned('#overlay .muscle-rail');
+    await aligned('#overlay .equip-index');
+    await click('button[data-act=closeOverlay]');
+    await click('[data-act=openRestSetting]');
+    await aligned('.rest-grid');
+    await click('button[data-act=closeOverlay]');
+    await click('[data-act=openMoveMenu]');
+    await aligned('.move-menu-opts');
+    await click('button[data-act=closeOverlay]');
+    await click('[data-act=timerOpen]');
+    await aligned('.inline-timer-modes');
+    await click('[data-act=openPad][data-field=distance]');
+    await aligned('.keypad-unit-seg');
+    assert.deepEqual(errors, []);
+    console.log('Glass controls passed: touch, cancellation, remount, reduced motion and all 11 layouts.');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
