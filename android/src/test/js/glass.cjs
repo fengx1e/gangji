@@ -19,9 +19,35 @@ const { resolve } = require('node:path');
       await page.waitForFunction(sel => {
         const track = document.querySelector(sel);
         const a = track.querySelector('button[aria-pressed=true]')?.getBoundingClientRect();
-        const b = track.querySelector('.glass-lens')?.getBoundingClientRect();
-        return a && b && a.width && ['left','top','width','height'].every(k => Math.abs(a[k]-b[k]) <= 1);
+        const lens = track.querySelector('.glass-lens');
+        const b = lens?.getBoundingClientRect();
+        return a && b && a.width && !lens.getAnimations().length &&
+          ['left','top','width','height'].every(k => Math.abs(a[k]-b[k]) < .1);
       }, selector);
+      const corners = await first(selector).evaluate(bar => {
+        const lens = bar.querySelector('.glass-lens');
+        const style = getComputedStyle(bar);
+        const inset = parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
+        // Browsers clamp a uniform pill radius to half the shorter side.
+        function radius(el) {
+          const r = el.getBoundingClientRect();
+          return Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), r.width / 2, r.height / 2);
+        }
+        return { inset, diff: radius(bar) - radius(lens), padding: style.padding };
+      });
+      assert.ok(Math.abs(corners.diff - corners.inset) < .1, selector + JSON.stringify(corners));
+      assert.ok(!corners.padding.includes(' '), selector + ' needs the same inset on both axes');
+    }
+    async function checkEnd(selector, end) {
+      await aligned(selector);
+      const gaps = await first(selector).evaluate(bar => {
+        const outer = bar.getBoundingClientRect();
+        const inner = bar.querySelector('.glass-lens').getBoundingClientRect();
+        return { left:inner.left - outer.left, right:outer.right - inner.right,
+          top:inner.top - outer.top, bottom:outer.bottom - inner.bottom };
+      });
+      const edges = end === 'left' || end === 'right' ? ['top', 'bottom'] : ['left', 'right'];
+      for (const edge of edges) assert.ok(Math.abs(gaps[end] - gaps[edge]) < .1, selector + JSON.stringify(gaps));
     }
     const input = await page.context().newCDPSession(page);
     async function swipe(from, to, cancel = false) {
@@ -33,18 +59,21 @@ const { resolve } = require('node:path');
       for (let i=1; i<=8; i++) await touch('touchMove', i/8);
       await touch(cancel ? 'touchCancel' : 'touchEnd');
     }
-    await aligned('.tab-bar');
+    await checkEnd('.tab-bar', 'left');
     await swipe('[data-tab=train]', '[data-tab=profile]', true);
     await aligned('.tab-bar');
     assert.equal(await first('.tab-btn.active').getAttribute('data-tab'), 'train');
     await swipe('[data-tab=train]', '[data-tab=library]');
-    await aligned('.muscle-rail');
+    await checkEnd('.muscle-rail', 'top');
+    await checkEnd('.equip-index', 'top');
     await swipe('[data-part=全部]', '[data-part=背部]');
     await aligned('.muscle-rail');
     assert.equal(await first('.rail-btn.active').innerText(), '背部');
     await swipe('.equip-mark', '.equip-mark[data-equip=自重]');
     await aligned('.equip-index');
     assert.equal(await first('.equip-mark.on').getAttribute('data-equip'), '自重');
+    await click('[data-part=有氧]');
+    await checkEnd('.muscle-rail', 'bottom');
     await click('[data-part=全部]');
     await click('[data-act=newCustomEx]');
     await click('[data-act=customPart][data-val=手臂]');
@@ -63,6 +92,8 @@ const { resolve } = require('node:path');
     await aligned('.tab-bar');
     await page.evaluate(() => strengthUpdate({workout:null,history:[],templates:[],personal:{fields:['bodyFat','waist']}}));
     await click('[data-tab=profile]');
+    await checkEnd('.tab-bar', 'right');
+    await aligned('.name-sex-row .ins-seg');
     await click('[data-act=bodyMetric][data-key=waist]');
     await aligned('.trend-filters');
     await page.evaluate(() => {
@@ -81,7 +112,7 @@ const { resolve } = require('node:path');
     await click('[data-act=pickToggleAll]');
     await click('#overlay [data-part=下肢]');
     await aligned('#overlay .muscle-rail');
-    await aligned('#overlay .equip-index');
+    await checkEnd('#overlay .equip-index', 'top');
     await click('button[data-act=closeOverlay]');
     await click('[data-act=openRestSetting]');
     await aligned('.rest-grid');

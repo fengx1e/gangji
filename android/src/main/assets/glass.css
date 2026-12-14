@@ -1,17 +1,22 @@
 /* Frosted single-choice controls. Keep the opaque surface on older WebViews. */
 .glass-track {
   --glass-radius: 999px;
+  --glass-stroke: 1px;
+  --glass-pad: 3px;
+  /* Concentric corners: subtract the entire inset from the outer radius.
+     Capsule radii clamp to half the short side of each box. */
+  --glass-inner-radius: calc(var(--glass-radius) - var(--glass-stroke) - var(--glass-pad));
   --glass-rim: var(--border-strong);
   --glass-shine: var(--border-strong);
   --glass-fill: var(--surface-2);
   --glass-lens: var(--accent-soft);
   position: relative;
   isolation: isolate;
-  border: 1px solid var(--glass-rim);
+  border: var(--glass-stroke) solid var(--glass-rim);
   border-radius: var(--glass-radius);
   background: linear-gradient(155deg, var(--border-subtle), transparent 52%), var(--glass-fill);
   box-shadow: inset 0 1px 0 var(--border), inset 0 -1px 0 var(--border-subtle);
-  padding: 3px;
+  padding: var(--glass-pad);
   gap: 2px;
   touch-action: pan-y;
   scrollbar-width: none;
@@ -38,7 +43,7 @@
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  border-radius: var(--glass-radius);
+  border-radius: var(--glass-inner-radius);
   transition: color 155ms ease;
   cursor: pointer;
 }
@@ -57,7 +62,7 @@
   z-index: -1;
   left: 0;
   top: 0;
-  border-radius: var(--glass-radius);
+  border-radius: var(--glass-inner-radius);
   border: 1px solid var(--accent-border);
   background:
     radial-gradient(ellipse at 26% 0%, var(--glass-shine), transparent 52%),
@@ -70,7 +75,7 @@
 
 .tab-bar.glass-track {
   margin: 5px 12px max(9px, env(safe-area-inset-bottom, 0px));
-  padding: 5px;
+  --glass-pad: 5px;
   box-shadow: inset 0 1px 0 var(--border), 0 5px 18px var(--border);
   touch-action: none;
 }
@@ -82,7 +87,6 @@
   height: fit-content;
   max-height: calc(100% - 14px);
   margin-top: 7px;
-  padding: 3px;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -92,7 +96,7 @@
 .muscle-rail.glass-track { width: 55px; margin-left: 5px; overflow-x: hidden; }
 .muscle-rail.glass-track > button { flex: none; padding: 13px 0; }
 .muscle-rail.glass-track.glass-scroll { touch-action: pan-y; }
-.equip-index.glass-track { width: 30px; margin-right: 4px; z-index: 4; padding-inline: 2px; }
+.equip-index.glass-track { width: 30px; margin-right: 4px; z-index: 4; --glass-pad: 2px; }
 .equip-index.glass-track > button { min-height: 0; padding: 0; height: 35px; font-size: 12px; }
 .equip-index.glass-track .equip-bubble { background: var(--glass-fill); border-color: var(--glass-rim); }
 @media (max-width: 355px) {
@@ -108,7 +112,7 @@
 .glass-track > .btn:active { transform: none; }
 .custom-seg.glass-track > button { padding: 8px 10px; }
 .replace-chips.glass-track { touch-action: pan-x; }
-.inline-timer-modes.glass-track, .keypad-unit-seg.glass-track { padding: 2px; }
+.inline-timer-modes.glass-track, .keypad-unit-seg.glass-track { --glass-pad: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .glass-track > button { transition: none; }
 }

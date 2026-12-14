@@ -9,8 +9,11 @@
   const states = new Map();
   let drag = null;
 
-  function rect(button) {
-    return { x: button.offsetLeft, y: button.offsetTop, w: button.offsetWidth, h: button.offsetHeight };
+  // Use fractional CSS pixels so the two ends of a grid or flex row have equal gaps.
+  function rect(element, bar, bounds = bar.getBoundingClientRect()) {
+    const box = element.getBoundingClientRect();
+    return { x: box.left - bounds.left - bar.clientLeft + bar.scrollLeft,
+      y: box.top - bounds.top - bar.clientTop + bar.scrollTop, w: box.width, h: box.height };
   }
 
   function place(state, to, animate) {
@@ -22,9 +25,7 @@
     if (state.motion) {
       // A quick second tap should start from the visible lens, not its old destination.
       if (animate && state.motion.playState === 'running') {
-        const r = lens.getBoundingClientRect(), track = bar.getBoundingClientRect();
-        from = { x: r.left - track.left - bar.clientLeft + bar.scrollLeft,
-          y: r.top - track.top - bar.clientTop + bar.scrollTop, w: r.width, h: r.height };
+        from = rect(lens, bar);
       }
       state.motion.cancel();
       state.motion = null;
@@ -32,18 +33,22 @@
     const end = 'translate3d(' + to.x + 'px,' + to.y + 'px,0)';
     Object.assign(lens.style, { width: to.w + 'px', height: to.h + 'px', transform: end });
     if (!animate || !from || reduced.matches || !lens.animate) return;
-    const dx = from.x - to.x + (from.w - to.w) / 2;
-    const dy = from.y - to.y + (from.h - to.h) / 2;
-    const horizontal = Math.abs(dx) >= Math.abs(dy);
-    // Stretch in the direction of travel, then settle without stretching text.
-    function frame(t, sx, sy) {
-      return { transform: 'translate3d(' + (to.x + dx * t) + 'px,' + (to.y + dy * t) + 'px,0) scale(' + sx + ',' + sy + ')' };
+    // Animate the box instead of scaling its corners and border into ellipses.
+    const horizontal = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
+    const stretch = Math.min(12, Math.abs(horizontal ? to.x - from.x : to.y - from.y) * .18);
+    function frame(t, extra) {
+      const dw = horizontal ? extra : 0, dh = horizontal ? 0 : extra;
+      const x = from.x + (to.x - from.x) * t - dw / 2;
+      const y = from.y + (to.y - from.y) * t - dh / 2;
+      return { transform: 'translate3d(' + x + 'px,' + y + 'px,0)',
+        width: (from.w + (to.w - from.w) * t + dw) + 'px',
+        height: (from.h + (to.h - from.h) * t + dh) + 'px' };
     }
     state.motion = lens.animate([
-      frame(1, from.w / to.w, from.h / to.h),
-      { ...frame(.48, horizontal ? 1.16 : .96, horizontal ? .96 : 1.16), offset: .38 },
-      { ...frame(0, horizontal ? .97 : 1.02, horizontal ? 1.02 : .97), offset: .82 },
-      { transform: end }
+      frame(0, 0),
+      { ...frame(.52, stretch), offset: .38 },
+      { ...frame(1, -stretch * .18), offset: .82 },
+      frame(1, 0)
     ], { duration: state.bar.matches('.equip-index') ? 180 : 310, easing: 'cubic-bezier(.25,.72,.32,1)' });
   }
 
@@ -52,7 +57,7 @@
     if (!bar.offsetWidth || (drag?.state === state && drag.moved)) return;
     const active = bar.querySelector('button.active, button.on, button.btn-primary, button.btn-amber');
     if (!active) { lens.hidden = true; return; }
-    const pos = rect(active);
+    const pos = rect(active, bar);
     if (!pos.w || !pos.h) return;
     if (bar.matches('.muscle-rail')) {
       bar.classList.toggle('glass-scroll', bar.scrollHeight > bar.clientHeight + 1);
@@ -154,7 +159,7 @@
     const axis = vertical ? 'y' : 'x', size = vertical ? 'h' : 'w';
     const buttons = Array.from(bar.querySelectorAll('button'));
     const next = buttons.find(btn => {
-      const r = rect(btn);
+      const r = rect(btn, bar, bounds);
       return pointer <= r[axis] + r[size] + 1;
     }) || buttons[buttons.length - 1];
     if (next !== drag.over) {
@@ -162,9 +167,10 @@
       next.classList.add('glass-hover');
       drag.over = next;
     }
-    const pos = rect(next);
-    const extent = vertical ? bar.clientHeight : bar.clientWidth;
-    pos[axis] = Math.max(3, Math.min(extent - pos[size] - 3, pointer - pos[size] / 2));
+    const pos = rect(next, bar, bounds);
+    const start = rect(buttons[0], bar, bounds);
+    const last = rect(buttons[buttons.length - 1], bar, bounds);
+    pos[axis] = Math.max(start[axis], Math.min(last[axis] + last[size] - pos[size], pointer - pos[size] / 2));
     if (!reduced.matches) place(state, pos, false);
   });
   function finish(e) {
