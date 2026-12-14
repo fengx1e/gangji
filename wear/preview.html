@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>杠迹 · 腕上体验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1012;color:white;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:auto;padding:44px 40px 32px}
+header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:24px}
+header{padding-bottom:24px;border-bottom:1px solid #303335}
+.logo{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:750}
+img{border-radius:26%;width:36px}
+small,footer{color:#a4abb0;font-size:14px;line-height:1.8}
+button{border:1px solid #414448;border-radius:32px;background:none;color:#e3e7e8;padding:10px 20px;cursor:pointer}
+button:hover{border-color:#c8ff2e;color:#c8ff2e}
+h1{font-size:clamp(28px,4vw,44px);margin:32px 0 10px;letter-spacing:-.03em}
+p{margin:0;color:#bcc3c9;line-height:1.75}
+section{justify-content:space-around;flex-wrap:wrap;margin:18px 0 32px}
+article{text-align:center;min-width:165px}
+.case.compact{border-radius:44px}.compact iframe{width:205px;height:290px;border-radius:36px}
+nav{display:flex;gap:8px}
+nav button:first-child{color:#c8ff2e;border-color:#485334}
+@media(max-width:1100px) and (min-width:680px){article{width:45%}}
+@media(max-width:660px){header{flex-wrap:wrap}section{flex-direction:column}}
+figure{height:362px;display:flex;justify-content:center;align-items:center;margin:0;position:relative}
+.case{position:relative;isolation:isolate;border-radius:50%;background:linear-gradient(135deg,#767c7f 1%,#292d31 25%,#151617 48%,#44494c 81%,#757b80);
+padding:10px;box-shadow:0 14px 28px #000a,inset 0 0 0 1px #ffffff33}
+.case:before{content:"";position:absolute;z-index:-1;right:-5px;top:32%;width:7px;height:14%;border-radius:0 4px 4px 0;
+background:repeating-linear-gradient(#595d5e 0px,#232526 2px)}
+iframe{border:3px solid #070707;background:black;display:block;border-radius:inherit;width:266px;height:266px}
+.square{border-radius:52px}.square iframe{width:241px;height:286px;border-radius:43px}
+.band{border-radius:80px;padding:7px}.band iframe{width:127px;height:302px}
+b{font-size:17px;display:block;margin-bottom:7px}
+i{font-style:normal;color:#c8ff2e;font-weight:600;margin-right:9px;font-family:monospace}
+ .compare,#views{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.compare{margin-top:22px;color:#cbd1d9;font-size:14px}
+.compare span{margin-right:8px}
+.compare button{padding:7px 16px}
+button[aria-pressed=true]{color:#0c1012;background:#c8ff2e;border-color:#c8ff2e}
+footer{border-top:1px solid #303335;padding-top:20px;flex-wrap:wrap}
+@media(max-width:660px){main{padding:20px 14px}header{gap:8px}.logo{font-size:16px}button{padding:9px 12px}}
+</style>
+<main>
+<header><div class="logo"><img alt="" src="data:image/png;base64,__ICON__">杠迹 · 腕上训练</div><nav><button id="home">从头开始</button><button id="reset">分步演示</button></nav></header>
+<h1>同一组训练，四种屏幕</h1>
+<p>点重量或次数卡片，用加减键调整。再点中间的数字，就能直接输入。完成一组后自动开始休息。</p>
+<div class="compare"><span>同屏对比</span><div id="views"></div>
+<button id="pair">模拟手机联动</button><button id="gain" hidden>手机加重 0.5 kg</button></div>
+<section>
+<article><figure><div class="case"><iframe title="圆表"></iframe></div></figure>
+<b><i>01</i>记录一组</b><small>圆表 · 点卡片编辑</small></article>
+<article><figure><div class="case square"><iframe title="方表"></iframe></div></figure>
+<b><i>02</i>组间休息</b><small>方表 · 调整时间或跳过</small></article>
+<article><figure><div class="case compact"><iframe title="窄方表"></iframe></div></figure>
+<b><i>03</i>调整重量</b><small>窄方表 · 点数字打开键盘</small></article>
+<article><figure><div class="case band"><iframe title="窄屏"></iframe></div></figure>
+<b><i>04</i>选择动作</b><small>手环 · 左右切换动作</small></article>
+</section>
+<footer><span>点「取消」或「总览」查看训练计划。每块表都能独立操作，切换场景会重置演示。</span><span>布局预览 · 模拟数据 · 离线运行</span></footer>
+</main>
+<script>
+const face=__FACE__
+const scenes={'选动作':[], '记组':['main'],'编辑':['main','weight'],'键盘':['main','weight','unit','4','2','dot','5'],
+  '休息':['main','main'],'总览':['main','plan'],'结束':['main','plan','slot3']}
+const captions=Array.from(document.querySelectorAll('article'),el=>[el.querySelector('b').lastChild.textContent,el.querySelector('small').textContent])
+const names=['圆表','宽方表','窄方表','跑道屏']
+const sizes=['466 × 466','432 × 514','336 × 480','212 × 520']
+function reset(scene,paired=false){
+  document.querySelector('#pair').setAttribute('aria-pressed',String(paired))
+  document.querySelector('#gain').hidden=!paired
+  const starts=[['main'],['right','main','main'],['right','right','main','weight'],[]]
+  document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',String(!paired && scene===b.textContent)))
+  document.querySelectorAll('iframe').forEach((frame,i)=>{
+    const actions=paired?[]:scene?scenes[scene]:starts[i]
+    frame.srcdoc=face.replace('<script>','<script>window.GangjiDemo='+JSON.stringify({actions,paired})+';')
+    const article=frame.closest('article')
+    article.querySelector('b').lastChild.textContent=scene?names[i]:captions[i][0]
+    article.querySelector('small').textContent=scene?sizes[i]+' · '+(paired?'模拟手机联动':scene):captions[i][1]
+  })
+}
+for (const name of Object.keys(scenes)) {
+  const button=document.createElement('button')
+  button.textContent=name
+  button.onclick=()=>reset(name)
+  document.querySelector('#views').appendChild(button)
+}
+document.querySelector('#pair').onclick=()=>reset('记组',true)
+document.querySelector('#gain').onclick=()=>document.querySelectorAll('iframe').forEach(frame=>{
+  if(frame.contentWindow.adjustPhone)frame.contentWindow.adjustPhone()
+})
+document.querySelector('#home').onclick=()=>reset('选动作')
+document.querySelector('#reset').onclick=()=>reset()
+reset('记组')
+</script></html>

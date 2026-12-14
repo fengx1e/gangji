@@ -2,6 +2,7 @@ package com.strengthvela.training;
 
 import android.Manifest;
 import android.app.Activity;
+import com.strengthvela.testlink.Peer;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -415,6 +416,16 @@ public final class MainActivity extends Activity {
                 if (!nearby()) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, NEARBY);
                 else training.link.requestPermission();
             }
+            case "androidWatch" -> new android.app.AlertDialog.Builder(this)
+                .setTitle("连接安卓表 · 实验功能")
+                .setMessage("将暂停小米手表联动。选中的已配对设备可查看和编辑当前训练，包括结束训练。仅使用可信设备和模拟数据。请先在手表点「连接手机」。")
+                .setPositiveButton("选已配对的表", (dialog, which) -> pickAndroidWatch())
+                .setNegativeButton("取消", null).show();
+            case "xiaomiWatch" -> {
+                if (training.link.androidMode()) training.selectWatch(null);
+                toast("已使用小米手表连接");
+                sendState();
+            }
             case "companion" -> {
                 Intent intent = getPackageManager().getLaunchIntentForPackage("com.mi.health");
                 if (intent == null) intent = getPackageManager().getLaunchIntentForPackage("com.xiaomi.wearable");
@@ -575,6 +586,11 @@ public final class MainActivity extends Activity {
             updateIslandStatus();
             return;
         }
+        if (code == Peer.REQUEST_CONNECT) {
+            if (nearby()) pickAndroidWatch();
+            else toast("未获得蓝牙权限，原连接保持不变");
+            return;
+        }
         if (code != NEARBY) return;
         boolean manual = connectionPermission;
         connectionPermission = false;
@@ -587,6 +603,14 @@ public final class MainActivity extends Activity {
         } else if (training.state.active()) {
             requestNotificationPermission();
         }
+    }
+
+    private void pickAndroidWatch() {
+        Peer.choose(this, device -> {
+            training.selectWatch(device);
+            toast("正在等待安卓表回执");
+            sendState();
+        }, () -> {});
     }
 
     private void connectWatch() {

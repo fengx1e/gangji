@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+evaluationDependsOn(':android')
+def phoneSigning = project(':android').android.signingConfigs.getByName('localTest')
+
+android {
+    namespace 'com.strengthvela.wrist'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.strengthvela.wrist'
+        versionCode 3
+        versionName '0.2.1'
+        minSdk 26
+        targetSdk 35
+    }
+    signingConfigs {
+        paired { initWith(phoneSigning) }
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.paired }
+    }
+    sourceSets.main {
+        java.srcDir '../common'
+        assets.srcDir '../../../build/wear/apk'
+        res.srcDir '../../../build/wear/watch-res'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Generate the WebView entrypoint even when building a clean checkout from Android Studio.
+def prepareWatch = tasks.register('prepareWatch', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'node', 'wear/prepare.mjs'
+}
+tasks.named('preBuild').configure { dependsOn prepareWatch }
