@@ -70,6 +70,9 @@ class UpperArc(UpperDumbbells):
             super().setup()
 
     def camera(self, scene):
+        if self.action == "耸肩" and self.posture == "prone":
+            frame_camera(scene, (0.86, 5.6, 2.7), (0, -0.04, 0.86), 4.35, 67)
+            return
         if self.action == "面拉":
             frame_camera(scene, (0.3, -5.0, 3.4), (0, -0.2, 0.75), 4.05, 66)
             return
@@ -98,6 +101,8 @@ class UpperArc(UpperDumbbells):
         if self.action == "耸肩":
             return unit(s * 0.32, 0.015, -1), unit(s * 0.12, -0.08, -1)
         if self.action == "直立划船":
+            if self.params.get("target") == "upper_chest":
+                return upright(s, u)[0], unit(-s * (0.11 + 0.48 * u), -0.58, -1 + 0.82 * u)
             return upright(s, u)
         if self.action == "夹胸/飞鸟":
             angle = radians(2 + 89 * u)

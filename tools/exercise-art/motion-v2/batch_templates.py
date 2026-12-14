@@ -551,7 +551,7 @@ class UpperDumbbells(Dumbbells):
                 self.pf.cyl(
                     "Decline ankle pad",
                     0.038,
-                    0.56 if self.action == "夹胸/飞鸟" else 0.43,
+                    0.64 if self.action == "夹胸/飞鸟" else 0.43,
                     (0, -0.576, platform + 0.169),
                     (0, 90, 0),
                     mat="pad",
@@ -741,7 +741,10 @@ class UpperDumbbells(Dumbbells):
                 -s * 0.17, -0.06, 0.97
             )
         if self.action == "弯举":
-            return unit(s * 0.34, 0.025 if self.angle < -20 else -0.09, -1), unit(
+            if self.angle < -20:
+                angle = radians(21 + 113 * u)
+                return unit(s * 0.29, 0.025, -1), unit(-s * 0.08, -sin(angle), -cos(angle))
+            return unit(s * 0.34, -0.09, -1), unit(
                 s * 0.04,
                 -sin(radians(29 + (77 if self.grip == "supinated" else 86) * u)),
                 -cos(radians(29 + (77 if self.grip == "supinated" else 86) * u)),

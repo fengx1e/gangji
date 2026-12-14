@@ -26,7 +26,7 @@ class HipExtension:
         self.raised = ex.params["foot_contact"] == "bench"
         self.single = ex.params["limb_mode"] == "unilateral"
         # Clear the flexing thigh so it cannot carry the plate off the pelvis.
-        self.load_offset = 0.055 if self.single else -0.067
+        self.load_offset = 0.021 if self.single else -0.067
         self.body = body
         self.p = pose
         self.gear = Equipment(scene)
