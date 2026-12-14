@@ -174,6 +174,7 @@ class BarRig:
             palm = rot @ offset
             dx = self.half - elbow.x - palm.x
         center = elbow + b * finger + palm
+        center -= self.gear.grips["L"].target.location
         self.bar.location = (0, center.y, center.z)
         for side, s in SIDES:
             self.reach(
@@ -406,7 +407,8 @@ class Seal(BarRig):
         from rigging import lock
         from variants import patch
 
-        self.p.set_pelvis((0, 0, 0.912), pitch_deg=90)
+        self.overhang = "bench_anchor" in self.params.get("modifiers", [])
+        self.p.set_pelvis((0, 0, 0.912), pitch_deg=96 if self.overhang else 90)
         self.p.set_spine(head_pitch_deg=-9)
         self.half = 0.283
         self.anchors = {}
@@ -414,21 +416,33 @@ class Seal(BarRig):
             bent_leg(
                 self.p,
                 side,
-                Vector((s * 0.121, 0.799, 0.891)),
+                Vector(
+                    (
+                        s * 0.121,
+                        (0.79 if self.overhang else 0.799),
+                        0.894 if self.overhang else 0.891,
+                    )
+                ),
                 unit(s * 0.07, -0.1, -1),
                 67,
             )
             self.anchors[side] = lock(self.p, self.pf, "foot." + side)
-        z = float(patch(self, "trunk")[:, 2].min())
+        pts = patch(self, "trunk")
+        edge = -0.268 if self.overhang else -0.648
+        z = float(pts[pts[:, 1] >= edge, 2].min())
         self.chest_pad = self.pf.pad(
-            "High bench", (0.27, 1.54, 0.064), (0, 0.122, z - 0.033)
+            "High bench",
+            (0.27, 0.892 - edge, 0.064),
+            (0, (0.892 + edge) * 0.5, z - 0.033),
         )
-        for y in (0.58, -0.59):
+        for y in (0.58, -0.132 if self.overhang else -0.59):
             self.pf.box("Trestle", (0.135, 0.062, z - 0.065), (0, y, (z - 0.065) / 2))
             self.pf.box("Cross foot", (0.56, 0.12, 0.035), (0, y, 0.0175))
         self.radius = 0.162
 
     def sample(self, u):
+        if self.overhang:
+            return self.symmetric(lean(2 + 130 * u), lean(-10 + 10 * u), 0.36)
         return self.symmetric(lean(2 + 106 * u), lean(-10 - 21 * u), 0.36)
 
     def measure(self, u, p, ids, patches, pen, contact):
@@ -436,16 +450,32 @@ class Seal(BarRig):
         raised = self.bar.location.z + RADIUS
         pen["shaft / bench"] = 1000 * max(0, raised - z)
         if "bench_anchor" in self.params.get("modifiers", []) and u > 0.999:
-            contact["shaft / bench"] = 1000 * abs(z - raised)
+            contact["shaft / bench"] = (
+                1000
+                * ((z - raised) ** 2 + max(0, -0.268 - self.bar.location.y) ** 2) ** 0.5
+            )
 
     def foot_measurements(self, u, side):
         return self.anchors[side], None
 
     def camera(self, scene):
-        frame_camera(scene, (4.85, -3.27, 1.72), (0, 0, 0.708), 4.24, 64)
+        frame_camera(
+            scene,
+            (5.11, -0.74, 1.04) if self.overhang else (4.85, -3.27, 1.72),
+            (0, 0, 0.708),
+            4.24,
+            64,
+        )
 
 
 def bar_constructor(ex):
+    if (
+        ex.motion in ("深蹲", "弓步/分腿蹲")
+        or ex.params.get("lower_variant") == "good_morning"
+    ):
+        from bar_legs import BarLunge, BarSquat
+
+        return BarLunge if ex.motion == "弓步/分腿蹲" else BarSquat
     if ex.motion == "髋铰链":
         from bar_lifts import Pull
 

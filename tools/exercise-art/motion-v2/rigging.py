@@ -204,6 +204,7 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced
         balanced == "circuit"
         or getattr(getattr(setup, "__self__", None), "kind", None) == "barbell"
     ):
+        scene.frame_set(38)
         scene.frame_set(89)
     scene.frame_set(1)
     update()

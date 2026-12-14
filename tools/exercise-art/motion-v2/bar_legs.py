@@ -1,0 +1,154 @@
+"""Shared lower body drives, with a rigid bar constrained to the shoulder frame."""
+
+
+import numpy as np
+from assemblies import RADIUS
+from balance import Stride
+from bar_motion import BarRig
+from batch_templates import Dumbbells, Lunge, SquatHinge, unit
+from mathutils import Vector
+from rigging import SIDES, lock
+from studio import frame_camera, update
+
+
+class ShoulderLoad(BarRig):
+    leg_motion = True
+    shared = False
+    calibrate_feet = Dumbbells.calibrate_feet
+
+    def setup(self):
+        self.foot_anchors = {}
+        self.foot_floor = {s: 0.0 for s, _ in SIDES}
+        self.fixed = dict.fromkeys(("L", "R"), True)
+        self.ankles = {
+            side: Vector((s * self.width, -0.034, 0.067)) for side, s in SIDES
+        }
+        self.load = self.params.get("load_position") or "back_rack"
+        self.half = {"front_rack": 0.273, "back_rack": 0.374, "overhead": 0.451}.get(
+            self.load, 0.253
+        )
+        self.leg_setup()
+        self.place(0)
+        for side, s in SIDES:
+            if self.fixed[side]:
+                a = lock(self.p, self.pf, "foot." + side)
+            else:
+                a = self.pf.empty("Moving foot target." + side)
+                a.rotation_mode = "QUATERNION"
+                a.matrix_world = (
+                    self.rig.matrix_world @ self.p.pose["foot." + side].matrix
+                )
+                if getattr(self, "direction", None) == "backward":
+                    c = self.p.pose["foot." + side].constraints.new("COPY_LOCATION")
+                    c.target = a
+                    c.owner_space = c.target_space = "WORLD"
+            self.foot_anchors[side] = a
+
+    def rack(self, u):
+        basis = self.rig.matrix_world.to_3x3().normalized()
+        sh = (self.joint("upperarm01") + self.joint("upperarm01", "R")) * 0.5
+        if self.load == "overhead":
+            return self.symmetric(unit(0, 0.04, 1), unit(0, -0.10, 1), 0.556)
+        front = self.load == "front_rack"
+        self.bar.location = sh + basis @ Vector(
+            (0, -0.122 if front else 0.087, 0.072 if front else 0.052)
+        )
+        for side, s in SIDES:
+            finger = unit(0, -0.936, 0.45) if front else unit(0, -0.1, 1)
+            pole = unit(0.48 * s, -1, -0.18) if front else unit(0.62 * s, -0.34, -1)
+            self.reach(side, self.axis(side), basis @ finger, basis @ pole)
+        return [self.bar, *self.goals.values()]
+
+    def sample(self, u):
+        self.place(u)
+        objects = self.rack(u)
+        for side, a in self.foot_anchors.items():
+            if not self.fixed[side]:
+                a.location = self.ankle_targets[side]
+                objects.append(a)
+        update()
+        return objects
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        if (
+            self.load in ("back_rack", "front_rack")
+            and self.params["equipment"] != "safety_squat_bar"
+        ):
+            pts = p[np.concatenate([ids[i] for i in ("trunk", "upper.L", "upper.R")])]
+            r = np.linalg.norm(pts[:, 1:] - np.array(self.bar.location)[1:], axis=1)
+            contact["shoulder / shaft"] = float(abs(r.min() - RADIUS) * 1000)
+
+    def foot_measurements(self, u, side):
+        return self.foot_anchors[side], self.foot_floor[side]
+
+    def camera(self, scene):
+        frame_camera(scene, (4.14, -3.26, 1.48), (0, -0.065, 0.849), 4.28, 66)
+
+
+class BarLunge(ShoulderLoad, Lunge):
+    def leg_setup(self):
+        if (
+            self.params.get("foot_contact") == "rear_on_bench"
+            or self.params.get("step_direction") == "walking"
+        ):
+            Stride.setup(self)
+        else:
+            Lunge.setup(self)
+
+    def place(self, u):
+        if self.rear_lift or self.direction == "walking":
+            return Stride.place(self, u)
+        return Lunge.place(self, u)
+
+    stride = Stride.stride
+
+    def foot_measurements(self, u, side):
+        if self.rear_lift or self.direction == "walking":
+            return Stride.foot_measurements(self, u, side)
+        return Lunge.foot_measurements(self, u, side)
+
+    def camera(self, scene):
+        frame_camera(
+            scene,
+            (5.15, -1.51, 1.1),
+            (
+                0,
+                0.258
+                if self.direction == "backward"
+                else -0.272
+                if self.direction == "forward"
+                else 0.01,
+                0.85,
+            ),
+            4.32,
+            65,
+        )
+
+
+class BarSquat(ShoulderLoad):
+    place = SquatHinge.place
+
+    def leg_setup(self):
+        self.action = "squat" if self.ex.motion != "髋铰链" else "rdl"
+        self.kickstand = False
+        self.root_z = 0.866
+        self.heel = self.params.get("foot_contact") == "heel_block"
+        if self.heel:
+            for side, s in SIDES:
+                a = self.ankles[side]
+                self.pf.cyl(
+                    "Heel plate." + side,
+                    0.106,
+                    0.033,
+                    (a.x, a.y + 0.06, 0.0165),
+                    mat="plate",
+                )
+        self.calibrate_feet(lambda: self.place(0))
+        if self.action == "squat":
+            for a in self.ankles.values():
+                a.z += 0.005
+
+    def camera(self, scene):
+        if self.load == "overhead":
+            return SquatHinge.camera(self, scene)
+        return super().camera(scene)

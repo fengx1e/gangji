@@ -185,7 +185,7 @@ class Pull(BarRig):
         # Use a small, nonzero elbow bend so the IK plane remains defined.
         angle = 19 + 12 * depth if self.hack else 0 if self.hex else (-17 + 9 * depth)
         if not (self.hex or self.rdl or self.hack or self.rack or self.sumo):
-            angle += 6 * depth - (5 if self.snatch else 0) * sin(3.141593 * depth)
+            angle += 6 * depth - (10 if self.snatch else 0) * sin(3.141593 * depth)
         flare = (self.half - 0.206) / 0.495 + 0.149
         if self.hex:
             flare = 0.37
