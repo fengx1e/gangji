@@ -591,11 +591,11 @@ class UpperDumbbells(Dumbbells):
         rot = palm_rotation(self.p.rig, side, axis, UP, sign)
         _, v, w, c = _palm_frame_in_wrist_local(self.p.rig, side)
         shoulder = self.p.bone_world_head("upperarm01." + side)
-        center = Vector((sign * 0.049, shoulder.y - 0.14, shoulder.z + 0.255 + 0.337 * amount))
+        center = Vector((sign * 0.049, shoulder.y - 0.16, shoulder.z + 0.29 + 0.27 * amount))
         wrist = center - rot @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
         item = self.gear.grips[side]
         orient_prop(item.carrier, center, axis, UP)
-        solve(self.p, side, wrist, rot, Vector((sign * 0.44, -1, -0.1)))
+        solve(self.p, side, wrist, rot, Vector((sign * 1.36, -1, -0.15)))
         goal = self.goals[side]
         goal.location = wrist - center
         goal.rotation_mode = "QUATERNION"
@@ -666,6 +666,14 @@ class UpperDumbbells(Dumbbells):
         if abs(self.angle + 90) > 1:
             self.back_panel(xyz)
             self.pf.pad("Bench seat", (0.35, 0.30, 0.055), (0, -0.07, height - 0.0275))
+            if self.angle > -90:
+                rear = self.chest_pad.location.y + 0.075
+                for name, y in (("Front", -0.065), ("Rear", rear)):
+                    self.pf.box(name + " base", (0.51, 0.088, 0.044), (0, y, 0.022))
+                    self.pf.box(name + " post", (0.074, 0.073, 0.36), (0, y, 0.218))
+                self.pf.box(
+                    "Bench rail", (0.075, rear + 0.065, 0.06), (0, (rear - 0.065) / 2, 0.065)
+                )
         else:
             fit = float(xyz[:, 2].min())
             pos = list(self.base_xyz)
