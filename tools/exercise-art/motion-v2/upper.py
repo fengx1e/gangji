@@ -65,6 +65,8 @@ class FreeUpper:
             and self.support == "bench_chest"
         ):
             raise ValueError("当前装配缺少贴墙或架高平凳的固定点")
+        if self.row and self.mode == "unilateral" and self.support == "bench_chest":
+            raise ValueError("单臂胸托划船需要非工作手扶凳沿的独立接触约束")
 
         self.posture = params["body_setup"]
         self.pitch = 0
