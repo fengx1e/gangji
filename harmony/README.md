@@ -13,6 +13,12 @@
 3. 新开空白训练后放弃，历史应无新增。试用「我的」里的体重记录、主题和「关于杠迹」里的本次读写状态。日志只在内存里保留最近 20 条。
 4. 关闭应用后重进，确认模板、历史、主题、身体记录仍在。不要卸载或清除数据来模拟重启。
 
+## 训练通知（0.1.1）
+
+首次主动开始训练时，若系统尚未允许通知，应用会请求授权。拒绝授权不影响训练和保存。允许后，可下拉通知中心核对「杠迹 · 训练中」的组数。休息时显示手机记录的截止时刻，调整或跳过后更新同一条通知。点开通知返回应用，通知保留。保存或放弃后撤销。手动划掉后，本次运行中同一场训练的进度更新不再重新发出通知。重新启动应用会根据本地训练记录恢复或清理通知。
+
+[普通通知](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-references/js-apis-inner-notification-notificationrequest/)不能强制禁止移除，也没有系统秒级倒计时。系统暂停进程期间，到点后的文字刷新可能推迟。通知中的绝对时刻仍可供参考。最后一次更新 24 小时后自动清理。没有使用虚假长时任务、实况窗权益或云推送。需真机验证首次授权、手动清除、锁屏刷新、回到应用、拒绝授权和训练结束撤销。
+
 ## 从源码构建与体验
 
 在仓库根目录使用 JDK 21、Gradle Wrapper 和 Node.js 24。首次构建需从 Maven Central 取得 TeaVM 和 android-json。此独立构建不依赖 Android SDK、小米 SDK 或签名。
@@ -52,7 +58,7 @@ Android 将三套预设抽到 StarterPlans，共享页面为鸿蒙和演示隐�
 ## 当前限制
 
 - 当前整份序列化快照并同步写文件。正式版应先测试千次训练的负载，按会话分行存储历史，将保存与结束训练置于同一事务。后台通知不能依赖网页持续运行。
-- 未接入系统休息通知、媒体与照片、备份迁移、系统分享、自动读取剪贴板、云同步或实际手表通信。原生层将来需处理消息回执、重复投递和离线恢复。
+- 未接入后台到点响铃、实况窗、媒体与照片、备份迁移、系统分享、自动读取剪贴板、云同步或实际手表通信。原生层将来需处理消息回执、重复投递和离线恢复。
 - 五个选项对应两种几何形态，按比例缩放。圆形 466 × 466 参考 [华为 WATCH 5](https://consumer.huawei.com/cn/wearables/watch-5/specs/)、[GT 5](https://consumer.huawei.com/sg/wearables/watch-gt5/specs/)、[vivo WATCH 3](https://www.vivo.com.cn/vivo/param/vivowatch3) 和 [WATCH 5](https://www.vivo.com.cn/vivo/param/vivowatch5)。竖向矩形 408 × 480 参考 [FIT 4](https://consumer.huawei.com/cn/wearables/watch-fit4/specs/)。演示不验证原生安装、蓝牙、锁屏、振动、功耗或 vivo 与鸿蒙的连接能力。
 - 官方参考包括 [Web 组件](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/arkts-basic-components-web/)、[JS 代理](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/arkts-basic-components-web-attributes/) 和 [文件接口](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-references/js-apis-file-fs/)。
 - 核心依赖 TeaVM 与 Android Open Source Project 的 android-json，按 [Apache 2.0](web/Apache-2.0.txt) 附带许可。其他资料见[项目声明](../THIRD_PARTY_NOTICES.md)与 [assets/licenses](../android/src/main/assets/licenses)。

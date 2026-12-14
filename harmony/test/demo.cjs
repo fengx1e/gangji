@@ -87,6 +87,7 @@ function phoneAssets(hap) {
     packaged.setDefaultTimeout(4500);
     await packaged.addInitScript(() => {
       window.GangjiDisk = {
+        syncNotice: (...args) => { window.latestNotice = args; },
         read: () => localStorage.getItem('sandbox') || '',
         commit: value => { localStorage.setItem('sandbox',value); return true; }
       };
@@ -122,6 +123,7 @@ function phoneAssets(hap) {
     assert.equal(await packaged.evaluate(() => JSON.parse(localStorage.sandbox).personal.latest.weight),72.5);
     assert.equal(await packaged.evaluate(() => strengthBack()),true);
     await packaged.locator('[data-act=startTpl]').first().click();
+    assert.deepEqual(await packaged.evaluate(() => latestNotice),[0,20,0,true]);
     for (const [field, number] of [['weight','52.5'],['reps','8']]) {
       await packaged.locator('[data-act=openPad][data-id="1"][data-field="'+field+'"]').click();
       for (const digit of number) await packaged.locator('[data-act=padKey][data-val="'+digit+'"]').click();
@@ -132,6 +134,8 @@ function phoneAssets(hap) {
     await packaged.locator('[data-act=toggleDone].checked').first().waitFor();
     assert.deepEqual(await packaged.evaluate(() => JSON.parse(localStorage.sandbox).workout.moves[0].sets[0]),[1,525,8,1]);
     assert.equal(await packaged.locator('[data-cmd=reconnect]').isVisible(),false);
+    const deadline = await packaged.evaluate(() => JSON.parse(localStorage.sandbox).workout.restUntil);
+    assert.deepEqual(await packaged.evaluate(() => latestNotice),[1,20,deadline,false]);
     await packaged.evaluate(() => { GangjiDisk.commit = () => false; });
     const finish = async () => {
       await packaged.locator('[data-act=openFinish]').click();
@@ -139,9 +143,11 @@ function phoneAssets(hap) {
     };
     await finish();
     await packaged.getByText('写入失败，已保留上次记录').waitFor();
+    assert.deepEqual(await packaged.evaluate(() => latestNotice),[1,20,deadline,false]);
     await packaged.locator('[data-act=toggleDone].checked').first().waitFor();
     await packaged.reload();
     await finish();
+    assert.deepEqual(await packaged.evaluate(() => latestNotice),[-1,0,0,false]);
     await packaged.reload();
     assert.equal(await packaged.evaluate(() => JSON.parse(localStorage.sandbox).history.length),1);
     await packaged.unrouteAll();

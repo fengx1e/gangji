@@ -1,3 +1,4 @@
+import { WorkoutNotice } from './WorkoutNotice';
 import { webview } from '@kit.ArkWeb';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
@@ -6,8 +7,15 @@ import { common } from '@kit.AbilityKit';
 class SnapshotStore {
   private path: string;
 
-  constructor(dir: string) {
-    this.path = dir + '/training-v1.json';
+  private notice: WorkoutNotice;
+
+  constructor(context: common.UIAbilityContext, warn: (message: string) => void) {
+    this.path = context.filesDir + '/training-v1.json';
+    this.notice = new WorkoutNotice(context, warn);
+  }
+
+  syncNotice(done: number, total: number, until: number, start: boolean): void {
+    this.notice.sync(done, total, until, start);
   }
 
   read(): string {
@@ -46,7 +54,13 @@ class SnapshotStore {
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
   private ability: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-  private store: SnapshotStore = new SnapshotStore(this.ability.filesDir);
+  private store: SnapshotStore = new SnapshotStore(this.ability, (message: string) => {
+    try {
+      this.getUIContext().getPromptAction().showToast({ message: message });
+    } catch {
+      // No window is available while the app is backgrounded.
+    }
+  });
 
   onBackPress(): boolean {
     this.controller.runJavaScript('typeof strengthBack === "function" && strengthBack()')
@@ -67,7 +81,7 @@ struct Index {
         .javaScriptProxy({
           object: this.store,
           name: 'GangjiDisk',
-          methodList: ['read', 'commit'],
+          methodList: ['read', 'commit', 'syncNotice'],
           controller: this.controller
         })
         .width('100%')

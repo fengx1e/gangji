@@ -20,10 +20,33 @@ function createPhone(core, disk, now, render, demo) {
     logs.unshift(date.toTimeString().slice(0, 8) + '  ' + message);
     logs.length = Math.min(logs.length, 20);
   }
+  let lastNotice = '';
+  function syncNotice(start) {
+    if (demo) return;
+    const w = state.workout;
+    const active = w.session && !w.endedAt;
+    let done = active ? 0 : -1, total = 0;
+    if (active) {
+      for (const group of [...(w.kept || []), ...w.moves]) {
+        total += group.sets.length;
+        for (const row of group.sets) if (row[3] === 1) ++done;
+      }
+    }
+    const until = active && w.restUntil > now() ? w.restUntil : 0;
+    const stamp = [w.session, done, total, until].join('/');
+    if (lastNotice === stamp) return;
+    try {
+      disk.syncNotice(done, total, until, start);
+      lastNotice = stamp;
+    } catch {
+      record('通知接口不可用');
+    }
+  }
+
   function publish() {
     render(copy({
       ...state, app: { localOnly: true, manualPlan: true, platform: demo ? '浏览器演示' : 'HarmonyOS',
-        version: demo ? '0.1.0 预览版' : '0.1.0 测试版' },
+        version: demo ? '0.1.1 预览版' : '0.1.1 测试版' },
       online: false, hasNode: false, status: demo ? '本地表型预览' : '尚未接入设备',
       logs, exerciseMedia: [], photos: [], customMedia: {}
     }), copy(wire));
@@ -46,6 +69,7 @@ function createPhone(core, disk, now, render, demo) {
     state.workout = result.workout;
     wire = result.wire;
     record(raw === '' ? '已加载初始计划' : '已读取本地记录');
+    syncNotice(false);
     publish();
   }
 
@@ -140,6 +164,7 @@ function createPhone(core, disk, now, render, demo) {
     record('已写入本地记录');
     state = next;
     wire = nextWire;
+    syncNotice(cmd.action === 'start');
     publish();
   }
   return { ready, apply, publish };

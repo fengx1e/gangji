@@ -6,20 +6,52 @@ import { eventFor, current, readState } from '../../vela/src/common/protocol.js'
 
 function phone(demo = true) {
   let data = '', time = 1800000000000, frame, wire, host;
-  const disk = { read: () => data, commit: value => { data = value; return true; } };
+  const events = [];
+  const disk = { syncNotice: (...args) => events.push(args), read: () => data, commit: value => { data = value; return true; } };
   const boot = () => {
     host = createPhone(core, disk, () => time, (model, state) => { frame = model; wire = state; }, demo);
     host.ready();
   };
   boot();
   return {
-    boot, disk, get frame() { return frame; }, get wire() { return wire; },
+    boot, disk, events, get frame() { return frame; }, get wire() { return wire; },
     tick(ms) { time += ms; },
     send(action, params) { host.apply({ session: frame.workout.session, action, ...params }); },
     event(op, value) { return eventFor(wire, 'preview', 1, op, value, time); },
     start(template = frame.templates[0]) { this.send('start', { template }); }
   };
 }
+
+test('local notification follows committed progress, rest, restart, finish and discard', () => {
+  const p = phone(false);
+  assert.deepEqual(p.events, [[-1,0,0,false]]);
+  p.start();
+  assert.deepEqual(p.events.at(-1),[0,20,0,true]);
+  p.send('edit',{op:'weight',id:1,expected:450,value:525});
+  assert.equal(p.events.length,2);
+  p.send('edit',{op:'done',id:1,expected:0,value:1});
+  const {restUntil,restToken:token} = p.frame.workout;
+  assert.deepEqual(p.events.at(-1),[1,20,restUntil,false]);
+  p.send('edit',{op:'rest',id:0,expected:0,value:10,token});
+  p.boot();
+  assert.deepEqual(p.events.at(-1),[1,20,restUntil+10000,false]);
+  p.send('edit',{op:'rest',id:0,expected:0,value:0,token});
+  assert.deepEqual(p.events.at(-1),[1,20,0,false]);
+  const commit = p.disk.commit;
+  p.disk.commit = () => false;
+  assert.throws(() => p.send('finish'));
+  assert.deepEqual(p.events.at(-1),[1,20,0,false]);
+  p.disk.commit = commit;
+  p.send('finish');
+  assert.deepEqual(p.events.at(-1),[-1,0,0,false]);
+  p.start();
+  p.send('discard');
+  assert.deepEqual(p.events.at(-1),[-1,0,0,false]);
+  p.disk.syncNotice = () => { throw Error('no permission'); };
+  p.start();
+  assert.ok(p.frame.workout.session);
+  assert.equal(p.frame.logs[0].includes('通知接口不可用'),true);
+});
 
 test('phone imports a plan and new custom exercises together, never replacing existing data', () => {
   const p = phone(false);

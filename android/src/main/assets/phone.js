@@ -1435,7 +1435,7 @@
         '</section><section class="card profile-card"><h2>本次运行日志</h2>' +
         '<div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
         '<p class="profile-note">仅显示最近 20 条读写状态，重启后清空。</p>' +
-        '</section><p class="profile-note">本版本暂不提供备份、系统通知、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
+        '</section><p class="profile-note">本版本暂不提供备份、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
       return;
     }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
