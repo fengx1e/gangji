@@ -27,7 +27,7 @@ def stance_width(ex):
         "hip_width": 0.129,
         "shoulder_width": 0.166,
         "wide": 0.213,
-        "sumo": 0.245,
+        "sumo": 0.29,
         "staggered": 0.14,
         "split": 0.112,
         "kickstand": 0.118,
@@ -321,7 +321,7 @@ class SquatHinge(Dumbbells):
             self.ankles["L"].y = -0.102
             self.ankles["R"].y = 0.132
             self.ankles["R"].z = 0.106
-        self.root_z = 0.865
+        self.root_z = 0.835 if self.params.get("stance") == "sumo" else 0.865
         self.heel = self.params.get("foot_contact") == "heel_block"
         if self.heel:
             for side, step in SIDES:
@@ -389,6 +389,7 @@ class SquatHinge(Dumbbells):
                 self.ankles[side],
                 unit(sign * spread, -1, 0),
                 13 if self.heel else 0,
+                0.73 if self.params.get("stance") == "sumo" else 0.10,
             )
 
     def camera(self, scene):
@@ -411,7 +412,7 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
-            return unit(s * 0.32, -1, -0.74), unit(s * 0.17, 0.48, 0.97)
+            return unit(s * 0.53, -1, -1.14), unit(-s * 0.18, 0.08, 1)
         if self.action != "squat":
             if self.grip == "pronated":
                 return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(
@@ -424,7 +425,7 @@ class SquatHinge(Dumbbells):
         return unit(s * spread, -0.10, -1), unit(s * 0.13, -0.24, -1)
 
 
-def bent_leg(p, side, ankle, pole, tilt):
+def bent_leg(p, side, ankle, pole, tilt, toe_out=0.10):
     """Use the bend plane for roll, even with horizontal thighs or deep knee flexion."""
     from static_pose import _set_limb_segment_slerp, solve_two_bone_ik
 
@@ -441,7 +442,7 @@ def bent_leg(p, side, ankle, pole, tilt):
         names = (prefix + "01." + side, prefix + "02." + side)
         _set_limb_segment_slerp(p.rig, names, start, end, rotation, rotation)
     name = "foot." + side
-    yaw = 0.10 if side == "L" else -0.10
+    yaw = toe_out if side == "L" else -toe_out
     foot = Matrix.Rotation(yaw, 3, "Z") @ pose_matrix(tilt)
     inv = p.rig.matrix_world.inverted()
     result = (inv.to_3x3() @ foot @ p.bones[name].matrix_local.to_3x3()).to_4x4()
@@ -918,7 +919,7 @@ class UpperDumbbells(Dumbbells):
             frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
         elif self.posture == "seated":
             view = (
-                (0.12, -5.18, 1.1)
+                (3.77, -3.68, 1.32)
                 if self.action == "弯举" and self.angle < -20
                 else (3.45, -4.15, 1)
             )

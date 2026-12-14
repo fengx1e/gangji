@@ -18,15 +18,14 @@ class HipExtension:
     kind = "dumbbell"
 
     def __init__(self, scene, pose, body, ex):
-        if ex.params["leg_shape"] == "figure_four":
-            raise ValueError("交叉腿需要异侧膝踝支撑")
+        self.crossed = ex.params["leg_shape"] == "figure_four"
         if ex.params["load_count"] != 1:
             raise ValueError("髋部横置负重需要一只哑铃")
         self.floor_back = ex.params["lower_variant"] == "bridge"
-        self.raised = ex.params["foot_contact"] == "bench"
+        self.raised = ex.params["foot_contact"] == "bench" or self.crossed
         self.single = ex.params["limb_mode"] == "unilateral"
         # Clear the flexing thigh so it cannot carry the plate off the pelvis.
-        self.load_offset = 0.038 if self.single else 0.008 if self.raised else -0.067
+        self.load_offset = -0.029 if self.single else 0.079 if self.raised else -0.067
         self.body = body
         self.p = pose
         self.gear = Equipment(scene)
@@ -35,7 +34,7 @@ class HipExtension:
         pose.rig.rotation_mode = "QUATERNION"
         self.chest_pad = None
         self.base = 0 if self.floor_back else 0.40
-        self.foot_z = 0.22 if self.raised else 0
+        self.foot_z = 0.106 if self.crossed else 0.19 if self.raised else 0
         self.ankles = {
             side: Vector((sign * 0.145, -0.45, 0.067 + self.foot_z))
             for side, sign in SIDES
@@ -125,7 +124,14 @@ class HipExtension:
             self.grip_offsets[side] = c + v * 0.007 + w * 0.019
             self.goals[side] = wrist_goal(pose, pf, side, anchor)
         self.sample(0)
-        self.feet = {side: lock(pose, pf, "foot." + side) for side, _ in SIDES}
+        self.feet = {
+            s: lock(pose, pf, "foot." + s)
+            for s, d in SIDES
+            if not (self.crossed and s == "R")
+        }
+        if self.crossed:
+            self.feet["R"] = pf.empty("Ankle on knee")
+            self.feet["R"].rotation_mode = "QUATERNION"
 
     def place(self, u):
         pitch = -36 - 54 * u if not self.floor_back else -90 - 22 * u
@@ -144,7 +150,13 @@ class HipExtension:
         for side, sign in SIDES:
             ankle = self.ankles[side]
             if side == "R" and self.single:
-                ankle = Vector((-0.227, -0.51, 0.283))
+                if self.crossed:
+                    ankle = self.p.bone_world_head("lowerleg01.L") + Vector(
+                        (-0.022, 0.049, 0.107)
+                    )
+                    bent_leg(self.p, side, ankle, unit(-1, 0, 0.46), -44)
+                    continue
+                ankle = Vector((-0.257, -0.514, 0.294))
             bent_leg(self.p, side, ankle, unit(0.08 * sign, -0.12, 1), 0)
 
     def sample(self, u):
@@ -167,6 +179,11 @@ class HipExtension:
             goal.location = wrist - target
             goal.rotation_mode = "QUATERNION"
             goal.rotation_quaternion = rot.to_quaternion()
+        if self.crossed and hasattr(self, "feet"):
+            self.feet["R"].matrix_world = (
+                self.p.rig.matrix_world @ self.p.pose["foot.R"].matrix
+            )
+            return [self.bell, *self.goals.values(), self.feet["R"]]
         return [self.bell, *self.goals.values()]
 
     def foot_measurements(self, u, side):

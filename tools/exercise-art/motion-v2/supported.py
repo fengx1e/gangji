@@ -41,7 +41,9 @@ def support_for(ex):
         from ankle import Raise
 
         return Raise
-    return None
+    from compound import choose
+
+    return choose(ex)
 
 
 class SupportedRow(UpperDumbbells):
@@ -93,13 +95,21 @@ class SupportedRow(UpperDumbbells):
         self.p.pose_arm_relaxed(side, pt, (-1, 1, 0.2))
 
     def arm_path(self, side, s, u):
+        if self.flat:
+            return unit(s * (0.37 + 0.74 * u), 0.025 + 0.23 * u, -1 + 1.95 * u), unit(
+                s * 0.28, -0.125 - 0.24 * u, -1
+            )
         return unit(s * 0.34, 0.05 + 0.63 * u, -1 + 1.55 * u), unit(
             s * 0.035, -0.09 + 0.31 * u, -1
         )
 
     def camera(self, scene):
         frame_camera(
-            scene, (4.85, -3.22, 1.81), (0, 0, 0.72 if self.flat else 0.78), 4.36, 65
+            scene,
+            (4.85, -3.22, 1.81) if self.flat else (1.45, -5.35, 1.45),
+            (0, 0, 0.72 if self.flat else 0.78),
+            4.36,
+            65,
         )
 
 
@@ -153,7 +163,7 @@ class Floor(UpperDumbbells):
         )
         self.p.set_pelvis((0, 0, z), pitch_deg=angle)
         self.p.set_spine(
-            twist_z_deg=u * 36 if self.variant == "russian_twist" else 0,
+            twist_z_deg=u * 29 if self.variant == "russian_twist" else 0,
             head_pitch_deg=8 if angle < 0 else -8 if self.prone else 0,
         )
         for side, s in SIDES:
@@ -166,7 +176,7 @@ class Floor(UpperDumbbells):
                     self.ankles[side] = Vector(
                         (
                             s * (0.308 if self.zpress else 0.135),
-                            -0.471 if bent else -0.861 if self.zpress else -0.79,
+                            -0.471 if bent else -0.861 if self.zpress else -0.843,
                             0.071,
                         )
                     )
@@ -180,7 +190,7 @@ class Floor(UpperDumbbells):
             else:
                 amount = max(0, -s * u)
                 a = hip + Vector(
-                    (s * 0.054, -0.402 - 0.418 * amount, 0.39 - 0.402 * amount)
+                    (s * 0.054, -0.402 - 0.373 * amount, 0.39 - 0.402 * amount)
                 )
             bent_leg(self.p, side, a, pole, tilt)
 
@@ -208,14 +218,18 @@ class FloorLoad(Floor):
 
     def shared_path(self, sh, u):
         if self.variant == "russian_twist":
-            self.bell.location = sh + Vector((0.185 * sin(0.90 * u), -0.312, -0.195))
+            self.bell.location = sh + Vector((0.173 * sin(1.1 * u), -0.272, 0.114))
         else:
             self.bell.rotation_mode = "QUATERNION"
             self.bell.rotation_quaternion = pose_matrix(0).to_quaternion()
             self.bell.location = sh + Vector((0, -0.135, 0.451))
 
     def cup_pole(self, s):
-        return s * 1.2, 0.27, -0.41
+        return (
+            (s * 1.38, 0.13, -1)
+            if self.variant == "russian_twist"
+            else (s * 1.2, 0.27, -0.41)
+        )
 
 
 class Side(UpperDumbbells):
@@ -271,7 +285,7 @@ class Side(UpperDumbbells):
                 (
                     0.002 * d,
                     0.027 if self.plank else 0.179,
-                    -0.782 if self.plank else -0.693,
+                    -0.809 if self.plank else -0.693,
                 )
             )
             self.p.pose_leg(
@@ -280,25 +294,38 @@ class Side(UpperDumbbells):
 
     def idle(self, side, sign):
         sh = self.p.bone_world_head("upperarm01.R")
+        if self.hold:
+            from rigging import palm_rotation, solve
+
+            solve(
+                self.p,
+                "R",
+                sh + Vector((-0.069, 0.016, -0.458)),
+                palm_rotation(
+                    self.p.rig, "R", Vector((-1, 0, 0)), Vector((0, -1, 0)), -1
+                ),
+                Vector((1, 0.25, 0)),
+            )
+            return
         vec = (
-            (0.056, -0.02, -0.508)
+            (-0.044, -0.077, -0.466)
             if self.hold
-            else (0, -0.238, -0.31)
+            else (0.016, -0.246, -0.225)
             if self.plank
-            else self.axis @ Vector((0.04, -0.056, 0.354))
+            else self.axis @ Vector((0.055, -0.07, 0.174))
         )
         self.p.pose_arm_relaxed(
             side,
             sh + Vector(vec),
-            (0, 0, -1) if self.plank and not self.hold else (0, -1, 0),
+            (0, 0, -1) if self.plank else (-0.33, -1, 0.19),
         )
 
     def arm_path(self, side, s, u):
         if self.hold:
-            return unit(0.12, -0.15, 1), unit(0.06, -0.28, 1)
+            return unit(0.14, -0.18, 1), unit(-0.01, 0.03, 1)
         if self.action == "肩袖旋转":
             a = radians(-16 + 89 * u)
-            return unit(1, -0.165, 0.29), unit(0.04, -cos(a), sin(a))
+            return unit(1, -0.18, 0.29), unit(-0.14, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (94 if self.incline else 76) * u

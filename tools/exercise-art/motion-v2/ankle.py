@@ -63,7 +63,7 @@ class Pinch:
             self.z += 0.002 - float(patch(self, "trunk")[:, 2].min())
         else:
             h = float(patch(self, "trunk")[:, 2].min())
-            length, y = (0.265, 0.115) if self.seated else (0.942, -0.146)
+            length, y = (0.265, 0.115) if self.seated else (0.81, -0.106)
             self.chest_pad = self.pf.pad(
                 "Cushion", (0.325, length, 0.065), (0, y, h - 0.033)
             )
@@ -82,7 +82,7 @@ class Pinch:
         p.set_spine(head_pitch_deg=0 if self.seated else -18)
         if self.seated:
             angle = -24 * u
-            a = Vector((0, -0.517, 0.071 + 0.054 * sin(radians(-angle))))
+            a = Vector((0, -0.517, 0.071 + 0.014 * sin(radians(-angle))))
         else:
             t = radians(24 + 82 * u)
             a = Vector((0, 0.413 + 0.387 * cos(t), self.z - 0.015 + 0.387 * sin(t)))
@@ -98,9 +98,9 @@ class Pinch:
             pos = (
                 (0.168 * d, -0.137, -0.376)
                 if self.seated
-                else (-0.13 * d, -0.178, -0.029)
+                else (-0.079 * d, -0.321, -0.042)
                 if self.low
-                else (-0.016 * d, 0.132, -0.131)
+                else (0.069 * d, 0.145, -0.196)
             )
             p.pose_arm_relaxed(s, sh + Vector(pos), (d, 0.32, 0.018))
         rot = pose_matrix(angle)
@@ -128,6 +128,7 @@ class Pinch:
 class Raise(UpperDumbbells):
     def setup(self):
         self.seated = self.params["body_setup"] == "seated"
+        self.support = self.params["support"]
         self.posture = self.params["body_setup"]
         self.fixed = dict.fromkeys(self.fixed, False)
         self.extra_contacts = {}
@@ -157,7 +158,7 @@ class Raise(UpperDumbbells):
     def place(self, u):
         import numpy as np
 
-        angle = -11 + 36 * u
+        angle = -20 + 46 * u if not self.seated else -11 + 36 * u
         delta = (
             float(np.interp(u, [0, 0.25, 0.5, 0.75, 1], self.offsets))
             if len(self.offsets) == 5
@@ -200,3 +201,34 @@ class Raise(UpperDumbbells):
             3.35 if self.seated else 4.35,
             67,
         )
+
+    def put_hand(self, side, sign, arm, fore, amount):
+        if not self.seated:
+            return super().put_hand(side, sign, arm, fore, amount)
+        from assemblies import RADIUS, THICKNESS, orient_prop
+        from hand_grip import _palm_frame_in_wrist_local
+        from rigging import palm_rotation, solve
+
+        f = Vector((0, -1, 0))
+        axis = Vector((0, 0, 1))
+        rot = palm_rotation(self.p.rig, side, axis, f, sign)
+        _, v, w, c = _palm_frame_in_wrist_local(self.p.rig, side)
+        item = self.gear.grips[side]
+        knee = self.p.bone_world_head("lowerleg01." + side)
+        center = knee + Vector((0, 0.07, 0.202))
+        wrist = center - rot @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
+        orient_prop(item.carrier, center, axis, f)
+        solve(self.p, side, wrist, rot, Vector((sign * 0.85, 0, -1)))
+        goal = self.goals[side]
+        goal.location = wrist - center
+        goal.rotation_mode = "QUATERNION"
+        goal.rotation_quaternion = rot.to_quaternion()
+        self.extra_contacts["thigh." + side] = (
+            "leg." + side,
+            next(
+                o
+                for o in item.carrier.children
+                if o.name.startswith("Dumbbell end") and o.location.x < 0
+            ),
+        )
+        return item.carrier, goal

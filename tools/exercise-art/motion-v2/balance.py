@@ -68,11 +68,12 @@ class Balance(Dumbbells):
     def place(self, u):
         p = self.p
         tilt = 0
+        self.phase = u
         if self.step:
             x, y, z = 0.069 * u, 0.017 - 0.37 * u, 0.839 + self.height * u
             tilt = 16 * sin(pi * u)
         elif self.pistol:
-            x, y, z = 0.044, 0.022 + 0.186 * u, 0.866 - 0.421 * u
+            x, y, z = 0.044, 0.022 + 0.186 * u, 0.866 - 0.444 * u
             tilt = 24 * u
         elif self.sidebend:
             x, y, z = 0, 0.037, 0.868
@@ -106,13 +107,13 @@ class Balance(Dumbbells):
                 if self.step:
                     a.y -= 0.375 * u**2
                     a.z += self.height * u + (
-                        0.42 * u * u + 0.044 * sin(pi * u)
+                        0.423 * u * u + 0.015 * sin(pi * u)
                         if self.high
                         else 0.211 * sin(pi * u)
                     )
                 elif self.pistol:
                     angle = -35 - 24 * u
-                    a = hip + unit(-0.1, -1, -0.75 + 0.52 * u) * 0.76
+                    a = hip + unit(-0.1, -1, -0.75 + 0.57 * u) * 0.8
                 else:
                     angle = 10 + 59 * u
                     t = radians(15 + 72 * u)
@@ -142,11 +143,11 @@ class Balance(Dumbbells):
     def arm_path(self, side, s, u):
         if self.kind_of == "good_morning":
             m = pose_matrix(77 * u)
-            return m @ unit(0.47, -1, -0.67), m @ unit(-0.05, 0.28, 1)
+            return m @ unit(0.49, -1, -0.78), m @ unit(0.01, -0.226, 1)
         if self.kind_of == "swing":
-            a = radians(22 - 39 * sin(pi * u) + 76 * u)
-            return unit(0.161, -sin(a), -cos(a)), unit(
-                -0.45, -sin(a + 0.25), -cos(a + 0.25)
+            a = radians(21 - 61 * sin(pi * u) + 76 * u)
+            return unit(0.21, -sin(a), -cos(a)), unit(
+                -0.47, -sin(a + 0.24), -cos(a + 0.25)
             )
         if self.params.get("stance") == "cross_step":
             return unit(0.24 - 0.75 * u, -0.32 + 0.21 * u, -1), unit(
@@ -158,24 +159,28 @@ class Balance(Dumbbells):
             return unit(0.34 - 0.12 * u, -0.082, -1), unit(0.12 - 0.08 * u, -0.12, -1)
         return unit(s * 0.3, -0.15 + 0.18 * u, -1), unit(s * 0.06, -0.31 + 0.43 * u, -1)
 
+    def hand_direction(self, fore, amount):
+        if self.kind_of == "good_morning":
+            return pose_matrix(77 * amount) @ Vector((0, 1, 0))
+        return fore.normalized()
+
     def idle(self, side, sign):
         if self.kick or self.sidebend:
             hip = self.p.bone_world_head("upperleg01." + side)
             self.p.pose_arm_relaxed(
                 side,
                 hip
-                + Vector(
-                    (sign * 0.126, -0.072, 0.15)
-                    if self.sidebend
-                    else (sign * 0.172, -0.09, 0.11)
-                ),
+                + (pose_matrix(0) if self.sidebend else pose_matrix(77 * self.phase))
+                @ Vector((sign * 0.135, -0.066, 0.168)),
                 (sign, 0.36, 0),
             )
         else:
             super().idle(side, sign)
 
     def camera(self, scene):
-        if self.sidebend:
+        if self.params.get("stance") == "cross_step":
+            frame_camera(scene, (1.2, -5.39, 1.25), (0, 0, 0.86), 4.13, 67)
+        elif self.sidebend:
             frame_camera(scene, (1.03, -5.48, 1.15), (0, 0, 0.87), 4.1, 67)
         elif self.step:
             frame_camera(scene, (5.4, -1.62, 1.25), (0, -0.21, 1.05), 4.69, 63)
@@ -195,7 +200,7 @@ class Stride(Lunge):
         if self.rear_lift:
             self.ankles = {
                 "L": Vector((0.112, -0.305, 0.069)),
-                "R": Vector((-0.112, 0.421, 0.41)),
+                "R": Vector((-0.112, 0.48, 0.475)),
             }
             self.place(0)
             from variants import patch
@@ -229,16 +234,16 @@ class Stride(Lunge):
         tilts = dict.fromkeys(a, 0)
         lift = dict(self.foot_floor)
         if self.rear_lift:
-            tilts["R"] = 68
+            tilts["R"] = 127
             return a, tilts, lift, (0, -0.02 - 0.052 * u, 0.815 - 0.266 * u), 11 * u
         if self.direction == "lateral":
-            tilts["R"] = -34 * u
-            a["R"].z += 0.014 * u
+            tilts["R"] = -55 * u
+            a["R"].z += 0.008 * u
             return (
                 a,
                 tilts,
                 lift,
-                (0.32 * u, 0.033 + 0.13 * u, 0.78 - 0.306 * u),
+                (0.323 * u, 0.033 + 0.13 * u, 0.752 - 0.285 * u),
                 23 * u,
             )
         if self.direction == "cross":
@@ -292,6 +297,14 @@ class Stride(Lunge):
 
     def camera(self, scene):
         if self.direction in ("cross", "lateral"):
-            frame_camera(scene, (1.9, -5.32, 1.05), (0, 0.05, 0.83), 4.03, 67)
+            frame_camera(
+                scene,
+                (0.115, -5.58, 1.34)
+                if self.direction == "cross"
+                else (1.9, -5.32, 1.05),
+                (0, 0.05, 0.83),
+                4.03,
+                67,
+            )
         else:
             super().camera(scene)

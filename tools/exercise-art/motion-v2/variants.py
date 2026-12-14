@@ -83,7 +83,7 @@ class Variations(UpperDumbbells):
             self.poses = (1, 18 if self.sequence[0] == "curl" else 14, 38)
         if self.turn or self.axis == "diagonal":
             self.balanced = "circuit"
-            self.poses = (1, 32, 58)
+            self.poses = (1, 31, 47) if self.turn else (1, 32, 58)
         if self.posture == "supine" or self.variant == "arnold":
             super().setup()
             return
@@ -232,11 +232,11 @@ class Variations(UpperDumbbells):
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
-                a = radians(20 + 106 * u)
-                return unit(s * 0.23, -0.32, -1), unit(-s * 0.92 * u, -sin(a), -cos(a))
+                a = radians(22 + 125 * u)
+                return unit(s * 0.17, -0.21, -1), unit(-s * 0.48 * u, -sin(a), -cos(a))
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
-            a = radians(24 + 83 * u)
+            a = radians(24 + (92 if self.turn else 99) * u)
             return unit(s * 0.27, -0.225, -1), unit(
                 -s * 0.09 * (1 - u), -sin(a), -cos(a)
             )
@@ -255,7 +255,7 @@ class Variations(UpperDumbbells):
                     )
 
                 return reach(radians(20 + 70 * rise)), reach(radians(8 + 78 * rise))
-            a = radians(21 + (69 if self.mode == "unilateral" else 143) * u)
+            a = radians(21 + (69 if self.mode == "unilateral" else 169) * u)
             return unit(s * sin(a), -0.14, -cos(a)), unit(
                 s * sin(a - 0.19), -0.28, -cos(a - 0.19)
             )
@@ -297,7 +297,13 @@ class Variations(UpperDumbbells):
         else:
             z = 0.88 if self.posture == "seated" or self.action == "弯举" else 1.065
             frame_camera(
-                scene, (1.73, -5.35, 1.38), (0, 0, z), 4.6 if z > 1 else 4.16, 66
+                scene,
+                (4.54, -2.68, 1.53)
+                if self.variant == "preacher" or self.sequence
+                else (2.89, -4.8, 1.38),
+                (0, 0, z),
+                4.6 if z > 1 else 4.16,
+                66,
             )
 
 
@@ -308,13 +314,13 @@ class SharedPress(UpperDumbbells):
         self.bell.rotation_mode = "QUATERNION"
         if self.action == "立式推胸":
             theta = 0
-            offset = Vector((0, -0.297 - 0.214 * u, -0.185 + 0.05 * u))
+            offset = Vector((0, -0.28 - 0.195 * u, -0.14 + 0.025 * u))
         elif self.action == "仰卧上拉":
             theta = -98 * u
-            offset = Matrix.Rotation(radians(theta), 3, "X") @ Vector((0, -0.08, 0.456))
+            offset = Matrix.Rotation(radians(theta), 3, "X") @ Vector((0, -0.06, 0.471))
         else:
             theta = -113 * u - 16
-            offset = Vector((0, 0.044, 0.205)) + Matrix.Rotation(
+            offset = Vector((0, 0.023, 0.205 + 0.049 * (1 - u) ** 2)) + Matrix.Rotation(
                 radians(theta), 3, "X"
             ) @ Vector((0, 0, 0.229))
         self.bell.rotation_quaternion = Matrix.Rotation(
@@ -326,7 +332,7 @@ class SharedPress(UpperDumbbells):
         if self.action == "立式推胸":
             return s * 2.35, 0.30, -1
         if self.action == "仰卧上拉":
-            return s * 0.75, 0.35, -0.2
+            return s * 1.45, 0.04, -0.18
         return s * 0.36, -0.75, 0.64
 
 
