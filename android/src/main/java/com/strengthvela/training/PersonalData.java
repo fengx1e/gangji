@@ -60,7 +60,9 @@ final class PersonalData {
     JSONObject deviceBackup() {
         JSONObject data = backup();
         Wire.put(data, "gyms", gyms());
-        Wire.put(data, "tools", tools());
+        JSONObject settings=tools();
+        for(String transientKey:new String[]{"interval","folders","schedule","alert"})settings.remove(transientKey);
+        Wire.put(data,"tools",settings);
         return data;
     }
 

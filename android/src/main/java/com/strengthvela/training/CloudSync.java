@@ -197,7 +197,7 @@ final class CloudSync {
         String iv = prefs.getString(name + "Iv", null), data = prefs.getString(name + "Data", null);
         if (iv == null || data == null) throw new GeneralSecurityException("missing " + name);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, secret(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+        cipher.init(Cipher.DECRYPT_MODE, DeviceKeys.secret(KEY_ALIAS), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
         return new String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
@@ -217,24 +217,9 @@ final class CloudSync {
 
     private static String[] seal(String key) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, secret());
+        cipher.init(Cipher.ENCRYPT_MODE, DeviceKeys.secret(KEY_ALIAS));
         byte[] data = cipher.doFinal(key.getBytes(StandardCharsets.UTF_8));
         return new String[]{Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP), Base64.encodeToString(data, Base64.NO_WRAP)};
-    }
-
-    private static SecretKey secret() throws GeneralSecurityException {
-        try {
-            KeyStore store = KeyStore.getInstance(KEYSTORE);
-            store.load(null);
-            if (store.getEntry(KEY_ALIAS, null) instanceof KeyStore.SecretKeyEntry entry) return entry.getSecretKey();
-        } catch (IOException unreadable) {
-            throw new GeneralSecurityException(unreadable);
-        }
-        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE);
-        generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build());
-        return generator.generateKey();
     }
 
     // ---- Scheduling ----

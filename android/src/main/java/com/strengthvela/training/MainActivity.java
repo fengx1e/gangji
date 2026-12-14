@@ -301,6 +301,14 @@ public final class MainActivity extends Activity {
                 });
             }, "decode-image").start();
         }
+        @JavascriptInterface public void csv(String text) {
+            if(text==null||text.length()>Backup.MAX_BYTES)return;
+            runOnUiThread(()->{
+                if(isDestroyed())return;
+                pendingCsv=text;
+                createDocument("text/csv","Gangji-"+stamp()+".csv",WRITE_CSV);
+            });
+        }
         @JavascriptInterface public void send(String raw) {
             if (raw.length() > 70_000) return;
             runOnUiThread(() -> {
@@ -344,6 +352,10 @@ public final class MainActivity extends Activity {
                 if (training.store.deleteHistory(command.getString("session"))) toast("训练记录已删除");
                 sendState();
             }
+            case "readCsv" -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),READ_CSV);
+            case "remote" -> RemoteCommands.perform(this,command,this::reply);
+            case "davStatus" -> reply("status",DavJob.status(this));
             case "journal" -> { training.store.journal(command.getJSONArray("changes")); sendState(); }
             case "preference" -> { personal.preference(command); sendState(); }
             case "editHistory" -> {
@@ -817,6 +829,19 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private static final int WRITE_CSV=4301, READ_CSV=4302;
+    private String pendingCsv;
+    private void reply(String kind,String text){
+        if(isDestroyed())return;
+        if(kind.equals("restore")){
+            new android.app.AlertDialog.Builder(this).setTitle("恢复 WebDAV 快照")
+                .setMessage("只补充本机缺少的数据。确认恢复？").setNegativeButton("取消",null)
+                .setPositiveButton("恢复",(dialog,which)->restoreText(text)).show();
+            return;
+        }
+        web.evaluateJavascript("window.strengthRemote("+JSONObject.quote(kind)+","+JSONObject.quote(text)+")",null);
+    }
+
     private void exportLog() { createDocument("text/plain", "杠迹-日志-" + stamp() + ".txt", EXPORT_LOG); }
 
     private static String stamp() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")); }
@@ -920,6 +945,27 @@ public final class MainActivity extends Activity {
         startActivityForResult(intent, IMPORT_DATA);
     }
 
+    private void restoreText(String text) {
+        try {
+            Backup.Restore restore = Backup.read(new JSONObject(text), training.store.sessions(), training.store.templates());
+            int workouts = training.store.restore(restore.history(), restore.templates());
+            int previousGyms = personal.gyms().getJSONArray("items").length();
+            int days = personal.restore(restore.personal());
+            int gyms = personal.gyms().getJSONArray("items").length() - previousGyms;
+            training.log("恢复备份 · 训练 " + workouts + " · 计划 " + restore.templates().size()
+                    + " · 身体记录 " + days + " · 跳过 " + restore.skipped());
+            if (workouts + days + restore.templates().size() > 0) CloudSync.changed(this);
+            sendState();
+            toast(workouts + days + gyms + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
+                    : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录"
+                    + (gyms > 0 ? "、" + gyms + " 个场地" : ""));
+        } catch (JSONException | RuntimeException error) {
+            training.log("恢复备份失败 · " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " · " + error.getMessage()));
+            toast(error instanceof IllegalArgumentException && error.getMessage() != null ? error.getMessage() : "备份文件无法识别");
+        }
+    }
+
     private void importData(Uri source) {
         toast("正在读取备份");
         new Thread(() -> {
@@ -942,24 +988,7 @@ public final class MainActivity extends Activity {
             }
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                try {
-                    Backup.Restore restore = Backup.read(new JSONObject(text), training.store.sessions(), training.store.templates());
-                    int workouts = training.store.restore(restore.history(), restore.templates());
-                    int previousGyms = personal.gyms().getJSONArray("items").length();
-                    int days = personal.restore(restore.personal());
-                    int gyms = personal.gyms().getJSONArray("items").length() - previousGyms;
-                    training.log("恢复备份 · 训练 " + workouts + " · 计划 " + restore.templates().size()
-                            + " · 身体记录 " + days + " · 跳过 " + restore.skipped());
-                    if (workouts + days + restore.templates().size() > 0) CloudSync.changed(this);
-                    sendState();
-                    toast(workouts + days + gyms + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
-                            : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录"
-                            + (gyms > 0 ? "、" + gyms + " 个场地" : ""));
-                } catch (JSONException | RuntimeException error) {
-                    training.log("恢复备份失败 · " + error.getClass().getSimpleName()
-                            + (error.getMessage() == null ? "" : " · " + error.getMessage()));
-                    toast(error instanceof IllegalArgumentException && error.getMessage() != null ? error.getMessage() : "备份文件无法识别");
-                }
+                restoreText(text);
             });
         }, "import-backup").start();
     }
@@ -967,6 +996,23 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         byte[] image = request == SAVE_IMAGE ? pendingImage : null;
+        if(request==READ_CSV||request==WRITE_CSV){
+            String text=pendingCsv;
+            if(request==WRITE_CSV)pendingCsv=null;
+            if(result!=RESULT_OK||data==null||data.getData()==null)return;
+            Uri file=data.getData();
+            if(request==WRITE_CSV){
+                if(text!=null)writeDocument(file,text.getBytes(StandardCharsets.UTF_8),"已导出 CSV","导出失败","export-csv");
+                return;
+            }
+            new Thread(()->{
+                try {
+                    String csv=new String(RemoteIO.read(getContentResolver().openInputStream(file),4*1024*1024),StandardCharsets.UTF_8);
+                    runOnUiThread(()->{if(!isDestroyed()) web.evaluateJavascript("window.strengthCsv("+JSONObject.quote(csv)+")",null);});
+                }catch(Exception error){runOnUiThread(()->toast("无法打开文件，请选用 4 MB 以内的 UTF-8 CSV"));}
+            }).start();
+            return;
+        }
         if (request == SAVE_IMAGE) pendingImage = null;
         if (request == TAKE_PHOTO) {
             // The camera returns no data: the photo, if any, is in the capture file.

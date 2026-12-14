@@ -135,7 +135,7 @@
       '</div>' +
       '<div class="sheet-body review-preview hidden"><textarea class="review-input" id="review-text" maxlength="' + maxText +
       '" aria-label="可编辑的提示词"></textarea></div><div class="profile-note review-note" role="status"></div>' +
-      '<div class="review-buttons"><button type="button" class="btn hidden" id="review-back">返回</button>' +
+      '<div class="review-buttons">'+(!model.app?.localOnly?'<button type="button" class="btn hidden" data-tool="askModel" id="review-send">其他模型</button>':'')+'<button type="button" class="btn hidden" id="review-back">返回</button>' +
       '<button type="button" class="btn btn-primary" id="review-next">生成并预览</button></div></section>';
     const $ = selector => root.querySelector(selector);
     const text = $('#review-text'), mode = $('#review-mode'), next = $('#review-next'), note = $('.review-note');
@@ -160,6 +160,7 @@
       $('.review-options').classList.toggle('hidden', on);
       $('.review-preview').classList.toggle('hidden', !on);
       $('#review-back').classList.toggle('hidden', !on);
+      $('#review-send')?.classList.toggle('hidden',!on);
       next.textContent = on ? '复制提示词' : '生成并预览';
       note.textContent = on ? '可直接修改。粘贴给其他 AI 前，请核对隐私信息。' :
         '本机生成，不自动发送。不含昵称、照片、备注和场地名。';

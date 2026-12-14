@@ -72,3 +72,9 @@ node plugins/gangji-training/scripts/sync-android-assets.cjs --check
 ```
 
 安装后的插件从 `server/vendor/stats.js` 直接调用 Android 的 `module.exports`。该文件、精简动作目录和目录许可来自 Android 资产，以便安装缓存独立运行。Android 上游这些资产更新后，运行 `node plugins/gangji-training/scripts/sync-android-assets.cjs` 同步。支持 v1、v2 备份。旧动作目录 `catalog-v1.json` 固定保留给旧客户端，目录许可见 `server/vendor/exercises-dataset.txt` 和 `server/vendor/movekit.txt`。
+
+### 可选的本地只读 API
+
+设置原有的 GANGJI_BACKUP 文件或目录，另设至少 32 位的随机 GANGJI_LOCAL_TOKEN。手动运行 node server/local-api.cjs，仅监听 127.0.0.1:48673。GET /v1/summary、/v1/plans 或 /v1/history 需要 Authorization Bearer 令牌。不返回身体资料与训练备注，动作和训练名称仍可能包含个人信息。勿公开端口。
+
+仅当另设 GANGJI_WEBHOOK 为受信任的 HTTPS 地址时，每分钟检查导出变化。事件 backup.changed 只带导出时间、训练数、计划数和稳定 ID。接收方按 Idempotency-Key 去重，失败在下轮重试当前最新快照，成功 ID 存在用户目录。中间多个快照可能合并。这些扩展不影响现有 MCP 进程。
