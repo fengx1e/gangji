@@ -14,6 +14,21 @@ def cable_constructor(ex):
         from cable_rows import CableRow
 
         return CableRow
+    if (
+        ex.motion in ("卧姿推举", "夹胸/飞鸟", "立式推胸")
+        and ex.params["body_setup"] == "supine"
+    ):
+        from cable_press import Lying
+
+        return Lying
+    if ex.motion == "髋铰链":
+        from cable_hinge import Hinge
+
+        return Hinge
+    if ex.motion == "弯举":
+        from cable_curls import CableCurl
+
+        return CableCurl
     raise ValueError("No cable trajectory for " + ex.motion)
 
 
@@ -27,6 +42,7 @@ class PulleyBody(FreeBody):
         self.grip = self.params.get("grip", "neutral")
         self.runs = {}
         self.half = None
+        self.rope = None
         self.seat = None
         self.extra_contacts = {}
         self.skin_patches = ()
@@ -51,7 +67,17 @@ class PulleyBody(FreeBody):
                     run.rest = span
 
     def construct(self):
-        if self.half is not None:
+        if self.attach == "rope":
+            from cable_rig import Braid
+
+            self.rope = Braid(
+                self.gear,
+                self.hands,
+                getattr(self, "rope_side", 1),
+                getattr(self, "rope_length", 0.302),
+            )
+            self.connect("L", self.rope.eye)
+        elif self.half is not None:
             eye = bar(self.gear, self.half, self.attach == "v_handle")
             self.connect("L", eye)
         else:
@@ -89,6 +115,8 @@ class PulleyBody(FreeBody):
         return self.hand_pose(side, s, wrist, elbow - sh, fore, axis)
 
     def locate(self, u, paths):
+        if self.rope:
+            return self.rope.locate(self.runs["L"].anchor, paths)
         if self.half is not None:
             obj = self.gear.grips["L"].carrier
             center = (paths["L"][0] + paths["R"][0]) * 0.5
@@ -136,7 +164,10 @@ class PulleyBody(FreeBody):
         return targets + self.objs
 
     def sync_errors(self):
-        return {side: run.error() for side, run in self.runs.items()}
+        errs = {side: run.error() for side, run in self.runs.items()}
+        if self.rope:
+            errs["rope"] = self.rope.error()
+        return errs
 
     def measure(self, u, p, ids, patches, pen, contact):
         pen["hands"] = 1000 * patches["hand.L"].overlap(patches["hand.R"])

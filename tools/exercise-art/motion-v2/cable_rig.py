@@ -2,7 +2,8 @@
 
 from math import atan2, degrees, radians
 
-from assemblies import RADIUS, Grip, line
+from assemblies import RADIUS, Grip, line, orient_prop
+from batch_templates import unit
 from mathutils import Vector
 
 
@@ -174,3 +175,89 @@ def bar(gear, half, parallel=False):
             parent=root,
         )
     return pf.empty("Bar eye", (0, 0.138 if parallel else 0.042, 0), parent=root)
+
+
+class Braid:
+    """Two equal-length rope tails with independent hand frames and a shared eye."""
+
+    def __init__(self, gear, hands, direction=1, span=0.302):
+        self.hands = hands
+        self.tail = {}
+        self.direction = direction
+        self.span = span
+        pf = gear.factory
+        self.eye = pf.empty("Rope ferrule")
+        pf.cyl("Rope ring", 0.022, 0.042, mat="steel", parent=self.eye)
+        for side, s in hands:
+            obj = pf.empty("Rope end." + side)
+            part = pf.cyl(
+                "Cable grip." + side,
+                RADIUS,
+                0.157,
+                rot=(0, 90, 0),
+                mat="rubber",
+                parent=obj,
+                bevel=0,
+            )
+            pf.cyl(
+                "Rope stop." + side,
+                0.028,
+                0.029,
+                (-0.079 * direction, 0, 0),
+                (0, 90, 0),
+                mat="rubber",
+                parent=obj,
+                bevel=0.005,
+            )
+            pf.cyl(
+                "Rope end plug",
+                0.016,
+                0.005,
+                (-0.094 * direction, 0, 0),
+                (0, 90, 0),
+                mat="steel",
+                parent=obj,
+            )
+            gear.grips[side] = Grip(
+                pf.empty("Rope target." + side, parent=obj), part, obj
+            )
+            self.tail[side] = pf.tube_unit("Rope tail." + side, 0.012, "rubber")
+        self.gear = gear
+
+    def locate(self, anchor, paths):
+        objs = [self.eye]
+        tips = []
+        for side, (center, axis, turn, pole) in paths.items():
+            obj = self.gear.grips[side].carrier
+            ref = unit(0, 0, 1) if abs(axis.z) < 0.92 else unit(0, 1, 0)
+            orient_prop(obj, center, axis, ref)
+            objs.append(obj)
+            tips.append(center + axis.normalized() * (0.076 * self.direction))
+        mid = (tips[0] + tips[-1]) * 0.5
+        across = tips[0] - mid
+        lead = anchor - mid
+        if across.length > 0.00001:
+            lead -= across.normalized() * lead.dot(across.normalized())
+        if self.span <= across.length:
+            raise ValueError("Rope ends out of reach")
+        eye = mid + lead.normalized() * (self.span**2 - across.length_squared) ** 0.5
+        self.eye.location = eye
+        for (side, _), tip in zip(self.hands, tips, strict=True):
+            line(self.tail[side], tip, eye)
+            objs.append(self.tail[side])
+        return objs
+
+    def error(self):
+        err = 0.0
+        for side, _ in self.hands:
+            obj = self.gear.grips[side].carrier
+            tip = obj.matrix_world @ Vector((0.076 * self.direction, 0, 0))
+            m = self.tail[side].matrix_world
+            z = m.to_3x3() @ Vector((0, 0, 0.5))
+            err = max(
+                err,
+                (m.translation - z - tip).length,
+                (m.translation + z - self.eye.matrix_world.translation).length,
+                abs(2 * z.length - self.span),
+            )
+        return 1000 * err
