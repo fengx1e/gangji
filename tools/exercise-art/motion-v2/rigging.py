@@ -12,6 +12,9 @@ SIDES = (("L", 1), ("R", -1))
 
 
 def signal(frame, alternating, balanced=False):
+    if balanced == "tempo":
+        phase = (frame - 1) / 58 if frame <= 59 else max(0, min(1, (86 - frame) / 23))
+        return (1 - cos(pi * phase)) / 2
     if balanced == "walk":
         return (frame - 1) / 89 if frame != 90 else 0.0
     if not alternating:

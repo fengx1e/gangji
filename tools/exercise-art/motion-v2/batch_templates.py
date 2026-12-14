@@ -255,6 +255,7 @@ class SquatHinge(Dumbbells):
                 "front_rack",
                 "goblet",
                 "between_legs",
+                "overhead",
             ):
                 raise ValueError("深蹲需指定体侧、肩前、杯式或两腿间负重")
             self.action = "squat"
@@ -268,7 +269,7 @@ class SquatHinge(Dumbbells):
                 )
             self.action = action
         if self.params.get("tempo") or "tempo" in self.params.get("modifiers", []):
-            raise ValueError("节奏深蹲需要独立的慢下放周期")
+            self.balanced = "tempo"
         self.kickstand = self.params.get("stance") == "kickstand"
         if self.kickstand:
             self.ankles["L"].y = -0.102
@@ -303,8 +304,12 @@ class SquatHinge(Dumbbells):
     def place(self, u):
         if self.action == "squat":
             depth, pitch, back = 0.254, 23, 0.19
+            if self.params.get("load_position") == "front_rack":
+                depth, pitch, back = 0.234, 15, 0.155
         elif self.action == "hip_hinge":
-            depth, pitch, back = 0.241, 54, 0.21
+            depth, pitch, back = (
+                (0.16, 60, 0.16) if self.kickstand else (0.216, 58, 0.183)
+            )
         elif self.action == "stiff_leg":
             depth, pitch, back = 0.09, 66, 0.19
         else:
@@ -323,6 +328,8 @@ class SquatHinge(Dumbbells):
             frame_camera(scene, (4.6, 3.1, 1.5), (0, 0.02, 0.86), 3.8, 65)
 
     def arm_path(self, side, s, u):
+        if self.params.get("load_position") == "overhead":
+            return unit(s * 0.18, -0.06, 1), unit(-s * 0.08, 0, 1)
         if self.params.get("load_position") == "front_rack":
             return unit(s * 0.27, -0.7, -0.65), unit(-s * 0.1, -0.09, 1)
         spread = 0.36 if self.action == "squat" else 0.41
@@ -485,7 +492,7 @@ class UpperDumbbells(Dumbbells):
                     "Decline ankle pad",
                     0.038,
                     0.43,
-                    (0, -0.533, platform + 0.151),
+                    (0, -0.553, platform + 0.151),
                     (0, 90, 0),
                     mat="pad",
                 )
@@ -551,11 +558,18 @@ class UpperDumbbells(Dumbbells):
             center - normal * 0.030,
             rot=(self.angle + 90, 0, 0),
         )
-        self.pf.box(
-            "Backrest column",
-            (0.055, 0.065, max(0.10, center.z - 0.41)),
-            (0, center.y + 0.075, max(0.08, (center.z + 0.39) / 2)),
-        )
+        if self.angle < -90:
+            mount = center - normal * 0.065
+            self.pf.box(
+                "Backrest column", (0.055, 0.065, mount.z), (0, mount.y, mount.z / 2)
+            )
+            self.pf.box("Bench foot", (0.41, 0.09, 0.04), (0, mount.y, 0.02))
+        else:
+            self.pf.box(
+                "Backrest column",
+                (0.055, 0.065, max(0.10, center.z - 0.41)),
+                (0, center.y + 0.075, max(0.08, (center.z + 0.39) / 2)),
+            )
 
     def lie(self, height):
         xyz = self.trunk_geometry()
@@ -584,6 +598,9 @@ class UpperDumbbells(Dumbbells):
         if self.floor_back:
             for ankle in self.ankles.values():
                 ankle.z += 0.005
+        if self.angle < -90:
+            for ankle in self.ankles.values():
+                ankle.z += 0.008
 
     def arm_path(self, side, s, u):
         if self.action == "卧姿推举":
