@@ -1,6 +1,6 @@
 // Appended to the same module as the portable watch. Synthetic single-movement
 // fixture only. The lab has one selected watch and never opens a user database.
-export function createProbe(raw, persist) {
+export function createProbe(raw, persist, preset=1) {
   let saved = raw ? JSON.parse(raw) : null
   if (saved && (!readState({v:VERSION,type:'state',at:0,state:saved.state}) ||
       !saved.receipt || !Number.isSafeInteger(saved.receipt.seq))) throw Error('cache')
@@ -9,7 +9,7 @@ export function createProbe(raw, persist) {
     saved=next
   }
   function reset() {
-    const state=start(1,Date.now())
+    const state=start(preset,Date.now())
     state.epoch='probe-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
     state.session='sample-'+Date.now()
     save({state,receipt:{client:'',seq:0,result:''}})

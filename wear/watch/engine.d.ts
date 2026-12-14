@@ -1,4 +1,9 @@
+export interface Slot { label:string; type:string; first:number }
+export interface Size { screenWidth:number; screenHeight:number }
+export function detectForm(info:Size):string;
 export interface Face {
+  kind:string; meta:string; status:string; weight:string; count:string; detail:string; next:string; percent:number;
+  card:string; edge:string; btn:string; track:string; badge:string; danger:string; slots:Slot[];
   tag:string; title:string; value:string; left:string; unit:string; right:string; main:string; foot:string;
   color:string; ink:string; running:boolean; linked:boolean;
 }

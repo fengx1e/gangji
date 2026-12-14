@@ -18,14 +18,17 @@ const sha = (process.env.GANGJI_PHONE_SHA256 || '').toUpperCase()
 if (!/^[a-zA-Z][a-zA-Z0-9_.]+$/.test(bundle) || (sha && !/^[0-9A-F]{64}$/.test(sha))) throw Error('Check peer identity')
 const partner = "export const bundleName = '"+bundle+"'\nexport const fingerprint = '"+sha+"'\n"
 const offline = 'export default function open() { return null }\n'
-const app = {versionCode:1,versionName:'0.1.0',vendor:'Gangji',icon:'$media:icon',label:'$string:app_name'}
+const app = {versionCode:2,versionName:'0.2.0',vendor:'Gangji',icon:'$media:icon',label:'$string:app_name'}
 // Use the production protocol and palette as-is. One JS module for all renderers.
-const common=['protocol.js','theme.js'].map(f=>source('../vela/src/common/'+f).replace(/^export /gm,'')).join('\n')
+import { readLayout, webLayout, arkLayout, lightLayout } from './layout.mjs'
+const layout=readLayout(source('../vela/src/pages/index/index.ux'))
+const lightCss=lightLayout(source('lite/index.css'),layout)
+const common=['protocol.js','theme.js','form.js','wheel.js'].map(f=>source('../vela/src/common/'+f).replace(/^export /gm,'')).join('\n')
 const engine=common+'\n'+source('engine.mjs').replace(/^import .*$/gm,'')
 import { android } from './android.mjs'
 import { ux } from './ux.mjs'
-android(here,out,engine)
-ux({out,source,engine,write,icon,partner,sha,offline})
+android(here,out,engine,webLayout(layout))
+ux({out,source,engine,write,icon,partner,sha,offline,lightCss})
 write(resolve(out,'engine.mjs'),engine)
 const lab = engine+'\n'+source('probe/authority.js')
 write(resolve(out,'probe.mjs'),lab)
@@ -53,7 +56,7 @@ for (const target of ['watch','lite','probe']) {
   copyFileSync(icon,resolve(root,scope+'resources/base/media/icon.png'))
   if (lite) {
     put('entry/src/main/config.json',{
-      app:{bundleName,vendor:'Gangji',version:{code:1,name:'0.1.0'}},
+      app:{bundleName,vendor:'Gangji',version:{code:2,name:'0.2.0'}},
       deviceConfig:{},module:{deviceType:['liteWearable'],
         distro:{deliveryWithInstall:true,moduleName:'entry',moduleType:'entry'},
         abilities:[{name:'default',label:'$string:app_name',icon:'$media:icon',
@@ -69,7 +72,8 @@ for (const target of ['watch','lite','probe']) {
       copyFileSync(sdk,resolve(root,js+'common/wearengine.js'))
     }
     put(js+'app.js','export default {}\n')
-    for (const ext of ['js','css','hml']) put(js+'pages/index/index.'+ext,source('lite/index.'+ext))
+    for (const ext of ['js','hml']) put(js+'pages/index/index.'+ext,source('lite/index.'+ext))
+    put(js+'pages/index/index.css',lightCss.replace(/font-weight: bold;/g,''))
   } else {
     put('AppScope/app.json5',{app:{...app,bundleName}})
     put('entry/src/main/module.json5',{module:{
@@ -88,7 +92,8 @@ for (const target of ['watch','lite','probe']) {
     put(ets+'Partner.ets','export const bundleName = '+JSON.stringify(remote)+'\n'+
       'export const fingerprint = '+JSON.stringify(fingerprint)+'\n'+
       (phone?'':'export const peerId = '+JSON.stringify(id)+'\n'))
-    put(ets+'engine.js',phone?lab:engine)
+    put(ets+'engine.js',phone?lab:engine+'\nexport { detectForm }\n')
+    if (!phone) put(ets+'Layout.ets',arkLayout(layout))
     cpSync(resolve(here,target),resolve(root,ets),{recursive:true,filter:file=>!file.endsWith('authority.js')})
     if (phone) for (const file of ['EntryAbility.ets','Store.ets']) {
       copyFileSync(resolve(here,'watch',file),resolve(root,ets,file))

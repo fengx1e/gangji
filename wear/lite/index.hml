@@ -1,12 +1,90 @@
 <div class="face">
-  <text class="tag" onclick="tapTag" style="color: {{color}};">{{tag}}</text>
-  <text class="title">{{title}}</text>
-  <text class="value" onclick="tapUnit">{{value}}</text>
-  <div class="adjust">
-    <text class="step" onclick="tapLeft">{{left}}</text>
-    <text class="unit" onclick="tapUnit">{{unit}}</text>
-    <text class="step" onclick="tapRight">{{right}}</text>
+  <text if="{{showMeta}}" class="meta" onclick="tapTag">{{meta}}</text>
+  <div if="{{wheel}}" class="panel">
+    <text class="near" onclick="tapLeft">{{previousItem}}</text>
+    <text class="focused" style="color: {{itemColor}};" onclick="tapMain">{{currentItem}}</text>
+    <text class="near" onclick="tapRight">{{nextItem}}</text>
+    <text class="foot" onclick="tapFoot">返回</text>
   </div>
-  <text class="main" style="background-color: {{color}}; color: {{ink}};" onclick="tapMain">{{main}}</text>
-  <text class="foot" onclick="tapFoot">{{foot}}</text>
+  <div if="{{group}}" class="panel">
+    <text class="title">{{title}}</text>
+    <text class="sub">{{detail}}</text>
+    <div class="metrics">
+      <div class="metric" style="background-color: {{card}}; border-color: {{edge}};" onclick="tapWeight">
+        <text class="caption">重量</text>
+        <text class="number">{{weight}}</text>
+        <text class="caption" style="color: {{color}};">kg</text>
+      </div>
+      <div class="metric" style="background-color: {{card}}; border-color: {{edge}};" onclick="tapCount">
+        <text class="caption">次数</text>
+        <text class="number">{{count}}</text>
+        <text class="caption" style="color: {{color}};">次</text>
+      </div>
+    </div>
+  </div>
+  <div if="{{rest}}" class="panel">
+    <text class="badge" style="background-color: {{badge}}; color: {{color}};" onclick="tapPlan">组间休息</text>
+    <text class="timer">{{value}}</text>
+    <div class="track"><div class="fill" style="width: {{progressWidth}}px; background-color: {{color}};"></div></div>
+    <text class="next">{{next}}</text>
+    <text class="sub">{{detail}}</text>
+    <div class="restActions">
+      <text class="small" onclick="tapLeft">−10</text>
+      <text class="small" onclick="tapRight">+10</text>
+      <text class="small" style="background-color: {{color}}; color: {{ink}};" onclick="tapMain">跳过</text>
+    </div>
+  </div>
+  <div if="{{edit}}" class="panel">
+    <text class="sub" style="color: {{color}};">{{unit}}</text>
+    <text class="title">{{title}}</text>
+    <div class="adjust">
+      <text class="step" onclick="tapLeft">−</text>
+      <text class="draft" style="color: {{color}};" onclick="tapUnit">{{value}}</text>
+      <text class="step" onclick="tapRight">+</text>
+    </div>
+  </div>
+  <div if="{{pad}}" class="panel">
+    <text class="typed" style="color: {{color}};">{{value}}</text>
+    <div class="keys">
+      <text class="key" onclick="key1">1</text>
+      <text class="key" onclick="key2">2</text>
+      <text class="key" onclick="key3">3</text>
+    </div>
+    <div class="keys">
+      <text class="key" onclick="key4">4</text>
+      <text class="key" onclick="key5">5</text>
+      <text class="key" onclick="key6">6</text>
+    </div>
+    <div class="keys">
+      <text class="key" onclick="key7">7</text>
+      <text class="key" onclick="key8">8</text>
+      <text class="key" onclick="key9">9</text>
+    </div>
+    <div class="keys">
+      <text class="key" onclick="keydot">{{dot}}</text>
+      <text class="key" onclick="key0">0</text>
+      <text class="key" onclick="keyback">⌫</text>
+    </div>
+  </div>
+  <div if="{{confirm}}" class="panel">
+    <text class="title">{{title}}</text>
+    <text class="sub">{{detail}}</text>
+  </div>
+  <div if="{{actions}}" class="actions">
+    <text class="btn" style="background-color: {{btn}};" onclick="tapCancel">{{cancel}}</text>
+    <text class="btn" style="background-color: {{color}}; color: {{ink}};" onclick="tapMain">{{main}}</text>
+  </div>
+  <text if="{{showMeta}}" class="status" onclick="tapTag">{{status}}</text>
+  <div if="{{panel}}" class="panel">
+    <text class="tag" onclick="tapTag" style="color: {{color}};">{{tag}}</text>
+    <text class="title">{{title}}</text>
+    <text class="value">{{value}}</text>
+    <div class="adjust">
+      <text class="step" onclick="tapLeft">{{left}}</text>
+      <text class="unit" onclick="tapUnit">{{unit}}</text>
+      <text class="step" onclick="tapRight">{{right}}</text>
+    </div>
+    <text class="main" style="background-color: {{color}}; color: {{ink}};" onclick="tapMain">{{main}}</text>
+    <text class="foot" onclick="tapFoot">{{foot}}</text>
+  </div>
 </div>

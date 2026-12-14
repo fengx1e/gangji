@@ -1,4 +1,5 @@
 import { VERSION, LIMIT, active, rows, current, readState, eventFor, preview, PartReceiver } from '../vela/src/common/protocol.js'
+import { wheelRows } from '../vela/src/common/wheel.js'
 import { resolveWatchTheme } from '../vela/src/common/theme.js'
 
 // One portable watch controller. Native shells own storage and transport.
@@ -34,7 +35,15 @@ function start(index, at) {
     restUntil:0,restToken:0,restSet:0,finishSupported:true}
 }
 function timeText(seconds) {
-  return Math.floor(seconds/60) + ':' + ('0'+seconds%60).slice(-2)
+  const min=Math.floor(seconds/60)
+  return (min<10?'0':'')+min+':'+two(seconds%60)
+}
+function two(n) { return ('0'+n).slice(-2) }
+function metaText(state, at) {
+  const clock=new Date(at)
+  const sec=Math.max(0,Math.floor((at-(state.startedAt||at))/1000))
+  const elapsed=(sec>=3600?Math.floor(sec/3600)+':':'')+two(Math.floor(sec/60)%60)+':'+two(sec%60)
+  return two(clock.getHours())+':'+two(clock.getMinutes())+' · '+elapsed
 }
 function summary(state) {
   const all = rows(state)
@@ -50,8 +59,10 @@ export default function createWatch(raw, save, transmit, render) {
   let writing = false, inbox = [], message = '', menu = '', index = 0, reps = false
   let last = 0, nextPing = 0, retry = 0, online = false, previous = ''
   let mode = data.local ? 'local' : data.queue.length ? 'phone' : 'home'
+  let draft=0, digits='', field='weight', recordIndex=0
   let page = null
   let lastReceipt = ''
+  let focus = 0
   function now() { return Date.now() + (mode === 'phone' ? data.offset : 0) }
   function view() { return mode === 'local' ? data.local : preview(data.phone,data.queue) }
   function show() {
@@ -62,8 +73,11 @@ export default function createWatch(raw, save, transmit, render) {
     const status = message || (writing ? '写入中' : remote ?
       (data.conflict ? '部分操作未采纳' : data.queue.length ? '待同步 · '+data.queue.length :
         online ? '手机已同步' : '等待手机') : '腕上独立')
+    const meta = active(s)?metaText(s,now()):status
     const panel = (tag,title,value,left,unit,right,main,foot,color,ink) =>
       ({tag,title,value,left,unit,right,main,foot,color:color || p.accent,ink:ink || p.accentInk,
+        kind:'panel',meta,status,slots:[],focus:0,danger:p.danger,weight:'',count:'',detail:'',next:'',percent:0,
+        card:p.card,edge:p.cardBorder,btn:p.btn,track:p.restTrack,badge:p.restBg,
         running:mode==='local'||(remote&&active(s)),linked:remote})
     if (broken) page = panel('杠迹','读取记录失败','请重开','','保留原数据','','','',p.danger)
     else if (menu === 'history') {
@@ -73,17 +87,27 @@ export default function createWatch(raw, save, transmit, render) {
         panel('腕上记录','暂无训练','—','','','','返回','')
     } else if (menu === 'record') {
       const saved = data.archive[index]
-      const done = rows(saved).filter(e=>e.row[3]).map(e=>(e.row[1]/10)+'×'+e.row[2])
-      page = panel('已保存 · kg × 次',saved.name,done[0] || '—','','第 1 组','','返回记录',done.slice(1).join('  ·  '))
+      const entry=rows(saved)[recordIndex]
+      const row=entry.row
+      page = panel('已保存 · kg × 次',saved.name,row[3]?(row[1]/10)+'×'+row[2]:'未完成',
+        '‹','第 '+(recordIndex+1)+' 组','›','返回记录','')
     } else if (mode === 'home') {
-      page = panel('杠迹  ·  单项训练',presets[index],'3 组','‹',transmit?'记录':'选动作','›','腕上开始',
+      page = panel('杠迹  ·  单项训练',presets[index],'3 组','‹',transmit?'查看记录':'换动作','›','腕上开始',
         transmit ? '连接手机' : '查看记录')
 
-    } else if (menu === 'finish') {
-      page = panel(status,'结束训练？',summary(s),'','本次训练','','保存训练','放弃训练')
-      page.left='‹';page.unit='继续练'
-    } else if (menu === 'discard') {
-      page = panel('操作不可撤销','放弃本次？',summary(s),'','不保存','','继续训练','确认放弃',p.danger)
+    } else if (menu==='wheel') {
+      page=panel(status,s.name,summary(s),'‹','训练总览','›','选择','返回')
+      page.kind='wheel'
+      const items=wheelRows(s,!!cur)
+      if (rows(s).length)items.splice((cur?1:0)+s.moves.length,0,{type:'jump',name:'切换组次'})
+      if (remote && !data.queue.length)items.push({type:'disconnect',name:'断开联动'})
+      page.slots=items.map(it=>({type:it.type,first:it.first||0,label:it.name+(it.count?'  '+it.count:'')}))
+      page.focus=focus=Math.min(focus,items.length-1)
+    } else if (menu==='finish'||menu==='discard') {
+      const discard=menu==='discard'
+      page=panel(status,discard?'放弃训练？':'完成训练？',summary(s),'','','','确认','返回',discard?p.danger:p.accent)
+      page.kind='confirm'
+      page.detail=discard?'本次训练不计入历史':(remote?'保存到手机':'保存在手表')+' · '+summary(s)
     } else if (remote && data.queue.some(q=>q.op==='finish')) {
       page = panel(status,'等待手机确认','···','','已暂存','','重试','')
     } else if (!active(s)) {
@@ -93,17 +117,34 @@ export default function createWatch(raw, save, transmit, render) {
       const item = list[index % list.length]
       page = panel(summary(s),item.group.name,'第 '+(item.index+1)+' 组','‹',
         remote&&!data.queue.length?'断开联动':item.row[3]?'已完成':'未完成','›',item.row[3]?'返回训练':'切换到这组','结束训练')
+    } else if ((menu==='edit'||menu==='pad') && cur) {
+      const kg=field==='weight'
+      const value=menu==='pad' ? (digits||'0')+(kg?' kg':' 次') : String(kg?draft/10:draft)
+      page=panel(status,cur.group.name,value,'−',kg?'编辑重量 · 0.5 kg':'编辑次数 · 1 次','+','确定','返回')
+      page.kind=menu
     } else if (s.restUntil > now()) {
       page = panel(status,'组间休息',timeText(Math.ceil((s.restUntil-now())/1000)),'−10','秒','+10',
-        '跳过休息','总览',p.rest,p.restInk)
+        '跳过','总览',p.rest,p.restInk)
+      page.kind='rest'
+      const remaining=Math.max(0,s.restUntil-now())
+      page.percent=Math.min(100,Math.ceil(remaining*100/Math.max(1,s.restUntil-s.restStarted)))
+      page.next=cur?'下一组 · '+cur.group.name:'训练进度'
+      page.detail=cur?'第 '+(cur.index+1)+' 组 · '+cur.row[1]/10+' kg × '+cur.row[2]+' 次':summary(s)
+      if (cur && cur.group.name.indexOf('（手机记）')>=0) page.detail='请在手机上记录'
     } else if (cur) {
       const row=cur.row
       const locked=cur.group.name.indexOf('（手机记）')>=0
       page = panel(status+'  ·  '+(cur.index+1)+'/'+cur.group.sets.length,cur.group.name,
         locked?'手机记':reps?row[2]+' 次':row[1]/10+' kg',locked?'':'−',
-        locked?'':reps?row[1]/10+' kg':row[2]+' 次',locked?'':'+',locked?'刷新':'完成这组','总览')
+        locked?'':reps?row[1]/10+' kg':row[2]+' 次',locked?'':'+',locked?'刷新':'完成','总览')
+      if (!locked) {
+        page.kind='group'
+        page.weight=String(row[1]/10)
+        page.count=String(row[2])
+        page.detail='第 '+(cur.index+1)+' / '+cur.group.sets.length+' 组'
+      }
     } else page = panel(status,rows(s).length?'全部完成':'等待添加动作',summary(s),'','训练进度','','结束训练','总览')
-    if (message) page.tag=message
+    if (message) {page.tag=message;page.meta=message}
     const signature=JSON.stringify(page)
     if (signature!==previous) { previous=signature; render(page) }
   }
@@ -206,7 +247,57 @@ export default function createWatch(raw, save, transmit, render) {
     })
   }
   function tap(key) {
-    if (broken || writing || !page || !page[key]) return
+    if (broken || writing || !page) return
+    if ((key==='plan' && (page.kind==='group'||page.kind==='rest')) ||
+        (key==='foot' && page.running && !menu && page.kind==='panel' && page.foot)) {
+      menu='wheel';focus=0;message='';show();return
+    }
+    if (menu==='wheel') {
+      const items=page.slots
+      const slot=items[Number(key.slice(4))]
+      if (key==='foot') menu=''
+      else if (key==='left'||key==='right') focus=(focus+items.length+(key==='left'?-1:1))%items.length
+      else if (key==='main') return tap('slot'+focus)
+      else if (/^slot[0-9]+$/.test(key) && slot) {
+        if (slot.type==='disconnect') {mode='home';menu='';index=0}
+        else if (slot.type==='move') {
+          if (slot.first && slot.first!==(current(view())||{row:[]}).row[0]) return change('select',1,slot.first)
+          menu=''
+        } else if (slot.type==='jump') {
+          const state=view()
+          index=Math.max(0,rows(state).findIndex(e=>e.row===(current(state)||{}).row))
+          menu='overview'
+        }
+        else if (slot.type==='finish'||slot.type==='discard') menu=slot.type
+        else menu=''
+      }
+      show()
+      return
+    }
+    if (page.kind==='group' && (key==='weight'||key==='count')) {
+      const row=current(view()).row
+      field=key==='weight'?'weight':'reps'
+      draft=row[field==='weight'?1:2]
+      menu='edit';message='';show()
+      return
+    }
+    if (menu==='pad') {
+      if (key==='back') digits=digits.slice(0,-1)
+      else if (key==='dot' && field==='weight' && digits.indexOf('.')<0) digits=(digits||'0')+'.'
+      else if (/^[0-9]$/.test(key)) {
+        const dot=digits.indexOf('.')
+        if (dot<0 && digits.length<3) digits=digits==='0'?key:digits+key
+        else if (dot>=0 && digits.length===dot+1) digits+=key
+      } else if (key==='foot'||(key==='main'&&!digits)) menu='edit'
+      else if (key==='main') {
+        draft=field==='weight'?Math.min(5000,Math.round(Number(digits)*10)):Math.min(999,Number(digits))
+        menu='edit'
+        return tap('main')
+      }
+      show()
+      return
+    }
+    if (!page[key]) return
     if (key==='tag' && mode==='phone' && !data.queue.length) {
       menu='';mode='home';index=0;message='';tick();return
     }
@@ -214,10 +305,25 @@ export default function createWatch(raw, save, transmit, render) {
     const main=key==='main',foot=key==='foot'
     const s=view()
     message=''
-    if (menu==='record') { if(main)menu='history' }
+    if (menu==='edit') {
+      const kg=field==='weight'
+      if (foot) menu=''
+      else if (key==='unit') { digits=''; menu='pad' }
+      else if (delta) draft=Math.max(0,Math.min(kg?5000:999,draft+delta*(kg?5:1)))
+      else if (main) {
+        if (draft!==current(s).row[kg?1:2]) return change(field,draft)
+        menu=''
+      }
+    } else if (menu==='record') {
+      if(main)menu='history'
+      if(delta) {
+        const length=rows(data.archive[index]).length
+        recordIndex=(recordIndex+delta+length)%length
+      }
+    }
     else if (menu==='history') {
       if (delta && data.archive.length) index=(index+delta+data.archive.length)%data.archive.length
-      else if (main && data.archive.length) menu='record'
+      else if (main && data.archive.length) { recordIndex=0;menu='record' }
       else if (main||foot) { menu='';index=0 }
     } else if (mode==='home') {
       if (delta) index=(index+delta+presets.length)%presets.length
@@ -225,12 +331,9 @@ export default function createWatch(raw, save, transmit, render) {
       else if (foot && transmit) { mode='phone';last=0;nextPing=0;index=0 }
       else if (!transmit && key==='unit') index=(index+1)%presets.length
       else { index=0;menu='history' }
-    } else if (menu==='discard') {
-      if(foot)return change('finish',0)
-      menu=''
-    } else if (menu==='finish') {
-      if(main)return change('finish',1)
-      menu=foot?'discard':''
+    } else if (menu==='discard'||menu==='finish') {
+      if(main)return change('finish',menu==='finish'?1:0)
+      if(foot){ menu='wheel';focus=0 }
     } else if (mode==='phone' && (!active(s)||data.queue.some(q=>q.op==='finish'))) {
       if (foot && !data.queue.length) { mode='home';index=0 }
       else {nextPing=0;retry=0}
