@@ -1,6 +1,6 @@
 """Compound barbell drives. All points are expressed in metres in the rig frame."""
 
-from math import sqrt
+from math import sin, sqrt
 
 from assemblies import RADIUS, Grip
 from bar_motion import BarRig, plate
@@ -93,7 +93,7 @@ class Pull(BarRig):
             if self.hex
             else 0.414
             if self.snatch
-            else 0.171
+            else 0.186
             if self.sumo
             else 0.257
             if self.hack or q.get("grip_width") == "wide"
@@ -151,7 +151,9 @@ class Pull(BarRig):
             return 43 * depth, 0.027 + 0.17 * depth
         if self.hex:
             return 34 * depth, 0.02 + 0.216 * depth
-        return (48 if self.snatch else 58) * depth, 0.027 + 0.205 * depth
+        return (53 if self.snatch else 60) * depth + 9 * sin(
+            3.141593 * depth
+        ), 0.027 + 0.277 * depth + 0.051 * sin(3.141593 * depth)
 
     def place(self, depth):
         pitch, y = self.posture(depth)
@@ -181,17 +183,19 @@ class Pull(BarRig):
             self.p.rig.location.z += sqrt(length**2 - delta.x**2 - delta.y**2) - delta.z
             update()
         # Use a small, nonzero elbow bend so the IK plane remains defined.
-        angle = 19 + 12 * depth if self.hack else 0 if self.hex else (-13 + 16 * depth)
-        flare = (self.half - 0.206) / 0.495 + 0.052
+        angle = 19 + 12 * depth if self.hack else 0 if self.hex else (-17 + 9 * depth)
+        if not (self.hex or self.rdl or self.hack or self.rack or self.sumo):
+            angle += 6 * depth - (5 if self.snatch else 0) * sin(3.141593 * depth)
+        flare = (self.half - 0.206) / 0.495 + 0.149
         if self.hex:
-            flare = 0.225
+            flare = 0.37
         self.symmetric(lean(angle + 4), lean(angle - 4), flare)
         if not self.rdl:
             if not hasattr(self, "top"):
                 self.place(0)
                 self.symmetric(
-                    lean(23 if self.hack else 4 if self.hex else -9),
-                    lean(15 if self.hack else -4 if self.hex else -17),
+                    lean(23 if self.hack else 4 if self.hex else -13),
+                    lean(15 if self.hack else -4 if self.hex else -21),
                     flare,
                 )
                 self.top = self.bar.location.z

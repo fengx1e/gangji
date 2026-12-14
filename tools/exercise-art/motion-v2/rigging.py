@@ -200,7 +200,10 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced
         control.keyframe_insert(data_path='["travel"]', frame=f)
     for point in control.animation_data.action.fcurves[0].keyframe_points:
         point.interpolation = "LINEAR"
-    if balanced == "circuit":
+    if (
+        balanced == "circuit"
+        or getattr(getattr(setup, "__self__", None), "kind", None) == "barbell"
+    ):
         scene.frame_set(89)
     scene.frame_set(1)
     update()

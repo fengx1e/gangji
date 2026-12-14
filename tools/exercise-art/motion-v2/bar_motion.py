@@ -55,7 +55,7 @@ def barbell(gear, kind, half, radius=0.155):
     stop = max(half + 0.146, 0.49 if ez else 0.64)
     axes = {}
     for side, s in SIDES:
-        tilt = 0.32 if ez else 0
+        tilt = (-0.195 if half < 0.16 else 0.32) if ez else 0
         ax = unit(s, tilt, 0)
         pos = X * (s * half)
         path = [Vector((0, 0, -0.098 if camber else 0))]
@@ -132,7 +132,11 @@ class BarRig:
         return self.p.bone_world_head(name + "." + side)
 
     def axis(self, side):
-        return self.axes[side] * (-1 if self.grip == "supinated" else 1)
+        return self.axes[side] * (
+            -1
+            if self.grip == "supinated" or (self.grip == "mixed" and side == "R")
+            else 1
+        )
 
     def reach(self, side, ax, finger, pole):
         """Place the wrist by the offset of its palm from the rigid handle."""
