@@ -113,6 +113,8 @@ class HipExtension:
 
     def place(self, u):
         pitch = -49 - 41 * u if not self.floor_back else -90 - 22 * u
+        if self.raised and not self.floor_back:
+            pitch -= 14 * u
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
         self.p.set_spine(head_pitch_deg=10)
