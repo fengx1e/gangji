@@ -6,7 +6,7 @@ import numpy as np
 from assemblies import RADIUS
 from balance import Stride
 from bar_motion import BarRig, X
-from batch_templates import Dumbbells, Lunge, SquatHinge, unit
+from batch_templates import Dumbbells, Lunge, SquatHinge, bent_leg, unit
 from mathutils import Vector
 from rigging import SIDES, lock
 from studio import frame_camera, update
@@ -231,7 +231,13 @@ class BarLunge(ShoulderLoad, Lunge):
 
 
 class BarSquat(ShoulderLoad):
-    place = SquatHinge.place
+    def place(self, u):
+        if self.load != "overhead":
+            return SquatHinge.place(self, u)
+        self.p.set_pelvis((0, 0.03 + 0.181 * u, 0.856 - 0.456 * u), pitch_deg=17 * u)
+        self.p.set_spine(flex_x_deg=12 * u, head_pitch_deg=-16 * u)
+        for side, s in SIDES:
+            bent_leg(self.p, side, self.ankles[side], unit(0.67 * s, -1, 0), 0, 0.38)
 
     def leg_setup(self):
         self.action = "squat" if self.ex.motion != "髋铰链" else "rdl"
@@ -255,5 +261,5 @@ class BarSquat(ShoulderLoad):
 
     def camera(self, scene):
         if self.load == "overhead":
-            return SquatHinge.camera(self, scene)
+            return frame_camera(scene, (5.33, -2.24, 0.51), (0, 0, 1.04), 4.93, 67)
         return super().camera(scene)

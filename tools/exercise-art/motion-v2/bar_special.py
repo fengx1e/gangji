@@ -33,6 +33,23 @@ class SpecialSquat(BarSquat):
             pts = np.concatenate([patch(self, k) for k in ("trunk", "leg.L", "leg.R")])
             height = float(pts[pts[:, 1] > 0.127, 2].min()) - 0.001
             self.seat = self.gear.platform(height, 0.323, (0.632, 0.392))
+            for side, s in SIDES:
+                x = s * 0.54
+                self.pf.box("Squat stand", (0.077, 0.077, 1.56), (x, -0.474, 0.81))
+                self.pf.box("Foot rail", (0.096, 1.08, 0.052), (x, -0.223, 0.026))
+                self.pf.box(
+                    "Bar support",
+                    (0.064, 0.152, 0.041),
+                    (x, -0.392, 1.198),
+                    mat="accent",
+                )
+                self.pf.box(
+                    "Catch lip", (0.064, 0.027, 0.065), (x, -0.326, 1.22), mat="accent"
+                )
+                self.pf.place_frame_bar(
+                    "Gusset", (x, -0.457, 0.235), (x, -0.225, 0.049), 0.024, "frame"
+                )
+            self.pf.box("Rack tie", (1.10, 0.065, 0.052), (0, -0.707, 0.026))
         if self.banded:
             self.bands = {}
             for side, s in SIDES:
@@ -211,7 +228,7 @@ class SpecialSquat(BarSquat):
 
     def camera(self, scene):
         if self.box:
-            frame_camera(scene, (5.68, -1.35, 1.17), (0, 0.035, 0.86), 4.22, 66)
+            frame_camera(scene, (5.68, -1.74, 1.3), (0, -0.067, 0.86), 4.45, 66)
         elif self.banded:
             frame_camera(scene, (2.35, -4.3, 1.42), (0, 0, 0.86), 4.5, 65)
         else:
