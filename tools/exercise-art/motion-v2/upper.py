@@ -448,7 +448,11 @@ class Push:
                     (points[:, 0] * s > (0.0 if close else 0.05))
                     & (points[:, 1] < self.y + 0.055)
                 ]
-                self.hand_raise[side] += self.high_hand - float(selected[:, 2].min())
+                self.hand_raise[side] += (
+                    self.high_hand
+                    + (0.003 if close else 0)
+                    - float(selected[:, 2].min())
+                )
             self.ankle += self.high_foot - float(points[points[:, 1] > 0.46, 2].min())
         self.sample(0.0)
         self.anchors = {
@@ -492,7 +496,11 @@ class Push:
                 pose.rig, side, Vector((s, 0, 0)), Vector((0, -1, 0)), s
             )
             if self.on_dumbbell:
-                rotation = Matrix.Rotation(radians(-12), 3, "X") @ rotation
+                rotation = (
+                    Matrix.Rotation(radians(9 * s), 3, "Y")
+                    @ Matrix.Rotation(radians(-7), 3, "X")
+                    @ rotation
+                )
             target = self.targets[side].location
             wrist -= shift
             solve(pose, side, wrist, rotation, Vector((s * 0.78, 0.48, 0.02)))

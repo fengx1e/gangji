@@ -305,7 +305,7 @@ class Side(UpperDumbbells):
                     (
                         -0.055
                         if self.hold
-                        else -0.048
+                        else (-0.061 if self.action == "肩袖旋转" else -0.048)
                         if not self.plank and not self.incline
                         else 0.002
                     )
@@ -353,8 +353,17 @@ class Side(UpperDumbbells):
             return
         self.p.pose_arm_relaxed(
             side,
-            sh + Vector(vec),
-            (0, 0, -1) if self.plank else (-0.33, -1, 0.19),
+            sh
+            + (
+                Vector((-0.255, 0.071, 0.179))
+                if self.action == "肩袖旋转"
+                else Vector(vec)
+            ),
+            (-0.9, -1, 0.36)
+            if self.action == "肩袖旋转"
+            else (0, 0, -1)
+            if self.plank
+            else (-0.33, -1, 0.19),
         )
 
     def arm_path(self, side, s, u):

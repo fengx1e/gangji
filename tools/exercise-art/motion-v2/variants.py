@@ -235,6 +235,55 @@ class Variations(UpperDumbbells):
             return Vector((s * sin(self.yaw), cos(self.yaw), 0))
         return axis
 
+    def correct_fold(self, body, pose, u, delta):
+        """Keep the axilla continuous as the humerus crosses the ribcage."""
+        if self.variant != "cross_body":
+            return
+        import bpy
+        from corrective import ramp
+
+        graph = bpy.context.evaluated_depsgraph_get()
+        verts = body.data.vertices
+        co = np.empty((len(verts), 3), np.float32)
+        body.evaluated_get(graph).data.vertices.foreach_get("co", co.ravel())
+        if not hasattr(self, "arm_influence"):
+            groups = {
+                g.index
+                for g in body.vertex_groups
+                if g.name.startswith("upperarm") and g.name.endswith(".L")
+            }
+            self.arm_influence = np.array(
+                [sum(g.weight for g in v.groups if g.group in groups) for v in verts]
+            )
+        m = np.array(body.matrix_world)
+        sh = np.array(pose.bone_world_head("upperarm01.L"))
+        x, y, z = (co @ m[:3, :3].T + m[:3, 3] - sh).T
+        area = (
+            ramp(0.005, 0.035, -z)
+            * ramp(0.215, 0.145, -z)
+            * ramp(-0.205, -0.124, y)
+            * ramp(0.078, 0.02, y)
+            * ramp(-0.165, -0.11, x)
+        )
+        side = np.tanh((self.arm_influence - 0.44) * 7)
+        amount = (
+            side
+            * area
+            * ramp(0.04, 0.38, u)
+            * np.clip(0.012 - side * (x - 0.60 * y + 0.027) * 0.86, 0, 0.043)
+        )
+        direction = (
+            body.matrix_world.inverted().to_3x3() @ Vector((1, -0.60, 0)).normalized()
+        )
+        body.crazyspace_eval(graph, bpy.context.scene)
+        try:
+            for i in np.flatnonzero(abs(amount) > 0.00001):
+                delta[i] += body.crazyspace_displacement_to_original(
+                    vertex_index=int(i), displacement=direction * float(amount[i])
+                )
+        finally:
+            body.crazyspace_eval_clear()
+
     def arm_path(self, side, s, u):
         if self.action == "前臂旋转":
             return unit(s * 0.26, -0.45, -1), unit(0, -1, -0.03)
@@ -246,9 +295,10 @@ class Variations(UpperDumbbells):
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
-                a = radians(31 + 126 * u)
-                return unit(s * (0.19 - 0.14 * u), -0.76, -1), unit(
-                    -s * 0.60 * u, -sin(a), -cos(a)
+                a = radians(30 + 128 * u)
+                lateral = 0.18 - 0.80 * u
+                return unit(s * lateral, -0.775 * (1 + lateral**2) ** 0.5, -1), unit(
+                    -s * 0.56 * u, -sin(a), -cos(a)
                 )
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
@@ -321,7 +371,7 @@ class Variations(UpperDumbbells):
                 scene,
                 (4.54, -2.68, 1.53)
                 if self.variant == "preacher" or self.sequence
-                else (-0.66, -5.57, 1.16)
+                else (0.47, -5.57, 1.24)
                 if self.variant == "cross_body"
                 else (2.89, -4.8, 1.38),
                 (0, 0, z),

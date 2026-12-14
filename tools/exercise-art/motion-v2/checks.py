@@ -199,6 +199,15 @@ def check(scene, pose, body, control, template, out):
                         )
             if getattr(template, "waist_contact", None):
                 working = template.waist_contact
+                support = "R" if working == "L" else "L"
+                for patch in ("hand." + support, "fore." + support):
+                    pen["head / " + patch] = 1000 * patches["head"].overlap(
+                        patches[patch]
+                    )
+                contact["head_to_forearm"] = 1000 * min(
+                    patches["head"].bvh.find_nearest(v)[3]
+                    for v in p[ids["fore." + support]]
+                )
                 elbow = np.array(h("lowerarm01." + working))
                 arm = p[ids["upper." + working]]
                 distal = arm[np.linalg.norm(arm - elbow, axis=1) < 0.071]
