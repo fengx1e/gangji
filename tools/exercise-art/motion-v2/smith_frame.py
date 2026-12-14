@@ -213,6 +213,15 @@ class SmithRow(Guided, BarRig):
 
 
 def smith_template(ex):
+    from smith_bar import (
+        ChestPress,
+        Elevation,
+        HighPull,
+        Hinge,
+        HipDrive,
+        ShoulderPress,
+        SidePress,
+    )
     from smith_legs import HeelLift, Split, Squat
 
     if ex.params.get("lower_variant") == "good_morning":
@@ -222,4 +231,12 @@ def smith_template(ex):
         "弓步/分腿蹲": Split,
         "深蹲": Squat,
         "踝部屈伸": HeelLift,
+        "髋铰链": Hinge,
+        "卧姿推举": ChestPress,
+        "臀推/桥": HipDrive,
+        "耸肩": Elevation,
+        "直立划船": HighPull,
+        "过头推举": SidePress
+        if ex.params.get("limb_mode") == "unilateral"
+        else ShoulderPress,
     }.get(ex.motion)
