@@ -203,26 +203,20 @@ class Decline(FreeBody):
             )
 
     def arms(self, u):
-        m = (
-            rot((31.2 + 34 * u if self.short else 2 + 61 * u) * 0.96)
-            @ self.rig.matrix_world.to_3x3()
-        )
+        if self.short:
+            from free_core import Curl
+
+            self.cross = False
+            for side, s in SIDES:
+                Curl.ear(self, side, s, 1)
+            return
+        m = rot((2 + 61 * u) * 0.96) @ self.rig.matrix_world.to_3x3()
         for side, s in SIDES:
             sh = self.joint("upperarm01", side)
             self.palm(
                 side,
-                sh
-                + m
-                @ Vector(
-                    (
-                        -s * 0.232,
-                        (-0.196 if self.short else -0.169) - 0.013 * s,
-                        -0.106 + 0.058 * s,
-                    )
-                ),
-                m @ unit(s * 0.95, -0.754, -1)
-                if self.short
-                else m @ unit(s * 0.789, -0.218, -1),
+                sh + m @ Vector((-s * 0.232, -0.169 - 0.013 * s, -0.106 + 0.058 * s)),
+                m @ unit(s * 0.789, -0.218, -1),
                 m @ unit(-s * 0.95, 0.085, 0.258),
                 m @ unit(0, 1, 0),
             )

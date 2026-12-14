@@ -30,6 +30,18 @@ def bench_constructor(ex):
         from bench_hold import Dip, Hold
 
         return Hold if ex.motion == "平板/侧平板保持" else Dip
+    if ex.motion == "撑架/团身保持":
+        from bench_long import Hollow
+
+        return Hollow
+    if ex.motion == "后踢腿" or ex.params.get("body_setup") == "prone":
+        from bench_long import Prone
+
+        return Prone
+    if ex.motion in ("仰卧/坐姿举腿", "颈部"):
+        from bench_long import Seated
+
+        return Seated
     if ex.motion == "俯卧撑":
         from bench_press import Elevated
 
