@@ -1,6 +1,6 @@
 """Seated footboard, standing, supported high and kneeling rows."""
 
-from math import cos, pi, sqrt
+from math import cos, pi, sin, sqrt
 
 from batch_templates import bent_leg, unit
 from freebody import rot
@@ -34,7 +34,14 @@ class CableRow(PulleyBody):
         if self.foots:
             self.foot_floor = dict.fromkeys(self.fixed, None)
             self.ankles = {
-                side: Vector((s * 0.147, -0.706, 0.211)) for side, s in SIDES
+                side: Vector(
+                    (
+                        s * 0.147,
+                        -0.719 if self.v else -0.706,
+                        0.195 if self.v else 0.211,
+                    )
+                )
+                for side, s in SIDES
             }
         if self.high:
             self.ankles = {
@@ -164,7 +171,7 @@ class CableRow(PulleyBody):
             if self.high
             else 0.148
             if self.bent
-            else 0.765
+            else (0.692 if self.v else 0.765)
             if self.foots
             else 0.819
             if self.kneel
@@ -185,11 +192,14 @@ class CableRow(PulleyBody):
             a = -64 + 90 * u
             spread = 0.05 + 0.335 * u
             b = -78 - 15 * u
+            if self.foots:
+                a = -53 + 80 * u
+                b = -59 - 15.3 * u - 12.4 * sin(pi * u)
             aim = Vector(
                 (
                     0,
                     self.runs["L"].anchor.y + 0.417,
-                    self.runs["L"].anchor.z - (0.706 if self.foots else 1.174),
+                    self.runs["L"].anchor.z - (0.691 if self.foots else 1.174),
                 )
             )
             axis = unit(0, -aim.z, aim.y)
@@ -218,6 +228,8 @@ class CableRow(PulleyBody):
         return self.segments(side, s, upper, fore, axis)
 
     def camera(self, scene):
+        if self.foots and self.v:
+            return frame_camera(scene, (6.871, 0.898, 1.02), (0, -0.58, 0.86), 4.25, 69)
         if self.kneel:
             return frame_camera(scene, (5.57, 2.38, 1.42), (0, -0.35, 0.869), 4.74, 69)
         frame_camera(scene, (5.34, 2.732, 1.67), (0, -0.55, 0.874), 4.39, 69)

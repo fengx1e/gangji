@@ -68,6 +68,7 @@ class Run:
         )
         self.draw = pf.tube_unit(title + " / loaded cable", 0.005)
         self.back = pf.tube_unit(title + " / suspended stack", 0.0045)
+        self.suspension = 0.012
         self.rest = None
 
     def distance(self):
@@ -76,7 +77,7 @@ class Run:
     def solve(self):
         end = self.eye.matrix_world.translation
         span = (end - self.anchor).length
-        self.stack.location.z = self.base + 0.012 + span - self.rest
+        self.stack.location.z = self.base + self.suspension + span - self.rest
         line(self.draw, self.anchor, end)
         high = self.highest
         line(self.back, high, Vector((high.x, high.y, self.stack.location.z + 0.326)))
@@ -90,7 +91,7 @@ class Run:
         start = (pose.translation - z - self.anchor).length
         end = (pose.translation + z - self.eye.matrix_world.translation).length
         return 1000 * max(
-            abs(stroke - 0.012 - (self.distance() - self.rest)),
+            abs(stroke - self.suspension - (self.distance() - self.rest)),
             start,
             end,
             -stroke,

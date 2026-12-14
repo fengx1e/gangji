@@ -21,6 +21,10 @@ def cable_constructor(ex):
         from cable_press import Lying
 
         return Lying
+    if ex.motion == "三头伸展":
+        from cable_tri import CableExtension
+
+        return CableExtension
     if ex.motion == "髋铰链":
         from cable_hinge import Hinge
 

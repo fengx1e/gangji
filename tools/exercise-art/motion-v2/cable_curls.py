@@ -21,6 +21,7 @@ class CableCurl(PulleyBody):
         self.high = self.params["arm_setup"] == "overhead"
         self.back = self.variant == "bayesian"
         self.cord = self.attach == "rope"
+        self.preload = any("悬空" in step for step in self.ex.steps)
         if self.cord or any("1秒" in step for step in self.ex.steps):
             self.balanced = tuple(
                 0.5 - 0.5 * cos(pi * max(0, min((f - 1) / 23, 1, (89 - f) / 36)))
@@ -93,13 +94,15 @@ class CableCurl(PulleyBody):
                 (base.x + 0.044, base.y - 0.096, 0.022),
             )
         super().construct()
+        if self.preload:
+            self.runs["L"].suspension = 0.041
 
     def outlet(self, side):
         if self.high:
             s = 1 if side == "L" else -1
             return (s * 1.014, -0.066, 1.577), (s, 0, 0)
         if self.back:
-            return (0.381, 0.941, 0.168), (0, 1, 0)
+            return (0.354, 0.941, 0.168), (0, 1, 0)
         x = 0.083 if self.inside else 0.241 if self.one else 0
         return (x, -1.134 if self.preach else -0.978, 0.143), (0, -1, 0)
 
@@ -116,8 +119,10 @@ class CableCurl(PulleyBody):
             a = unit(s * 0.126, -0.058 - 0.047 * u, -1)
             b = (lean(-49 - 68 * u) + Vector((-s * 0.372, 0, 0))).normalized()
         elif self.back:
-            a = unit(s * 0.263, 0.372, -1)
-            b = (lean(6 - 102 * u) + Vector((s * 0.104, 0, 0))).normalized()
+            a = unit(s * 0.441, 0.126, -1)
+            b = (
+                lean(-2 - 118 * u) + Vector((s * (-0.023 + 0.403 * u), 0, 0))
+            ).normalized()
         else:
             a = unit(s * 0.214, -0.143, -1)
             b = lean(-23 - (97 if self.grip == "supinated" else 111) * u)
@@ -150,6 +155,10 @@ class CableCurl(PulleyBody):
                 pen[part + " / thigh"] = 1000 * patches[part].overlap(patches["leg.L"])
 
     def camera(self, scene):
+        if self.preload:
+            return frame_camera(
+                scene, (6.14, 1.993, 1.40), (0, -0.519, 0.86), 4.336, 68
+            )
         if self.high:
             return frame_camera(scene, (0.64, -6.82, 1.64), (0, 0.04, 0.835), 6.1, 67)
         if self.inside:
@@ -157,5 +166,7 @@ class CableCurl(PulleyBody):
                 scene, (-5.26, -3.66, 1.74), (0, -0.366, 0.863), 4.47, 68
             )
         if self.back:
-            return frame_camera(scene, (5.23, -2.94, 1.41), (0, 0.424, 0.883), 4.27, 68)
+            return frame_camera(
+                scene, (5.52, -2.133, 1.395), (0, 0.474, 0.883), 4.66, 68
+            )
         frame_camera(scene, (5.23, -2.53, 1.41), (0, -0.48, 0.88), 4.75, 68)
