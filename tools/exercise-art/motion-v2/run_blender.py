@@ -98,6 +98,10 @@ def main():
             ):
                 # A gait is a forward clock, not a signed movement amplitude.
                 x = min(1.0, min(abs(travel - t) for t in (0.0, 0.5, 1.0)) / 0.082)
+            if ex.params.get("core_variant") == "straight_leg_raise" and ex.params.get(
+                "foot_contact"
+            ) in ("airborne", "scissor"):
+                x = abs(travel)
             return studio.highlight_strength(body, which, x * x * (3 - 2 * x))
         return 1.0
 

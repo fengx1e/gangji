@@ -234,6 +234,28 @@ def check_highlights(exercise, report):
         expected = ["L" if f <= 45 or f == 90 else "R" for f in FRAMES]
         if exercise.params.get("core_variant") == "heel_touch":
             expected = ["L" if side == "R" else "R" for side in expected]
+        sweeps = exercise.params.get(
+            "core_variant"
+        ) == "straight_leg_raise" and exercise.params.get("foot_contact") in (
+            "airborne",
+            "scissor",
+        )
+        if sweeps:
+            import math
+
+            cycles = 2 if exercise.params["foot_contact"] == "scissor" else 3
+            travel = [
+                math.sin(2 * cycles * math.pi * (f - 1) / 89) if f < 90 else 0.0
+                for f in FRAMES
+            ]
+            expected = ["L" if t >= 0 else "R" for t in travel]
+            require(
+                all(
+                    abs(t - r["travel"]) < 1.0e-5
+                    for t, r in zip(travel, report["frames"], strict=True)
+                ),
+                "Kicking phase differs from leg signal",
+            )
         values = report["frame_strength"]
         require(len(values) == 90, "Missing handover samples")
         for value, row in zip(values, report["frames"], strict=True):
@@ -249,6 +271,8 @@ def check_highlights(exercise, report):
                 x = min(
                     1.0, min(abs(row["travel"] - t) for t in (0.0, 0.5, 1.0)) / 0.082
                 )
+            if sweeps:
+                x = abs(row["travel"])
             require(
                 abs(value - x * x * (3 - 2 * x)) < 1e-5, "Incorrect highlight easing"
             )

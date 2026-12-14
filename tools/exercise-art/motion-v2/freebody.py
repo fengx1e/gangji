@@ -189,6 +189,26 @@ def floor_constructor(ex):
         from hold_floor import Reverse
 
         return Reverse
+    if ex.motion == "仰卧/坐姿举腿":
+        from floor_sit import Mat
+
+        return Mat
+    if ex.motion == "撑架/团身保持":
+        from floor_sit import Mat
+
+        return Mat
+    if ex.motion == "仰卧起坐":
+        from floor_sit import Mat
+
+        return Mat
+    if ex.motion == "死虫式":
+        from floor_sit import Mat
+
+        return Mat
+    if ex.motion == "超人式":
+        from floor_sit import Superman
+
+        return Superman
     if ex.motion == "深蹲":
         from free_squats import squat
 

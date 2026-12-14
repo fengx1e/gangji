@@ -101,7 +101,7 @@ class Lateral(FreeBody):
                 if self.plank:
                     a.y = -0.738
                 if self.hold and high:
-                    a = Vector((0.046, -0.766, self.heel + 0.099))
+                    a = Vector((0.046, -0.744, self.heel + 0.073))
                     pole = unit(0.85, 0, 0.63)
                 if s > 0 and not self.hold:
                     span = 0.806
@@ -183,7 +183,7 @@ class Lateral(FreeBody):
             a = part + ".L"
             b = part + ".R"
             pen[part + "s"] = 1000 * patches[a].overlap(patches[b])
-        if self.clam or (u < 0.003 and not self.inner and not self.hold):
+        if self.hold or self.clam or (u < 0.003 and not self.inner and not self.hold):
             contact["feet together"] = 1000 * min(
                 patches["foot.R"].bvh.find_nearest(v)[3] for v in p[ids["foot.L"]][::14]
             )

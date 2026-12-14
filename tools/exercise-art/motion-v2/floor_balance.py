@@ -87,6 +87,8 @@ class Quad(FreeBody):
         self.fire = self.params.get("hip_direction") == "abduction"
         self.bear = self.params.get("core_variant") == "bear_plank"
         self.bird = self.params.get("core_variant") == "bird_dog"
+        self.reach_side = getattr(self, "working_arm", "L") if self.bird else "L"
+        self.support_side = "R" if self.reach_side == "L" else "L"
         self.turn = self.params.get("core_variant") == "rotation"
         self.turn_side = self.bird or self.turn
         self.still = self.bear or self.turn
@@ -100,14 +102,16 @@ class Quad(FreeBody):
             spread_hand(self.p, side, s)
         self.fixed = dict.fromkeys(self.fixed, False)
         self.foot_floor = dict.fromkeys(self.fixed, None)
-        self.ground_contacts = ["hand.R"]
+        self.ground_contacts = ["hand." + self.support_side]
         if not self.turn_side:
             self.ground_contacts.append("hand.L")
         if not self.bear:
             if self.turn:
                 self.ground_contacts += ["leg.L", "leg.R"]
             else:
-                self.ground_contacts.append("leg.L" if self.bird else "leg.R")
+                self.ground_contacts.append(
+                    "leg." + self.reach_side if self.bird else "leg.R"
+                )
         self.z = 0.502
         self.pitch = 81
         self.toe = 0.1632 if self.bear else 0.091
@@ -140,7 +144,7 @@ class Quad(FreeBody):
             self.p.set_pelvis((0, 0.055, self.z + lift), pitch_deg=pitch)
         self.ankle_targets = {}
         for side, s in SIDES:
-            move = not self.still and (s < 0 if self.bird else s > 0)
+            move = not self.still and (side != self.reach_side if self.bird else s > 0)
             t = u if move else 0
             hip = self.joint("upperleg01", side)
             hi = self.z + lift - 0.0486 - self.p.upper_leg_len
@@ -188,14 +192,18 @@ class Quad(FreeBody):
                     True,
                 )
                 continue
-            if self.bird and side == "L":
+            if self.bird and side == self.reach_side:
                 sh = self.joint("upperarm01", side)
                 start = sh + rot(-89 * u) @ (start - sh)
                 m = rot(7 * u) @ m
             self.palm(
                 side,
                 start,
-                unit(s * 0.82, 1, -0.395 * u if self.bird and s > 0 else 0),
+                unit(
+                    s * 0.82,
+                    1,
+                    -0.395 * u if self.bird and side == self.reach_side else 0,
+                ),
                 m @ unit(0, -1, 0),
                 m @ unit(0, 0, -1),
                 True,

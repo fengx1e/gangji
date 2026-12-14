@@ -1,12 +1,15 @@
 """Seated rotations and reclined leg paths."""
 
-from math import radians, sin
+from math import cos, pi, radians, sin
 
+import numpy as np
+from bar_power import window
 from batch_templates import bent_leg, unit
+from free_core import Curl, peak
 from freebody import FreeBody, flat_frame, rot, spread_hand
 from mathutils import Vector
 from rigging import SIDES
-from studio import frame_camera
+from studio import frame_camera, update
 from variants import patch
 
 
@@ -23,17 +26,24 @@ class Wiper(FreeBody):
             spread_hand(self.p, side, s)
 
     def place(self, u):
-        a = 68 * u
+        a = 80 * u
         lift = abs(sin(radians(a)))
         self.p.set_pelvis(
             (0.026 * u, 0, 0.036 + 0.101 * lift), pitch_deg=-90, roll_deg=a
         )
-        self.p.set_spine(twist_z_deg=-a, head_pitch_deg=-7)
+        self.p.set_spine(twist_z_deg=-a, head_pitch_deg=-7 + 17 * lift)
+        self.rig.matrix_world = (
+            rot(-15 * lift) @ self.rig.matrix_world.to_3x3()
+        ).to_4x4()
+        update()
+        mid = (self.joint("upperarm01", "L") + self.joint("upperarm01", "R")) * 0.5
+        self.rig.location += Vector((0, 0.4263, 0.107 - 0.008 * min(1, lift * 3))) - mid
+        update()
         self.ankle_targets = {}
         m = rot(a, "Y")
         for side, s in SIDES:
             hip = self.joint("upperleg01", side)
-            ankle = hip + m @ unit(-s * 0.054, -0.048, 1) * 0.807
+            ankle = hip + m @ unit(-s * 0.04, -0.175, 1) * 0.807
             self.ankle_targets[side] = ankle
             bent_leg(self.p, side, ankle, unit(0, 1, 0), -152, 0.03)
             from lateral_floor import tilt_sole
@@ -45,8 +55,8 @@ class Wiper(FreeBody):
             m = flat_frame(s, 87)
             self.palm(
                 side,
-                (0.664 * s, 0.416, 0.0274),
-                unit(0.09 * s, -0.15, -1),
+                (0.678 * s, 0.416, 0.0274),
+                unit(0.09 * s, 1, 0.16),
                 m @ unit(0, -1, 0),
                 m @ unit(0, 0, -1),
                 True,
@@ -79,23 +89,24 @@ class Twist(FreeBody):
     def place(self, u):
         self.p.set_pelvis((0, 0, self.h), pitch_deg=-45)
         self.p.set_spine(
-            flex_x_deg=9 * abs(u),
-            twist_z_deg=57 * u,
-            side_y_deg=-27 * u,
+            flex_x_deg=3 * abs(u),
+            twist_z_deg=48 * u,
+            side_y_deg=-42 * u,
             head_pitch_deg=14,
         )
-        self.feet(self.ankles, dict.fromkeys(self.fixed, -31))
+        for side, s in SIDES:
+            bent_leg(self.p, side, self.ankles[side], unit(0.062 * s, 0, 1), -31, 0.07)
 
     def arms(self, u):
         t = abs(u)
         m = rot(69 * u, "Z") @ rot(104 * t - 26)
-        center = Vector((0.314 * u, -0.045 + 0.068 * t, 0.371 - 0.178 * t))
+        center = Vector((0.327 * u, -0.101 + 0.196 * t, 0.416 - 0.244 * t))
         for side, s in SIDES:
-            wrist = center + m @ Vector((s * 0.031, 0, 0))
+            wrist = center + m @ Vector((s * 0.024, 0, 0))
             self.palm(
                 side,
                 wrist,
-                unit(s * 1.4, 0.431, -0.71),
+                rot(44 * u, "Z") @ unit(s * 1.21, -1.1, -0.39 + 0.87 * max(0, -s * u)),
                 m @ unit(-0.055 * s, -1, 0),
                 m @ unit(-s, 0, 0),
                 True,
@@ -115,3 +126,225 @@ class Twist(FreeBody):
 
     def camera(self, scene):
         frame_camera(scene, (1.36, -5.14, 2.34), (0, -0.093, 0.407), 2.89, 68)
+
+
+class Mat(FreeBody):
+    """Ankle paths referenced to hip centres with the torso touching the mat."""
+
+    open_palm = True
+    floor_back = True
+
+    def setup(self):
+        self.action = self.params["core_variant"]
+        self.vee = self.params["body_setup"] == "seated"
+        self.sit = self.action == "sit_up"
+        self.over = self.action == "v_up"
+        self.dead = self.action == "dead_bug"
+        self.hollow = self.action == "hollow"
+        self.cross = False
+        self.scissor = self.params.get("foot_contact") == "scissor"
+        self.sides = self.action == "straight_leg_raise" and not (
+            self.vee or self.sit or self.over or self.hollow or self.dead
+        )
+        self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
+        self.ankles = {side: Vector((s * 0.128, -0.552, 0.067)) for side, s in SIDES}
+        if not self.sit:
+            self.fixed = dict.fromkeys(self.fixed, False)
+            self.foot_floor = dict.fromkeys(self.fixed, None)
+        if self.sides:
+            for side, s in SIDES:
+                spread_hand(self.p, side, s)
+            self.ground_contacts = ("hand.L", "hand.R")
+        if self.alternating:
+            self.repeat_sweeps = True
+            cycles = 2 if self.scissor else 3
+            self.balanced = tuple(
+                sin(2 * cycles * pi * f / 89) if f != 89 else 0.0 for f in range(90)
+            )
+            self.poses = (1, 12, 34) if self.scissor else (1, 8, 23)
+        elif self.hollow or self.vee:
+            self.balanced = tuple(window(i, 0, 18, 70, 89) for i in range(90))
+            self.poses = (1, 10, 20)
+        self.fit = []
+        if not self.sides:
+            for u in np.linspace(0.0, 1.0, 9):
+                self.place(float(u))
+                self.arms(float(u))
+                self.fit.append(0.001 - float(patch(self, "trunk")[:, 2].min()))
+
+    def spine(self, u):
+        lean = -90
+        flex = 0
+        nod = -10
+        if self.vee:
+            lean = -45 + 4 * u
+            flex = 6 * u
+            nod = 13
+        elif self.hollow:
+            flex = 25 * u
+            nod = -10 + 16 * u
+        elif self.over:
+            lean += 44 * u
+            flex = 28 * u
+            nod = -10 + 17 * u
+        elif self.sit:
+            lean += 76 * u**1.27
+            flex = 23 * sin(2.3 * u)
+            nod = -10 + 19 * sin(2.7 * u)
+        self.p.set_pelvis((0, 0, 0.036), pitch_deg=lean)
+        self.p.set_spine(flex_x_deg=flex, head_pitch_deg=nod)
+        if len(self.fit) == 9:
+            self.rig.location.z += float(np.interp(u, np.linspace(0, 1, 9), self.fit))
+            update()
+
+    def place(self, u):
+        self.spine(u)
+        self.ankle_targets = {}
+        for side, s in SIDES:
+            hip = self.joint("upperleg01", side)
+            if self.sit:
+                bent_leg(
+                    self.p, side, self.ankles[side], unit(0.025 * s, 0, 1), 0, 0.045
+                )
+                continue
+            x = -s * 0.05
+            if self.vee:
+                angle = 4 + 24 * u
+            elif self.hollow:
+                angle = 2 + 9 * u
+            elif self.over:
+                angle = 2 + 61 * u
+            elif self.alternating:
+                angle = 11 + 7 * s * u
+                if self.scissor:
+                    x = s * (-0.041 + 0.29 * sin(pi * abs(u)) - 0.092 * abs(u))
+                    angle = 18 + 13 * s * u
+            else:
+                angle = 3 + 83 * u
+            thigh = 90 - angle
+            shin = thigh
+            if self.dead:
+                t = u if s < 0 else 0
+                thigh = 80 * t
+                shin = 90 + 2 * t
+                x = 0.0
+            a = (
+                hip
+                + unit(x, -sin(radians(thigh)), cos(radians(thigh)))
+                * self.p.upper_leg_len
+                + unit(x, -sin(radians(shin)), cos(radians(shin)))
+                * self.p.lower_leg_len
+            )
+            if not self.dead:
+                a = hip + (a - hip).normalized() * 0.807
+            self.ankle_targets[side] = a
+            pole = (
+                unit(0.015 * s, cos(radians(thigh)), sin(radians(thigh)))
+                if not self.dead
+                else unit(0.026 * s, -0.04, 1)
+            )
+            bent_leg(
+                self.p,
+                side,
+                a,
+                pole,
+                shin
+                - (154 if self.dead or self.sides and not self.alternating else 125),
+                0.025,
+            )
+
+    def arms(self, u):
+        for side, s in SIDES:
+            if self.sit:
+                Curl.ear(self, side, s, 1.0)
+            elif self.sides:
+                m = flat_frame(s, 2)
+                self.palm(
+                    side,
+                    (0.334 * s, 0.037, 0.0274),
+                    unit(s, 0.19, 0.16),
+                    m @ unit(0, -1, 0),
+                    m @ unit(0, 0, -1),
+                    True,
+                )
+            else:
+                sh = self.joint("upperarm01", side)
+                angle = (
+                    168
+                    if self.vee
+                    else 90 - (83 * u if s > 0 else 0)
+                    if self.dead
+                    else 2 + 140 * u
+                    if self.over
+                    else 2 + 16 * u
+                )
+                m = rot(angle)
+                axis = m @ unit(-s * (0.108 * u if self.over else 0.014), 1, 0)
+                self.p.pose_arm_relaxed(
+                    side, sh + axis * 0.48, m @ unit(0.57 * s, 0, -0.35), unit(-s, 0, 0)
+                )
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        for k in ("foot", "leg"):
+            pen[k] = 1000 * patches[k + ".L"].overlap(patches[k + ".R"])
+        for side, _ in SIDES:
+            for k in ("leg", "foot"):
+                pen["hand / " + k + "." + side] = 1000 * patches[
+                    "hand." + side
+                ].overlap(patches[k + "." + side])
+
+    def camera(self, scene):
+        target = (0, 0, 0.227)
+        pos = (5.13, -1.71, 1.94)
+        width = 4.13
+        if self.sit:
+            width = 3.28
+            target = (0, 0, 0.361)
+        if self.vee:
+            width = 3.67
+            target = (0, -0.127, 0.368)
+        if self.dead:
+            width = 4.52
+        if self.over or self.hollow:
+            width = 4.91
+            target = (0, 0.056, 0.326)
+        if self.alternating:
+            pos = (3.34, -3.96, 3.25)
+        if self.scissor:
+            pos = (1.45, -3.1, 4.2)
+        frame_camera(scene, pos, target, width, 68)
+
+
+class Superman(Mat):
+    balanced = peak()
+    poses = (1, 14, 27)
+
+    def spine(self, u):
+        self.p.set_pelvis((0, 0, 0.13), pitch_deg=89)
+        self.p.set_spine(flex_x_deg=-14 * u, head_pitch_deg=-8 + 6 * u)
+        if len(self.fit) == 9:
+            self.rig.location.z += float(np.interp(u, np.linspace(0, 1, 9), self.fit))
+            update()
+
+    def place(self, u):
+        self.spine(u)
+        self.ankle_targets = {}
+        for side, s in SIDES:
+            m = rot(-3.48 + 17.48 * u)
+            a = self.joint("upperleg01", side) + m @ unit(-0.046 * s, 1, 0) * 0.807
+            self.ankle_targets[side] = a
+            bent_leg(self.p, side, a, m @ unit(0.033 * s, 0, -1), 135 + 35 * u, 0.04)
+
+    def arms(self, u):
+        for side, s in SIDES:
+            m = rot(9.63 - 22.63 * u)
+            sh = self.joint("upperarm01", side)
+            self.p.pose_arm_relaxed(
+                side,
+                sh + m @ unit(s * 0.009, -1, 0) * 0.481,
+                m @ unit(s * 0.75, 0, 0.39),
+                m @ unit(0, 0, -1),
+            )
+
+    def camera(self, scene):
+        frame_camera(scene, (4.98, 1.79, 3.38), (0, -0.081, 0.227), 4.81, 68)

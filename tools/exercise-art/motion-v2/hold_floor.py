@@ -173,7 +173,16 @@ class Reverse(FreeBody):
             a = Vector((0, 0.019, 0.061 + 0.118 * up - 0.12 * down))
         else:
             angle = -31 - 43 * up - 9 * down
-            a = Vector((0, 0, 0.042 + 0.274 * up - 0.105 * down))
+            a = Vector(
+                (
+                    0,
+                    0,
+                    0.042
+                    + (0.015 * (1 - up) ** 3 if not self.dip else 0)
+                    + 0.274 * up
+                    - 0.105 * down,
+                )
+            )
         self.p.set_pelvis(a, pitch_deg=angle)
         self.p.set_spine(head_pitch_deg=6 + 14 * up)
         if not self.crab:
@@ -185,12 +194,18 @@ class Reverse(FreeBody):
                 - hip.y
             )
             update()
-        self.feet(
-            self.ankles,
-            dict.fromkeys(self.fixed, 0 if self.crab else -62),
-            0.056,
-            0.023,
-        )
+        if self.dip:
+            self.feet(
+                self.ankles,
+                dict.fromkeys(self.fixed, 0 if self.crab else -62),
+                0.056,
+                0.023,
+            )
+        else:
+            for side, s in SIDES:
+                bent_leg(
+                    self.p, side, self.ankles[side], unit(0.04 * s, 0, 1), 0, 0.023
+                )
 
     def arms(self, u):
         for side, s in SIDES:

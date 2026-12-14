@@ -607,6 +607,8 @@ def build(scene, pose, body, exercise, out):
             first = frame <= 45 or frame == 90
             if exercise.params.get("core_variant") == "heel_touch":
                 first = not first
+            if getattr(template, "repeat_sweeps", False):
+                first = template.balanced[frame - 1] >= 0
             return "L" if first else "R"
         if exercise.unilateral or exercise.params.get("limb_mode") == "unilateral":
             return "L"
