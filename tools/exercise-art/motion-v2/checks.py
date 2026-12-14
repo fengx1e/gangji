@@ -155,6 +155,12 @@ def check(scene, pose, body, control, template, out):
                     )
                 drift = max(drift, (h("foot." + side) - expected).length * 1000)
                 hand = p[ids["hand." + side]]
+                if (
+                    side == "R"
+                    and hasattr(template, "supporting")
+                    and template.supporting(travel)
+                ):
+                    contact["support palm"] = abs(float(hand[:, 2].min())) * 1000
                 if side in grips:
                     g = grips[side]
                     _, v, w, c = _palm_frame_in_wrist_local(rig, side)

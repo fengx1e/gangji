@@ -314,7 +314,11 @@ class GetUp(UpperDumbbells):
             "L": Vector((0.182, -0.398, 0.074)),
             "R": Vector((-0.178, -0.773, 0.089)),
         }
-        self.poses = (1, 24, 38)
+        self.poses = (1, 19, 38)
+        self.pf.pad("Mat", (1.79, 2.11, 0.018), (0, 0, -0.009))
+        self.hand = self.pf.empty("Floor hand")
+        self.hand.rotation_mode = "QUATERNION"
+        self.goals["R"] = self.hand
         self.place(0)
         self.raise_by = 0.005 - float(patch(self, "trunk")[:, 2].min())
 
@@ -326,7 +330,7 @@ class GetUp(UpperDumbbells):
         stand = ramp((u - 0.73) / 0.27)
         self.prop = prop
         self.push = bridge
-        self.free = ramp((u - 0.43) / 0.29)
+        self.free = ramp((u - 0.487) / 0.28)
         bring = ramp((u - 0.84) / 0.16)
         self.p.set_pelvis(
             (
@@ -337,14 +341,16 @@ class GetUp(UpperDumbbells):
                 + 0.045 * prop
                 + 0.222 * bridge
                 + 0.158 * kneel
-                + 0.379 * stand
+                + 0.398 * stand
                 + 0.081 * pulse(u, 0.474, 0.585, 0.695),
             ),
             pitch_deg=-90 + 60 * prop + 30 * kneel,
             roll_deg=-21 * (prop - kneel),
         )
         self.p.set_spine(
-            head_pitch_deg=12 * (1 - prop), twist_z_deg=-16 * (prop - kneel)
+            head_pitch_deg=12 * (1 - prop),
+            twist_z_deg=-16 * (prop - kneel),
+            side_y_deg=-15 * bridge * (1 - kneel),
         )
         bent_leg(self.p, "L", self.ankles["L"], unit(0.12, -prop, 1 - prop), 0)
         a = self.ankles["R"].lerp(Vector((-0.159, 0.39, 0.17)), sweep)
@@ -370,7 +376,7 @@ class GetUp(UpperDumbbells):
 
     def idle(self, side, sign):
         sh = self.p.bone_world_head("upperarm01.R")
-        point = Vector((-0.647, 0.24, 0.049))
+        point = Vector((-0.625, 0.275, 0.041))
         r = palm_rotation(
             self.p.rig,
             "R",
@@ -378,13 +384,17 @@ class GetUp(UpperDumbbells):
             unit(0, -cos(self.free * 1.23), -sin(self.free * 1.23)),
             -1,
         )
-        solve(
-            self.p,
-            side,
-            point.lerp(sh + Vector((-0.178, -0.085, -0.397)), self.free),
-            r,
-            Vector((-0.45, 0.8, -0.55)),
+        self.hand.location = point.lerp(
+            sh + Vector((-0.178, -0.085, -0.397)), self.free
         )
+        self.hand.rotation_quaternion = r.to_quaternion()
+        solve(self.p, side, self.hand.location, r, Vector((-0.45, 0.8, -0.39)))
+
+    def sample(self, u):
+        return [*super().sample(u), self.hand]
+
+    def supporting(self, u):
+        return u <= 0.5
 
     def foot_measurements(self, u, side):
         return self.foot_anchors[side], 0 if side == "L" else None
@@ -393,4 +403,4 @@ class GetUp(UpperDumbbells):
         return unit(s * 0.14, -0.068, 1), unit(-0.032 * s, 0, 1)
 
     def camera(self, scene):
-        frame_camera(scene, (3.41, -4.4, 1.81), (0, 0.018, 0.96), 4.75, 64)
+        frame_camera(scene, (-4.53, -3.18, 1.34), (0, -0.017, 0.98), 4.56, 64)

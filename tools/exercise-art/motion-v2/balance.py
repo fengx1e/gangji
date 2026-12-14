@@ -44,6 +44,8 @@ class Balance(Dumbbells):
         self.sidebend = self.kind_of == "side_bend"
         if self.sidebend:
             self.balanced = "circuit"
+            # The unloaded side raises the torso back to vertical.
+            self.sides = ("R",)
             self.poses = (1, 32, 68)
         if self.free:
             self.fixed["R"] = False
@@ -110,7 +112,7 @@ class Balance(Dumbbells):
             p.rig.location.z += (reach**2 - d.x**2 - d.y**2) ** 0.5 - d.z
             update()
         p.set_spine(
-            side_y_deg=-25 * u if self.sidebend else 0,
+            side_y_deg=25 * u if self.sidebend else 0,
             head_pitch_deg=-tilt * 0.14,
             twist_z_deg=-22 * u if self.params.get("stance") == "cross_step" else 0,
         )
@@ -174,7 +176,9 @@ class Balance(Dumbbells):
             )
         if self.sidebend:
             u = self.phase
-            return unit(0.34 - 0.12 * u, -0.082, -1), unit(0.12 - 0.08 * u, -0.12, -1)
+            return unit(s * (0.34 - 0.12 * u), -0.082, -1), unit(
+                s * (0.12 - 0.08 * u), -0.12, -1
+            )
         return unit(s * 0.3, -0.15 + 0.18 * u, -1), unit(s * 0.06, -0.31 + 0.43 * u, -1)
 
     def hand_direction(self, fore, amount):
@@ -188,12 +192,12 @@ class Balance(Dumbbells):
 
             hip = self.p.bone_world_head("upperleg01." + side)
             rot = palm_rotation(
-                self.p.rig, side, unit(0, 0.44, -1), unit(0.23, -1, -0.44), sign
+                self.p.rig, side, unit(0, 0.44, -1), unit(-sign * 0.23, -1, -0.44), sign
             )
             solve(
                 self.p,
                 side,
-                hip + Vector((sign * (0.095 - 0.034 * self.phase), 0.043, 0.138)),
+                hip + Vector((sign * (0.067 - 0.022 * self.phase), 0.023, 0.134)),
                 rot,
                 Vector((sign, 0.62, 0.08)),
             )
@@ -216,7 +220,7 @@ class Balance(Dumbbells):
         elif self.kind_of == "swing":
             frame_camera(scene, (2.65, -4.95, 1.21), (0, -0.08, 0.87), 4.07, 67)
         elif self.sidebend:
-            frame_camera(scene, (1.03, -5.48, 1.15), (0, 0, 0.87), 4.1, 67)
+            frame_camera(scene, (1.87, -5.35, 1.22), (0, 0, 0.87), 4.1, 67)
         elif self.step:
             frame_camera(scene, (5.4, -1.62, 1.25), (0, -0.21, 1.05), 4.69, 63)
         else:
