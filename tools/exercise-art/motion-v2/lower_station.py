@@ -16,6 +16,14 @@ def lower_template(ex):
         from lower_calf import Calf
 
         return Calf
+    if ex.motion == "臀推/桥":
+        from lower_hip import Thrust
+
+        return Thrust
+    if ex.motion == "髋外展/内收":
+        from lower_splay import HipPair
+
+        return HipPair
     return None
 
 
