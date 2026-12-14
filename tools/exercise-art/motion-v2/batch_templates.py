@@ -309,19 +309,27 @@ class SquatHinge(Dumbbells):
             depth, pitch, back = 0.254, 23, 0.19
             if self.params.get("load_position") == "front_rack":
                 depth, pitch, back = 0.234, 15, 0.155
-        elif self.action == "hip_hinge":
-            depth, pitch, back = (
-                (0.16, 60, 0.16) if self.kickstand else (0.216, 58, 0.183)
-            )
-        elif self.action == "stiff_leg":
-            depth, pitch, back = 0.09, 66, 0.19
         else:
-            depth, pitch, back = 0.12, 63, 0.19
+            depth, pitch, back = 0, 82, 0.192
+            if self.params.get("support") == "step":
+                pitch = 96
         self.p.set_pelvis(
             (0.035 if self.kickstand else 0, 0.033 + back * u, self.root_z - depth * u),
             pitch_deg=pitch * u,
         )
+        if self.action != "squat":
+            # Keep hip-ankle reach constant on the working leg as the pelvis rotates.
+            fraction = {"stiff_leg": 0.99, "rdl": 0.978}.get(self.action, 0.97)
+            reach = (self.p.upper_leg_len + self.p.lower_leg_len) * fraction
+            delta = self.p.bone_world_head("upperleg01.L") - self.ankles["L"]
+            self.p.rig.location.z += (reach**2 - delta.x**2 - delta.y**2) ** 0.5 - delta.z
+            update()
         self.p.set_spine(head_pitch_deg=-12 * u)
+        if self.action != "squat":
+            for side, sign in SIDES:
+                tilt = 28 if side == "R" and self.kickstand else 0
+                bent_leg(self.p, side, self.ankles[side], unit(0.09 * sign, -1, 0), tilt)
+            return
         self.put_legs(self.ankles, {"L": 0, "R": 16} if self.kickstand else None)
 
     def camera(self, scene):
@@ -335,7 +343,9 @@ class SquatHinge(Dumbbells):
             return unit(s * 0.18, -0.06, 1), unit(-s * 0.08, 0, 1)
         if self.params.get("load_position") == "front_rack":
             return unit(s * 0.27, -0.7, -0.65), unit(-s * 0.1, -0.09, 1)
-        spread = 0.36 if self.action == "squat" else 0.41
+        if self.action != "squat":
+            return unit(s * 0.29, -0.16 + 0.27 * u, -1), unit(s * 0.04, -0.30 + 0.5 * u, -1)
+        spread = 0.36
         return unit(s * spread, -0.10, -1), unit(s * 0.13, -0.24, -1)
 
 
