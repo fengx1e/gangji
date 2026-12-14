@@ -434,3 +434,48 @@ test('recovery exercises (rc: 1) are excluded from muscle heatmap and resistance
   assert.equal(tot.recoverySets, 3);
   assert.equal(tot.muscles.gluteal, undefined);
 });
+
+test('smart replacement ranks curated al with 90d history boost, excludes current moves, and filters equipment', () => {
+  const cat = [
+    { k: 'bb_bench', n: '杠铃卧推', p: '胸部', e: '杠铃', t: '胸大肌', m: { chest: 1, triceps: 0.5 }, al: ['smith_bench', 'db_bench', 'machine_press', 'push_up'] },
+    { k: 'smith_bench', n: '史密斯卧推', p: '胸部', e: '固定器械', t: '胸大肌', m: { chest: 1, triceps: 0.5 } },
+    { k: 'db_bench', n: '哑铃卧推', p: '胸部', e: '哑铃', t: '胸大肌', m: { chest: 1, triceps: 0.5 }, ld: 'per_hand' },
+    { k: 'machine_press', n: '坐姿推胸', p: '胸部', e: '固定器械', t: '胸大肌', m: { chest: 1 } },
+    { k: 'push_up', n: '俯卧撑', p: '胸部', e: '自重', t: '胸大肌', m: { chest: 1 }, lt: 'bw_reps', ld: 'added' },
+    { k: 'bb_incline', n: '上斜杠铃卧推', p: '胸部', e: '杠铃', t: '胸大肌', m: { chest: 1 } },
+    { k: 'custom_chest', n: '自创推胸', p: '胸部', e: '其他', t: '自定义动作', m: {} },
+  ];
+  const now = at(2026, 6, 15).getTime();
+  const hRecent = {
+    session: 'h_recent', name: '推日', startedAt: at(2026, 6, 1).getTime(), endedAt: at(2026, 6, 1, 19).getTime(),
+    moves: [{ key: 'db_bench', name: '哑铃卧推', load: 'per_hand', sets: [[1, 250, 10, 1]] }], kept: [], marks: {}
+  };
+  const hOld = {
+    session: 'h_old', name: '推日', startedAt: at(2026, 1, 1).getTime(), endedAt: at(2026, 1, 1, 19).getTime(),
+    moves: [{ key: 'machine_press', name: '坐姿推胸', sets: [[1, 500, 12, 1]] }], kept: [], marks: {}
+  };
+
+  // db_bench gets +25 recent boost and overtakes smith_bench; smith_bench excluded because already in workout
+  const recs = S.recommendReplacements('bb_bench', {
+    catalog: cat, history: [hOld, hRecent], excludeKeys: ['smith_bench'], now,
+  });
+  assert.equal(recs[0].key, 'db_bench');
+  assert.equal(recs[0].recent, true);
+  assert.equal(recs[0].last.weight, 25);
+  assert.ok(!recs.some(r => r.key === 'smith_bench'));
+
+  // "换器械" (equipFilter: 'other') excludes barbell moves
+  const otherEq = S.recommendReplacements('bb_bench', { catalog: cat, history: [hRecent], equipFilter: 'other', now });
+  assert.ok(otherEq.every(r => r.ex.e !== '杠铃'));
+  assert.ok(otherEq.length >= 3);
+
+  // Fallback when al is empty (custom exercise) still recommends same-part exercises
+  const fb = S.recommendReplacements('custom_chest', { catalog: cat, history: [], now });
+  assert.ok(fb.length >= 4);
+  assert.ok(fb.every(r => r.ex.p === '胸部' && r.key !== 'custom_chest'));
+
+  // lastUsedSet finds latest set even if > 90 days ago
+  const lastM = S.lastUsedSet([hOld, hRecent], 'machine_press');
+  assert.equal(lastM.weight, 50);
+  assert.equal(lastM.reps, 12);
+});

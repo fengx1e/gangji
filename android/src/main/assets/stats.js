@@ -861,12 +861,127 @@
     return { perSide, achieved: round1(o.bar + loaded * 2), remainder: round1(Math.max(0, target - o.bar - loaded * 2)) };
   }
 
+  // ---- smart replacement recommendations -------------------------------------
+
+  /** Latest completed working set for `key` across `history`, used to prefill weight/reps/distance on replace. */
+  function lastUsedSet(history, key) {
+    if (!key || !Array.isArray(history) || !history.length) return null;
+    const ordered = history.slice().sort((a, b) => when(b) - when(a));
+    for (const w of ordered) {
+      const own = working(w).filter(s => s.key === key);
+      if (!own.length) continue;
+      // Prefer the heaviest / last working set as representative reference
+      const s = own[own.length - 1];
+      return {
+        date: when(w), weight: s.weight, reps: s.reps, distance: s.distance || 0,
+        log: s.log, load: s.load, sides: s.sides,
+      };
+    }
+    return null;
+  }
+
+  function muscleOverlap(a, b) {
+    const ma = (a && a.m) || {}, mb = (b && b.m) || {};
+    let dot = 0, na = 0, nb = 0;
+    for (const k in ma) { na += ma[k] * ma[k]; if (mb[k]) dot += ma[k] * mb[k]; }
+    for (const k in mb) nb += mb[k] * mb[k];
+    return na > 0 && nb > 0 ? dot / Math.sqrt(na * nb) : 0;
+  }
+
+  /**
+   * Smart replacement recommendations for `sourceKey`.
+   * Ranks catalog `al` alternatives (with muscle/part fallback), boosts exercises trained within 90 days,
+   * filters by `equipFilter` ('' | 'other' | equipment name), and excludes/demotes exercises already in `excludeKeys`.
+   */
+  function recommendReplacements(sourceKey, opts) {
+    const o = opts || {};
+    const list = Array.isArray(o.catalog) ? o.catalog : (typeof root.EXERCISE_LIST !== 'undefined' ? root.EXERCISE_LIST : []);
+    const map = catalogMap(o.catalog);
+    const source = map[sourceKey];
+    const now = o.now || Date.now();
+    const cutoff = now - 90 * DAY;
+    const exclude = new Set(Array.isArray(o.excludeKeys) ? o.excludeKeys : (o.excludeKeys instanceof Set ? Array.from(o.excludeKeys) : []));
+    const equipFilter = o.equipFilter || '';
+    const limit = o.limit || 12;
+
+    const recent90 = Object.create(null);
+    const lastByKey = Object.create(null);
+    const orderedHist = Array.isArray(o.history) ? o.history.slice().sort((a, b) => when(b) - when(a)) : [];
+    for (const w of orderedHist) {
+      const t = when(w);
+      for (const s of working(w)) {
+        if (!lastByKey[s.key]) {
+          lastByKey[s.key] = { date: t, weight: s.weight, reps: s.reps, distance: s.distance || 0, log: s.log, load: s.load, sides: s.sides };
+        }
+        if (t >= cutoff) recent90[s.key] = (recent90[s.key] || 0) + 1;
+      }
+    }
+
+    const matchesEquip = ex => {
+      if (!equipFilter) return true;
+      if (equipFilter === 'other') return !source || ex.e !== source.e;
+      return ex.e === equipFilter;
+    };
+
+    const scored = [];
+    const seen = new Set();
+    if (source) seen.add(source.k);
+    seen.add(sourceKey);
+
+    const addCandidate = (ex, baseScore, fromCurated) => {
+      if (!ex || !ex.k || seen.has(ex.k)) return;
+      if (!matchesEquip(ex)) return;
+      seen.add(ex.k);
+      const isExcluded = exclude.has(ex.k);
+      const isRecent = !!recent90[ex.k];
+      const score = baseScore + (isRecent ? 25 : 0) + (isExcluded ? -120 : 0);
+      const reasons = [];
+      if (fromCurated) reasons.push(source && ex.t && source.t === ex.t ? '主练' + ex.t : '同模式替代');
+      else if (source && ex.t && source.t === ex.t) reasons.push('主练' + ex.t);
+      else if (source && ex.p === source.p) reasons.push('同为' + ex.p + '动作');
+      if (source && ex.e && ex.e !== source.e) reasons.push('换用' + ex.e);
+      else if (ex.e) reasons.push(ex.e);
+      scored.push({
+        key: ex.k, ex, score, curated: fromCurated, recent: isRecent, excluded: isExcluded,
+        reason: reasons.join(' · '), last: lastByKey[ex.k] || null,
+      });
+    };
+
+    // 1. Curated alternatives from catalog.js `al`
+    const al = (source && Array.isArray(source.al)) ? source.al : [];
+    for (let i = 0; i < al.length; i++) {
+      const cand = map[al[i]];
+      if (cand) addCandidate(cand, 100 - i * 4, true);
+    }
+
+    // 2. Fallback / supplement when curated candidates are sparse (custom exercise or strict equipment filter)
+    const activeCount = () => scored.filter(c => !c.excluded).length;
+    if (activeCount() < Math.min(6, limit)) {
+      const fallback = [];
+      for (const ex of list) {
+        if (!ex || !ex.k || seen.has(ex.k) || !matchesEquip(ex)) continue;
+        if (source && source.p && ex.p !== source.p) continue;
+        const sim = source ? muscleOverlap(source, ex) : 0;
+        const sameTarget = source && source.t && ex.t === source.t ? 15 : 0;
+        fallback.push({ ex, base: Math.round(sim * 45) + sameTarget + (source && ex.e !== source.e ? 5 : 0) });
+      }
+      fallback.sort((a, b) => b.base - a.base);
+      for (const f of fallback.slice(0, 24)) addCandidate(f.ex, f.base, false);
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const nonExcluded = scored.filter(c => !c.excluded);
+    const pool = nonExcluded.length > 0 ? nonExcluded : scored;
+    return pool.slice(0, limit);
+  }
+
   const api = {
     sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
     exerciseVolumes, compareVolumes, templateVolume,
     groupMeta, setVolume, setReps, setDuration, setDistance, setPace, isRecovery,
+    lastUsedSet, recommendReplacements,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX, PR_KINDS, PR_BY_LOG,
   };
   root.GangjiStats = api;
