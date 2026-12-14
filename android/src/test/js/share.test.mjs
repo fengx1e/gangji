@@ -61,3 +61,23 @@ test('an imported plan gets a free name', () => {
   assert.equal(S.freeName('推日', ['推日', '推日 2']), '推日 3');
   assert.equal(S.freeName('一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十', ['一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十']).length, 30);
 });
+
+test('shared plans preserve 64-char slugs, logging metadata, long durations and distances', () => {
+  const mixed = {
+    name: '核心与有氧', restSeconds: 60,
+    moves: [
+      { key: 'lever-incline-single-arm-chest-press', name: '上斜单臂器械推胸', sides: 'single', sets: [[1, 350, 10, 0]] },
+      { key: 'treadmill-running-steady-state', name: '跑步机慢跑', log: 'distance_time', load: 'none', sets: [[2, 0, 1800, 0, '', 5000]] },
+      { key: 'machine-assisted-pull-up', name: '器械辅助引体向上', log: 'assisted_reps', load: 'assist', sets: [[3, 200, 10, 0]] },
+    ],
+  };
+  const text = S.encode(mixed);
+  assert.match(text, /5km 30:00/);
+  assert.match(text, /−20kg×10/);
+  const back = S.decode(text);
+  assert.deepEqual(back.moves, [
+    { key: 'lever-incline-single-arm-chest-press', name: '上斜单臂器械推胸', sides: 'single', sets: [[0, 350, 10, 0]] },
+    { key: 'treadmill-running-steady-state', name: '跑步机慢跑', log: 'distance_time', load: 'none', sets: [[0, 0, 1800, 0, '', 5000]] },
+    { key: 'machine-assisted-pull-up', name: '器械辅助引体向上', log: 'assisted_reps', load: 'assist', sets: [[0, 200, 10, 0]] },
+  ]);
+});
