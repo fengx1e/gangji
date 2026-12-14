@@ -569,7 +569,7 @@ class UpperDumbbells(Dumbbells):
                 self.pf.cyl(
                     "Decline ankle pad",
                     0.038,
-                    0.64 if self.action == "夹胸/飞鸟" else 0.43,
+                    0.64,
                     (0, -0.576, platform + 0.169),
                     (0, 90, 0),
                     mat="pad",
@@ -744,6 +744,8 @@ class UpperDumbbells(Dumbbells):
         if self.action == "卧姿推举":
             floor = self.support == "floor_mat"
             start = unit(s * 0.84, -0.49, -0.09 if floor else -0.20)
+            if self.grip == "neutral" and self.mode == "bilateral" and self.angle == -90:
+                start = unit(s * 0.48, -0.88, -0.16)
             end = unit(s * 0.33, -0.11, 0.94)
             return start.lerp(end, u), unit(-s * (0.19 + 0.08 * u), 0.035, 0.96)
         if self.action == "过头推举":
