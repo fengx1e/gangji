@@ -174,9 +174,11 @@ def check_media(out, key, report):
         if report.get("asset_group") == "dumbbells" and row["frame"] > 1:
             rotations = row["rotation_step_deg"]
             require(
-                all(part + "." + side in rotations
+                all(
+                    part + "." + side in rotations
                     for part in ("upperarm01", "lowerarm01", "wrist")
-                    for side in ("L", "R"))
+                    for side in ("L", "R")
+                )
                 and all(0 <= v <= 22 for v in rotations.values()),
                 f"Arm rotation discontinuity frame {row['frame']}",
             )
@@ -230,14 +232,55 @@ def check_highlights(exercise, report):
     expected = ["L" if single else "both"] * 90
     if alternating:
         expected = ["L" if f <= 45 or f == 90 else "R" for f in FRAMES]
+        if exercise.params.get("core_variant") == "heel_touch":
+            expected = ["L" if side == "R" else "R" for side in expected]
+        sweeps = exercise.params.get(
+            "core_variant"
+        ) == "straight_leg_raise" and exercise.params.get("foot_contact") in (
+            "airborne",
+            "scissor",
+        )
+        if sweeps:
+            import math
+
+            cycles = 2 if exercise.params["foot_contact"] == "scissor" else 3
+            travel = [
+                math.sin(2 * cycles * math.pi * (f - 1) / 89) if f < 90 else 0.0
+                for f in FRAMES
+            ]
+            expected = ["L" if t >= 0 else "R" for t in travel]
+            require(
+                all(
+                    abs(t - r["travel"]) < 1.0e-5
+                    for t, r in zip(travel, report["frames"], strict=True)
+                ),
+                "Kicking phase differs from leg signal",
+            )
         values = report["frame_strength"]
         require(len(values) == 90, "Missing handover samples")
         for value, row in zip(values, report["frames"], strict=True):
             x = min(1.0, abs(row["travel"]) / 0.21)
-            require(abs(value - x*x*(3-2*x)) < 1e-5, "Incorrect highlight easing")
+            if (
+                exercise.params.get("step_direction") == "walking"
+                or exercise.params.get("phase_variant") == "bound"
+                or (
+                    exercise.motion == "卷腹"
+                    and exercise.params.get("upper_variant") == "cross_body"
+                )
+            ):
+                x = min(
+                    1.0, min(abs(row["travel"] - t) for t in (0.0, 0.5, 1.0)) / 0.082
+                )
+            if sweeps:
+                x = abs(row["travel"])
+            require(
+                abs(value - x * x * (3 - 2 * x)) < 1e-5, "Incorrect highlight easing"
+            )
         require(
             values[0] == values[-1] == 0
-            and max(abs(a - b) for a,b in itertools.pairwise(values)) < 0.36,
+            and max(abs(a - b) for a, b in itertools.pairwise(values)) < 0.36
+            and max(values[44:46]) < 0.36
+            and values[-2] < 0.36,
             "Highlight handover discontinuity",
         )
     require(
@@ -274,10 +317,9 @@ def check_repository(data, base):
         "Check PR target, pushed commit and mergeability",
     )
     main = command("gh", "api", "repos/{owner}/{repo}/commits/main", "--jq", ".sha")
-    if (
-        main != command("git", "rev-parse", "origin/main")
-        or pr["baseRefOid"] != command("git", "rev-parse", f"origin/{base}")
-    ):
+    if main != command("git", "rev-parse", "origin/main") or pr[
+        "baseRefOid"
+    ] != command("git", "rev-parse", f"origin/{base}"):
         command("git", "fetch", "origin", "main", *([] if base == "main" else [base]))
     require(main == command("git", "rev-parse", "origin/main"), "Stale main")
     require(

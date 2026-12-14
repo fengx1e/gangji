@@ -142,7 +142,8 @@ def prescribed_seconds(steps, lowering_first=False):
             if frames > 180:
                 continue
             if any(
-                w in phrase for w in ("下放", "回落", "离心", "下降", "还原", "放回")
+                w in phrase
+                for w in ("下放", "回落", "离心", "下降", "还原", "放回", "落回")
             ):
                 if lowering_first:
                     up = frames
@@ -163,9 +164,17 @@ def teaching_clip(folder, key, report, steps=()):
     if "tempo" in params.get("modifiers", []) and report["poses"] == [1, 30, 59]:
         peak, release, finish = 59, 63, 86
         durations = (105, 12, 27, 6)
+    elif params.get("core_variant") == "plank" and any(
+        "10–20秒" in step for step in steps
+    ):
+        peak, release, finish = 19, 71, 89
+        durations = (18, 450, 18, 2)
     elif report["motion"] == "肩袖旋转" and params.get("body_setup") == "side_lying":
         peak, release, finish = 38, 46, 83
         durations = (39, 30, 75, 6)
+    elif report["motion"] == "卷腹" and params.get("upper_variant") == "cross_body":
+        peak, release, finish = 11, 15, 45
+        durations = (10, 30, 31, 0)
     elif params.get("upper_variant") == "cross_body":
         peak, release, finish = 38, 46, 83
         durations = (33, 30, 51, 6)
@@ -190,6 +199,10 @@ def teaching_clip(folder, key, report, steps=()):
     timeline += [peak] * hold
     timeline += [release + round(i * (finish - release) / down) for i in range(down)]
     timeline += [90] * rest
+    if finish == 45:
+        timeline = [*range(1, 11), *([11] * 30), *range(15, 46)]
+        timeline += [v + 45 for v in timeline]
+        assert timeline[-1] == 90
     out = folder.parent
     teaching = (out.parent if out.name.startswith("batch-") else out) / "teaching"
     teaching.mkdir(parents=True, exist_ok=True)
@@ -254,7 +267,7 @@ def run(key, args, data=None):
     # Reproducible constraint evaluation during fast switches of foot support.
     ex = (data or Handoff(args.data)).exercise(key)
     transfer = (
-        ex.asset_group == "barbells"
+        ex.asset_group in ("barbells", "studio")
         or ex.params.get("cycle") in ("sequence", "gait")
         or ex.motion
         in ("土耳其起立", "臀推/桥", "挺举", "借力推举", "举重提拉", "跪姿展腹", "耸肩")

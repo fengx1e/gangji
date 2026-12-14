@@ -65,7 +65,7 @@ def main():
     if args.check_only:
         return
     render_start = perf_counter()
-    studio.eevee(scene, shadow)
+    disc = studio.eevee(scene, shadow)
     current = None
     report["materials"] = {}
     report["frame_sides"] = []
@@ -73,6 +73,10 @@ def main():
 
     def side(frame):
         nonlocal current
+        if ex.params.get("phase_variant") == "bound":
+            disc.location.x = poser.bone_world_head("root").x
+        if ex.params.get("step_direction") == "forward" and ex.motion == "蹬地跳跃":
+            disc.location.y = poser.bone_world_head("root").y - 0.041
         which = side_at(frame)
         if current != which:
             old = body.data.materials[0]
@@ -82,7 +86,22 @@ def main():
                 bpy.data.materials.remove(old)
             current = which
         if ex.params.get("limb_mode") == "alternating":
-            x = min(1.0, abs(float(control["travel"])) / 0.21)
+            travel = float(control["travel"])
+            x = min(1.0, abs(travel) / 0.21)
+            if (
+                ex.params.get("step_direction") == "walking"
+                or ex.params.get("phase_variant") == "bound"
+                or (
+                    ex.motion == "卷腹"
+                    and ex.params.get("upper_variant") == "cross_body"
+                )
+            ):
+                # A gait is a forward clock, not a signed movement amplitude.
+                x = min(1.0, min(abs(travel - t) for t in (0.0, 0.5, 1.0)) / 0.082)
+            if ex.params.get("core_variant") == "straight_leg_raise" and ex.params.get(
+                "foot_contact"
+            ) in ("airborne", "scissor"):
+                x = abs(travel)
             return studio.highlight_strength(body, which, x * x * (3 - 2 * x))
         return 1.0
 
