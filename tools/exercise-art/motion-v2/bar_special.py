@@ -51,7 +51,7 @@ class SpecialSquat(BarSquat):
             x = 0.03 + (0.318 if self.box else 0.149) * u
             self.p.set_pelvis(
                 (0, x, 0.853 - (0.374 if self.box else 0.368) * u),
-                pitch_deg=(32 if self.box else 13) * u,
+                pitch_deg=(25 if self.box else 13) * u,
             )
             self.p.set_spine(head_pitch_deg=-9 * u)
             for side, s in SIDES:

@@ -37,6 +37,8 @@ class Lift(ShoulderLoad):
         self.phase = v = self.params.get("phase_variant")
         self.start = self.params["start_height"]
         self.only = self.ex.motion == "举重提拉"
+        if v == "clean_and_jerk":
+            self.correction_times = tuple(i / 84 for i in range(1, 84))
         self.snatch = self.ex.motion == "抓举" or self.only
         self.shrug = self.only and self.start == "floor"
         self.double = v in ("clean_and_press", "clean_and_jerk")
@@ -63,11 +65,19 @@ class Lift(ShoulderLoad):
         self.sumo = self.rack = self.hack = self.rdl = self.hex = False
         self.load = "overhead" if self.snatch else "front_rack"
         self.half = 0.425 if self.snatch else 0.399
+        self.rack_offset = 0.003 if self.phase == "clean" else 0
+        self.deep = self.phase in ("clean", "snatch")
         self.radius = 0.225
         self.lift = 0
         self.tall = 0.866
         self.poses = (
-            (1, 24, 49) if self.double else (1, 25, 40) if self.only else (1, 39, 54)
+            (1, 23, 58)
+            if self.phase == "clean_and_jerk"
+            else (1, 24, 49)
+            if self.double
+            else (1, 25, 40)
+            if self.only
+            else (1, 39, 54)
         )
         self.ankles = {s: Vector((d * self.width, 0, 0.067)) for s, d in SIDES}
         self.ft = {}
@@ -113,21 +123,26 @@ class Lift(ShoulderLoad):
                 0,
             )
         if self.double:
+            if self.phase == "clean_and_jerk":
+                # Separate the recovery from the preparation for the jerk.
+                # Remain locked overhead through the entire second recovery.
+                drive = window(t, 0.384, 0.553, 0.661, 0.817)
+                dip = window(t, 0.336, 0.38, 0.38, 0.447)
+                jerk = window(t, 0.451, 0.552, 0.576, 0.627)
+                return (
+                    1 - window(t, 0, 0.132, 0.927, 0.998),
+                    window(t, 0.072, 0.304, 0.822, 0.985),
+                    0.66 * window(t, 0.155, 0.25, 0.261, 0.309)
+                    + 0.27 * dip
+                    + 0.49 * jerk,
+                    drive,
+                    0,
+                )
             drive = window(t, 0.312, 0.528, 0.55, 0.784)
-            dip = (
-                window(t, 0.288, 0.337, 0.337, 0.403)
-                if self.phase == "clean_and_jerk"
-                else 0
-            )
-            jerk = (
-                window(t, 0.406, 0.504, 0.515, 0.557)
-                if self.phase == "clean_and_jerk"
-                else 0
-            )
             return (
                 1 - window(t, 0, 0.132, 0.905, 0.996),
                 window(t, 0.072, 0.304, 0.789, 0.978),
-                0.59 * window(t, 0.155, 0.247, 0.26, 0.305) + 0.25 * dip + 0.33 * jerk,
+                0.59 * window(t, 0.155, 0.247, 0.26, 0.305),
                 drive,
                 0,
             )
@@ -208,7 +223,12 @@ class Lift(ShoulderLoad):
         if catch or not depth:
             pitch = 12 * catch if self.snatch else 15 * catch
             self.p.set_pelvis(
-                (0, 0.027 + 0.17 * catch, 0.866 - 0.383 * catch), pitch_deg=pitch
+                (
+                    0,
+                    0.027 + (0.201 if self.deep else 0.17) * catch,
+                    0.866 + 0.008 * press - (0.465 if self.deep else 0.383) * catch,
+                ),
+                pitch_deg=pitch,
             )
             self.p.set_spine(
                 head_pitch_deg=-7 * sin(pi * turn)
@@ -234,7 +254,7 @@ class Lift(ShoulderLoad):
             pole1 = unit(1.24, -0.061, -0.71)
         else:
             target = self.rig.matrix_world.to_3x3().normalized() @ Vector(
-                (0, -0.082, 0.078)
+                (0, -0.082, 0.078 + self.rack_offset)
             )
             angle = -21 - 81.845 * turn
             pole1 = unit(1.77, -1, 0.32)

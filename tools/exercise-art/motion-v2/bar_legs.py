@@ -135,10 +135,14 @@ class ShoulderLoad(BarRig):
         basis = self.rig.matrix_world.to_3x3().normalized()
         sh = (self.joint("upperarm01") + self.joint("upperarm01", "R")) * 0.5
         if self.load == "overhead":
-            return self.symmetric(unit(0, 0.04, 1), unit(0, -0.10, 1), 0.556)
+            return self.symmetric(unit(0, 0.075, 1), unit(0, -0.13, 1), 0.55)
         front = self.load == "front_rack"
         self.bar.location = sh + basis @ Vector(
-            (0, -0.082 if front else 0.083, 0.078 if front else 0.054)
+            (
+                0,
+                -0.082 if front else 0.083,
+                0.078 + getattr(self, "rack_offset", 0) if front else 0.054,
+            )
         )
         for side, s in SIDES:
             finger = unit(0, -1, 0.228) if front else unit(0, -1.24, 1)

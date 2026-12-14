@@ -1,11 +1,11 @@
 """Compound barbell drives. All points are expressed in metres in the rig frame."""
 
-from math import sin, sqrt
+from math import radians, sin, sqrt
 
 from assemblies import RADIUS, Grip
 from bar_motion import BarRig, plate
-from batch_templates import bent_leg, unit
-from mathutils import Vector
+from batch_templates import bent_leg, ramp, unit
+from mathutils import Matrix, Vector
 from rigging import SIDES, lock
 from studio import frame_camera, update
 from upper import lean
@@ -157,8 +157,21 @@ class Pull(BarRig):
 
     def place(self, depth):
         pitch, y = self.posture(depth)
-        self.p.set_pelvis((0, y, self.tall + self.lift), pitch_deg=pitch)
+        # Rotate the pelvis under the trunk in the deepest part of the pull.
+        pelvic = 0.0
+        if not (self.hex or self.rack or self.hack or self.rdl):
+            limit = (
+                13 if self.sumo else 14.7 if self.half > 0.35 or self.deficit else 5.4
+            )
+            pelvic = limit * ramp((depth - 0.69) / 0.31)
+        self.p.set_pelvis((0, y, self.tall + self.lift), pitch_deg=pitch - pelvic)
         self.p.set_spine(head_pitch_deg=-pitch * 0.20)
+        if pelvic:
+            for part, scale in (("spine05", 0.62), ("spine04", 0.38)):
+                self.p.pose[part].rotation_quaternion = Matrix.Rotation(
+                    radians(pelvic * scale), 3, "X"
+                ).to_quaternion()
+            update()
 
     def legs(self):
         for side, s in SIDES:

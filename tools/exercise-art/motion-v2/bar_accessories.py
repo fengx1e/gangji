@@ -93,7 +93,14 @@ class Rear(BarRig):
 
 class Wrist(Support):
     thigh_support = True
-    place = SupportedWrist.place
+
+    def place(self, u):
+        self.close_feet = True
+        self.p.set_pelvis(self.base_xyz, pitch_deg=41.5)
+        self.p.set_spine(flex_x_deg=3.2)
+        for side, s in SIDES:
+            self.ankles[side].x = s * 0.062
+            self.p.pose_leg(side, self.ankles[side], (s * 0.24, -1, 0.02), (0, -1, 0))
 
     def prepare(self):
         self.half = 0.155

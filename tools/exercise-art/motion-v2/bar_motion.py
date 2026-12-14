@@ -416,7 +416,13 @@ class LeverRow(BarRig):
         from mathutils import Matrix
 
         start = (
-            14.7 if self.pair else 17.05 if self.params.get("target") == "hip" else 15.8
+            14.7
+            if self.pair
+            else 17.05
+            if self.params.get("target") == "hip"
+            else 15.8
+            if self.across
+            else 16.22
         )
         angle = start + (10.4 if self.pair else 32.6 - start) * u
         self.bar.rotation_quaternion = (
