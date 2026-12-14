@@ -24,6 +24,9 @@ class Row(Station):
             if not self.neutral
             else 0.231
         )
+        self.coupled = self.neutral and not self.split
+        if self.coupled:
+            self.span = 0.245
         if any("停1秒" in step for step in self.ex.steps):
             self.balanced = tuple(window(i, 0, 24, 54, 88) for i in range(90))
             self.poses = (1, 13, 38)
@@ -74,10 +77,14 @@ class Row(Station):
                     0.887 if self.high else 0.738 if self.low else 0.832,
                 )
             )
-            center, theta = side_arc(a, b, -0.577 if self.high else 0.642)
+            center, theta = side_arc(
+                a, b, -0.577 if self.high else 0.754 if self.coupled else 0.642
+            )
             center.x = x
             r = self.rocker(side, center, theta)
             self.hub(center)
+            if self.coupled and s == 1:
+                self.link(r, (0, 0, 0), (-2 * x, 0, 0), 0.034, "steel")
             stand = (x + s * 0.079, center.y, 0.039)
             pf.box("Base rail", (0.086, 1.167, 0.052), (stand[0], front + 0.492, 0.028))
             pf.place_frame_bar(
@@ -123,7 +130,7 @@ class Row(Station):
                 self.effort(
                     side,
                     s,
-                    (0, 0.249, -0.044),
+                    (0, 0.251, -0.266 if self.coupled else -0.044),
                     (0, -0.172, -0.408),
                     (x, -0.81, 1.066),
                     (0, -1, 0),

@@ -143,7 +143,16 @@ def prescribed_seconds(steps, lowering_first=False):
                 continue
             if any(
                 w in phrase
-                for w in ("下放", "回落", "离心", "下降", "还原", "放回", "落回")
+                for w in (
+                    "回放",
+                    "下放",
+                    "回落",
+                    "离心",
+                    "下降",
+                    "还原",
+                    "放回",
+                    "落回",
+                )
             ):
                 if lowering_first:
                     up = frames
@@ -173,6 +182,11 @@ def teaching_clip(folder, key, report, steps=()):
     elif report["motion"] == "引体向上" and params.get("cycle") == "paused":
         peak, release, finish = 23, 56, 90
         durations = (34, 60, 75, 0)
+    elif report["asset_group"] == "lever_station" and report["poses"] == [1, 13, 38]:
+        peak, release, finish = 25, 55, 89
+        durations = prescribed_seconds(steps)
+        if sum(durations) <= 90:
+            return
     elif report["motion"] == "悬垂反向划船":
         peak, release, finish = 24, 54, 90
         durations = (34, 30, 75, 0)

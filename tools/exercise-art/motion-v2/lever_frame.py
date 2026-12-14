@@ -15,6 +15,10 @@ from variants import patch
 
 
 def machine_template(ex):
+    if ex.motion in ("弯举", "三头伸展"):
+        from lever_elbow import Elbow
+
+        return Elbow
     if ex.motion == "划船":
         from lever_rows import Row, TBar
 
@@ -83,7 +87,7 @@ class Station(PulleyBody):
     def link(self, r, a, b, radius=0.024, material="frame"):
         return self.pf.place_frame_bar("Drive link", a, b, radius, material, r.root)
 
-    def effort(self, key, s, plate, eye, outlet, away, rad=0.152):
+    def effort(self, key, s, plate, eye, outlet, away, rad=0.152, tower=None):
         pf = self.pf
         r = self.levers[key]
         end = Vector(plate if self.plate else eye)
@@ -94,7 +98,7 @@ class Station(PulleyBody):
             ring = pf.empty("Cable socket", end, parent=r.root)
             pf.sphere("Crank eye", 0.026, end, parent=r.root)
             r.track(ring)
-            self.runs[key] = Run(pf, outlet, away, "Selector." + key, ring)
+            self.runs[key] = Run(pf, outlet, away, "Selector." + key, ring, tower)
 
     def handle(self, r, side, s, point, axis=(1, 0, 0), swivel=False):
         """A sleeve at the tip. The stirrup can turn on its lateral trunnion."""
@@ -237,3 +241,12 @@ def frame_station(scene, eye, target, lens=70):
     )
     scene.frame_set(fr)
     frame_camera(scene, eye, center, max(a + b, c + d) * 0.5 / half, lens)
+
+
+def grip_center(rig, side, wrist, turn):
+    from assemblies import THICKNESS
+    from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
+
+    apply_anatomical_grip(rig, side, RADIUS, style="pulldown")
+    _, v, w, c = _palm_frame_in_wrist_local(rig, side)
+    return wrist + turn @ (c + 0.004 * v + w * (RADIUS + THICKNESS))
