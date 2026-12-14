@@ -39,6 +39,10 @@ def machine_template(ex):
         from lever_trunk import Roller
 
         return Roller
+    if ex.motion == "躯干旋转":
+        from lever_rotate import Turn
+
+        return Turn
     if ex.motion == "划船":
         from lever_rows import Row, TBar
 
