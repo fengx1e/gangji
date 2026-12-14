@@ -549,7 +549,7 @@ class UpperDumbbells(Dumbbells):
                     "Decline ankle pad",
                     0.038,
                     0.43,
-                    (0, -0.576, platform + 0.162),
+                    (0, -0.576, platform + 0.169),
                     (0, 90, 0),
                     mat="pad",
                 )
@@ -568,7 +568,39 @@ class UpperDumbbells(Dumbbells):
             if self.posture == "hinge"
             else 0
         )
-        self.put_legs(self.ankles)
+        if self.posture == "supine" and self.floor_back:
+            for side, sign in SIDES:
+                bent_leg(self.p, side, self.ankles[side], unit(sign * 0.1, 0, 1), 0)
+        else:
+            self.put_legs(self.ankles)
+
+    def idle(self, side, sign):
+        if self.action == "卧姿推举" and self.grip == "neutral":
+            shoulder = self.p.bone_world_head("upperarm01." + side)
+            self.p.pose_arm_relaxed(
+                side, shoulder + Vector((sign * 0.176, -0.5, -0.1)), (sign, 0, -0.4)
+            )
+        else:
+            super().idle(side, sign)
+
+    def put_hand(self, side, sign, arm, fore, amount):
+        if self.action != "卧姿推举" or self.params.get("grip_width") != "narrow":
+            return super().put_hand(side, sign, arm, fore, amount)
+        # A squeeze press drives both inner plates along a shared vertical track.
+        axis = Vector((0, 1, 0))
+        rot = palm_rotation(self.p.rig, side, axis, UP, sign)
+        _, v, w, c = _palm_frame_in_wrist_local(self.p.rig, side)
+        shoulder = self.p.bone_world_head("upperarm01." + side)
+        center = Vector((sign * 0.049, shoulder.y - 0.14, shoulder.z + 0.255 + 0.337 * amount))
+        wrist = center - rot @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
+        item = self.gear.grips[side]
+        orient_prop(item.carrier, center, axis, UP)
+        solve(self.p, side, wrist, rot, Vector((sign * 0.44, -1, -0.1)))
+        goal = self.goals[side]
+        goal.location = wrist - center
+        goal.rotation_mode = "QUATERNION"
+        goal.rotation_quaternion = rot.to_quaternion()
+        return item.carrier, goal
 
     def trunk_geometry(self):
         self.place(0)
@@ -706,7 +738,8 @@ class UpperDumbbells(Dumbbells):
 
     def camera(self, scene):
         if self.posture == "supine":
-            frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, 0.42), 3.72, 65)
+            height = 0.42 if self.floor_back else 0.77
+            frame_camera(scene, (4.0, -2.7, 1.57), (0, 0.08, height), 3.9, 65)
         elif self.posture == "seated":
             frame_camera(scene, (3.45, -4.15, 1), (0, -0.04, 0.70), 3.8, 66)
         else:
