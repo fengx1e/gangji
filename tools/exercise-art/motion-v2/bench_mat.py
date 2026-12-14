@@ -143,13 +143,21 @@ class Decline(FreeBody):
         ankle = self.ankles["L"]
         # Fit each transverse roller to the front of the ankle.
         verts = patch(self, "foot.L")
-        z = ankle.z + 0.03
         r = 0.059
-        within = verts[np.abs(verts[:, 2] - z) < r]
-        y = (
-            float(np.min(within[:, 1] - np.sqrt(r * r - (within[:, 2] - z) ** 2)))
-            - 0.001
-        )
+        if self.short:
+            y = ankle.y - 0.093
+            within = verts[np.abs(verts[:, 1] - y) < r]
+            z = (
+                float(np.max(within[:, 2] + np.sqrt(r * r - (within[:, 1] - y) ** 2)))
+                + 0.0007
+            )
+        else:
+            z = ankle.z + 0.03
+            within = verts[np.abs(verts[:, 2] - z) < r]
+            y = (
+                float(np.min(within[:, 1] - np.sqrt(r * r - (within[:, 2] - z) ** 2)))
+                - 0.001
+            )
         self.pf.place_frame_bar(
             "Roller mast", self.pos(-0.744, -0.102), (0, y, z), 0.021
         )
@@ -170,29 +178,68 @@ class Decline(FreeBody):
         return self.origin + self.m @ Vector((0, y, z))
 
     def place(self, u):
-        self.p.set_pelvis(self.pos(0, self.h), pitch_deg=self.tilt - 90)
+        self.p.set_pelvis(
+            self.pos(0, self.h), pitch_deg=self.tilt - 90 - (13 if self.short else 0)
+        )
         self.p.set_spine(
             flex_x_deg=9 + 40 * u if self.short else 2 + 61 * u,
             head_pitch_deg=4 + 8 * u,
         )
+        if self.short:
+            for j, w in enumerate((-10, 10, 27.2, 5 + 17 * u, -1 + 17 * u)):
+                self.p.pose["spine0" + str(5 - j)].rotation_quaternion = rot(
+                    w
+                ).to_quaternion()
+            update()
         self.ankle_targets = self.ankles
         for side, s in SIDES:
-            bent_leg(self.p, side, self.ankles[side], unit(0.073 * s, 0.18, 1), -76, 0)
+            bent_leg(
+                self.p,
+                side,
+                self.ankles[side],
+                unit(0.073 * s, 0.18, 1),
+                -23 if self.short else -76,
+                0,
+            )
 
     def arms(self, u):
         m = (
-            rot((9 + 40 * u if self.short else 2 + 61 * u) * 0.96)
+            rot((31.2 + 34 * u if self.short else 2 + 61 * u) * 0.96)
             @ self.rig.matrix_world.to_3x3()
         )
         for side, s in SIDES:
             sh = self.joint("upperarm01", side)
             self.palm(
                 side,
-                sh + m @ Vector((-s * 0.232, -0.169 - 0.013 * s, -0.106 + 0.058 * s)),
-                m @ unit(s * 0.789, -0.218, -1),
+                sh
+                + m
+                @ Vector(
+                    (
+                        -s * 0.232,
+                        (-0.196 if self.short else -0.169) - 0.013 * s,
+                        -0.106 + 0.058 * s,
+                    )
+                ),
+                m @ unit(s * 0.95, -0.754, -1)
+                if self.short
+                else m @ unit(s * 0.789, -0.218, -1),
                 m @ unit(-s * 0.95, 0.085, 0.258),
                 m @ unit(0, 1, 0),
             )
 
     def camera(self, scene):
-        frame_camera(scene, (5.348, -2.134, 1.774), (0, -0.019, 0.561), 4.19, 69)
+        frame_camera(
+            scene,
+            (5.67, -0.819, 0.844) if self.short else (5.348, -2.134, 1.774),
+            (0, -0.019, 0.561),
+            4.19,
+            69,
+        )
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        if self.short:
+            local = (p[ids["trunk"]] - np.array(self.origin)) @ np.array(self.m)
+            for i in range(5):
+                y = 0.045 + 0.033 * i
+                strip = local[(local[:, 1] >= y) & (local[:, 1] < y + 0.033)]
+                contact[f"lumbar strip {i}"] = 1000 * abs(float(strip[:, 2].min()))
