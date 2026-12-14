@@ -51,6 +51,7 @@ final class Training implements XiaomiLink.Listener {
     private int watchPending = -1;
     private String launchSession = "";
     private long launchBefore;
+    private final WatchPlans.Parts watchParts = new WatchPlans.Parts();
     private long messageId = System.currentTimeMillis();
     private long lastLaunchAttempt;
     private long reconnectId;
@@ -268,9 +269,13 @@ final class Training implements XiaomiLink.Listener {
                             stopFinishedService();
                         }
                     }
-                    if (!frame.optBoolean("receipt")) publish(null);
+                    if (!frame.optBoolean("receipt")) publish(null, frame);
                 }
                 case "archive" -> acceptIndependent(frame);
+                case "archivePart" -> {
+                    JSONObject item = watchParts.take(frame);
+                    if (item != null) acceptIndependent(item);
+                }
                 case "event" -> accept(frame);
                 default -> log("收到未知手表消息");
             }
@@ -355,14 +360,22 @@ final class Training implements XiaomiLink.Listener {
         return true;
     }
 
-    void publish(JSONObject ack) {
+    void publish(JSONObject ack) { publish(ack, null); }
+
+    private void publish(JSONObject ack, JSONObject hello) {
         if (!link.hasNode()) return;
         long now = System.currentTimeMillis();
         AppTheme theme = currentTheme();
-        String frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
+        JSONObject frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
                 "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId,
-                "theme", theme.id, "watchTheme", theme.watchPalette()).toString();
-        link.send(Wire.packets(frame, ++messageId));
+                "theme", theme.id, "watchTheme", theme.watchPalette());
+        if (!state.active() && hello != null && hello.has("plansTag")) {
+            JSONObject snapshot = WatchPlans.snapshot(store.templates());
+            if (!snapshot.optString("tag").equals(hello.optString("plansTag"))) {
+                Wire.put(frame, "library", snapshot);
+            }
+        }
+        link.send(Wire.packets(frame.toString(), ++messageId));
     }
 
     @Override public void connected() {

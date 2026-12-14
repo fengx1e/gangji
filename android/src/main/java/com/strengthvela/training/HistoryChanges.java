@@ -20,6 +20,12 @@ final class HistoryChanges {
         w.name = change.getString("name").trim();
         if (w.startedAt <= 0 || w.endedAt <= w.startedAt || w.endedAt > now || w.name.isEmpty() || w.name.length()>30)
             throw new IllegalArgumentException("请检查训练名称和起止时间");
+        if (old == null && id.startsWith("manual_watch_") && change.has("pausedMs")) {
+            long paused = change.getLong("pausedMs");
+            if (paused < 0 || paused >= w.endedAt - w.startedAt)
+                throw new IllegalArgumentException("手表暂停时间无效");
+            w.pausedMs = paused;
+        }
         JSONArray moves = change.getJSONArray("moves");
         for (int i=0;i<moves.length();i++) Templates.validateMove(moves.getJSONObject(i));
         w.editFinished(moves,change.getJSONObject("marks"),change.getJSONObject("notes"));

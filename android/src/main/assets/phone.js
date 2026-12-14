@@ -44,7 +44,7 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.4.3';
+  const WATCH_VERSION = '0.4.4';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
   const GYMS = window.GangjiGyms;
   const THEMES = window.GangjiThemes;
@@ -1495,6 +1495,7 @@
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card profile-card"><h2>手表</h2>' +
       '<p class="profile-note">首次使用或手表连不上时，先授权杠迹访问手表，再到小米运动健康确认手表在线。</p>' +
+      (app.android ? '<p class="profile-note">两端打开杠迹，训练空闲时手表按手机顺序缓存最多 8 套完整模板。看到已缓存数量后，可在手表选「独立训练」。重新连接后，已保存的训练会传回手机历史。</p>' : '') +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></section>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +

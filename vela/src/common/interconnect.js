@@ -8,10 +8,10 @@ export function open(onData, onOpen, onError) {
   return channel
 }
 
-export function send(channel, data, fail) {
+export function send(channel, data, fail, success) {
   channel.send({
     data,
-    success() {},
+    success() { if (success) success() },
     fail(error, code) { fail(code || (error && error.code) || 1000) }
   })
 }

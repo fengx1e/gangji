@@ -42,14 +42,14 @@
       <text class="subLabel subLabel-{{ form }}">{{ setLabel }}</text>
       <div class="metrics metrics-{{ form }}">
         <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editWeight">
-          <text class="caption caption-{{ form }}">重量</text>
+          <text class="caption caption-{{ form }}">{{ leftLabel }}</text>
           <text class="value value-{{ form }}">{{ weight }}</text>
-          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">kg</text>
+          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">{{ leftUnit }}</text>
         </div>
         <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editReps">
-          <text class="caption caption-{{ form }}">次数</text>
+          <text class="caption caption-{{ form }}">{{ rightLabel }}</text>
           <text class="value value-{{ form }}">{{ reps }}</text>
-          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">次</text>
+          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">{{ rightUnit }}</text>
         </div>
       </div>
       <div if="{{ isPill }}" class="actions actions-pill">
@@ -57,7 +57,7 @@
         <text class="btn btn-pill" style="background-color: {{ tBtn }};" onclick="overview">总览</text>
       </div>
       <div else class="actions actions-{{ form }}">
-        <text class="btn btn-{{ form }}" style="background-color: {{ tBtn }};" onclick="overview">取消</text>
+        <text class="btn btn-{{ form }}" style="background-color: {{ tBtn }};" onclick="overview">总览</text>
         <text class="btn btn-{{ form }} primary" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="complete">完成</text>
       </div>
     </div>
@@ -114,6 +114,17 @@
       </div>
     </div>
 
+    <div elif="{{ view === 'cardio' }}" class="panel panel-{{ form }}">
+      <text class="headingSmall headingSmall-{{ form }}">{{ title }}</text>
+      <text class="duration duration-{{ form }}" style="color: {{ running ? tAccent : tRest }};">{{ timer }}</text>
+      <text if="{{ stepLabel }}" class="subLabel subLabel-{{ form }}" onclick="editSteps">{{ stepLabel }}</text>
+      <div class="actions actions-{{ form }}">
+        <text class="btn btn-{{ form }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="toggleTimer">{{ running ? '暂停' : '继续' }}</text>
+        <text class="btn btn-{{ form }}" style="background-color: {{ tBtn }};" onclick="saveCardio">保存</text>
+      </div>
+      <text if="{{ !running }}" class="subLabel subLabel-{{ form }}" style="color: {{ tDanger }};" onclick="askDiscard">放弃训练</text>
+    </div>
+
     <!-- PLAN OVERVIEW VIEW: a wheel. The slot in the middle is large and bright; finger or crown scrolls
          it natively and it settles on a slot. Every slot is a button: resume, exercises, finish, discard. -->
     <div elif="{{ view === 'overview' }}" class="panel panel-{{ form }}">
@@ -125,6 +136,7 @@
             <text class="{{ $idx === focus ? nameOn : nameOff }}">{{ $item.name }}</text>
             <text class="{{ $idx === focus ? countOn : countOff }}" style="color: {{ $item.state === 'done' ? tSuccess : $item.state === 'started' ? tAccent : '#8F9AA9' }};">{{ $item.count }}</text>
           </div>
+          <text elif="{{ $item.type === 'plan' || $item.type === 'back' }}" class="{{ $idx === focus ? btnOn : btnOff }}" style="background-color: {{ $idx === focus ? tAccent : tBtn }}; color: {{ $idx === focus ? tAccentInk : '#FFFFFF' }};">{{ $item.name }}</text>
           <text elif="{{ $item.type === 'resume' || $item.type === 'finish' }}" class="{{ $idx === focus ? btnOn : btnOff }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};">{{ $item.name }}</text>
           <text elif="{{ $item.type === 'discard' }}" class="{{ $idx === focus ? btnOn : btnOff }}" style="background-color: {{ $idx === focus ? tCardBorder : tBtn }}; color: {{ tDanger }};">{{ $item.name }}</text>
           <text else class="planHint planHint-{{ form }}">{{ $item.name }}</text>
@@ -154,7 +166,7 @@
     <!-- IDLE VIEW -->
     <div else class="panel panel-{{ form }}">
       <text class="heading heading-{{ form }}">杠迹</text>
-      <text class="subLabel subLabel-{{ form }}" onclick="solo">{{ idle }}</text>
+      <text class="soloStart soloStart-{{ form }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="solo">{{ idle }}</text>
     </div>
 
     <!-- Bottom safe status -->
@@ -168,12 +180,15 @@ import brightness from '@system.brightness'
 import device from '@system.device'
 import vibrator from '@system.vibrator'
 import sync from '../../common/sync.js'
+import { choices, elapsed, stepText, MAX_MS } from '../../common/standalone.js'
+import { StepMonitor } from '../../common/steps.js'
 import { active, current } from '../../common/protocol.js'
 import { DEFAULT_FORM, detectForm } from '../../common/form.js'
 import { paletteSignature, resolveWatchTheme } from '../../common/theme.js'
 import { ScrollTracker, restPlan, rowsKey, wheelRows, wheelSize } from '../../common/wheel.js'
 import { DEFAULT_HEIGHT, edgeDraw, edgeGeometry, screenHeight } from '../../common/edge.js'
 
+const monitor = new StepMonitor(() => require('@system.sensor'))
 const BUZZ_FROM = 4
 const FINAL_BUZZ_GAP_MS = 450
 // The wheel settles once scroll events stop for this long; a held finger never gets pulled.
@@ -229,6 +244,11 @@ export default {
     metaText: '00:00',
     title: '',
     setLabel: '',
+    choiceTag: '',
+    leftLabel: '重量',
+    leftUnit: 'kg',
+    rightLabel: '次数',
+    rightUnit: '次',
     weight: '',
     reps: '',
     nextSet: '',
@@ -257,7 +277,9 @@ export default {
     saveOnFinish: true,
     finishTitle: '',
     finishDetail: '',
-    idle: '请在手机开始训练',
+    idle: '独立训练',
+    running: false,
+    stepLabel: '',
     status: '等待手机',
     screen: 'group',
     sessionId: '',
@@ -404,6 +426,16 @@ export default {
   tapSlot(index) {
     const row = this.wheelRows[index]
     if (!row || this.view !== 'overview') return
+    if (this.screen === 'choose') {
+      this.screen = 'group'
+      this.resetWheel()
+      if (row.type === 'plan') sync.standalone(row.id, row.estimate)
+      if (row.type === 'move' && sync.library && sync.library.tag === this.choiceTag) {
+        sync.standalone('bar', false, sync.library.plans[row.first])
+      }
+      sync.update()
+      return
+    }
     if (row.type === 'resume') this.resume()
     else if (row.type === 'move') this.pick(row.first)
     else if (row.type === 'finish') this.askFinish()
@@ -424,7 +456,10 @@ export default {
     this.resetBuzz()
     this.resetWheel()
     this.lastView = ''
+    monitor.stop()
     sync.hide()
+    const c = sync.cardio()
+    if (c && c.running && c.estimate && !c.unavailable) sync.toggleTimer()
   },
 
   resetBuzz() {
@@ -510,6 +545,8 @@ export default {
     const clockStr = formatClock(nowLocal)
 
     this.status = issues.length ? link + ' · 有提示' : link
+    const cardio = sync.cardio()
+    monitor.tick(this.shown ? cardio : null, nowLocal)
     const isAct = active(state)
     const entry = isAct ? current(state) : null
     this.keep(this.shown && isAct)
@@ -521,18 +558,48 @@ export default {
     }
 
     if (!isAct) {
+      if (this.screen === 'choose') {
+        const tag = sync.library ? sync.library.tag : ''
+        if (tag !== this.choiceTag) {
+          this.choiceTag = tag
+          this.resetWheel()
+          this.wheelRows = choices(sync.library)
+        }
+        this.view = 'overview'
+        this.planName = '独立训练'
+        this.metaText = this.isRound ? '独立训练' : clockStr
+        return
+      }
       this.lastView = 'idle'
       this.view = 'idle'
-      this.idle = '点此独立训练'
+      this.idle = sync.loaded ? '独立训练' : '读取中…'
       this.screen = 'group'
       this.resetBuzz()
       return
     }
 
-    if (this.sessionId !== state.session) {
+    if (this.sessionId !== state.session || this.screen === 'choose') {
       this.sessionId = state.session
       this.screen = 'group'
       this.resetBuzz()
+    }
+    if (cardio) {
+      this.running = !!cardio.running
+      this.finishSupported = true
+      this.title = state.name + (this.running ? '' : ' · 已暂停')
+      this.metaText = clockStr
+      this.timer = formatElapsed(elapsed(cardio, nowPhone))
+      this.stepLabel = stepText(cardio)
+      if (!this.running && cardio.canCount) {
+        this.stepLabel = cardio.manual || cardio.steps || (cardio.sampled && !cardio.unavailable)
+          ? this.stepLabel + ' · 改' : '点此填本次步数'
+      } else if (!this.stepLabel && cardio.canCount) this.stepLabel = '暂停可填步数'
+      if (cardio.elapsed >= MAX_MS) this.title = '已达 24 小时'
+      else if (!this.running && cardio.elapsed < 1000) this.stepLabel = '请先计时 1 秒'
+      if (this.screen !== 'finish' && this.screen !== 'pad') this.screen = 'cardio'
+      this.view = this.screen
+      this.lastView = this.view
+      return
     }
     if (!entry && (this.screen === 'group' || this.screen === 'edit' || this.screen === 'pad')) this.screen = 'overview'
     if ((this.screen === 'edit' || this.screen === 'pad') && this.editRow !== entry.row[0]) this.screen = 'group'
@@ -551,11 +618,18 @@ export default {
     if (entry) {
       this.title = entry.group.name
       this.setLabel = '第 ' + (entry.index + 1) + ' / ' + entry.group.sets.length + ' 组'
-      this.weight = String(entry.row[1] / 10)
-      this.reps = String(entry.row[2])
-      this.nextSet = this.isPill
-        ? this.weight + 'kg × ' + this.reps
-        : '第 ' + (entry.index + 1) + ' 组 · ' + this.weight + ' kg × ' + this.reps + ' 次'
+      const log = entry.group.log || ''
+      const mark = (state.marks || {})[entry.row[0]] || {}
+      const distance = String(mark.d || 0)
+      this.leftUnit = log === 'distance_time' ? 'm' : 'kg'
+      this.leftLabel = this.leftUnit === 'm' ? '距离' : log === 'assisted_reps' ? '辅助' :
+        entry.group.load === 'per_hand' ? '单手重量' : entry.group.load === 'added' ? '附加重量' : '重量'
+      this.rightUnit = log === 'weight_distance' ? 'm' : log.indexOf('time') >= 0 ? '秒' : '次'
+      this.rightLabel = this.rightUnit === 'm' ? '距离' : this.rightUnit === '秒' ? '时长' : '次数'
+      this.weight = this.leftUnit === 'm' ? distance : String(entry.row[1] / 10)
+      this.reps = this.rightUnit === 'm' ? distance : String(entry.row[2])
+      this.nextSet = (this.isPill ? '' : '第 ' + (entry.index + 1) + ' 组 · ') +
+        this.weight + this.leftUnit + ' × ' + this.reps + this.rightUnit
     }
 
     if (this.view === 'rest') {
@@ -570,6 +644,10 @@ export default {
       if (this.lastView !== 'overview') this.resetWheel()
       this.planName = state.name
       const rows = wheelRows(state, this.hasCurrent)
+      if (sync.cache.solo && !state.moves.some(group => group.sets.some(row => row[3]))) {
+        const finish = rows.find(row => row.type === 'finish')
+        if (finish) { finish.type = 'hint'; finish.name = '完成一组后可保存' }
+      }
       const key = rowsKey(rows)
       if (key !== this.wheelKey) {
         this.wheelKey = key
@@ -594,9 +672,40 @@ export default {
     this.edgeArcs = draw.arcs.map(a => ({ cls: formClass + ARC_CLASS[a.corner], x: a.x, y: a.y, percent: a.percent }))
   },
 
-  solo() { sync.standalone() },
-  refresh() { sync.lastHello = 0; sync.pulse() },
-  overview() { this.screen = 'overview'; sync.update() },
+  solo() {
+    if (!sync.loaded || this.view !== 'idle') return
+    this.screen = 'choose'
+    this.resetWheel()
+    this.wheelKey = ''
+    this.choiceTag = sync.library ? sync.library.tag : ''
+    this.wheelRows = choices(sync.library)
+    sync.update()
+  },
+
+  toggleTimer() {
+    if (this.view === 'cardio') sync.toggleTimer()
+  },
+
+  saveCardio() {
+    if (this.view !== 'cardio') return
+    const c = sync.cardio()
+    if (c.running) sync.toggleTimer()
+    if (c.elapsed < 1000) return
+    this.askFinish()
+  },
+
+  editSteps() {
+    const c = sync.cardio()
+    if (!c || c.running || !c.canCount) return
+    this.editing = 'steps'
+    this.padText = String(c.manual || c.steps || 0)
+    this.padFresh = true
+    this.showPad()
+    this.screen = 'pad'
+    sync.update()
+  },
+  refresh() { sync.lastPlansRequest = sync.lastHello = 0; sync.pulse() },
+  overview() { this.screen = sync.cardio() ? 'cardio' : 'overview'; sync.update() },
   resume() { this.screen = 'group'; sync.update() },
   // Machines are not always free: tap any unfinished exercise to do it next.
   pick(rowId) {
@@ -608,10 +717,11 @@ export default {
   askDiscard() { this.askEnd(false) },
   askFinish() { this.askEnd(true) },
   askEnd(save) {
-    if (this.view !== 'overview' || !this.finishSupported) return
+    if ((this.view !== 'overview' && this.view !== 'cardio') || !this.finishSupported) return
     this.saveOnFinish = save
     this.finishTitle = save ? '完成训练？' : '放弃训练？'
     this.finishDetail = save ? '手机上可更新计划、分享' : '本次训练不计入历史'
+    if (save && sync.cache.solo) this.finishDetail = sync.cardio() ? this.timer + ' · 保存' : '只保存已完成的组'
     this.screen = 'finish'
     sync.update()
   },
@@ -628,6 +738,16 @@ export default {
     if (!entry || this.view !== 'group') return
     this.editing = field
     this.editRow = entry.row[0]
+    const unit = index === 1 ? this.leftUnit : this.rightUnit
+    if (unit === 'm' || unit === '秒') {
+      this.editing = unit === 'm' ? 'distance' : 'seconds'
+      this.padText = index === 1 ? this.weight : this.reps
+      this.padFresh = true
+      this.screen = 'pad'
+      this.showPad()
+      sync.update()
+      return
+    }
     this.draft = entry.row[index]
     this.editTitle = field === 'weight' ? '编辑重量' : '编辑次数'
     this.editUnit = field === 'weight' ? '0.5 kg' : '1 次'
@@ -657,7 +777,8 @@ export default {
   },
 
   showPad() {
-    this.padShown = (this.padText || '0') + (this.editing === 'weight' ? ' kg' : ' 次')
+    const units = { weight: ' kg', steps: ' 步', distance: ' m', seconds: ' 秒', reps: ' 次' }
+    this.padShown = (this.padText || '0') + units[this.editing]
   },
 
   key(k) {
@@ -672,18 +793,32 @@ export default {
       const next = text === '0' ? k : text + k
       const dot = next.indexOf('.')
       const tooFine = dot !== -1 && next.length - dot > 2
-      if (!tooFine && parseFloat(next) <= (isWeight ? 500 : 999)) text = next
+      const limits = { weight: 500, steps: 99999, distance: 500000, seconds: 86400, reps: 999 }
+      if (!tooFine && parseFloat(next) <= limits[this.editing]) text = next
     }
     this.padText = text
     this.showPad()
   },
 
-  closePad() { this.screen = 'edit'; sync.update() },
+  closePad() {
+    this.screen = sync.cardio() ? 'cardio' : this.editing === 'distance' || this.editing === 'seconds' ? 'group' : 'edit'
+    sync.update()
+  },
 
   confirmPad() {
     if (this.screen !== 'pad') return
     const value = parseFloat(this.padText)
+    if (this.editing === 'steps') {
+      sync.setSteps(value || 0)
+      this.closePad()
+      return
+    }
     if (!(value >= 0)) { this.closePad(); return }
+    if (this.editing === 'distance' || this.editing === 'seconds') {
+      sync.mutate(this.editing === 'distance' ? 'distance' : 'reps', value, this.editRow)
+      this.closePad()
+      return
+    }
     const isWeight = this.editing === 'weight'
     this.draft = isWeight ? Math.min(5000, Math.round(value * 10)) : Math.min(999, Math.round(value))
     this.screen = 'edit'
@@ -761,6 +896,29 @@ export default {
   align-items: center;
   justify-content: center;
 }
+
+.soloStart {
+  margin-top: 18px;
+  width: 280px;
+  height: 76px;
+  border-radius: 38px;
+  font-size: 34px;
+  font-weight: bold;
+  text-align: center;
+}
+.soloStart-pill { width: 400px; height: 120px; border-radius: 60px; font-size: 52px; }
+.duration {
+  width: 364px;
+  height: 80px;
+  font-size: 68px;
+  font-weight: bold;
+  text-align: center;
+}
+.soloStart-rect { width: 340px; height: 88px; }
+.soloStart-compact { width: 360px; height: 100px; font-size: 40px; }
+.duration-rect { width: 404px; height: 98px; font-size: 76px; }
+.duration-compact { width: 414px; height: 108px; font-size: 80px; }
+.duration-pill { width: 416px; height: 124px; font-size: 84px; }
 
 .heading {
   width: 310px;
