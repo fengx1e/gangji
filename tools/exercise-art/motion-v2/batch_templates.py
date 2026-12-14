@@ -430,8 +430,10 @@ class Lunge(Dumbbells):
         opening = 1 if split else ramp(amt / 0.37)
         side_step = self.direction == "lateral"
         lateral = (0.34 * opening + 0.18 * dip) * (1 if u >= 0 else -1) if side_step else 0
-        start = 0.790 if split else 0.828 - 0.047 * opening
+        start = 0.790 if split else 0.868 - 0.087 * opening
         bottom = 0.613 if side_step else 0.491
+        if self.front_lift:
+            bottom = 0.444
         self.p.set_pelvis(
             (
                 lateral,
