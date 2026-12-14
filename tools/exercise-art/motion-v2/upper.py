@@ -490,9 +490,24 @@ class Push:
 
 def build(scene, pose, body, exercise, out):
     from batch_templates import batch_constructor
+    from dumbbell_motion import StrictCurl
 
     if exercise.motion == "划船":
         constructor = Row
+    elif (
+        exercise.motion == "弯举"
+        and exercise.asset_group == "dumbbells"
+        and exercise.params["limb_mode"] == "bilateral"
+        and exercise.params.get("grip") in ("supinated", "pronated")
+        and exercise.params.get("support") in ("none", "bench_chest", "bench_back")
+        and exercise.params.get("bench_incline") in (None, "upright")
+        and exercise.params.get("upper_variant") == "standard"
+    ) or (
+        exercise.motion == "弯举"
+        and exercise.asset_group == "dumbbells"
+        and exercise.params.get("upper_variant") == "spider"
+    ):
+        constructor = StrictCurl
     elif exercise.motion == "弯举" and exercise.params["body_setup"] in (
         "standing",
         "prone",

@@ -9,6 +9,36 @@ from studio import frame_camera
 from upper import FreeUpper
 
 
+class StrictCurl(UpperDumbbells):
+    """Two-hand curls with stationary upper arms and a full shoulder finish."""
+
+    def setup(self):
+        if self.params["body_setup"] == "prone":
+            self.posture = "prone"
+            self.angle = self.pitch = 90 - self.params["bench_angle_deg"]
+            self.base_xyz = (0, 0.14, 0.84)
+            self.ankles = {
+                side: Vector((sign * 0.158, 0.078, 0.076)) for side, sign in SIDES
+            }
+            self.calibrate_feet(lambda: self.place(0))
+            self.chest_pad = FreeUpper.bench(self)
+        else:
+            super().setup()
+
+    def arm_path(self, side, s, u):
+        if self.posture == "prone":
+            upper = unit(s * 0.14, -0.03, -1)
+            angle = radians(10 + 118 * u)
+        else:
+            upper = unit(s * 0.26, -0.14, -1)
+            angle = radians(24 + 111 * u)
+        return upper, unit(
+            -s * (0.31 if self.grip == "pronated" else 0.11) * (1 - u),
+            -sin(angle),
+            -cos(angle),
+        )
+
+
 class UpperArc(UpperDumbbells):
     def setup(self):
         posture = self.params["body_setup"]
