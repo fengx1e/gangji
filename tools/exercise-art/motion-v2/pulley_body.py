@@ -54,6 +54,18 @@ def cable_constructor(ex):
         from cable_upper import HighElbow
 
         return HighElbow
+    if ex.motion == "后踢腿":
+        from cable_ankle import Kick
+
+        return Kick
+    if ex.motion in ("面拉", "直臂下压"):
+        from cable_path import Sweep, ToFace
+
+        return ToFace if ex.motion == "面拉" else Sweep
+    if ex.motion in ("躯干侧屈", "肩袖旋转"):
+        from cable_upper import OneSide
+
+        return OneSide
     if ex.motion == "髋铰链":
         from cable_hinge import Hinge
 

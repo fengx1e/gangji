@@ -42,7 +42,7 @@ class Cuff(PulleyBody):
         for i in range(16):
             a = facing + 2 * pi * i / 16
             normal = unit(cos(a), sin(a), 0)
-            h = float(np.max(band @ normal))
+            h = float(np.max(band @ normal)) + getattr(self, "clearance", 0)
             self.pieces.append(
                 self.pf.box(
                     "Ankle band",
@@ -154,3 +154,130 @@ class StandingHip(Cuff):
             4.605,
             68,
         )
+
+
+class Kick(Cuff):
+    def config(self):
+        super().config()
+        self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
+        self.clearance = (
+            0.0044 if self.params.get("support") != "bench_knee" else 0.0018
+        )
+        self.bench = self.params.get("support") == "bench_knee"
+        if self.bench:
+            self.foot_floor["R"] = None
+            self.open_palm = True
+            from freebody import spread_hand
+
+            for side, s in SIDES:
+                spread_hand(self.p, side, s)
+            self.deck = 0.449
+            self.level = 0.944
+            self.toe = 0.531
+            for _ in range(3):
+                self.place(0.0)
+                self.level += (
+                    self.deck + 0.0008 - float(patch(self, "leg.R")[:, 2].min())
+                )
+                self.toe += (
+                    self.deck + 0.0009 - float(patch(self, "foot.R")[:, 2].min())
+                )
+        else:
+            self.balanced = tuple(
+                0.5 - 0.5 * cos(pi * max(0, min((f - 1) / 23, 1, (89 - f) / 34)))
+                for f in range(1, 91)
+            )
+            self.poses = (1, 13, 39)
+            self.ankles["R"] = Vector((-0.134, -0.057, 0.067))
+
+    def frame(self):
+        a = self.joint("foot", "L")
+        z = (self.joint("lowerleg01", "L") - a).normalized()
+        y = z.cross(unit(1, 0, 0)).normalized()
+        return a + z * 0.069, Matrix((y.cross(z), y, z)).transposed()
+
+    def clasp(self):
+        return -0.867 if self.bench else -1.572
+
+    def outlet(self, side):
+        if self.bench:
+            return (0.519, -1.052, 0.118), (0, -1, 0)
+        return (0.14, -0.868, 0.144), (0, -1, 0)
+
+    def rests(self):
+        if self.bench:
+            self.seat = self.pf.pad(
+                "Support bench",
+                (0.411, 1.186, 0.064),
+                (-0.021, -0.109, self.deck - 0.032),
+            )
+            for y in (-0.579, 0.309):
+                self.pf.box("Bench leg", (0.071, 0.084, 0.4), (0, y, 0.213))
+                self.pf.box("Cross foot", (0.47, 0.094, 0.041), (0, y, 0.022))
+            for reg in ("leg.R", "hand.L", "hand.R", "foot.R"):
+                self.extra_contacts["deck / " + reg] = (reg, self.seat)
+        else:
+            self.posts = []
+            for side, s in SIDES:
+                self.post_grip(
+                    side, (s * 0.221, -0.678, 1.093), (0.14 + s * 0.159, -0.965)
+                )
+                self.posts.append(self.brace)
+
+    def place(self, u):
+        if self.bench:
+            self.p.set_pelvis((0, 0.016, self.level), pitch_deg=79)
+            self.p.set_spine(head_pitch_deg=-11)
+            hip = self.joint("upperleg01", "R")
+            start = hip.z - self.p.upper_leg_len
+            self.ankles["R"] = Vector(
+                (
+                    hip.x,
+                    hip.y + (self.p.lower_leg_len**2 - (self.toe - start) ** 2) ** 0.5,
+                    self.toe,
+                )
+            )
+            bent_leg(self.p, "R", self.ankles["R"], unit(0, 0, -1), 178, 0.046)
+        else:
+            self.p.set_pelvis((-0.031, 0.018, 0.869), pitch_deg=22)
+            self.p.set_spine(head_pitch_deg=-16)
+            bent_leg(self.p, "R", self.ankles["R"], unit(-0.14, -1, 0), 0, 0.104)
+        theta = radians(12 + 80 * u if self.bench else -3 + 53 * u)
+        vec = unit(0.322 if self.bench else 0.097, sin(theta), -cos(theta))
+        self.ankles["L"] = self.joint("upperleg01", "L") + vec * (
+            self.p.upper_leg_len + self.p.lower_leg_len
+        ) * (0.989 if self.bench else 0.968)
+        bent_leg(
+            self.p,
+            "L",
+            self.ankles["L"],
+            unit(0.01, -cos(theta), -sin(theta)),
+            8 + 83 * u if self.bench else 43 * u * u,
+            0.021,
+        )
+        self.ankle_targets = self.ankles
+
+    def free_arm(self, u):
+        if self.bench:
+            from freebody import flat_frame
+
+            for side, s in SIDES:
+                m = flat_frame(s, 2)
+                self.palm(
+                    side,
+                    Vector((s * 0.169, -0.428, self.deck + 0.0274)),
+                    unit(s * 0.82, 1, 0),
+                    m @ unit(0, -1, 0),
+                    m @ unit(0, 0, -1),
+                    True,
+                )
+        else:
+            for p in self.posts:
+                self.brace = p
+                self.brace_post()
+
+    def camera(self, scene):
+        if self.bench:
+            frame_camera(scene, (5.426, 2.571, 2.026), (0.157, -0.307, 0.85), 6.222, 70)
+        else:
+            frame_camera(scene, (5.357, 3.637, 1.618), (0, -0.33, 0.841), 5.115, 68)

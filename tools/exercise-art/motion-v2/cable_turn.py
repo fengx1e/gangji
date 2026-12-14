@@ -57,7 +57,7 @@ class Chop(PulleyBody):
         eye = shackle(pf, self.obj, 0.151)
         self.runs["L"] = Run(
             pf,
-            (0.884 if self.still else 1.144, -1.018, height),
+            (0.764 if self.still else 1.144, -0.127 if self.still else -1.018, height),
             (1, 0, 0),
             "Tower",
             eye,
@@ -115,7 +115,8 @@ class Chop(PulleyBody):
             self.obj,
             center,
             paths["L"][1],
-            (self.runs["L"].anchor - center).normalized() + unit(0, -0.75, 0) * 0.638,
+            (self.runs["L"].anchor - center).normalized()
+            + unit(0, -0.75, 0) * (0.887 if self.still else 0.638),
         )
         return [self.obj]
 
@@ -127,7 +128,7 @@ class Chop(PulleyBody):
     def camera(self, scene):
         if self.still:
             frame_camera(
-                scene, (-5.733, -3.293, 1.893), (0.542, -0.573, 0.872), 5.303, 68
+                scene, (3.02, -5.129, 2.094), (0.424, -0.165, 0.877), 4.858, 68
             )
         else:
             frame_camera(

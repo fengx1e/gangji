@@ -25,6 +25,11 @@ class HighElbow(PulleyBody):
             )
             self.poses = (1, 13, 38)
 
+    def construct(self):
+        super().construct()
+        if self.half and not self.wrist:
+            self.runs["L"].suspension = 0.044
+
     def outlet(self, side):
         s = 1 if side == "L" else -1
         if self.rear:
@@ -66,9 +71,9 @@ class HighElbow(PulleyBody):
             return self.hand_pose(
                 side, s, wrist, unit(s, 0.678, -0.41), lean(6 - 67 * u), unit(-s, 0, 0)
             )
-        z = -0.448 + (0.393 if self.half else 0.353) * u
+        z = -0.448 + (0.451 if self.half else 0.353) * u
         x = self.half if self.half else 0.131 + 0.071 * u
-        wrist = Vector((s * x, sh.y - 0.135 - 0.051 * u, z + sh.z))
+        wrist = Vector((s * x, sh.y - 0.135 - (0.051) * u, z + sh.z))
         axis = unit(s, 0, 0) if self.half else unit(s, 0.35, 0.173)
         return self.hand_pose(
             side, s, wrist, unit(s, -0.069, 0.827 * u), lean(-24 - 17 * u), axis
@@ -83,3 +88,82 @@ class HighElbow(PulleyBody):
             frame_camera(scene, (5.531, -1.819, 1.027), (0, -0.527, 0.853), 4.644, 70)
         else:
             frame_camera(scene, (4.059, -3.747, 1.173), (0, -0.479, 0.884), 4.945, 67)
+
+
+class OneSide(PulleyBody):
+    def config(self):
+        self.rotator = self.ex.motion == "肩袖旋转"
+        if self.rotator:
+            self.balanced = tuple(
+                0.5 - 0.5 * cos(pi * max(0, min((f - 1) / 23, 1, (89 - f) / 34)))
+                for f in range(1, 91)
+            )
+            self.poses = (1, 13, 39)
+        self.skin_patches = ("leg.L", "leg.R")
+
+    def outlet(self, side):
+        if self.rotator:
+            return (-0.728, -0.445, 1.056), (-1, 0, 0)
+        return (0.798, -0.129, 0.131), (1, 0, 0)
+
+    def place(self, u):
+        self.p.set_pelvis((0, 0.017, 0.86))
+        self.feet(self.ankles, {})
+        if not self.rotator:
+            self.p.set_spine(side_y_deg=28 * u)
+        update()
+
+    def path(self, side, s, u):
+        if self.rotator:
+            ang = radians(-41 + 98 * u)
+            a = unit(-0.094, -0.152, -1)
+            b = unit(sin(ang), -cos(ang), -0.094 * sin(ang) + 0.152 * cos(ang))
+            return self.segments(side, s, a, b, unit(0, 0, -1))
+        a = unit(0.241 + 0.724 * u, -0.103, -1)
+        b = unit(0.177 + 0.512 * u, -0.361, -1)
+        return self.segments(side, s, a, b, unit(0, 1, 0))
+
+    def free_arm(self, u):
+        if self.rotator:
+            self.loose("R", -1, "sides")
+        else:
+            self.palm(
+                "R",
+                self.joint("upperleg01", "R")
+                + Vector((-0.076 - 0.011 * u, -0.003, 0.137)),
+                unit(-0.8, 1, 0),
+                unit(0.29, -0.76, -1),
+                unit(1, 0.24, 0),
+            )
+
+    def correct_fold(self, body, pose, u, delta):
+        if not self.rotator:
+            return
+        from cable_fold import arm_rest
+
+        arm_rest(self, body, pose, delta)
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        import numpy as np
+
+        super().measure(u, p, ids, patches, pen, contact)
+        if self.rotator:
+            e = np.array(self.joint("lowerarm01", "L"))
+            pts = p[ids["upper.L"]]
+            pts = pts[np.linalg.norm(pts - e, axis=1) < 0.073]
+        else:
+            pts = p[ids["hand.R"]]
+            pen["supporting palm"] = 1000 * patches["hand.R"].overlap(patches["trunk"])
+        contact["elbow / ribs" if self.rotator else "hand / hip"] = 1000 * min(
+            patches["trunk"].bvh.find_nearest(v)[3] for v in pts
+        )
+
+    def camera(self, scene):
+        if self.rotator:
+            frame_camera(
+                scene, (1.46, -5.622, 3.233), (-0.244, -0.167, 0.864), 5.019, 67
+            )
+        else:
+            frame_camera(
+                scene, (1.052, -5.733, 1.438), (0.347, -0.092, 0.893), 4.689, 69
+            )
