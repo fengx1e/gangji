@@ -227,9 +227,12 @@ class Dumbbells:
                 )
         for side, anchor in self.foot_anchors.items():
             if not self.fixed[side]:
-                anchor.matrix_world = (
-                    self.p.rig.matrix_world @ self.p.pose["foot." + side].matrix
-                )
+                if hasattr(self, "ankle_targets"):
+                    anchor.location = self.ankle_targets[side]
+                else:
+                    anchor.matrix_world = (
+                        self.p.rig.matrix_world @ self.p.pose["foot." + side].matrix
+                    )
                 objects.append(anchor)
         update()
         return objects
@@ -420,6 +423,7 @@ class Lunge(Dumbbells):
     def place(self, u):
         amt = abs(u)
         pos, tilts, _, _ = self.steps(u)
+        self.ankle_targets = pos
         dip = amt if self.direction == "none" else ramp((amt - 0.31) / 0.69)
         mid = (pos["L"].y + pos["R"].y) / 2
         split = self.direction == "none"
@@ -448,7 +452,7 @@ class Lunge(Dumbbells):
 
     def arm_path(self, side, s, u):
         if self.direction == "lateral":
-            return unit(s * 0.31, -0.32, -1), unit(s * 0.04, -0.52, -1)
+            return unit(s * 0.21, -0.64, -1), unit(-s * 0.18, -0.86, -1)
         return unit(s * 0.25, 0.06, -1), unit(s * 0.07, -0.15, -1)
 
     def camera(self, scene):

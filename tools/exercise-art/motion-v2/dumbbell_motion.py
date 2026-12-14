@@ -228,6 +228,7 @@ class LoadedWalk(UpperDumbbells):
         for side, sign in SIDES:
             feet[side].y -= sign * 0.146 * cos(phase)
             feet[side].z += max(0, -sign * sin(phase)) * 0.073
+        self.ankle_targets = feet
         self.put_legs(feet)
 
     def foot_measurements(self, u, side):
