@@ -18,7 +18,7 @@ import java.util.Set;
  */
 final class Backup {
     static final String FORMAT = "gangji-backup";
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     static final int MAX_BYTES = 64 << 20;
 
     private Backup() {}
@@ -86,7 +86,7 @@ final class Backup {
             Workout record = Workout.read(data);
             if (record.session.isEmpty() || record.session.length() > 64 || record.startedAt <= 0
                     || record.endedAt < record.startedAt || record.name.length() > 64) return null;
-            if (!groups(record.moves) || !groups(record.kept)) return null;
+            if (!groups(record.moves) || !groups(record.kept) || !validMarks(record.marks)) return null;
             record.templateId = 0; // plan ids belong to the phone that made the backup
             record.selected = 0;
             record.clearRest();
@@ -96,17 +96,37 @@ final class Backup {
         }
     }
 
+    private static boolean validMarks(JSONObject marks) {
+        if (marks == null) return true;
+        java.util.Iterator<String> keys = marks.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            JSONObject entry = marks.optJSONObject(key);
+            if (entry == null) continue;
+            if (entry.has("d")) {
+                int dist = entry.optInt("d", -1);
+                if (dist < 0 || dist > Workout.MAX_DISTANCE) return false;
+            }
+            if (entry.has("side") && !entry.optString("side").isEmpty() && !Workout.isSetSide(entry.optString("side"))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean groups(JSONArray groups) throws JSONException {
         if (groups.length() > Workout.MAX_MOVES * 4) return false;
         for (int i = 0; i < groups.length(); i++) {
             JSONObject group = groups.getJSONObject(i);
             Templates.validateMove(group);
+            String log = Workout.logOf(group);
+            int maxSecond = Workout.maxCol2(log);
             JSONArray sets = group.getJSONArray("sets");
             if (sets.length() > Workout.MAX_SETS) return false;
             for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.getJSONArray(j);
                 int id = row.getInt(0), weight = row.getInt(1), reps = row.getInt(2), done = row.getInt(3);
-                if (id <= 0 || weight < 0 || weight > 5000 || reps < 0 || reps > 999 || (done != 0 && done != 1)) return false;
+                if (id <= 0 || weight < 0 || weight > Workout.MAX_WEIGHT || reps < 0 || reps > maxSecond || (done != 0 && done != 1)) return false;
             }
         }
         return true;

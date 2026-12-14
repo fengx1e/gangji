@@ -53,7 +53,7 @@ public class CloudSyncTest {
                 Wire.object("name", "小王", "notes", Wire.object("ex_0025", "握距一拳半")), 1_800_004_000_000L);
         JSONObject body = CloudSync.payload(backup);
         assertEquals("gangji-backup", body.getString("format"));
-        assertEquals(1, body.getInt("version"));
+        assertEquals(Backup.VERSION, body.getInt("version"));
         assertEquals(1_800_004_000_000L, body.getLong("exportedAt"));
         assertEquals(1, body.getJSONArray("history").length());
         assertFalse(body.getJSONObject("personal").has("name"));

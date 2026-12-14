@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
     /** Commands that change what a backup carries; each queues an upload when sync is on. */
     private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
-            "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom");
+            "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom", "saveExercisePref");
     /** Shared plans carry this mark; see share.js. */
     private static final String PLAN_MARK = "GANGJI-PLAN-1:";
     private static final int MAX_CLIP_CHARS = 60_000;
@@ -429,6 +429,10 @@ public final class MainActivity extends Activity {
             }
             case "deleteMeasurement" -> { personal.deleteMeasurement(command.getString("day")); sendState(); toast("身体记录已删除"); }
             case "saveBodyFields" -> { personal.saveFields(command.getJSONArray("fields")); sendState(); toast("记录项已更新"); }
+            case "saveExercisePref" -> {
+                personal.saveExercisePref(command.getString("key"), command.optJSONObject("pref"));
+                sendState();
+            }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
             case "saveTheme" -> {
                 String themeId = command.getString("theme");
@@ -467,11 +471,14 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
-            case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote" -> training.structure(command);
+            case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote", "setMoveMeta" -> training.structure(command);
             case "addMove", "replace" -> {
                 Templates.validateMove(command);
-                if (command.optInt("weight", -1) < 0 || command.optInt("weight") > 5000
-                        || command.optInt("reps", -1) < 0 || command.optInt("reps") > 999) throw new IllegalArgumentException();
+                int maxSecond = Workout.maxCol2(Workout.logOf(command));
+                int dist = command.optInt("distance", 0);
+                if (command.optInt("weight", -1) < 0 || command.optInt("weight") > Workout.MAX_WEIGHT
+                        || command.optInt("reps", -1) < 0 || command.optInt("reps") > maxSecond
+                        || dist < 0 || dist > Workout.MAX_DISTANCE) throw new IllegalArgumentException();
                 training.structure(command);
             }
             case "source" -> {
