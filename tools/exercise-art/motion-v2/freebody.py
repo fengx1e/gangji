@@ -153,6 +153,10 @@ def floor_constructor(ex):
         from mat_work import Pivots
 
         return Pivots
+    if ex.motion == "臀推/桥":
+        from free_bridge import bridge
+
+        return bridge(ex)
     if ex.motion == "深蹲":
         from free_squats import squat
 

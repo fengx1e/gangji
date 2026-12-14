@@ -76,7 +76,7 @@ class Press(FreeBody):
             if self.single
             else 0.53
             if self.narrow
-            else 0.24
+            else 0.327
             if self.pseudo
             else 2.33
             if self.grip == "extra_wide"
