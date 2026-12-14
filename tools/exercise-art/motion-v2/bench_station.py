@@ -30,6 +30,10 @@ def bench_constructor(ex):
         from bench_hold import Dip, Hold
 
         return Hold if ex.motion == "平板/侧平板保持" else Dip
+    if ex.motion == "龙旗":
+        from bench_long import Flag
+
+        return Flag
     if ex.motion == "撑架/团身保持":
         from bench_long import Hollow
 
@@ -42,6 +46,10 @@ def bench_constructor(ex):
         from bench_long import Seated
 
         return Seated
+    if ex.motion == "爆发俯卧撑":
+        from bench_hold import Plyometric
+
+        return Plyometric
     if ex.motion == "俯卧撑":
         from bench_press import Elevated
 

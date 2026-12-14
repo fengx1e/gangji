@@ -244,3 +244,81 @@ class Seated(Rails):
             3.656 if self.neck else 4.075,
             68,
         )
+
+
+class Flag(Rails):
+    def setup(self):
+        self.fixed = dict.fromkeys(self.fixed, False)
+        self.foot_floor = dict.fromkeys(self.fixed, None)
+        self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
+        self.height = 0.462
+        support(self, self.height, 0.364, -0.439, 0.925)
+        self.handles(0.761, self.height - 0.01, 0.245, 0.286)
+        self.fit = []
+        self.knots = np.linspace(0, 1, 17)
+        self.neck_fit = []
+        self.extra_contacts = {"occiput": ("head", self.chest_pad)}
+        self.balanced = tuple(window(i, 0, 41, 47, 89) for i in range(90))
+        self.poses = (1, 21, 46)
+        for u in self.knots:
+            self.place(float(u))
+            for _ in range(2):
+                self.rig.location.z += 0.001 - float(
+                    signed(patch(self, "trunk"), self.chest_pad).min()
+                )
+                update()
+            self.fit.append(self.rig.location.z)
+            angle = 67 - 59 * u
+            neck = 19 + 0.67 * angle - 27 * u**4
+            for _ in range(3):
+                neck += 720 * (
+                    0.001 - float(signed(patch(self, "head"), self.chest_pad).min())
+                )
+                self.cervical(angle, neck)
+            self.neck_fit.append(neck)
+
+    def cervical(self, angle, neck):
+        self.p.set_spine(head_pitch_deg=neck)
+        for bone, w in (("spine01", 0.23), ("spine02", 0.1)):
+            self.p.pose[bone].rotation_quaternion = rot(w * angle).to_quaternion()
+        update()
+
+    def place(self, u):
+        angle = 67 - 59 * u
+        pitch = -90 - angle
+        self.p.set_pelvis((0, 0, 0), pitch_deg=pitch)
+        neck = (
+            float(np.interp(u, self.knots, self.neck_fit))
+            if len(self.neck_fit) == len(self.knots)
+            else 19 + 0.67 * angle - 27 * u**4
+        )
+        self.cervical(angle, neck)
+        self.rig.location += Vector((0, 0.485, self.height + 0.123)) - self.joint(
+            "neck01"
+        )
+        if len(self.fit) == len(self.knots):
+            self.rig.location.z = float(np.interp(u, self.knots, self.fit))
+        update()
+        m = rot(pitch)
+        self.ankle_targets = {}
+        for side, s in SIDES:
+            a = self.joint("upperleg01", side) + m @ unit(-s * 0.051, 0, -1) * 0.809
+            self.ankle_targets[side] = a
+            bent_leg(self.p, side, a, m @ unit(0.073 * s, -1, 0), -28 - angle, 0.041)
+
+    def arms(self, u):
+        for side, s in SIDES:
+            self.grab(
+                side,
+                s,
+                unit(0, 1, 0),
+                unit(-s * 0.018, 0, -1),
+                unit(s * 0.731, -0.065, 1),
+            )
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        for part in ("leg", "foot"):
+            pen[part + "s"] = 1000 * patches[part + ".L"].overlap(patches[part + ".R"])
+
+    def camera(self, scene):
+        frame_camera(scene, (5.814, -1.826, 1.338), (0, 0.093, 0.831), 5.035, 68)

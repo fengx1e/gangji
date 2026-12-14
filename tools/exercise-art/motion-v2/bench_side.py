@@ -140,8 +140,8 @@ class Adduct(Lateral):
     def camera(self, scene):
         frame_camera(
             scene,
-            (-5.541, 1.442, 1.647),
-            (0, 0.024, 0.313),
-            4.253 if not self.knee else 3.973,
+            (-4.151, 3.407, 0.946),
+            (0, 0.066, 0.338),
+            4.414 if not self.knee else 3.976,
             68,
         )
