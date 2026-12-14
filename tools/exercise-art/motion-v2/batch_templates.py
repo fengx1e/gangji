@@ -138,13 +138,16 @@ class Dumbbells:
                     raise ValueError(f"无法在 {side} 侧踏面定位脚部接触网格")
                 self.ankles[side].z += self.foot_floor[side] - float(xyz[mask, 2].min())
 
+    def hand_direction(self, fore, amount):
+        return fore.normalized()
+
     def put_hand(self, side, sign, arm, fore, amount):
         p = self.p
         sh = p.bone_world_head("upperarm01." + side)
         el = sh + arm.normalized() * p.upper_arm_len
         wrist = el + fore.normalized() * p.lower_arm_len
         axis = X * sign
-        f = fore.normalized()
+        f = self.hand_direction(fore, amount)
         # Front raises and pressing keep the hand aligned with the forearm.
         # Use a forward-facing tangent when the arm points out sideways.
         if abs(axis.dot(f)) > 0.9999:
@@ -636,10 +639,12 @@ class UpperDumbbells(Dumbbells):
 
 
 def batch_constructor(motion):
+    from dumbbell_motion import extra_template
+
     if motion == "弓步/分腿蹲":
         return Lunge
     if motion in ("深蹲", "髋铰链"):
         return SquatHinge
     if motion in ("卧姿推举", "过头推举", "三头伸展", "肩部平举", "弯举"):
         return UpperDumbbells
-    return None
+    return extra_template(motion)

@@ -12,6 +12,8 @@ SIDES = (("L", 1), ("R", -1))
 
 
 def signal(frame, alternating, balanced=False):
+    if balanced == "walk":
+        return (frame - 1) / 89 if frame != 90 else 0.0
     if not alternating:
         if balanced:
             step = min(frame - 1, 37) if frame <= 46 else max(0, 83 - frame)

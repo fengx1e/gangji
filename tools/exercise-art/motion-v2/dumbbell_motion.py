@@ -1,0 +1,287 @@
+"""Dumbbell movements that reuse the standing, seated and bench assemblies."""
+
+from math import cos, pi, radians, sin
+
+from batch_templates import UpperDumbbells, ramp, unit
+from mathutils import Vector
+from rigging import SIDES
+from studio import frame_camera
+from upper import FreeUpper
+
+
+class UpperArc(UpperDumbbells):
+    def setup(self):
+        posture = self.params["body_setup"]
+        if posture == "prone":
+            self.posture = posture
+            self.action = self.ex.motion
+            self.support = self.params["support"]
+            self.angle = self.pitch = 90 - self.params["bench_angle_deg"]
+            self.base_xyz = (0, 0.14, 0.84)
+            self.ankles = {
+                side: Vector((sign * 0.158, 0.078, 0.076)) for side, sign in SIDES
+            }
+            self.calibrate_feet(lambda: self.place(0))
+            self.chest_pad = FreeUpper.bench(self)
+        elif posture == "hinge":
+            self.action = self.ex.motion
+            self.posture = posture
+            self.angle = 73
+            self.base_xyz = (0, 0.18, 0.805)
+            self.calibrate_feet(lambda: self.place(0))
+        else:
+            super().setup()
+
+    def camera(self, scene):
+        if self.action in ("反向飞鸟", "面拉", "耸肩"):
+            z = 0.7 if self.posture == "seated" else 0.86
+            frame_camera(
+                scene,
+                (3.3, -4.0 if self.action == "面拉" else 4.6, 1.70),
+                (0, -0.04, z),
+                4.35,
+                67,
+            )
+        else:
+            super().camera(scene)
+
+    def place(self, u):
+        super().place(u)
+        if self.ex.motion == "耸肩":
+            for side, _ in SIDES:
+                self.p.set_clavicle(side, lift_deg=-3 + 18 * u, forward_deg=3 - 6 * u)
+        elif self.ex.motion == "反向飞鸟" and self.posture == "seated":
+            self.p.set_pelvis(self.base_xyz, pitch_deg=54)
+            self.put_legs(self.ankles)
+
+    def arm_path(self, side, s, u):
+        if self.action == "耸肩":
+            return unit(s * 0.32, 0.015, -1), unit(s * 0.12, -0.08, -1)
+        if self.action == "直立划船":
+            return upright(s, u)
+        if self.action == "夹胸/飞鸟":
+            angle = radians(2 + 89 * u)
+            return unit(s * sin(angle), -0.07, cos(angle)), unit(
+                s * sin(angle - 0.34), -0.16, cos(angle - 0.34)
+            )
+        if self.action == "面拉":
+            return unit(s * (0.27 + 0.73 * u), 0.15, -1 + 1.05 * u), unit(
+                s * 0.14, -0.10 - 0.89 * u, -1 + 0.85 * u
+            )
+        if self.grip == "pronated":
+            return unit(s * (0.3 + 0.7 * u), 0.15 + u * 0.24, -1 + u), unit(
+                -s * 0.04, -0.12, -1
+            )
+        angle = radians(16 + 71 * u)
+        return unit(s * sin(angle), 0.11, -cos(angle)), unit(
+            s * sin(angle - 0.22), -0.10, -cos(angle - 0.22)
+        )
+
+
+def upright(s, u):
+    upper = unit(s * (0.27 + 0.73 * u), -0.22, -1 + 1.12 * u)
+    fore = unit(-s * (0.19 + 0.69 * u), -0.39, -1 + 0.61 * u)
+    return upper, fore
+
+
+def lockout(s):
+    return unit(s * 0.19, -0.075, 1), unit(-s * 0.11, 0, 1)
+
+
+class DynamicPress(UpperDumbbells):
+    def setup(self):
+        self.sequence = self.params.get("phase_sequence", [])
+        if self.sequence and self.sequence not in (
+            ["squat", "overhead_press"],
+            ["upright_row", "external_rotation", "overhead_press"],
+            ["front_raise", "pullover"],
+        ):
+            raise ValueError("连续动作缺少转掌接铃或地面支撑的分段约束")
+        super().setup()
+
+    def place(self, u):
+        super().place(u)
+        if self.posture == "supine":
+            return
+        if self.action == "负重姿势保持":
+            for side, _ in SIDES:
+                self.p.set_clavicle(side, lift_deg=9 + u * 2)
+            return
+        if self.sequence and self.sequence[0] != "squat":
+            return
+        dip = sin(pi * ramp(u / 0.73))
+        depth = 0.232 if self.sequence else 0.115
+        self.p.set_pelvis(
+            (0, 0.045 + depth * 0.57 * dip, 0.869 - depth * dip),
+            pitch_deg=depth * 52 * dip,
+        )
+        self.put_legs(self.ankles)
+
+    def arm_path(self, side, s, u):
+        if self.action == "负重姿势保持":
+            return lockout(s)
+        if self.posture == "supine":
+            a = radians(14 + 144 * u)
+            return unit(s * 0.25, -cos(a), sin(a)), unit(
+                s * 0.09, -cos(a + 0.12), sin(a + 0.12)
+            )
+        if self.sequence and self.sequence[0] == "upright_row":
+            if u <= 0.33:
+                return upright(s, u / 0.33)
+            if u < 0.67:
+                t = ramp((u - 0.33) / 0.34)
+                a = 2.68 * t
+                return upright(s, 1)[0], unit(
+                    -s * 0.88 * (1 - t), -0.39 - 0.53 * sin(a), -0.39 + 1.36 * t
+                )
+            t = ramp((u - 0.67) / 0.33)
+            return upright(s, 1)[0].lerp(lockout(s)[0], t), unit(
+                -s * 0.11 * t, -0.63 * (1 - t), 0.97
+            )
+        t = ramp((u - 0.5) / 0.5)
+        return unit(s * 0.71, -0.42, -0.46).lerp(lockout(s)[0], t), unit(
+            -s * 0.18, -0.09, 1
+        )
+
+
+class SideFlexion(UpperDumbbells):
+    def place(self, u):
+        super().place(u)
+        if self.action == "风车式":
+            self.p.set_pelvis(
+                (0.13 * u, 0.045 + 0.136 * u, 0.869 - 0.085 * u),
+                pitch_deg=31 * u,
+                roll_deg=-26 * u,
+            )
+            self.p.set_spine(twist_z_deg=20 * u, side_y_deg=-14 * u, head_yaw_deg=18)
+            self.put_legs(self.ankles)
+        else:
+            self.p.set_spine(side_y_deg=26 * u)
+
+    def idle(self, side, sign):
+        hip = self.p.bone_world_head("upperleg01." + side)
+        point = hip + Vector((sign * 0.16, -0.094, 0.16))
+        if self.action == "风车式":
+            point = self.p.bone_world_head("upperarm01." + side) + Vector(
+                (sign * 0.14, -0.09, -0.53)
+            )
+        self.p.pose_arm_relaxed(side, point, (sign, 0.2, 0))
+
+    def arm_path(self, side, s, u):
+        if self.action == "风车式":
+            return lockout(s)
+        return unit(s * 0.29, 0.01, -1), unit(s * 0.09, -0.13, -1)
+
+
+class LoadedWalk(UpperDumbbells):
+    """Walk forward relative to a tracking camera with alternating stance feet."""
+
+    balanced = "walk"
+
+    def setup(self):
+        self.fixed = dict.fromkeys(self.fixed, False)
+        self.overhead = self.params["load_position"] == "overhead"
+        super().setup()
+
+    def place(self, u):
+        phase = 2 * pi * u
+        self.p.set_pelvis(
+            (0.035 * sin(phase), 0.025, 0.835 - 0.014 * cos(2 * phase)),
+            yaw_deg=4 * cos(phase),
+        )
+        self.p.set_spine(twist_z_deg=-4 * cos(phase))
+        feet = {k: v.copy() for k, v in self.ankles.items()}
+        for side, sign in SIDES:
+            feet[side].y -= sign * 0.146 * cos(phase)
+            feet[side].z += max(0, -sign * sin(phase)) * 0.073
+        self.put_legs(feet)
+
+    def foot_measurements(self, u, side):
+        sign = 1 if side == "L" else -1
+        return self.foot_anchors[side], max(0, -sign * sin(2 * pi * u)) * 0.073
+
+    def arm_path(self, side, s, u):
+        if self.overhead:
+            return lockout(s)
+        swing = s * 0.11 * cos(2 * pi * u)
+        return unit(s * 0.32, swing, -1), unit(s * 0.11, swing - 0.13, -1)
+
+    def camera(self, scene):
+        frame_camera(
+            scene,
+            (4.2, -3.5, 1.10),
+            (0, 0, 1.06 if self.overhead else 0.87),
+            4.6 if self.overhead else 4,
+            65,
+        )
+
+
+class CalfRaise(UpperDumbbells):
+    leg_motion = True
+
+    def setup(self):
+        if self.params["body_setup"] != "standing":
+            raise ValueError("坐姿提踵需要大腿负重或双脚夹铃接触")
+        self.unilateral = self.mode == "unilateral"
+        self.fixed = dict.fromkeys(self.fixed, False)
+        self.posture = "standing"
+        self.base_xyz = (0, 0.045, 0.865)
+        self.angle = 0
+        self.calibrate_feet(lambda: UpperDumbbells.place(self, 0))
+
+    def place(self, u):
+        feet = {side: v.copy() for side, v in self.ankles.items()}
+        angle = radians(23 * u)
+        height = 0.176 * sin(angle) - 0.066 * (1 - cos(angle))
+        self.p.set_pelvis(
+            (0.068 if self.unilateral else 0, 0.043 - 0.034 * u, 0.865 + height)
+        )
+        for v in feet.values():
+            v.z += height
+            v.y -= 0.176 * (1 - cos(angle)) + 0.066 * sin(angle)
+        if self.unilateral:
+            feet["R"] = Vector((0.012, 0.11, 0.151 + height))
+        self.put_legs(feet, dict.fromkeys(feet, 23 * u))
+
+    def foot_measurements(self, u, side):
+        return self.foot_anchors[side], None if self.unilateral and side == "R" else 0
+
+    def arm_path(self, side, s, u):
+        return unit(s * 0.32, 0.01, -1), unit(s * 0.11, -0.12, -1)
+
+    def camera(self, scene):
+        frame_camera(scene, (3.9, 3.7, 0.78), (0, 0, 0.88), 4.1, 67)
+
+
+class SupportedWrist(UpperDumbbells):
+    def place(self, u):
+        self.p.set_pelvis(self.base_xyz, pitch_deg=31)
+        self.put_legs(self.ankles)
+
+    def arm_path(self, side, s, u):
+        return unit(-s * 0.12, -0.08, -1), unit(0, -1, -0.05)
+
+    def hand_direction(self, fore, u):
+        if self.params["cycle"] == "eccentric":
+            u = 1 - u
+        theta = radians(-29 + 62 * u)
+        return unit(0, -cos(theta), sin(theta))
+
+    def camera(self, scene):
+        frame_camera(scene, (3.5, -4.6, 1.78), (0, -0.14, 0.68), 3.55, 70)
+
+
+def extra_template(motion):
+    if motion in ("夹胸/飞鸟", "反向飞鸟", "耸肩", "直立划船", "面拉"):
+        return UpperArc
+    if motion in ("借力推举", "负重姿势保持", "组合动作"):
+        return DynamicPress
+    if motion in ("躯干侧屈", "风车式"):
+        return SideFlexion
+    if motion == "行走/负重行走":
+        return LoadedWalk
+    if motion == "踝部屈伸":
+        return CalfRaise
+    if motion == "腕部屈伸":
+        return SupportedWrist
+    return None

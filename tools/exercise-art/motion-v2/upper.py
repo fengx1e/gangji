@@ -512,7 +512,7 @@ def build(scene, pose, body, exercise, out):
 
     poses = (
         (1, 23, 68)
-        if template.alternating
+        if template.alternating or getattr(template, "balanced", False) == "walk"
         else (1, 19, 38)
         if getattr(template, "balanced", False)
         else (1, 16, 31)
