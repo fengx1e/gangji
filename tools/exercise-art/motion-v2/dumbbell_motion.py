@@ -99,7 +99,7 @@ class UpperArc(UpperDumbbells):
                 s * sin(angle - 0.34), -0.16, cos(angle - 0.34)
             )
         if self.action == "面拉":
-            return unit(s * (0.27 + 0.73 * u), 0.15, -1 + 1.05 * u), unit(
+            return unit(s * (0.40 + 0.60 * u), -0.18, -1 + 1.05 * u), unit(
                 s * 0.14, -0.10 - 0.89 * u, -1 + 0.85 * u
             )
         if self.grip == "pronated":
@@ -114,7 +114,7 @@ class UpperArc(UpperDumbbells):
 
 def upright(s, u):
     upper = unit(s * (0.27 + 0.73 * u), -0.22, -1 + 1.12 * u)
-    fore = unit(-s * (0.19 + 0.69 * u), -0.39, -1 + 0.61 * u)
+    fore = unit(-s * (0.11 + 0.48 * u), -0.58, -1 + 0.61 * u)
     return upper, fore
 
 
@@ -220,8 +220,8 @@ class LoadedWalk(UpperDumbbells):
     def place(self, u):
         phase = 2 * pi * u
         self.p.set_pelvis(
-            (0.035 * sin(phase), 0.025, 0.835 - 0.014 * cos(2 * phase)),
-            yaw_deg=4 * cos(phase),
+            (0.024 * sin(phase), 0.025, 0.815 - 0.01 * cos(2 * phase)),
+            yaw_deg=2 * cos(phase),
         )
         self.p.set_spine(twist_z_deg=-4 * cos(phase))
         feet = {k: v.copy() for k, v in self.ankles.items()}
@@ -293,7 +293,7 @@ class SupportedWrist(UpperDumbbells):
         self.put_legs(self.ankles)
 
     def arm_path(self, side, s, u):
-        return unit(-s * 0.12, -0.08, -1), unit(0, -1, -0.05)
+        return unit(s * 0.12, -0.27, -1), unit(-s * 0.22, -1, -0.05)
 
     def hand_direction(self, fore, u):
         if self.params["cycle"] == "eccentric":

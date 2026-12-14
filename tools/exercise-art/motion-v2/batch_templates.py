@@ -336,6 +336,32 @@ class SquatHinge(Dumbbells):
         return unit(s * spread, -0.10, -1), unit(s * 0.13, -0.24, -1)
 
 
+def bent_leg(p, side, ankle, pole, tilt):
+    """Use the bend plane for roll, even with horizontal thighs or deep knee flexion."""
+    from static_pose import _set_limb_segment_slerp, solve_two_bone_ik
+
+    hip = p.bone_world_head("upperleg01." + side)
+    span = ankle - hip
+    reach = 0.996 * (p.upper_leg_len + p.lower_leg_len)
+    ankle = hip + span.normalized() * min(span.length, reach)
+    knee = solve_two_bone_ik(hip, ankle, p.upper_leg_len, p.lower_leg_len, pole)
+    left = pole.cross(span).normalized()
+    for prefix, start, end in (("upperleg", hip, knee), ("lowerleg", knee, ankle)):
+        up = (start - end).normalized()
+        back = up.cross(left).normalized()
+        rotation = Matrix((back.cross(up), back, up)).transposed()
+        names = (prefix + "01." + side, prefix + "02." + side)
+        _set_limb_segment_slerp(p.rig, names, start, end, rotation, rotation)
+    name = "foot." + side
+    yaw = 0.10 if side == "L" else -0.10
+    foot = Matrix.Rotation(yaw, 3, "Z") @ pose_matrix(tilt)
+    inv = p.rig.matrix_world.inverted()
+    result = (inv.to_3x3() @ foot @ p.bones[name].matrix_local.to_3x3()).to_4x4()
+    result.translation = inv @ ankle
+    p.pose[name].matrix = result
+    update()
+
+
 class Lunge(Dumbbells):
     leg_motion = True
 
@@ -350,6 +376,10 @@ class Lunge(Dumbbells):
         if self.alternating and self.front_lift:
             raise ValueError("交替动作与单侧台阶支撑冲突")
         self.high_front = 0.10 if self.front_lift else 0
+        if self.direction == "lateral":
+            self.ankles = {
+                side: Vector((s * 0.067, -0.034, 0.067)) for side, s in SIDES
+            }
         if self.front_lift:
             self.gear.platform(0.1, -0.32, (0.36, 0.32))
         self.plant = {
@@ -378,10 +408,10 @@ class Lunge(Dumbbells):
             tilts["R"] = 15
             return pos, tilts, 0, None
         part = ramp(amount / 0.37)
-        shift = -0.35 if self.direction == "forward" else 0.42
+        shift = -0.66 if self.direction == "forward" else 0.66
         loft = 0.075 * sin(np.pi * part)
         if self.direction == "lateral":
-            pos[moving].x += (0.38 if moving == "L" else -0.38) * part
+            pos[moving].x += (0.68 if moving == "L" else -0.68) * part
         else:
             pos[moving].y += shift * part
         pos[moving].z += loft
@@ -392,22 +422,23 @@ class Lunge(Dumbbells):
         pos, tilts, _, _ = self.steps(u)
         dip = amt if self.direction == "none" else ramp((amt - 0.31) / 0.69)
         mid = (pos["L"].y + pos["R"].y) / 2
-        lateral = (
-            0.21 * ramp(amt / 0.55) * (1 if u >= 0 else -1)
-            if self.direction == "lateral"
-            else 0
-        )
+        split = self.direction == "none"
+        opening = 1 if split else ramp(amt / 0.37)
+        side_step = self.direction == "lateral"
+        lateral = (0.34 * opening + 0.18 * dip) * (1 if u >= 0 else -1) if side_step else 0
+        start = 0.790 if split else 0.828 - 0.047 * opening
+        bottom = 0.613 if side_step else 0.491
         self.p.set_pelvis(
             (
                 lateral,
                 mid + 0.011,
-                (0.790 if self.direction == "none" else 0.828)
-                - 0.164 * dip
-                + self.high_front * 0.40,
+                start + (bottom - start) * dip + self.high_front * (0.40 - 0.25 * dip),
             ),
-            pitch_deg=10 * dip,
+            pitch_deg=(25 if side_step else 6) * dip,
         )
-        self.put_legs(pos, tilts)
+        for side, sign in SIDES:
+            pole = unit(sign * (0.52 if side_step else 0.065), -1, 0)
+            bent_leg(self.p, side, pos[side], pole, tilts[side])
 
     def foot_measurements(self, u, side):
         _, _, loft, moving = self.steps(u)
@@ -416,7 +447,15 @@ class Lunge(Dumbbells):
         ]
 
     def arm_path(self, side, s, u):
+        if self.direction == "lateral":
+            return unit(s * 0.31, -0.32, -1), unit(s * 0.04, -0.52, -1)
         return unit(s * 0.25, 0.06, -1), unit(s * 0.07, -0.15, -1)
+
+    def camera(self, scene):
+        if self.direction == "lateral":
+            frame_camera(scene, (1.7, -5.3, 1.10), (0.25, 0, 0.86), 4.1, 67)
+        else:
+            frame_camera(scene, (5.4, -1.7, 1.12), (0, -0.03, 0.86), 4.1, 67)
 
 
 class UpperDumbbells(Dumbbells):
