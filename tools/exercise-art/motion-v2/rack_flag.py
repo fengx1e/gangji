@@ -36,6 +36,7 @@ class Flag(Rack):
                 )
         self.balanced = tuple(window(i, 0, 24, 61, 89) for i in range(90))
         self.poses = (1, 13, 33)
+        self.correction_times = (0.77, 0.824, 0.872, 0.921, 0.96, 0.985)
         self.skin_patches = ("foot.L", "foot.R", "leg.L", "leg.R")
 
     def place(self, u):
@@ -63,7 +64,7 @@ class Flag(Rack):
             hip = self.joint("upperleg01", side)
             angle = radians(12 + 78 * u)
             direct = Vector((sin(angle), 0, -cos(angle)))
-            v = Vector((cos(angle), 0, sin(angle))) * s * (0.087 - 0.124 * u * u * u)
+            v = Vector((cos(angle), 0, sin(angle))) * s * (0.087 - 0.15 * u * u * u)
             length = min(
                 0.809,
                 sqrt(
@@ -82,7 +83,11 @@ class Flag(Rack):
                 self.p,
                 side,
                 ankle,
-                unit(0.392 * s * (1 - u), -1, 0.297 * s * u * (1 - u) + 0.104 * s * u),
+                unit(
+                    0.392 * s * (1 - u),
+                    -1,
+                    0.297 * s * u * (1 - u) + 0.104 * s * u - 0.532 * s * u**4,
+                ),
                 19 * u,
                 0.038,
             )
@@ -101,6 +106,57 @@ class Flag(Rack):
             self.reach(side, unit(0.205, 0.876, s * 0.137))
         update()
 
+    def correct_fold(self, body, pose, u, delta):
+        super().correct_fold(body, pose, u, delta)
+        if u < 0.67:
+            return
+        # Compression on the medial side of each thigh as the feet meet.
+        # Work on connected skin in the local plane of the leg pair.
+        import bpy
+        import numpy as np
+        from corrective import ramp
+
+        graph = bpy.context.evaluated_depsgraph_get()
+        verts = body.data.vertices
+        if not hasattr(self, "inner"):
+            weights = {
+                g.index: (1 if g.name.endswith(".L") else -1)
+                for g in body.vertex_groups
+                if g.name.startswith(("upperleg", "lowerleg"))
+                and g.name.endswith((".L", ".R"))
+            }
+            self.inner = np.array(
+                [
+                    sum(weights.get(w.group, 0) * w.weight for w in v.groups)
+                    for v in verts
+                ]
+            )
+        co = np.empty((len(verts), 3), np.float32)
+        body.evaluated_get(graph).data.vertices.foreach_get("co", co.ravel())
+        m = np.array(body.matrix_world)
+        hips = (self.joint("upperleg01", "L") + self.joint("upperleg01", "R")) * 0.5
+        relative = co @ m[:3, :3].T + m[:3, 3] - np.array(hips)
+        angle = radians(12 + 78 * u)
+        normal = Vector((cos(angle), 0, sin(angle)))
+        along = relative @ np.array([sin(angle), 0, -cos(angle)])
+        depth = relative @ np.array(normal)
+        sign = np.sign(self.inner)
+        mask = (
+            ramp(0.024, 0.054, along)
+            * ramp(0.66, 0.59, along)
+            * ramp(0.08, 0.41, abs(self.inner))
+        )
+        offset = mask * sign * np.clip(0.0026 - sign * depth, 0, 0.043)
+        direction = body.matrix_world.inverted().to_3x3() @ normal
+        body.crazyspace_eval(graph, bpy.context.scene)
+        try:
+            for i in np.flatnonzero(abs(offset) > 0.000001):
+                delta[i] += body.crazyspace_displacement_to_original(
+                    vertex_index=int(i), displacement=direction * float(offset[i])
+                )
+        finally:
+            body.crazyspace_eval_clear()
+
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)
         for part in ("leg", "foot"):
@@ -111,6 +167,13 @@ class Flag(Rack):
                     p[ids["foot." + side], 2].min()
                 )
         if u > 0.99999:
+            for part in ("foot", "leg"):
+                a, b = patches[part + ".L"].xyz, patches[part + ".R"].xyz
+                if part == "leg":
+                    point = self.joint("lowerleg01", "L")
+                    a = a[abs(a[:, 0] - point.x) < 0.173]
+                    b = b[abs(b[:, 0] - point.x) < 0.173]
+                contact[part + " closure"] = 1000 * abs(a[:, 2].min() - b[:, 2].max())
             for part in ("upperleg01", "foot"):
                 mid = (self.joint(part, "L") + self.joint(part, "R")) * 0.5
                 contact["level / " + part] = 1000 * abs(mid.z - self.shoulders().z)
