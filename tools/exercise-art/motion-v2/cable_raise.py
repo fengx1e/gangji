@@ -98,11 +98,15 @@ class Shoulder(PulleyBody):
                 side, s, unit(s * 0.713, 0.005, -1), unit(s * 0.452, -0.192, -1)
             )
         if self.cross:
-            az = radians(-26 + 166 * u)
-            a = unit(s * sin(az), -0.671 - (0.414 + s * 0.167) * (1 - u) ** 3, -cos(az))
+            az = radians(-26 + 179 * u)
+            a = unit(
+                s * sin(az),
+                -0.671 + 0.289 * u * u - (0.414 + s * 0.167) * (1 - u) ** 3,
+                -cos(az),
+            )
             b = unit(
                 s * sin(az - 0.498 + 0.223 * u),
-                -0.832 - s * 0.488 * (1 - u) ** 3,
+                -0.832 + 0.315 * u * u - s * 0.488 * (1 - u) ** 3,
                 -cos(az - 0.498 + 0.223 * u),
             )
             return self.segments(side, s, a, b, unit(s * cos(az), -0.051, sin(az)))
