@@ -150,7 +150,10 @@ def teaching_clip(folder, key, report):
     timeline += [peak] * hold
     timeline += [release + round(i * (finish - release) / down) for i in range(down)]
     timeline += [90] * rest
-    path = folder / (key + "-teaching.mp4")
+    out = folder.parent
+    teaching = (out.parent if out.name.startswith("batch-") else out) / "teaching"
+    teaching.mkdir(parents=True, exist_ok=True)
+    path = teaching / (key + "-teaching.mp4")
     cmd = [
         "ffmpeg",
         "-loglevel",
