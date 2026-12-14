@@ -1,0 +1,129 @@
+/* Frosted single-choice controls. Keep the opaque surface on older WebViews. */
+.glass-track {
+  --glass-radius: 999px;
+  --glass-stroke: 1px;
+  --glass-pad: 3px;
+  /* Concentric corners: subtract the entire inset from the outer radius.
+     Capsule radii clamp to half the short side of each box. */
+  --glass-inner-radius: calc(var(--glass-radius) - var(--glass-stroke) - var(--glass-pad));
+  /* The theme's translucent selection surface is lighter in light themes.
+     Keep the accent on text and symbols, even when the selection moves. */
+  --glass-fill: var(--surface-2);
+  --glass-rim: transparent;
+  --glass-lens: var(--val-done-bg);
+  --glass-pressed: var(--glass-lens);
+  position: relative;
+  isolation: isolate;
+  border: var(--glass-stroke) solid var(--glass-rim);
+  border-radius: var(--glass-radius);
+  background: var(--glass-fill);
+  box-shadow: none;
+  padding: var(--glass-pad);
+  gap: 2px;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.glass-track::-webkit-scrollbar { display: none; }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .glass-track {
+    --glass-lens: color-mix(in srgb, var(--val-done-bg) 95%, white);
+    --glass-label: color-mix(in srgb, var(--accent) 92%, var(--ink-strong));
+    --glass-pressed: color-mix(in srgb, var(--glass-lens) 95%, white);
+  }
+  .glass-track:active, .glass-track.glass-dragging {
+    --glass-label: color-mix(in srgb, var(--accent) 73%, var(--ink-strong));
+  }
+}
+/* Only navigation floats above the content. Inline groups use a quiet solid track. */
+.glass-track:is(.tab-bar, .muscle-rail, .equip-index) {
+  --glass-rim: var(--border);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .09);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, red, blue)) {
+  .glass-track:is(.tab-bar, .muscle-rail, .equip-index) {
+    --glass-fill: color-mix(in srgb, var(--surface-2) 86%, transparent);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+  }
+}
+.glass-track > button {
+  position: relative;
+  color: var(--ink-soft);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--glass-inner-radius);
+  transition: color 155ms ease;
+  cursor: pointer;
+}
+.glass-track > button:is(.on, .active, .btn-primary, .btn-amber), .glass-track > button.glass-hover {
+  color: var(--glass-label, var(--accent));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.glass-track > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.glass-track > .rail-btn.active::before, .glass-track > .chip-btn.on::before { content: none; }
+
+.glass-lens {
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  border-radius: var(--glass-inner-radius);
+  background: var(--glass-lens);
+  transition: background-color 160ms ease;
+}
+.glass-track:active .glass-lens, .glass-track.glass-dragging .glass-lens {
+  background-color: var(--glass-pressed);
+  transition-duration: 75ms;
+}
+.glass-track.glass-dragging > button:not(.glass-hover) { color: var(--ink-soft); }
+
+.tab-bar.glass-track {
+  margin: 5px 12px max(9px, env(safe-area-inset-bottom, 0px));
+  --glass-pad: 5px;
+  touch-action: none;
+}
+.tab-bar.glass-track > button { padding: 5px 0; gap: 2px; font-size: 12px; }
+.tab-bar.glass-track > button.active { font-weight: 800; }
+.glass-track:is(.muscle-rail, .equip-index) {
+  --glass-radius: 22px;
+  align-self: flex-start;
+  height: fit-content;
+  max-height: calc(100% - 14px);
+  margin-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  touch-action: none;
+}
+.muscle-rail.glass-track { width: 55px; margin-left: 5px; overflow-x: hidden; }
+.muscle-rail.glass-track > button { flex: none; padding: 13px 0; }
+.muscle-rail.glass-track.glass-scroll { touch-action: pan-y; }
+.equip-index.glass-track { width: 30px; margin-right: 4px; z-index: 4; --glass-pad: 2px; }
+.equip-index.glass-track > button { min-height: 0; padding: 0; height: 35px; font-size: 12px; }
+.equip-index.glass-track .equip-bubble { background: var(--glass-fill); border-color: var(--glass-rim); }
+@media (max-width: 355px) {
+  .muscle-rail.glass-track { width: 49px; margin-left: 3px; }
+  .equip-index.glass-track { margin-right: 2px; width: 27px; }
+}
+.glass-track:is(.custom-seg, .move-menu-opts, .trend-filters, .rest-grid) { --glass-radius: 15px; }
+.rest-grid.glass-track {
+  --accent: var(--rest);
+}
+.glass-track > .btn:active { transform: none; }
+.custom-seg.glass-track > button { padding: 8px 10px; }
+.replace-chips.glass-track { touch-action: pan-x; }
+.inline-timer-modes.glass-track, .keypad-unit-seg.glass-track { --glass-pad: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .glass-track > button, .glass-track .glass-lens { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-track:is(.tab-bar, .muscle-rail, .equip-index) {
+    --glass-fill: var(--surface-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
