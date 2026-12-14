@@ -586,7 +586,7 @@ class UpperDumbbells(Dumbbells):
         if self.ex.motion == "三头伸展" and self.posture == "standing":
             hip = self.p.bone_world_head("upperleg01." + side)
             self.p.pose_arm_relaxed(
-                side, hip + Vector((sign * 0.12, -0.056, 0.145)), (sign, 0.3, 0)
+                side, hip + Vector((sign * 0.136, -0.064, 0.145)), (sign, 0.3, 0)
             )
             return
         if self.ex.motion == "卧姿推举" and self.grip == "neutral":
@@ -748,8 +748,8 @@ class UpperDumbbells(Dumbbells):
                 return unit(s * 0.40, 0.13, 0.91), unit(
                     s * 0.14, sin(radians(20 + 99 * u)), cos(radians(20 + 99 * u))
                 )
-            return unit(s * 0.04, -0.06, 1), unit(
-                -s * 0.18 * u, sin(radians(9 + 119 * u)), cos(radians(9 + 119 * u))
+            return unit(s * 0.09, -0.04, 1), unit(
+                -s * 0.14 * u, sin(radians(9 + 109 * u)), cos(radians(9 + 109 * u))
             )
         angle = radians(33 + 55 * u)
         fore = radians(42 + 54 * u)
