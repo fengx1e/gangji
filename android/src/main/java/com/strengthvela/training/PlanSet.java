@@ -26,7 +26,13 @@ final class PlanSet {
         double effort=raw.optDouble("effort",0);
         if(min<0 || max<min || max>Workout.MAX_REPS ||
             effort!=0 && (effort<6 || effort>10 || effort*2!=Math.rint(effort*2)))throw new IllegalArgumentException("组目标无效");
-        return Wire.object("min",min,"max",max,"effort",effort);
+        JSONObject target=Wire.object("min",min,"max",max,"effort",effort);
+        if(raw.has("rest")){
+            int rest=raw.optInt("rest",-1);
+            if(rest<0||rest>900)throw new IllegalArgumentException("组间休息无效");
+            Wire.put(target,"rest",rest);
+        }
+        return target;
     }
 
     static String side(JSONArray row, JSONObject move) {
@@ -38,6 +44,15 @@ final class PlanSet {
         return side;
     }
 
+    static JSONObject fromMark(JSONObject mark) {
+        if (mark == null) return null;
+        JSONObject t=mark.optJSONObject("target");
+        if (!mark.has("rest")) return t;
+        JSONObject result=t==null?Wire.object("min",0,"max",0,"effort",0):checked(t);
+        Wire.put(result,"rest",mark.optInt("rest"));
+        return result;
+    }
+
     static JSONObject marks(JSONArray row, JSONObject move) {
         JSONObject mark = new JSONObject();
         if (Workout.isSetType(row.optString(4))) Wire.put(mark, "t", row.optString(4));
@@ -45,7 +60,11 @@ final class PlanSet {
         if (distance > 0 && distance <= Workout.MAX_DISTANCE) Wire.put(mark, "d", distance);
         String side = side(row, move);
         if (!side.isEmpty()) Wire.put(mark, "side", side);
-        if(row.optJSONObject(7)!=null)Wire.put(mark,"target",checked(row.optJSONObject(7)));
+        if(row.optJSONObject(7)!=null){
+            JSONObject target=checked(row.optJSONObject(7));
+            if(target.has("rest"))Wire.put(mark,"rest",target.remove("rest"));
+            Wire.put(mark,"target",target);
+        }
         return mark;
     }
 }

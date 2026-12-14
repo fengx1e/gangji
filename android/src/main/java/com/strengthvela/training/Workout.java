@@ -71,6 +71,8 @@ final class Workout {
         if (isLogType(log)) Wire.put(to, "log", log);
         if (isSides(sides)) Wire.put(to, "sides", sides);
         if (isLoad(load)) Wire.put(to, "load", load);
+        if (from.optString("alternate").matches("[a-z][a-z0-9_-]{0,63}"))
+            Wire.put(to, "alternate", from.optString("alternate"));
         if(from.optString("circuit").matches("[a-z0-9_-]{1,32}")) Wire.put(to,"circuit",from.optString("circuit"));
 
         if (from.optInt("rest",-1)>=0 && from.optInt("rest")<=900) Wire.put(to,"rest",from.optInt("rest"));
@@ -242,6 +244,20 @@ final class Workout {
         }
         rev++;
         return OK;
+    }
+
+    // Only the host owns this one-step checkpoint. Reject stale revisions and never recycle row IDs.
+    Workout undo(Workout previous, JSONObject command, long now) throws JSONException {
+        if (previous == null || !active() || !previous.active() || pausedAt != 0 || previous.pausedAt != 0
+                || !epoch.equals(previous.epoch) || !session.equals(previous.session)
+                || !session.equals(command.optString("session")) || rev != command.optLong("rev",-1)
+                || previous.rev + 1 != rev) throw new IllegalArgumentException("没有可撤销的操作，或训练已变化");
+        Workout restored = read(new JSONObject(previous.json().toString()));
+        restored.rev = rev + 1;
+        restored.nextId = Math.max(nextId, restored.nextId);
+        if (restored.restUntil <= now) restored.clearRest();
+        else restored.restToken = restored.rev;
+        return restored;
     }
 
     String structure(JSONObject command) { return structure(command,System.currentTimeMillis()); }
@@ -612,6 +628,7 @@ final class Workout {
         marks = cleanMarks;
         notes = cleanNotes;
         nextId = next;
+        rev++;
     }
 
     private static void collectIds(JSONObject group, java.util.Set<Integer> ids) {
@@ -648,7 +665,7 @@ final class Workout {
                 int id = row.optInt(0);
                 JSONObject mark=marks.optJSONObject(String.valueOf(id));
                 rows.put(PlanSet.targets(PlanSet.encode(id, row.optInt(1), row.optInt(2), row.optInt(3),
-                        typeOf(id), distanceOf(id), sideOf(id)),mark==null?null:mark.optJSONObject("target")));
+                        typeOf(id), distanceOf(id), sideOf(id)),PlanSet.fromMark(mark)));
             }
             JSONObject item = exercise(group.optString("key"), group.optString("name"), rows);
             copyMeta(group, item);

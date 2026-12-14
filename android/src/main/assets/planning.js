@@ -26,6 +26,8 @@ GangjiTools.register(T=>{
       (p?row(btn('planned','下一练 · '+p.name,p.id)):prefs().schedule?note('今天没有待练计划'):'');
   });
   set('planned',id=>{if(T.work()?.session&&!T.work().endedAt)throw Error('请先结束当前训练');T.start(plan(id));});
+  slot('logOptions',r=>r.rev==null&&prefs().schedule?select('credit','计入排程 · 仅在排程生效期内',{0:'仅补录，不推进',...names()},r.templateId||0):'');
+  slot('credit',r=>{if(el('credit'))r.templateId=+val('credit');});
   set('schedule',()=>{
     const s=prefs().schedule||{},labels=['日','一','二','三','四','五','六'];
     const choices={'0':'休息',...names()};

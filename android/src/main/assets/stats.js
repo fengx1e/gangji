@@ -52,7 +52,7 @@
     const legacy = !catalog && root.LEGACY_EXERCISE_KEYS ? root.LEGACY_EXERCISE_KEYS : {};
     for (const old in legacy) if (map[legacy[old]]) map[old] = map[legacy[old]];
     if (!catalog) for (const item of customEntries) if (!map[item.k]) {
-      const entry = { k: item.k, n: item.n, p: item.p, m: {} };
+      const entry = { k: item.k, n: item.n, p: item.p, m: item.assigned ? item.m : {} };
       const lt = item.log || item.lt, sd = item.sides || item.sd, ld = item.load || item.ld;
       if (lt && LOG_TYPES.has(lt)) entry.lt = lt;
       if (sd && SIDES_TYPES.has(sd)) entry.sd = sd;

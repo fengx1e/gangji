@@ -6,7 +6,7 @@ GangjiTools.register(T=>{
   let backup=null;
   function commit(changes){
     const payload=changes.map(c=>({...c}));
-    if(JSON.stringify(changes).length>68000)throw Error('内容较长，请拆成更小的批次。');
+    if(JSON.stringify(changes).length>68000||JSON.stringify(changes.map(c=>record(c.session))).length>66000)throw Error('内容较长，请拆成更小的批次。');
     backup=payload.map(c=>{
       const before=record(c.session);
       return before?{...clone(before),expected:before.rev+1}:{session:c.session,expected:1,remove:true};
@@ -24,7 +24,8 @@ GangjiTools.register(T=>{
   function template(r){
     const moves=[...(r.kept||[]),...r.moves].map(g=>({...g,sets:g.sets.filter(s=>s[3]).map(([id,w,n])=>{
       const m=r.marks?.[id]||{},row=[0,w,n,0,m.t||'',m.d||0];
-      if(m.side||m.target)row.push(m.side||"");if(m.target)row.push(m.target);
+      const goal=m.rest==null?m.target:{min:0,max:0,effort:0,...m.target,rest:m.rest};
+      if(m.side||goal)row.push(m.side||"");if(goal)row.push(goal);
       return row;
     })})).filter(g=>g.sets.length);
     if(!moves.length||moves.length>24)throw Error('需要 1–24 个有完成记录的动作。');
@@ -70,6 +71,7 @@ GangjiTools.register(T=>{
         };});
     }
     function flush(){
+      T.html('credit',r);
       r.name=val('title'); r.notes._session=val('memo');
       for(const [k,id] of [['startedAt','start'],['endedAt','end']]){
         if(local(r[k])!==val(id))r[k]=Date.parse(val(id));

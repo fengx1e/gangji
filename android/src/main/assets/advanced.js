@@ -40,7 +40,7 @@ GangjiTools.register(T=>{
   set('pause',()=>send('pause',{session:work().session,rev:work().rev}));
   set('options',i=>{
     const g=work().moves[i];
-    show(g.name,btn('moveNotes','备注与置顶',i)+btn('order','排序与循环',i)+btn('unit','切换单位 · '+unit(g.key),g.key));
+    show(g.name,btn('moveNotes','备注与置顶',i)+btn('order','排序与循环',i)+btn('machine','器械档位',g.key)+btn('unit','切换单位 · '+unit(g.key),g.key));
   });
   set('unit',k=>show('动作单位',select('u','本动作优先使用',{'':'跟随全局',kg:'千克 kg',lb:'磅 lb'},prefs().units?.[stats.canonicalKey(k)])+
     note('磅输入单独保留，手机统计和手表按 0.1 kg 显示。'),'保存',()=>{
@@ -67,11 +67,12 @@ GangjiTools.register(T=>{
     if(g===edge||g.circuit&&g.circuit===edge.circuit)throw Error('已到边界');
     change(i,'move',{dir});close();
   });
-  const goal=t=>t?[t.min?t.min+'–'+t.max+' 次':'',t.effort?'目标 RPE '+t.effort:''].filter(Boolean).join(' · '):'';
+  const goal=t=>t?[t.min?(t.min===t.max?t.min:t.min+'–'+t.max)+' 次':'',t.effort?'目标 RPE '+t.effort:'',t.rest!=null?'休息 '+t.rest+'s':''].filter(Boolean).join(' · '):'';
   slot('set',(g,i,s)=>{
+    if(prefs().simple&&unit(g.key)!=='lb')return '';
     const m=work().marks?.[s[0]]||{};
     return (prefs().simple?'':btn('effort',(types[m.t]||'组型')+(m.rpe?' · RPE '+m.rpe:' / RPE'),s[0]))+
-      note(goal(m.target))+(unit(g.key)==='lb'&&!['reps','distance_time'].includes(g.log)?btn('lb',lb(s[1],m)+' lb · 编辑',i+':'+s[0]):'');
+      (prefs().simple?'':note(goal(m.rest==null?m.target:{...m.target,rest:m.rest})))+(unit(g.key)==='lb'&&!['reps','distance_time'].includes(g.log)?btn('lb',lb(s[1],m)+' lb · 编辑',i+':'+s[0]):'');
   });
   set('effort',id=>{
     const m=work().marks?.[id]||{};
@@ -85,21 +86,15 @@ GangjiTools.register(T=>{
     const range=!/time|distance/.test(g.log||'');
     show('计划 · 第 '+(j+1)+' 组',select('type','组型',types,s[4])+select('effort','目标用力程度',levels,t.effort||0)+
       (range?row(input('lo','最低次数',t.min||s[2],'number'),input('hi','最高次数',t.max||s[2],'number')):'')+
+      input('singleRest','单组休息秒数 · 留空继承',t.rest??'','number')+
       input('rest','动作休息秒数 · 留空继承',g.rest??'','number'),'应用到计划',()=>{
         const min=range?num('lo',0,999):0,max=range?num('hi',min,999):0;
         if(val('rest'))g.rest=num('rest',0,900);else delete g.rest;
         if(range)s[2]=min;s[4]=val('type');s[5]??=0;s[6]??='';
-        s[7]={min,max,effort:+val('effort')};close();ctx.refresh();
+        s[7]={min,max,effort:+val('effort'),...(val('singleRest')?{rest:num('singleRest',0,900)}:{})};close();ctx.refresh();
       });
   });
-  set('rackStep',()=>{
-    const r=T.rack();show('本场地的器械档位',input('db','哑铃每只步进 kg',r.db||2,'number')+
-      input('pin','插销可选重量 kg，逗号分隔',(r.pin||[]).join(',')),'保存',()=>{
-        const pin=val('pin')?val('pin').split(/[,，]/).map(Number):[];
-        if(pin.some(n=>!Number.isFinite(n)||n<=0||n>500))throw Error('请检查插销重量。');
-        save('rack_'+(GangjiGyms.current(model().personal)?.id||'default'),{...r,db:num('db',.1,100,.1),pin:pin.sort((a,b)=>a-b)});close();
-      });
-  });
+
   set('interval',()=>{
     const current=prefs().interval;
     if(current?.session===work().session && Date.now()<current.end)return countdown(current);

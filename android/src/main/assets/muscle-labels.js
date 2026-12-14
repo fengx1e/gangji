@@ -44,6 +44,10 @@
 
   // Catalog weights describe the app's grouping, not measured muscle activation.
   function describe(ex) {
+    if (ex?.custom && ex.assigned) {
+      const targets = Object.keys(ex.m).filter(k => Object.hasOwn(names,k));
+      return [['主练',1],['辅助',.5]].map(([role,w]) => [role,targets.filter(k=>ex.m[k]===w).map(k=>names[k])]).filter(([,group])=>group.length);
+    }
     if (!ex || ex.custom || !ex.t) return [];
     if (ex.t === '心肺耐力') return [['目标', [ex.t]]];
     const main = [ex.t], helpers = [];
@@ -88,7 +92,12 @@
       query === '胸大肌' + side + '部' || query === '胸肌' + side + '部';
   }
 
-  const api = { rows, html, matches };
+  function weights(mapping) {
+    const valid = {};
+    for (const key of Object.keys(names)) if ([1,.5].includes(mapping?.[key])) valid[key]=mapping[key];
+    return valid;
+  }
+  const api = { rows, html, matches, names, weights };
   if (typeof module !== 'undefined') module.exports = api;
   else window.GangjiMuscles = api;
 })();

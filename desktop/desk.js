@@ -6,7 +6,8 @@ function load(input,source){
   if(input.format!=='gangji-backup'||![1,2].includes(input.version)||!Array.isArray(input.history))throw Error('请使用杠迹 v1/v2 JSON 备份');
   data=input;
   exercises=EXERCISE_LIST.concat(data.personal?.customExercises||[]);
-  GangjiStats.setCustom(data.personal?.customExercises||[]);
+  GangjiStats.setCustom((data.personal?.customExercises||[]).map(x=>({...x,assigned:true,
+    m:GangjiMuscles.weights(data.personal?.tools?.muscles?.[x.k])})));
   $('choices').innerHTML=exercises.map(x=>'<option value="'+esc(x.n)+'"></option>').join('');
   $('templates').innerHTML=(data.templates||[]).map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join('')+'<option value="-1">新建计划</option>';
   summary();selectPlan();$('empty').hidden=true;$('desk').hidden=false;report(source+' · 原文件保持不变');

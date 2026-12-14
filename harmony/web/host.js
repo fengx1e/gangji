@@ -13,7 +13,7 @@ function createPhone(core, disk, now, render, demo) {
     return unpack(core.reduceWorkout(record ? JSON.stringify(record) : '', JSON.stringify(command), now()));
   }
 
-  let state, wire;
+  let state, wire, previous;
   const logs = [];
   function record(message) {
     const date = new Date(now());
@@ -75,7 +75,7 @@ function createPhone(core, disk, now, render, demo) {
 
   function apply(cmd) {
     const next = copy(state), p = next.personal;
-    let nextWire = wire;
+    let nextWire = wire, checkpoint = previous;
     const index = next.history.findIndex(item => item.session === cmd.session);
     function savePlan(plan) {
       if (!plan.id) plan.id = next.nextId++;
@@ -152,12 +152,17 @@ function createPhone(core, disk, now, render, demo) {
         }
         break;
       }
+      case 'undoLive':
       case 'start': case 'finish': case 'discard': case 'edit': case 'setRest':
       case 'addMove': case 'replace': case 'removeMove': case 'addSet': case 'removeSet':
       case 'addWarmup': case 'select': case 'markSet': case 'moveNote': case 'setMoveMeta':
       case 'sessionTool': case 'pause': case 'splitSides': case 'previewEvent': {
         if (cmd.action === 'previewEvent' && !demo) throw new Error('未接入手表');
-        const result = workout(next.workout, cmd);
+        const undo = cmd.action === 'undoLive';
+        if (undo && !previous) throw Error('没有可撤销的操作，或训练已变化');
+        const result = workout(next.workout, undo ? {...cmd,previous} : cmd);
+        checkpoint = !undo && !['start','finish','discard','pause','previewEvent'].includes(cmd.action)
+          && result.workout.rev === state.workout.rev + 1 ? state.workout : null;
         next.workout = result.workout;
         nextWire = result.wire;
         if (cmd.action === 'finish') {
@@ -176,6 +181,7 @@ function createPhone(core, disk, now, render, demo) {
     }
     record('已写入本地记录');
     state = next;
+    previous = checkpoint;
     wire = nextWire;
     syncNotice(cmd.action === 'start');
     publish();

@@ -28,6 +28,18 @@ GangjiTools.register(T=>{
   slot('library',()=>row(...Object.entries({all:'全部',fav:'收藏',time:'最近',used:'常用'}).map(([id,text])=>btn('filter',((mode||'all')===id?'✓ ':'')+text,id))));
   set('filter',id=>{mode=id==='all'?'':id;ctx.ui.libLimit=40;ctx.refresh();});
   slot('detail',ex=>btn('favorite',favorites().has(ex.k)?'已收藏 · 移除':'☆ 收藏动作',ex.k));
+  slot('detail',ex=>ex.custom?btn('mapTargets','标记主练与辅助',ex.k):'');
+  set('mapTargets',key=>{
+    const ex=ctx.resolve(key), muscles=prefs().muscles||{};
+    show(ex.n+' · 肌群',note('主练每组计 1，辅助计 0.5。修改后将重算本机历史。清空可恢复未标记状态。')+
+      Object.entries(GangjiMuscles.names).map(([k,n])=>T.select('muscle-'+k,n,{0:'不计入',1:'主练',0.5:'辅助'},ex.m[k]||0)).join(''),
+      '保存映射',()=>{
+        const map={};
+        for(const k in GangjiMuscles.names)if(+T.val('muscle-'+k))map[k]=+T.val('muscle-'+k);
+        if(Object.keys(map).length&&!Object.values(map).includes(1))throw Error('请至少标记一个主练肌群。');
+        save('muscles',{...muscles,[key]:map});close();ctx.dismiss();
+      });
+  });
   set('favorite',k=>{
     const f=favorites();if(f.has(k))f.delete(k);else f.add(k);
     save('favorites',[...f]);

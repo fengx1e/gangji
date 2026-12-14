@@ -125,7 +125,7 @@
         return type ? [s[1], s[2], type] : [s[1], s[2]];
       });
       let meta = packMeta(m);
-      if(m.rest!=null||m.circuit)meta={...meta,rest:m.rest,circuit:m.circuit};
+      if(m.rest!=null||m.circuit||m.alternate)meta={...meta,rest:m.rest,circuit:m.circuit,alternate:m.alternate};
       return meta ? [m.key, m.name, sets, meta] : [m.key, m.name, sets];
     });
     const custom = [];
@@ -143,7 +143,7 @@
       plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 组间休息 ' + (plan.restSeconds ? plan.restSeconds + ' 秒' : '关闭') + '\n' +
       plan.moves.map(moveLine).join('\n') + '\n\n' +
       '复制整段文字后打开杠迹，即可导入这个计划。\n' +
-      (plan.moves.some(m => m.circuit||m.rest!=null||m.sets.some(s => s[6]||s[7])) ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
+      (plan.moves.some(m => m.circuit||m.alternate||m.rest!=null||m.sets.some(s => s[6]||s[7])) ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
   }
 
   function int(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
@@ -177,7 +177,8 @@
           const t=s[5];
           if(s[4] && (meta?.sd!=='single'||!['L','R'].includes(s[4])))return null;
           if(!t||!int(t.min,0,999)||!int(t.max,t.min,999)||!(t.effort===0||int(t.effort*2,12,20)))return null;
-          sets.push([0,s[0],s[1],0,type,dist,s[4],{min:t.min,max:t.max,effort:t.effort}]);
+          if(t.rest!=null&&!int(t.rest,0,900))return null;
+          sets.push([0,s[0],s[1],0,type,dist,s[4],{min:t.min,max:t.max,effort:t.effort,...(t.rest!=null?{rest:t.rest}:{})}]);
         } else if (s.length > 4) {
           if (meta?.sd !== 'single' || !['L', 'R'].includes(s[4])) return null;
           sets.push([0, s[0], s[1], 0, type, dist, s[4]]);
@@ -186,6 +187,7 @@
       }
       const move = { key: m[0], name: m[1].trim(), sets };
       if (meta) {
+        if(typeof meta.alternate==='string'&&KEY.test(meta.alternate))move.alternate=meta.alternate;
         if(int(meta.rest,0,900))move.rest=meta.rest;
         if(typeof meta.circuit==='string'&&/^[a-z0-9_-]{1,32}$/.test(meta.circuit))move.circuit=meta.circuit;
         if (LOG_TYPES.includes(meta.lt) && meta.lt !== 'weight_reps') move.log = meta.lt;

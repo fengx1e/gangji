@@ -50,11 +50,9 @@ GangjiTools.register(T=>{
     previous=cache.lookup(w);
   }
   const tool=(g,index,tool,values)=>send('sessionTool',{tool,session:work().session,rev:work().rev,key:g.key,index,...values});
-  const key=()=> 'rack_'+(GangjiGyms.current(model().personal)?.id||'default');
-  const rack=()=>prefs()[key()]||{bar:20,stock:[[25,2],[20,4],[15,2],[10,2],[5,1],[2.5,1],[1.25,1]],step:2.5};
-  T.rack=rack;
   slot('training',w=>{prepare(w);return row(btn('settings','训练设置'),btn('sessionNote',w.notes?._session?'查看笔记':'整场笔记'),btn('extras','训练工具'),btn('pause',w.pausedAt?'继续训练':'暂停'));});
-  set('extras',()=>show('训练工具',row(btn('plates','杠铃配片'),btn('interval','间歇计时'),btn('rackStep','器械档位'))));
+  set('extras',()=>show('训练工具',row(btn('plates','杠铃配片'),btn('interval','间歇计时'),btn('rackStep','器械档位'))+btn('undoLive','撤销上一步')));
+  set('undoLive',()=>{const {session,rev}=work();close();send('undoLive',{session,rev});});
   slot('group',(w,g,i)=>{
     const notes=model().personal?.notes||{},p=notes[stats.storedKey(notes,g.key)];
     return note(p?'置顶 · '+p:'')+note(w.notes?.[g.key])+row(btn('options',g.circuit?'循环设置':'动作设置',i),btn('rests','休息 '+(g.rest??w.restSeconds)+'s',i),
@@ -96,7 +94,7 @@ GangjiTools.register(T=>{
   });
   set('settings',()=>show('训练设置',
     select('scope','逐组上次表现',{all:'全部训练',same:'仅同一计划'},prefs().samePlan?'same':'all')+
-    select('simple','训练显示',{0:'完整',1:'简洁 · 隐藏上次提示'},+!!prefs().simple)+
+    select('simple','训练显示',{0:'完整',1:'简洁 · 隐藏上次和组目标提示'},+!!prefs().simple)+
     select('alert','休息到点提醒',{none:'关闭',sound:'声音',buzz:'振动',both:'声音和振动',voice:'语音'},prefs().alert||'none')+
     note(model().app?.localOnly?'声音、语音及振动提醒当前仅在 Android 手机生效。':'提醒遵循系统声音和后台设置。')+T.html('settings'),
     '保存设置',()=>{
@@ -106,12 +104,12 @@ GangjiTools.register(T=>{
   slot('profile',()=>btn('settings','训练设置'));
   slot('pad',ov=>btn('plates','配片',ctx.pad(ov)/10));
   set('plates',target=>{
-    const r=rack();
+    const r=T.rack();
     show('杠铃配片',input('total','目标总重 kg',+target||60,'number')+
       row(input('bar','空杆 kg',r.bar,'number'),input('step','训练步进 kg',r.step,'number'))+
       input('stock','片重 × 对数（用逗号分隔）',r.stock.map(x=>x.join('×')).join(', '))+
       '<section id="t-result"></section>'+note('按当前场地保存库存。左右两边相同，结果不超过目标，空杆过重时单独提示。'),
-      '保存器械配置',()=>{const data=calc();save(key(),{...r,...data});close();},
+      '保存器械配置',()=>{const data=calc();T.saveRack(data);close();},
       root=>{root.oninput=()=>{try{calc();}catch(e){el('result').textContent=e.message;}};calc();});
     function calc(){
       const bar=num('bar',0,500,.1),step=num('step',.1,100,.05),total=num('total',0,500,.1);
@@ -123,10 +121,12 @@ GangjiTools.register(T=>{
     }
   });
   set('ramp',i=>{
-    const w=work(),g=w.moves[i],r=rack(),ex=ctx.resolve(g.key);
+    const w=work(),g=w.moves[i],{bar,step,pin}=T.machine(g);
     if(g.sets.some(s=>w.marks?.[s[0]]?.t==='warmup'))throw Error('已有热身组，请先检查现有记录。');
-    const bar=ex?.e==='杠铃'?r.bar:0;
-    const plan=stats.warmup(g.sets[0][1]/10,{bar,step:r.step});
+    const plan=stats.warmup(g.sets[0][1]/10,{bar,step}).map(p=>{
+      if(pin?.length)p.weight=pin.filter(v=>v<=p.weight).at(-1)||0;
+      return p;
+    }).filter((p,j,all)=>p.weight>0&&(!j||p.weight>all[j-1].weight));
     if(!plan.length||plan.length+g.sets.length>30)throw Error('请检查首组重量、步进或组数。');
     show('阶梯热身',note(plan.map(p=>p.weight+' kg × '+p.reps+' 次').join('\n'))+note('按当前场地步进估算，请确认器械可用。'),'插入 '+plan.length+' 组',()=>{
       tool(g,+i,'ramp',{sets:plan.map(p=>[Math.round(p.weight*10),p.reps])});close();

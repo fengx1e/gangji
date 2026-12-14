@@ -74,3 +74,10 @@ test('emphasis stays attached to the chest label without reclassifying the muscl
     assert.ok(!matches(ex, '上胸') && !matches(ex, '下胸'));
   }
 });
+
+test('custom muscle mapping uses explicit weights and skips unknown keys',()=>{
+  const {weights}=require('../../main/assets/muscle-labels.js');
+  const m=weights({chest:1,triceps:.5,unknown:1,neck:25});
+  assert.deepEqual(m,{chest:1,triceps:.5});
+  assert.deepEqual(rows({custom:true,assigned:true,m}),[['主练',['胸大肌']],['辅助',['肱三头肌']]]);
+});

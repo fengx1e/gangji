@@ -22,6 +22,7 @@ public final class PhoneCore {
                     Workout record = HistoryChanges.apply(snapshot.isEmpty() ? null : w, cmd, now);
                     return Wire.object("record", record == null ? JSONObject.NULL : record.json()).toString();
                 }
+                case "undoLive" -> w = w.undo(Workout.read(cmd.getJSONObject("previous")),cmd,now);
                 case "initial" -> { }
                 case "presets" -> { return Wire.object("plans", StarterPlans.create()).toString(); }
                 case "plan" -> {

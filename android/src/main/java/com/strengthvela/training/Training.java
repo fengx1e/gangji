@@ -41,6 +41,7 @@ final class Training implements XiaomiLink.Listener {
     private final RestCue cue = new RestCue();
     private final Runnable restTick = this::refreshNotification;
     Workout state;
+    private Workout previous;
     // Full updates are reserved for data outside the active workout (archive, import, sync).
     interface Observer { void update(boolean full); }
     Observer observer;
@@ -210,6 +211,14 @@ final class Training implements XiaomiLink.Listener {
         result.accept(success);
     }
 
+    void undo(JSONObject command) throws JSONException {
+        Workout restored = state.undo(previous, command, System.currentTimeMillis());
+        if (persist(restored, null, null, false)) {
+            previous = null;
+            publish(null);
+        }
+    }
+
     void structure(JSONObject data) {
         if (!state.session.equals(data.optString("session"))) return;
         Workout next = WorkoutStore.copy(state);
@@ -336,6 +345,8 @@ final class Training implements XiaomiLink.Listener {
         // Publish the review marker together with the newly archived row.
         if (archive && client != null) review.edit().putString("watchFinished", next.session).apply();
         if(state.active()!=next.active()) TrainingWidget.update(app,store,next);
+        previous = client == null && next.active() && state.active() && next.rev == state.rev + 1
+                && next.pausedAt == 0 && state.pausedAt == 0 ? state : null;
         state = next;
         updateLink();
         refreshNotification();

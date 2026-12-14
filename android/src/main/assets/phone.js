@@ -69,7 +69,7 @@
       const defR = (lt === 'weight_distance') ? 0
         : (lt === 'distance_time' ? 1200 : (lt === 'time' || lt === 'weight_time' ? 45 : (lt === 'bw_reps' || lt === 'reps' ? 15 : 10)));
       const entry = {
-        k: c.k, n: c.n, en: '', p: c.p, e: c.e, t: '自定义动作', m: {}, f: '', w: defW, r: defR, s: [], custom: true
+        k: c.k, n: c.n, en: '', p: c.p, e: c.e, t: '自定义动作', assigned:true, m: MUSCLES.weights(ui.model.personal?.tools?.muscles?.[c.k]), f: '', w: defW, r: defR, s: [], custom: true
       };
       if (lt && lt !== 'weight_reps') entry.lt = lt;
       if (sd && sd !== 'both') entry.sd = sd;
@@ -489,8 +489,8 @@
     const meta = moveMeta(g);
     if (meta.log === 'weight_reps') {
       if (!v || !(v.previous > 0)) return '';
-      if (!(v.now > 0)) return '<div class="ex-vs tabular">上次 ' + volText(v.previous) + '</div>';
-      return '<div class="ex-vs tabular">' + liveVs(v) + ' · ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
+      if (!(v.now > 0)) return '<div class="ex-vs tabular">上次容量 ' + volText(v.previous) + '</div>';
+      return '<div class="ex-vs tabular">' + liveVs(v) + ' · 容量 ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
     }
     const prev = reference.base.metrics.get(STATS.canonicalKey(g.key) + '/' + meta.log);
     if (!(prev > 0)) return '';
@@ -1108,6 +1108,7 @@
             '</div>' +
           '</div>' +
           metaBadgesHtml(meta, split) +
+          T.html("draftGroup",g,gi) +
           setHeadHtml(meta, true, showTW, split) +
           rows +
           '<div class="add-set-row">' +
@@ -1454,7 +1455,7 @@
         '</section><section class="card profile-card"><h2>本次运行日志</h2>' +
         '<div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
         '<p class="profile-note">仅显示最近 20 条读写状态，重启后清空。</p>' +
-        '</section><p class="profile-note">本版本暂不提供备份、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
+        '</section>'+T.html('about')+'<p class="profile-note">本版本暂不提供完整备份、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
       return;
     }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
@@ -1466,7 +1467,7 @@
       infoRow('适配手表', WATCH_DEVICES) +
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
-      infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称和健身房）到你配置的服务器。照片墙的照片只保存在本机，不进入备份和同步') +
+      infoRow('数据存储', '训练与身体记录默认保存在本机。主动开启 ChatGPT 同步会上传不含昵称和健身房的备份。WebDAV 加密快照含昵称和身体资料。其他模型只接收你确认的提示词。照片不进入备份。') +
       infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
       infoRow('动作动图', ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
@@ -1485,6 +1486,7 @@
       '<section class="card menu-card">' +
       menuRow('openDiagnostics', '诊断日志', ui.model.status) +
       menuRow('liveUpdateSettings', '实时动态设置', '') + '</section>' +
+      T.html('about') +
       '<p class="profile-note about-foot">杠迹仅用于记录训练，不提供医疗建议。</p></div>';
   }
 
@@ -3634,7 +3636,7 @@
     T.html('frame',frame,ui.model);
     const previousPersonal = ui.model.personal;
     const previousPhotos = JSON.stringify(ui.model.photos || []);
-    const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [], ui.model.exerciseMedia || []]);
+    const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [],ui.model.personal?.tools?.muscles,ui.model.personal?.tools?.favorites, ui.model.exerciseMedia || []]);
     if (reference && reference.history !== frame.history) reference = null;
     ui.model = frame;
     syncCustom(frame.personal?.customExercises);
@@ -3718,7 +3720,7 @@
     }
     // Nothing on the library page depends on the watch status: redrawing it would reset the list and restart GIFs.
     if (!gymChanged && ui.mode === 'tabs' && ui.tab === 'library' && !(INS && INS.active()) && wasActive === nowActive &&
-        previousLibrary === JSON.stringify([frame.personal?.customExercises || [], frame.exerciseMedia || []]) && !customMediaChanged) {
+        previousLibrary === JSON.stringify([frame.personal?.customExercises || [],frame.personal?.tools?.muscles,frame.personal?.tools?.favorites, frame.exerciseMedia || []]) && !customMediaChanged) {
       renderRestBar();
       return;
     }

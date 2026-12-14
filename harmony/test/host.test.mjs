@@ -255,3 +255,38 @@ test('alternating sequence, rest per round, pause/resume and plan targets',()=>{
   p.send('finish',{update:true});
   assert.equal(p.frame.templates[0].moves[0].sets[0][7].max,12);
 });
+
+test('one-step undo respects watch edits, revision and persistence',()=>{
+  const p=phone();
+  p.start();
+  p.send('edit',{op:'done',id:1,expected:0,value:1});
+  const rev=p.frame.workout.rev;
+  assert.throws(()=>p.send('undoLive',{rev:rev-1}));
+  p.send('undoLive',{rev});
+  assert.equal(p.frame.workout.moves[0].sets[0][3],0);
+  assert.equal(p.frame.workout.restUntil,0);
+  assert.equal(p.frame.workout.rev,rev+1);
+  assert.throws(()=>p.send('undoLive',{rev:rev+1}));
+  p.send('edit',{op:'weight',id:1,expected:450,value:500});
+  p.send('previewEvent',{event:p.event('done',1)});
+  assert.throws(()=>p.send('undoLive',{rev:p.frame.workout.rev}));
+  p.boot();
+  assert.equal(p.frame.workout.moves[0].sets[0][3],1);
+});
+
+test('rest-pause and alternate survive editing, restart and saving to template',()=>{
+  const p=phone();
+  const template=structuredClone(p.frame.templates[0]);
+  const g=template.moves[0];
+  g.alternate='bench-alternative';
+  g.sets[0]=[0,450,10,0,'',0,'',{min:8,max:10,effort:8,rest:15}];
+  p.start(template);
+  p.send('edit',{op:'done',id:1,expected:0,value:1});
+  p.boot();
+  const w=p.frame.workout;
+  assert.equal(w.restUntil-w.restStarted,15000);
+  p.send('finish',{update:true});
+  const saved=p.frame.templates[0].moves[0];
+  assert.equal(saved.alternate,g.alternate);
+  assert.equal(saved.sets[0][7].rest,15);
+});

@@ -14,6 +14,7 @@ final class HistoryChanges {
         if (old == null && !id.matches("manual_[a-z0-9_-]{1,54}")) throw new IllegalArgumentException("记录编号无效");
         Workout w = old == null ? new Workout() : old;
         w.session = id;
+        if (old == null && !id.startsWith("manual_watch_")) w.templateId = Math.max(0, change.optLong("templateId"));
         w.startedAt = change.getLong("startedAt");
         w.endedAt = change.getLong("endedAt");
         w.name = change.getString("name").trim();
@@ -22,7 +23,6 @@ final class HistoryChanges {
         JSONArray moves = change.getJSONArray("moves");
         for (int i=0;i<moves.length();i++) Templates.validateMove(moves.getJSONObject(i));
         w.editFinished(moves,change.getJSONObject("marks"),change.getJSONObject("notes"));
-        w.rev++;
         return w;
     }
 }

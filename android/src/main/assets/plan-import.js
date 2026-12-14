@@ -1,0 +1,39 @@
+'use strict';
+// Parse only explicit data. Numbers become editable targets, never completed sets.
+function parseSuggestedPlan(text, catalog, meta) {
+  const match=String(text).match(/GANGJI-JSON\s*([\s\S]*?)\s*END-GANGJI/);
+  if(!match)throw Error('请粘贴含 GANGJI-JSON 与 END-GANGJI 的单次计划。');
+  const p=JSON.parse(match[1]);
+  function check(n,min,max){
+    if(!Number.isInteger(n)||n<min||n>max)throw Error('请核对计划中的数字和单位。');
+    return n;
+  }
+  if(typeof p?.name!=='string'||!p.name.trim()||p.name.trim().length>30||!Array.isArray(p.moves))
+    throw Error('计划需要名称和动作。');
+  check(p.moves.length,1,24);
+  const moves=p.moves.map(m=>{
+    const hits=catalog.filter(x=>x.n===m.name||x.k===m.name);
+    if(hits.length!==1)throw Error('请替换为动作库中唯一的名称或编号 · '+m.name);
+    const x=hits[0],fields=meta(x);
+    const count=check(m.sets,1,30);
+    const timed=fields.log.includes('time'),distance=fields.log.includes('distance');
+    const kg=check(Math.round(m.kg*10),0,5000);
+    if(typeof m.kg!=='number'||kg/10!==m.kg||kg&&['time','distance_time','reps'].includes(fields.log))
+      throw Error(x.n+' 的重量不适用，请检查 kg。');
+    const reps=fields.log==='weight_distance'?0:check(timed?m.seconds:m.reps,1,timed?86400:999);
+    const meters=distance?check(m.meters,1,500000):0;
+    return {key:x.k,name:x.n,...fields,sets:Array.from({length:count},()=>[0,kg,reps,0,'',meters])};
+  });
+  return {id:0,name:p.name.trim(),restSeconds:check(p.restSeconds,0,900),moves};
+}
+if(typeof module!=='undefined')module.exports=parseSuggestedPlan;
+if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
+  const {ctx,slot,set,show,btn,note,val,esc,close}=T;
+  slot('connections',()=>btn('pastePlan','粘贴 AI 计划'));
+  set('pastePlan',(_,text)=>T.previewSuggestion(text||''));
+  T.previewSuggestion=text=>show('预览单次计划',note('粘贴提示词生成的 GANGJI-JSON。请核对动作、每只或总重、组次与时间。仅打开新草稿，未保存可直接放弃。')+
+    '<textarea id="t-suggestion" maxlength="60000">'+esc(text)+'</textarea>','打开草稿',()=>{
+      const plan=parseSuggestedPlan(val('suggestion'),ctx.list(),ctx.meta);
+      close();ctx.dismiss();ctx.draft(plan);
+    });
+});

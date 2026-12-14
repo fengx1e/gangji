@@ -3,7 +3,7 @@ GangjiTools.register(T=>{
   const {ctx,model,stats,slot,set,btn,clone,show,note,close}=T;
   const plan=id=>model().templates.find(p=>p.id===+id);
   function suggestion(p){
-    const past=model().history.filter(r=>r.templateId===p.id).slice(0,2),r=T.rack();
+    const past=model().history.filter(r=>r.templateId===p.id).slice(0,2);
     const edits=[];
     if(past.length<2)return edits;
     p.moves.forEach((g,i)=>{
@@ -14,12 +14,13 @@ GangjiTools.register(T=>{
       const change=samples.every(a=>a.every((s,j)=>s.reps>=(targets[j][7]?.max||targets[j][2])&&s.rpe&&s.rpe<=8&&s.weight===targets[j][1]/10))?1:
         samples.every(a=>a.every((s,j)=>s.reps<(targets[j][7]?.min||targets[j][2])&&s.rpe>=9&&s.weight===targets[j][1]/10))?-1:0;
       if(!change)return;
-      const eq=ctx.resolve(g.key)?.e,step=eq==='哑铃'?r.db||2:r.step;
+      const {step,pin}=T.machine(g);
       const weights=targets.map(s=>{
         const old=s[1]/10;
-        if(!['杠铃','哑铃'].includes(eq)&&r.pin?.length)return (change>0?r.pin:r.pin.slice().reverse()).find(v=>change*(v-old)>0)??old;
+        if(pin?.length)return (change>0?pin:pin.slice().reverse()).find(v=>change*(v-old)>0)??old;
         return Math.min(500,Math.max(0,old+step*change));
       });
+      if(weights.every((v,j)=>Math.round(v*10)===targets[j][1]))return;
       edits.push({i,weights,why:g.name+(change>0?' · 连续两次达到上限且 RPE ≤ 8':' · 连续两次低于下限且 RPE ≥ 9')+' → '+weights.join(' / ')+' kg'});
     });
     return edits;

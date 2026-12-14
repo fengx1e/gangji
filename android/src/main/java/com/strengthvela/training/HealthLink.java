@@ -1,6 +1,5 @@
 package com.strengthvela.training;
 
-import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.health.connect.*;
@@ -16,10 +15,10 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Optional platform Health Connect, no dependency on a service during normal recording. */
-@TargetApi(34)
 final class HealthLink {
     static final int REQUEST=811;
     static void execute(Activity a, Workout record, Consumer<String> status,Runnable refresh){
+        if(android.os.Build.VERSION.SDK_INT<34){status.accept("系统版本不支持");return;}
         HealthConnectManager manager=a.getSystemService(HealthConnectManager.class);
         if(manager==null){status.accept("系统未提供健康数据服务");return;}
         String permission=record==null?HealthPermissions.READ_WEIGHT:HealthPermissions.WRITE_EXERCISE;
