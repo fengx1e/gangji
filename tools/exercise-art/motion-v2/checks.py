@@ -154,6 +154,11 @@ def check(scene, pose, body, control, template, out):
                         abs(signed(foot, template.pad).min()) * 1000
                     )
                 drift = max(drift, (h("foot." + side) - expected).length * 1000)
+                if template.kind == "barbell":
+                    shin = (h("foot." + side) - h("lowerleg01." + side)).length
+                    contact["shin length." + side] = (
+                        abs(shin - pose.lower_leg_len) * 1000
+                    )
                 hand = p[ids["hand." + side]]
                 if (
                     side == "R"
@@ -163,6 +168,12 @@ def check(scene, pose, body, control, template, out):
                     contact["support palm"] = abs(float(hand[:, 2].min())) * 1000
                 if side in grips:
                     g = grips[side]
+                    if template.kind == "barbell":
+                        # A copied hand transform alone can mask an unreachable target.
+                        span = (h("wrist." + side) - h("lowerarm01." + side)).length
+                        contact["forearm length." + side] = (
+                            abs(span - pose.lower_arm_len) * 1000
+                        )
                     _, v, w, c = _palm_frame_in_wrist_local(rig, side)
                     offset = getattr(template, "grip_offsets", {}).get(
                         side, c + v * 0.004 + w * (RADIUS + THICKNESS)
@@ -251,6 +262,8 @@ def check(scene, pose, body, control, template, out):
                     prop_floor[obj.name] = float(
                         max(0.0, -(local @ mat[2, :3] + mat[2, 3]).min()) * 1000
                     )
+            if hasattr(template, "measure"):
+                template.measure(travel, p, ids, patches, pen, contact)
             pen.update({key + " / floor": depth for key, depth in prop_floor.items()})
             joints = _joint_angles(rig)
             sync = None
@@ -271,7 +284,11 @@ def check(scene, pose, body, control, template, out):
         rows.append(dict(row, rotation_step_deg=rotations))
         for test, limit in (("penetration_mm", 5), ("contact_mm", 10)):
             for part, depth in row[test].items():
-                if depth > limit:
+                if depth > (
+                    1.0
+                    if part.startswith(("forearm length.", "shin length."))
+                    else limit
+                ):
                     err(f, test, part, depth)
         if row["drift_mm"] > 1:
             err(f, "drift_mm", "feet", row["drift_mm"])
@@ -295,7 +312,10 @@ def check(scene, pose, body, control, template, out):
         for name, item in peaks.items():
             if item["degrees"] > 22:
                 err(item["frame"], "rotation_step_deg", name, item["degrees"])
-    loop = float(np.abs(matrices() - initial).max())
+    diff = np.abs(matrices() - initial).max(axis=(1, 2))
+    loop = float(diff.max())
+    if loop > 0:
+        print("Loop peak", rig.pose.bones[int(np.argmax(diff))].name, loop, flush=True)
     if loop > 1e-6:
         err(90, "loop_matrix", "skeleton", loop)
     summary = {
