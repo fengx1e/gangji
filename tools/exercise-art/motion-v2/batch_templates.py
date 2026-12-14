@@ -570,7 +570,7 @@ class UpperDumbbells(Dumbbells):
             if self.posture == "hinge"
             else 0
         )
-        if self.posture == "supine" and self.floor_back:
+        if self.posture == "supine" and (self.floor_back or self.angle < -90):
             for side, sign in SIDES:
                 bent_leg(self.p, side, self.ankles[side], unit(sign * 0.1, 0, 1), 0)
         else:
@@ -676,6 +676,9 @@ class UpperDumbbells(Dumbbells):
                 self.pf.box(
                     "Bench rail", (0.075, rear + 0.065, 0.06), (0, (rear - 0.065) / 2, 0.065)
                 )
+            else:
+                self.pf.box("Decline post", (0.072, 0.08, 0.37), (0, -0.07, 0.185))
+                self.pf.box("Decline base", (0.46, 0.09, 0.04), (0, -0.07, 0.02))
         else:
             fit = float(xyz[:, 2].min())
             pos = list(self.base_xyz)
