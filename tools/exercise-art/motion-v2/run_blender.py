@@ -23,15 +23,27 @@ def main():
     for path in ("data", "body", "out"):
         cli.add_argument("--" + path, required=True, type=Path)
     cli.add_argument("--check-only", action="store_true")
+    cli.add_argument("--loading", choices=("plate_loaded", "cable_stack"))
     args = cli.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.out.resolve().is_relative_to(HERE.parents[2]):
         raise ValueError("Output must be outside the checkout")
     ex = Handoff(args.data).exercise(args.key)
+    if args.loading:
+        from dataclasses import replace
+
+        if ex.params.get("equipment") not in ("lever",) or ex.params.get(
+            "resistance"
+        ) not in ("plate_loaded", "cable_stack"):
+            raise ValueError(
+                "Only dual-loading fixed machines support a second resistance assembly"
+            )
+        ex = replace(ex, params={**ex.params, "resistance": args.loading})
     out = args.out.resolve() / stem(ex.key)
     out.mkdir(parents=True, exist_ok=True)
     start = perf_counter()
     scene, poser, body = studio.open_studio(args.body)
-    if ex.motion == "高位下拉":
+    legacy_lat = ex.motion == "高位下拉" and ex.asset_group != "cables"
+    if legacy_lat:
         control, poses, shadow = lat.build(scene, poser, body, ex, out)
         side_at = lambda frame: "both"
     else:
@@ -105,7 +117,7 @@ def main():
             return studio.highlight_strength(body, which, x * x * (3 - 2 * x))
         return 1.0
 
-    if ex.motion == "高位下拉":
+    if legacy_lat:
         side(16)
         lat.compare_background(scene, out)
     frames = out / "frames"
