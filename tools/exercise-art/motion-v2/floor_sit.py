@@ -78,6 +78,9 @@ class Twist(FreeBody):
     floor_back = True
 
     def setup(self):
+        self.mat = self.pf.pad(
+            "Exercise mat", (0.941, 1.189, 0.024), (0, -0.164, -0.012)
+        )
         self.h = 0.067
         for side, s in SIDES:
             self.ankles[side] = Vector((s * 0.122, -0.487, 0.061))
@@ -121,6 +124,11 @@ class Twist(FreeBody):
             )
 
     def measure(self, u, p, ids, patches, pen, contact):
+        from qa_check import signed
+
+        contact["pelvis / mat"] = 1000 * abs(
+            float(signed(p[ids["trunk"]], self.mat).min())
+        )
         a = "hand.L"
         b = "hand.R"
         pen["palms"] = 1000 * patches[a].overlap(patches[b])
@@ -129,11 +137,11 @@ class Twist(FreeBody):
         )
         if abs(u) > 0.995:
             contact["floor tap"] = 1000 * min(
-                abs(float(p[ids[k], 2].min())) for k in (a, b)
+                abs(float(signed(p[ids[k]], self.mat).min())) for k in (a, b)
             )
 
     def camera(self, scene):
-        frame_camera(scene, (0.285, -3.957, 4.394), (0, -0.093, 0.361), 3.18, 68)
+        frame_camera(scene, (1.77, -4.35, 2.66), (0, -0.128, 0.347), 3.28, 68)
 
 
 class Mat(FreeBody):
