@@ -179,9 +179,11 @@ def check_media(out, key, report):
                 and row["sync_mm"] == max(lines.values()),
                 f"Unverified Smith carriage frame {row['frame']}",
             )
-        if report.get("asset_group") in {"cables", "lever_station"} and report[
-            "params"
-        ].get("equipment") in {"cable", "lever"}:
+        if report.get("asset_group") in {
+            "cables",
+            "lever_station",
+            "lower_lever",
+        } and report["params"].get("equipment") in {"cable", "lever"}:
             lines = row.get("lines_mm", {})
             if report["params"].get("equipment") == "lever":
                 common = report.get("asset_group") == "lever_station" and (
@@ -191,7 +193,12 @@ def check_media(out, key, report):
                     or report["params"].get("lower_variant") == "hip_hinge"
                     or report["params"].get("arm_path") == "shoulder_extension"
                 )
+                common = common or report.get("asset_group") == "lower_lever"
                 measured = {"rocker.central"} if common else {"rocker.L", "rocker.R"}
+                if report.get("asset_group") == "lower_lever" and report["params"].get(
+                    "lower_variant"
+                ) in ("abduction", "adduction"):
+                    measured.update(("rocker.L", "rocker.R"))
                 if report["params"]["resistance"] == "cable_stack":
                     measured.update(("central",) if common else ("L", "R"))
                 require(
