@@ -272,6 +272,10 @@ class SupportedWrist(UpperDumbbells):
 
 
 def extra_template(motion):
+    if motion == "臀推/桥":
+        from hip_extension import HipExtension
+
+        return HipExtension
     if motion in ("夹胸/飞鸟", "反向飞鸟", "耸肩", "直立划船", "面拉"):
         return UpperArc
     if motion in ("借力推举", "负重姿势保持", "组合动作"):

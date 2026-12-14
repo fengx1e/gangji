@@ -358,12 +358,19 @@ class Push:
         self.kind = "bodyweight"
         self.chest_pad = None
         self.support = ex.params["support"]
-        if ex.asset_group not in ("studio", "benches"):
+        close = (
+            ex.asset_group == "dumbbells"
+            and ex.params["equipment"] == "dumbbell"
+            and ex.params.get("load_count") == 1
+            and ex.params.get("grip_width") == "narrow"
+            and self.support == "floor_mat"
+        )
+        if not close and ex.asset_group not in ("studio", "benches"):
             raise ValueError(
                 f"Unsupported push-up scene assembly {ex.asset_group}/{ex.scene}"
             )
         if (
-            ex.params["equipment"] != "bodyweight"
+            (not close and ex.params["equipment"] != "bodyweight")
             or ex.params["limb_mode"] != "bilateral"
             or ex.params["upper_variant"] != "standard"
             or self.support not in ("floor_mat", "elevated_hands", "elevated_feet")
@@ -375,6 +382,9 @@ class Push:
         pose.rig.rotation_mode = "QUATERNION"
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
+        if close:
+            self.width = 0.116
+            self.high_hand = 0.252
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
         self.pad = None
         self.toe_y = 0.72
@@ -394,7 +404,14 @@ class Push:
             self.high_hand + 0.04 + 0.975 * (pose.upper_arm_len + pose.lower_arm_len)
         )
         self.y = self.toe_y - sqrt(self.span**2 - (z_start - self.ankle) ** 2) - 0.05
-        if self.high_hand:
+        if close:
+            y = self.y - 0.06
+            self.pf.cyl("Dumbbell foot", 0.084, 0.052, (0, y, 0.026), mat="plate")
+            self.pf.cyl("Dumbbell stem", RADIUS, 0.148, (0, y, 0.126), mat="steel")
+            self.pad = self.pf.cyl(
+                "Dumbbell palm support", 0.084, 0.052, (0, y, 0.226), mat="plate"
+            )
+        elif self.high_hand:
             self.pad = self.gear.platform(self.high_hand, self.y - 0.045)
         if self.high_foot:
             self.pad = self.gear.platform(
