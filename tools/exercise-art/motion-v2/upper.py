@@ -420,7 +420,7 @@ class Push:
         )
         self.y = self.toe_y - sqrt(self.span**2 - (z_start - self.ankle) ** 2) - 0.05
         if close:
-            y = self.y - 0.06
+            y = self.y - 0.004
             self.pf.cyl("Dumbbell foot", 0.105, 0.052, (0, y, 0.026), mat="plate")
             self.pf.cyl("Dumbbell stem", RADIUS, 0.148, (0, y, 0.126), mat="steel")
             self.pad = self.pf.cyl(
@@ -491,6 +491,8 @@ class Push:
             rotation = palm_rotation(
                 pose.rig, side, Vector((s, 0, 0)), Vector((0, -1, 0)), s
             )
+            if self.on_dumbbell:
+                rotation = Matrix.Rotation(radians(-12), 3, "X") @ rotation
             target = self.targets[side].location
             wrist -= shift
             solve(pose, side, wrist, rotation, Vector((s * 0.78, 0.48, 0.02)))

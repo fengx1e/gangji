@@ -246,9 +246,9 @@ class Variations(UpperDumbbells):
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
-                a = radians(22 + 142 * u)
-                return unit(s * (0.23 - 0.4 * u), -0.22 - 1.16 * u, -1), unit(
-                    -s * 1.1 * u, -sin(a), -cos(a)
+                a = radians(31 + 126 * u)
+                return unit(s * (0.19 - 0.14 * u), -0.76, -1), unit(
+                    -s * 0.60 * u, -sin(a), -cos(a)
                 )
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
@@ -321,6 +321,8 @@ class Variations(UpperDumbbells):
                 scene,
                 (4.54, -2.68, 1.53)
                 if self.variant == "preacher" or self.sequence
+                else (-0.66, -5.57, 1.16)
+                if self.variant == "cross_body"
                 else (2.89, -4.8, 1.38),
                 (0, 0, z),
                 4.6 if z > 1 else 4.16,

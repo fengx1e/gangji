@@ -361,8 +361,9 @@ class Side(UpperDumbbells):
         if self.hold:
             return unit(0.14, -0.18, 1), unit(-0.01, 0.03, 1)
         if self.action == "肩袖旋转":
+            self.waist_contact = side
             a = radians(-11 + 92 * u)
-            return unit(1, -0.28, 0.14), unit(-0.15, -cos(a), sin(a))
+            return unit(1, -0.15, -0.215), unit(0.19, -cos(a), sin(a))
         a = radians(
             (14 - self.incline if not self.plank else 0)
             + (118 if self.incline else 76) * u
@@ -384,7 +385,7 @@ class Side(UpperDumbbells):
             groups = {
                 g.index
                 for g in body.vertex_groups
-                if g.name.startswith("upperarm") and g.name.endswith(".L")
+                if g.name.startswith(("upperarm", "lowerarm")) and g.name.endswith(".L")
             }
             self.arm_influence = np.array(
                 [sum(g.weight for g in v.groups if g.group in groups) for v in verts]
@@ -394,12 +395,20 @@ class Side(UpperDumbbells):
         x, y, z = (co @ m[:3, :3].T + m[:3, 3] - sh).T
         area = (
             ramp(0.01, 0.062, x)
-            * ramp(0.24, 0.17, x)
+            * ramp(0.30, 0.21, x)
             * ramp(0.134, 0.062, abs(y + 0.02))
             * ramp(0.10, 0.047, abs(z + 0.032))
         )
         side = np.tanh((self.arm_influence - 0.43) * 6)
-        amount = side * area * np.clip(0.010 - side * (z + 0.031), 0, 0.026)
+        amount = (
+            side
+            * area
+            * np.clip(
+                0.016 - 0.017 * ramp(0.105, 0.16, x) - side * (z + 0.024 + 0.165 * x),
+                0,
+                0.052,
+            )
+        )
         direction = body.matrix_world.inverted().to_3x3() @ Vector((0, 0, 1))
         body.crazyspace_eval(graph, bpy.context.scene)
         try:
@@ -416,7 +425,7 @@ class Side(UpperDumbbells):
     def camera(self, scene):
         frame_camera(
             scene,
-            (1.23, -5.43, 1.75),
+            (-0.18, -5.5, 0.94) if self.action == "肩袖旋转" else (1.23, -5.43, 1.75),
             (0, 0, 0.69 if self.incline or self.plank else 0.43),
             4.12,
             64,

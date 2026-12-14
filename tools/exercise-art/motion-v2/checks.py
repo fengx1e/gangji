@@ -182,10 +182,29 @@ def check(scene, pose, body, control, template, out):
                     contact["palm." + side] = float(
                         abs(hand[:, 2].min() - template.high_hand) * 1000
                     )
+                    if template.on_dumbbell:
+                        # Test the base of the palm separately from the fingertips.
+                        delta = hand - np.array(h("wrist." + side))
+                        heel = hand[
+                            (abs(delta[:, 0]) < 0.033)
+                            & (delta[:, 1] < -0.015)
+                            & (delta[:, 1] > -0.065)
+                        ]
+                        contact["palm_heel." + side] = float(
+                            np.min(np.abs(signed(heel, template.pad))) * 1000
+                        )
                     if template.high_hand:
                         contact["hand_platform." + side] = float(
                             abs(signed(hand, template.pad).min()) * 1000
                         )
+            if getattr(template, "waist_contact", None):
+                working = template.waist_contact
+                elbow = np.array(h("lowerarm01." + working))
+                arm = p[ids["upper." + working]]
+                distal = arm[np.linalg.norm(arm - elbow, axis=1) < 0.071]
+                contact["elbow_to_waist." + working] = 1000 * min(
+                    patches["trunk"].bvh.find_nearest(v)[3] for v in distal
+                )
             for label, (patch, support) in getattr(
                 template, "extra_contacts", {}
             ).items():
