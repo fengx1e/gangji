@@ -204,7 +204,7 @@ class Dumbbells:
                 + self.p.bone_world_head("upperarm01.R")
             ) / 2
             if self.params.get("load_position") == "between_legs":
-                self.bell.location = shoulders + Vector((0, -0.26, -0.61))
+                self.bell.location = shoulders + Vector((0, -0.325, -0.555))
             else:
                 self.bell.location = shoulders + Vector((0, -0.265, -0.209))
             update()
@@ -286,8 +286,8 @@ class SquatHinge(Dumbbells):
                 self.foot_floor[side] = 0.0
                 self.pf.box(
                     "Heel wedge." + side,
-                    (0.14, 0.14, 0.035),
-                    (ankle.x, ankle.y + 0.014, 0.0175),
+                    (0.14, 0.12, 0.029),
+                    (ankle.x, ankle.y + 0.014, 0.023),
                     rot=(13, 0, 0),
                     mat="rubber",
                 )
@@ -302,13 +302,13 @@ class SquatHinge(Dumbbells):
         self.calibrate_feet(lambda: self.place(0))
         if self.action == "squat":
             for ankle in self.ankles.values():
-                ankle.z += 0.003
+                ankle.z += 0.005
 
     def place(self, u):
         if self.action == "squat":
-            depth, pitch, back = 0.254, 23, 0.19
+            depth, pitch, back = 0.374, 22, 0.19
             if self.params.get("load_position") == "front_rack":
-                depth, pitch, back = 0.234, 15, 0.155
+                depth, pitch, back = 0.372, 14, 0.173
         else:
             depth, pitch, back = 0, 82, 0.192
             if self.params.get("support") == "step":
@@ -330,7 +330,9 @@ class SquatHinge(Dumbbells):
                 tilt = 28 if side == "R" and self.kickstand else 0
                 bent_leg(self.p, side, self.ankles[side], unit(0.09 * sign, -1, 0), tilt)
             return
-        self.put_legs(self.ankles, {"L": 0, "R": 16} if self.kickstand else None)
+        for side, sign in SIDES:
+            spread = 0.65 if self.shared else 0.22
+            bent_leg(self.p, side, self.ankles[side], unit(sign * spread, -1, 0), 13 if self.heel else 0)
 
     def camera(self, scene):
         if self.action == "squat":
@@ -342,7 +344,7 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.18, -0.06, 1), unit(-s * 0.08, 0, 1)
         if self.params.get("load_position") == "front_rack":
-            return unit(s * 0.27, -0.7, -0.65), unit(-s * 0.1, -0.09, 1)
+            return unit(s * 0.32, -0.95, -0.44), unit(-s * 0.12, 0.33, 1)
         if self.action != "squat":
             if self.grip == "pronated":
                 return unit(s * 0.32, -0.26 + 0.34 * u, -1), unit(s * 0.10, -0.39 + 0.51 * u, -1)
