@@ -548,6 +548,13 @@ def bar_constructor(ex):
         return {"三头伸展": Extension, "过头推举": Vertical, "肩部平举": Raise}[
             ex.motion
         ]
+    if (
+        ex.motion in ("抓举", "举重提拉", "翻铃/高翻")
+        or ex.params.get("phase_variant") == "clean_and_jerk"
+    ):
+        from bar_weightlifting import Lift
+
+        return Lift
     if ex.motion == "借力推举" or ex.params.get("phase_variant") in (
         "thruster",
         "split_jerk",

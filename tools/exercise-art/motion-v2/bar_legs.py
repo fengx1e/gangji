@@ -105,6 +105,15 @@ class ShoulderLoad(BarRig):
         )
         side = np.tanh((self.influence - 0.43) * 7)
         move = hand * area * side * np.clip(0.007 - side * (x + 0.02), 0, 0.015)
+        if hasattr(self, "turnover_weight"):
+            t = self.turnover_weight
+            area2 = (
+                ramp(0.064, 0.022, abs(x + 0.021))
+                * ramp(0.081, 0.029, abs(y + 0.015))
+                * ramp(0.079, 0.029, abs(z + 0.097))
+            )
+            crease = hand * area2 * side * np.clip(0.013 - side * (x + 0.021), 0, 0.024)
+            move = move * (1 - t) + crease * t
         if self.load == "neck_press":
             area = (
                 ramp(0.067, 0.022, abs(x))

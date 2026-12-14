@@ -12,6 +12,8 @@ SIDES = (("L", 1), ("R", -1))
 
 
 def signal(frame, alternating, balanced=False):
+    if isinstance(balanced, tuple):
+        return balanced[frame - 1]
     if balanced == "bench_pause":
         t = min(1, (frame - 1) / 38, max(0, (89 - frame) / 20))
         return (1 - cos(pi * t)) / 2
@@ -126,6 +128,65 @@ def solve(pose, side, wrist, rotation, pole):
     return elbow
 
 
+def pace_sequence(template, setup):
+    """Allocate the existing 90 frames by angular distance, preserving quiet holds.
+
+    Sample the analytic IK before installing any drivers. This changes only
+    the time-to-travel curve, leaving the contacts and lift path invariant.
+    The evaluated curves are still subject to the original per-frame checks.
+    """
+    import numpy as np
+
+    keys = [
+        prefix + "." + side
+        for side, _ in SIDES
+        for prefix in (
+            "clavicle",
+            "upperarm01",
+            "upperarm02",
+            "lowerarm01",
+            "lowerarm02",
+            "wrist",
+        )
+    ]
+    rig = template.p.rig
+    samples = np.linspace(0.0, 1.0, 140)
+    rotations = []
+    for t in samples:
+        setup(float(t))
+        rotations.append(
+            [
+                tuple(
+                    (rig.matrix_world @ rig.pose.bones[k].matrix)
+                    .to_quaternion()
+                    .normalized()
+                )
+                for k in keys
+            ]
+        )
+    q = np.asarray(rotations)
+    dots = np.abs((q[1:] * q[:-1]).sum(axis=2))
+    step = np.degrees(2 * np.arccos(np.clip(dots, 0.0, 1.0))).max(axis=1)
+    cost = np.maximum(0.28, step / 17.0)
+    cost = np.maximum(cost, np.convolve(cost, [0.21, 0.58, 0.21], mode="same"))
+    at = np.r_[0.0, cost.cumsum()]
+    at *= 89 / at[-1]
+    times = np.interp(np.arange(90), at, samples)
+    print(
+        "Sequence timing",
+        round(float(cost.sum()), 2),
+        round(float(step.max()), 2),
+        flush=True,
+    )
+    if hasattr(template, "poses"):
+        template.poses = tuple(
+            1 + round(float(np.interp((frame - 1) / 89, samples, at)))
+            for frame in template.poses
+        )
+    # The terminal sample uses the exact same control value as the opening.
+    return (*map(float, times[:-1]), 0.0)
+
+
 def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced=False):
     from corrective import elbow_delta
 
@@ -139,14 +200,16 @@ def bind(scene, pose, body, factory, setup, goals, alternating, pushup, balanced
     correction_knots.update(getattr(owner, "correction_times", ()))
     if alternating:
         correction_knots |= {-u for u in correction_knots}
-    values = sorted(
-        {signal(f, alternating, balanced) for f in range(1, 91)} | correction_knots
-    )
     # The elbow correction operates in original topology. QA re-enables
     # the mask and samples the rendered subdivision surfaces.
     names = ("Hide helpers", "Subdivision")
     for name in names:
         body.modifiers[name].show_viewport = False
+    if getattr(owner, "retime_sequence", False):
+        owner.balanced = balanced = pace_sequence(owner, setup)
+    values = sorted(
+        {signal(f, alternating, balanced) for f in range(1, 91)} | correction_knots
+    )
     corrections = {}
 
     def store(obj):
