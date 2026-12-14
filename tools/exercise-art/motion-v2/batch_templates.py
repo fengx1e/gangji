@@ -348,6 +348,8 @@ class SquatHinge(Dumbbells):
         if self.params.get("load_position") == "overhead":
             return unit(s * 0.23, -0.08, 1), unit(s * 0.06, -0.02, 1)
         if self.params.get("load_position") == "front_rack":
+            if self.heel:
+                return unit(s * 0.34, -0.81, -0.83), unit(-s * 0.09, 0, 1)
             return unit(s * 0.34, -0.81, -0.92), unit(-s * 0.09, 0.28, 1)
         if self.action != "squat":
             if self.grip == "pronated":
@@ -581,6 +583,12 @@ class UpperDumbbells(Dumbbells):
             self.put_legs(self.ankles)
 
     def idle(self, side, sign):
+        if self.ex.motion == "三头伸展" and self.posture == "standing":
+            hip = self.p.bone_world_head("upperleg01." + side)
+            self.p.pose_arm_relaxed(
+                side, hip + Vector((sign * 0.12, -0.056, 0.145)), (sign, 0.3, 0)
+            )
+            return
         if self.ex.motion == "卧姿推举" and self.grip == "neutral":
             shoulder = self.p.bone_world_head("upperarm01." + side)
             self.p.pose_arm_relaxed(
@@ -740,8 +748,8 @@ class UpperDumbbells(Dumbbells):
                 return unit(s * 0.40, 0.13, 0.91), unit(
                     s * 0.14, sin(radians(20 + 99 * u)), cos(radians(20 + 99 * u))
                 )
-            return unit(s * 0.27, -0.10, 1), unit(
-                s * 0.18, sin(radians(15 + 117 * u)), cos(radians(15 + 117 * u))
+            return unit(s * 0.04, -0.06, 1), unit(
+                -s * 0.18 * u, sin(radians(9 + 119 * u)), cos(radians(9 + 119 * u))
             )
         angle = radians(33 + 55 * u)
         fore = radians(42 + 54 * u)
