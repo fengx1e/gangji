@@ -525,6 +525,15 @@ def bar_constructor(ex):
         from bar_special import SpecialSquat
 
         return SpecialSquat
+    if ex.motion in ("反向飞鸟", "耸肩", "直立划船", "腕部屈伸"):
+        from bar_accessories import Rear, Shrug, Upright, Wrist
+
+        return {
+            "耸肩": Shrug,
+            "直立划船": Upright,
+            "反向飞鸟": Rear,
+            "腕部屈伸": Wrist,
+        }[ex.motion]
     if ex.motion in ("臀推/桥", "登阶/下阶", "踝部屈伸"):
         from bar_supports import Bridge, Calf, Step
 
