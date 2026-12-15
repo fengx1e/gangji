@@ -127,124 +127,21 @@ def background_sheet(folder):
     image.save(folder / "background-comparison.png", optimize=True)
 
 
-def prescribed_seconds(steps, lowering_first=False):
-    """Read explicit hold and eccentric times without stretching the app loop."""
-    import re
+def teaching_clip(folder, key, report, steps=(), destination=None):
+    """Add a real-time cut only where an explicit cue exceeds the app loop."""
+    from teaching import plan
 
-    up, hold, down, rest = 37, 9, 37, 7
-    for sentence in steps:
-        for phrase in re.split("[。；，]", sentence):
-            match = re.search(r"(\d+)(?:[~～–—至-](\d+))?\s*秒", phrase)
-            if not match:
-                continue
-            lo, hi = match.groups()
-            frames = round(15 * (float(lo) + float(hi or lo)))
-            if frames > 180:
-                continue
-            if any(
-                w in phrase
-                for w in (
-                    "回放",
-                    "下放",
-                    "回落",
-                    "离心",
-                    "下降",
-                    "还原",
-                    "放回",
-                    "落回",
-                )
-            ):
-                if lowering_first:
-                    up = frames
-                else:
-                    down = frames
-            elif any(w in phrase for w in ("停", "保持", "定格", "静止")):
-                hold = frames
-    return (up, hold, down, rest)
-
-
-def teaching_clip(folder, key, report, steps=()):
-    """Optional real-time demonstration using only the already checked poses.
-
-    Keep the app loop at its required 90 frames. Match the longer prescription
-    by dwelling on or repeating source frames, with no interpolated geometry.
-    """
-    params = report["params"]
-    if params.get("upper_variant") == "commando":
-        peak, release, finish = 20, 26, 45
-        durations = (30, 30, 40, 2)
-    elif "tempo" in params.get("modifiers", []) and report["poses"] == [1, 30, 59]:
-        peak, release, finish = 59, 63, 86
-        durations = (105, 12, 27, 6)
-    elif report["motion"] == "引体向上" and params.get("cycle") == "eccentric":
-        peak, release, finish = 60, 66, 86
-        durations = (150, 12, 29, 9)
-    elif report["motion"] == "引体向上" and params.get("cycle") == "paused":
-        peak, release, finish = 23, 56, 90
-        durations = (34, 60, 75, 0)
-    elif report["asset_group"] in (
-        "lever_station",
-        "smith_rack",
-        "lower_lever",
-        "sled_station",
-    ) and report["poses"] == [1, 13, 38]:
-        peak, release, finish = 25, 55, 89
-        durations = prescribed_seconds(steps)
-        if sum(durations) <= 90:
-            return
-    elif report["motion"] == "悬垂反向划船":
-        peak, release, finish = 24, 54, 90
-        durations = (34, 30, 75, 0)
-    elif report["poses"] == [1, 14, 37] and report["motion"] == "悬垂/撑架举腿":
-        peak, release, finish = 27, 57, 90
-        durations = prescribed_seconds(steps)
-    elif params.get("core_variant") == "plank" and any(
-        "10–20秒" in step for step in steps
-    ):
-        peak, release, finish = 19, 71, 89
-        durations = (18, 450, 18, 2)
-    elif report["motion"] == "肩袖旋转" and params.get("body_setup") == "side_lying":
-        peak, release, finish = 38, 46, 83
-        durations = (39, 30, 75, 6)
-    elif report["motion"] == "卷腹" and params.get("upper_variant") == "cross_body":
-        peak, release, finish = 11, 15, 45
-        durations = (10, 30, 31, 0)
-    elif params.get("upper_variant") == "cross_body":
-        peak, release, finish = (
-            (25, 54, 88) if report["poses"] == [1, 13, 25] else (38, 46, 83)
-        )
-        durations = (33, 30, 51, 6)
-    elif "leg_drive" in params.get("modifiers", []) and report["poses"] == [1, 14, 38]:
-        peak, release, finish = 38, 44, 87
-        durations = (37, 6, 105, 6)
-    elif (
-        steps
-        and report["poses"] == [1, 19, 38]
-        and report["asset_group"] != "dumbbells"
-    ):
-        peak, release, finish = 38, 46, 83
-        durations = prescribed_seconds(
-            steps, report["motion"] in ("卧姿推举", "三头伸展", "深蹲", "仰卧上拉")
-        )
-        if sum(durations) <= 90:
-            return
-    else:
-        return
-    up, hold, down, rest = durations
-    timeline = [1 + round(i * (peak - 1) / up) for i in range(up)]
-    timeline += [peak] * hold
-    timeline += [release + round(i * (finish - release) / down) for i in range(down)]
-    timeline += [90] * rest
-    if params.get("upper_variant") == "commando":
-        reverse = [46 + round(i * 18 / up) for i in range(up)]
-        reverse += [64] * hold + [71 + round(i * 19 / down) for i in range(down)]
-        timeline = timeline[:-rest] + [45] * rest + reverse + [90] * rest
-    elif finish == 45:
-        timeline = [*range(1, 11), *([11] * 30), *range(15, 46)]
-        timeline += [v + 45 for v in timeline]
-        assert timeline[-1] == 90
+    timing = plan(report, steps)
+    timeline = timing["source_frames"]
+    if len(timeline) == 90:
+        return None
     out = folder.parent
-    teaching = (out.parent if out.name.startswith("batch-") else out) / "teaching"
+    if destination is None:
+        teaching = (out.parent if out.name.startswith("batch-") else out) / "teaching"
+        details = folder / "teaching-timing.json"
+    else:
+        teaching = destination
+        details = destination / (key + "-timing.json")
     teaching.mkdir(parents=True, exist_ok=True)
     path = teaching / (key + "-teaching.mp4")
     cmd = [
@@ -295,12 +192,8 @@ def teaching_clip(folder, key, report, steps=()):
     )["streams"][0]
     if int(info["nb_read_frames"]) != len(timeline) or info["avg_frame_rate"] != "30/1":
         raise ValueError("Teaching duration mismatch")
-    (folder / "teaching-timing.json").write_text(
-        json.dumps(
-            {"fps": 30, "phase_frames": durations, "source_frames": timeline}, indent=2
-        ),
-        encoding="utf8",
-    )
+    details.write_text(json.dumps(timing, indent=2), encoding="utf8")
+    return path
 
 
 def run(key, args, data=None):
@@ -310,6 +203,7 @@ def run(key, args, data=None):
         ex.asset_group
         in (
             "barbells",
+            "cables",
             "studio",
             "benches",
             "bodyweight_rack",
