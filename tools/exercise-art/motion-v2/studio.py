@@ -40,21 +40,64 @@ def material(body, exercise, side="both"):
         ),
     )
 
+    if exercise.params.get("core_variant") == "russian_twist":
+        # Retain both halves of the abdominal brace during trunk rotation.
+        tree = body.data.materials[0].node_tree
+        pack, channel = divmod(body_v3.FINE_IDX["abs"], 3)
+        texture = next(
+            n
+            for n in tree.nodes
+            if n.type == "TEX_IMAGE"
+            and n.image
+            and n.image.name == f"v3_region_pack_{pack}"
+        )
+        separate = texture.outputs["Color"].links[0].to_node
+        multiply = separate.outputs[channel].links[0].to_node
+        moving = multiply.inputs[1].links[0].from_node
+        constant = tree.nodes.new("ShaderNodeMapRange")
+        constant.label = "Abdominal brace"
+        constant.inputs["To Max"].default_value = 1.0
+        constant.inputs["To Min"].default_value = 1.0
+        tree.links.new(
+            moving.inputs["Value"].links[0].from_socket, constant.inputs["Value"]
+        )
+        tree.links.new(constant.outputs["Result"], multiply.inputs[1])
 
-def highlight_strength(body, side, strength):
-    """Ease the active mask to zero at rest without lighting the opposite side."""
+
+def side_mask(body):
+    """Find the connected, moving left/right mask in the V3 material."""
     for node in body.data.materials[0].node_tree.nodes:
-        if node.type != "MAP_RANGE" or not node.inputs["Value"].is_linked:
+        if (
+            node.type != "MAP_RANGE"
+            or node.label == "Abdominal brace"
+            or not node.inputs["Value"].is_linked
+        ):
             continue
         source = node.inputs["Value"].links[0]
         if source.from_socket.name != "Red":
             continue
         texture = source.from_node.inputs["Color"].links[0].from_node
         if texture.type == "TEX_IMAGE" and texture.image.name == "v3_side_cov_2k":
-            active = "To Max" if side == "L" else "To Min"
-            node.inputs[active].default_value = strength
-            return node.inputs[active].default_value
+            return node
     raise ValueError("Missing Body V3 active-side mask")
+
+
+def highlight_strength(body, side, strength):
+    """Ease the active mask to zero at rest without lighting the opposite side."""
+    active = "To Max" if side == "L" else "To Min"
+    node = side_mask(body)
+    node.inputs[active].default_value = strength
+    return node.inputs[active].default_value
+
+
+def twist_strength(body, side, travel):
+    """Brace centrally, then emphasize the contralateral external oblique."""
+    node = side_mask(body)
+    active, other = ("To Max", "To Min") if side == "L" else ("To Min", "To Max")
+    x = min(1.0, abs(travel) / 0.42)
+    node.inputs[active].default_value = 1.0
+    node.inputs[other].default_value = 1.0 - x * x * (3 - 2 * x)
+    return node.inputs[active].default_value, node.inputs[other].default_value
 
 
 def highlight_signature(body):

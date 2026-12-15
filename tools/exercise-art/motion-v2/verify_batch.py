@@ -653,6 +653,24 @@ def check_pose_landmarks(report):
             ),
             "Missing mid-thigh hang position",
         )
+    if (
+        params.get("core_variant") == "russian_twist"
+        and params.get("equipment") == "bodyweight"
+    ):
+        require(
+            all(any(s * row["travel"] > 0.995 for row in rows) for s in (-1, 1)),
+            "Incomplete twist",
+        )
+        for row in rows:
+            labels = [f"clasp tip {j}" for j in range(1, 6)] + ["palms"]
+            if abs(row["travel"]) > 0.995:
+                labels.append("floor tap")
+            require(
+                all(
+                    0 <= row["contact_mm"].get(label, math.inf) <= 2 for label in labels
+                ),
+                f"Missing hand clasp or floor touch frame {row['frame']}",
+            )
     if params.get("core_variant") == "bird_dog":
         require(any(r["travel"] > 0.999 for r in rows), "No contralateral reach")
         for row in rows:
@@ -842,9 +860,10 @@ def check_highlights(exercise, report):
     single = exercise.unilateral or exercise.params["limb_mode"] == "unilateral"
     alternating = exercise.params["limb_mode"] == "alternating"
     expected = ["L" if single else "both"] * 90
+    twisting = exercise.params.get("core_variant") == "russian_twist"
     if alternating:
         expected = ["L" if f <= 45 or f == 90 else "R" for f in FRAMES]
-        if exercise.params.get("core_variant") == "heel_touch":
+        if twisting or exercise.params.get("core_variant") == "heel_touch":
             expected = ["L" if side == "R" else "R" for side in expected]
         sweeps = exercise.params.get(
             "core_variant"
@@ -870,8 +889,17 @@ def check_highlights(exercise, report):
             )
         values = report["frame_strength"]
         require(len(values) == 90, "Missing handover samples")
+        if twisting:
+            other = report.get("opposite_strength", [])
+            require(
+                all(v == 1.0 for v in values)
+                and len(other) == 90
+                and all(0 <= v <= 1 for v in other),
+                "Missing core brace or contralateral emphasis",
+            )
+            values = [1.0 - v for v in other]
         for value, row in zip(values, report["frames"], strict=True):
-            x = min(1.0, abs(row["travel"]) / 0.21)
+            x = min(1.0, abs(row["travel"]) / (0.42 if twisting else 0.21))
             if (
                 exercise.params.get("step_direction") == "walking"
                 or (
@@ -907,6 +935,8 @@ def check_highlights(exercise, report):
         target = {
             arm: exercise.weights if side in ("both", arm) else {} for arm in ("L", "R")
         }
+        if twisting:
+            target["R" if side == "L" else "L"] = {"abs": exercise.weights["abs"]}
         require(masks == target, f"Incorrect material masks or colors for {side}")
 
 

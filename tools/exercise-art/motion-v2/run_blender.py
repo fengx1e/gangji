@@ -87,6 +87,9 @@ def main():
     report["materials"] = {}
     report["frame_sides"] = []
     report["frame_strength"] = []
+    twisting = ex.params.get("core_variant") == "russian_twist"
+    if twisting:
+        report["opposite_strength"] = [None] * 90
 
     def side(frame):
         nonlocal current
@@ -104,6 +107,10 @@ def main():
             current = which
         if ex.params.get("limb_mode") == "alternating":
             travel = float(control["travel"])
+            if twisting:
+                active, other = studio.twist_strength(body, which, travel)
+                report["opposite_strength"][frame - 1] = other
+                return active
             x = min(1.0, abs(travel) / 0.21)
             if (
                 ex.params.get("step_direction") == "walking"

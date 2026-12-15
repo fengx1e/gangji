@@ -7,6 +7,7 @@ from pathlib import Path
 
 from framing import read_camera
 from verify_batch import (
+    check_highlights,
     check_pose_landmarks,
     check_primary_pixels,
     check_support_contacts,
@@ -77,6 +78,58 @@ class FramingTests(unittest.TestCase):
         c["ankle / hip level.L"] = 11.0
         with self.assertRaisesRegex(ValueError, "reach"):
             check_pose_landmarks(q)
+
+    def test_clasp_all_fingertips(self):
+        c = {f"clasp tip {j}": 0.1 for j in range(1, 6)}
+        c.update({"palms": 0.1, "floor tap": 1.3})
+        q = {
+            "params": {"core_variant": "russian_twist", "equipment": "bodyweight"},
+            "frames": [
+                {"contact_mm": dict(c), "travel": u, "frame": i}
+                for i, u in enumerate((0, 1, 0, -1))
+            ],
+        }
+        check_pose_landmarks(q)
+        q["frames"][2]["contact_mm"]["clasp tip 5"] = 3.7
+        with self.assertRaisesRegex(ValueError, "clasp"):
+            check_pose_landmarks(q)
+        q["frames"][2]["contact_mm"]["clasp tip 5"] = 0.1
+        del q["frames"][3]["contact_mm"]["floor tap"]
+        with self.assertRaisesRegex(ValueError, "floor touch"):
+            check_pose_landmarks(q)
+
+    def test_seated_twist_contralateral_emphasis(self):
+        from types import SimpleNamespace
+
+        weights = {"obliques": 1, "abs": 0.5}
+        ex = SimpleNamespace(
+            weights=weights,
+            unilateral=False,
+            motion="",
+            params={"core_variant": "russian_twist", "limb_mode": "alternating"},
+        )
+        t = [min(1, i / 12, (44 - i) / 12) for i in range(45)]
+        travel = t + [-x for x in t]
+        x = [min(1.0, abs(u) / 0.42) for u in travel]
+        q = {
+            "weights": weights,
+            "frame_sides": ["R"] * 45 + ["L"] * 44 + ["R"],
+            "frames": [{"travel": u} for u in travel],
+            "materials": {
+                "R": {"R": weights, "L": {"abs": 0.5}},
+                "L": {"L": weights, "R": {"abs": 0.5}},
+            },
+            "frame_strength": [1.0] * 90,
+            "opposite_strength": [1 - y * y * (3 - 2 * y) for y in x],
+        }
+        check_highlights(ex, q)
+        q["opposite_strength"][67] = 0.5
+        with self.assertRaisesRegex(ValueError, "highlight easing"):
+            check_highlights(ex, q)
+        q["opposite_strength"][67] = 0.0
+        q["frame_sides"][22] = "L"
+        with self.assertRaisesRegex(ValueError, "active side"):
+            check_highlights(ex, q)
 
     def test_decline_pad_and_post(self):
         c = {
