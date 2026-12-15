@@ -20,10 +20,14 @@ def check(scene, pose, body, control, template, out):
     rig = pose.rig
     sub = body.modifiers["Subdivision"]
     level, sub.levels = sub.levels, sub.render_levels
+    helper = getattr(template, "partner", None)
     solids = [
         o
         for o in scene.objects
-        if o.type == "MESH" and o != body and o.name != "StudioFloor"
+        if o.type == "MESH"
+        and o != body
+        and o.name != "StudioFloor"
+        and (helper is None or o != helper.body)
     ]
     if any("solid" not in o for o in solids):
         raise ValueError("Unchecked equipment mesh")
@@ -90,6 +94,8 @@ def check(scene, pose, body, control, template, out):
                 region = triangles[np.sum(mask[triangles], axis=1) >= 2]
                 verts, local = np.unique(region, return_inverse=True)
                 parts[surface] = (verts, local.reshape((-1, 3)))
+            if helper is not None:
+                helper.prepare(mesh, solids)
             initial = matrices()
             feet = {s: h("foot." + s) for s, _ in SIDES}
         cache_key = round(travel, 7)
@@ -277,6 +283,8 @@ def check(scene, pose, body, control, template, out):
                     prop_floor[obj.name] = float(
                         max(0.0, -(local @ mat[2, :3] + mat[2, 3]).min()) * 1000
                     )
+            if helper is not None:
+                helper.test(p, patches, pen, contact)
             if hasattr(template, "measure"):
                 template.measure(travel, p, ids, patches, pen, contact)
             pen.update({key + " / floor": depth for key, depth in prop_floor.items()})
