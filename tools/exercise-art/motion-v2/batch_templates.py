@@ -130,14 +130,14 @@ class Dumbbells:
     def setup(self):
         raise NotImplementedError
 
-    def put_legs(self, ankles, tilts=None):
+    def put_legs(self, ankles, tilts=None, *, knee_offsets=None):
         for side, sign in SIDES:
             tilt = 0 if tilts is None else radians(tilts[side])
             yaw = 0.12 * sign
             self.p.pose_leg(
                 side,
                 ankles[side],
-                (sign * 0.14, -1, 0.02),
+                ((knee_offsets or {}).get(side, sign * 0.14), -1, 0.02),
                 (yaw, -cos(tilt), -sin(tilt)),
                 (0, -sin(tilt), cos(tilt)),
             )

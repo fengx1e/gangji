@@ -640,6 +640,40 @@ def check_support_contacts(params, rows, toe_hold=False):
 def check_pose_landmarks(report):
     """Check support and reversal landmarks that disappear between summary frames."""
     params, rows = report["params"], report["frames"]
+    if (
+        report.get("asset_group") == "dumbbells"
+        and report.get("motion") == "踝部屈伸"
+        and params.get("body_setup") == "standing"
+    ):
+        one = params["load_count"] == 1
+        single = params["limb_mode"] == "unilateral"
+        expected = {"grip_center.L", "grip_surface.L"}
+        if one:
+            expected.update({"brace", "step.L"})
+        else:
+            expected.update({"grip_center.R", "grip_surface.R", "foot.L"})
+            expected.add("ankle brace" if single else "foot.R")
+        for row in rows:
+            contacts = row["contact_mm"]
+            require(
+                all(0 <= contacts.get(label, math.inf) <= 10 for label in expected)
+                and ("brace" in contacts) == one
+                and ("grip_center.R" in contacts) != one,
+                "Calf raise load count or support mismatch",
+            )
+            if single and not one:
+                require(
+                    contacts["ankle brace"] <= 2
+                    and all(
+                        0 <= row["penetration_mm"].get(label, math.inf) <= 5
+                        for label in (
+                            "free foot / stance leg",
+                            "free foot / stance foot",
+                            "crossed legs",
+                        )
+                    ),
+                    "Unverified contact between the free foot and the stance ankle",
+                )
     if report.get("motion") == "举重提拉" and params.get("start_height") == "hang":
         middle = rows[report["poses"][1] - 1]
         require(

@@ -131,6 +131,41 @@ class FramingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "active side"):
             check_highlights(ex, q)
 
+    def test_calf_setup_tracks_dumbbell_count(self):
+        p = {"body_setup": "standing", "limb_mode": "unilateral", "load_count": 1}
+        c = {"brace": 1.0, "grip_center.L": 0.0, "grip_surface.L": 1.0, "step.L": 1.0}
+        r = {"contact_mm": c, "penetration_mm": {}}
+        q = {
+            "motion": "踝部屈伸",
+            "asset_group": "dumbbells",
+            "params": p,
+            "frames": [r],
+        }
+        check_pose_landmarks(q)
+        p["load_count"] = 2
+        with self.assertRaisesRegex(ValueError, "load count"):
+            check_pose_landmarks(q)
+        del c["brace"], c["step.L"]
+        c.update(
+            {
+                "foot.L": 1.0,
+                "grip_center.R": 0.0,
+                "grip_surface.R": 1.0,
+                "ankle brace": 1.2,
+            }
+        )
+        with self.assertRaisesRegex(ValueError, "stance ankle"):
+            check_pose_landmarks(q)
+        r["penetration_mm"] = {
+            "free foot / stance leg": 0.03,
+            "free foot / stance foot": 0,
+            "crossed legs": 0,
+        }
+        check_pose_landmarks(q)
+        r["penetration_mm"]["crossed legs"] = 5.5
+        with self.assertRaisesRegex(ValueError, "stance ankle"):
+            check_pose_landmarks(q)
+
     def test_decline_pad_and_post(self):
         c = {
             "occiput / support": 0.4,

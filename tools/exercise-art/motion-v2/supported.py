@@ -36,7 +36,9 @@ def support_for(ex):
 
         return Pinch
     if ex.motion == "踝部屈伸" and (
-        p["body_setup"] == "seated" or p["limb_mode"] == "unilateral"
+        p["body_setup"] == "seated"
+        or p["limb_mode"] == "unilateral"
+        and p.get("load_count") == 1
     ):
         from ankle import Raise
 
