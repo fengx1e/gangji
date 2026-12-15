@@ -6,7 +6,11 @@ import unittest
 from pathlib import Path
 
 from framing import read_camera
-from verify_batch import check_primary_pixels, check_support_contacts
+from verify_batch import (
+    check_pose_landmarks,
+    check_primary_pixels,
+    check_support_contacts,
+)
 
 
 class FramingTests(unittest.TestCase):
@@ -55,6 +59,24 @@ class FramingTests(unittest.TestCase):
         check_primary_pixels([0] * 15 + [64] * 20 + [0] * 55, self.report)
         self.report["weights"] = {}
         check_primary_pixels([0] * 90, self.report)
+
+    def test_diagonal_reach(self):
+        c = {
+            x: 0.2
+            for x in (
+                "diagonal support",
+                "ground / hand.L",
+                "ground / leg.R",
+                "wrist / shoulder level.R",
+                "ankle / hip level.L",
+            )
+        }
+        r = {"frame": 27, "travel": 1.0, "contact_mm": c}
+        q = {"params": {"core_variant": "bird_dog"}, "frames": [r]}
+        check_pose_landmarks(q)
+        c["ankle / hip level.L"] = 11.0
+        with self.assertRaisesRegex(ValueError, "reach"):
+            check_pose_landmarks(q)
 
     def test_support_on_both_sides(self):
         c = {

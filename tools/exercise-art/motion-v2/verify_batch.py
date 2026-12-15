@@ -620,6 +620,49 @@ def check_support_contacts(params, rows, toe_hold=False):
                     )
 
 
+def check_pose_landmarks(report):
+    """Check support and reversal landmarks that disappear between summary frames."""
+    params, rows = report["params"], report["frames"]
+    if report.get("motion") == "举重提拉" and params.get("start_height") == "hang":
+        middle = rows[report["poses"][1] - 1]
+        require(
+            all(
+                0 <= middle["contact_mm"].get(label, math.inf) <= 10
+                for label in (
+                    "bar / mid thigh height",
+                    "shaft / thigh.L",
+                    "shaft / thigh.R",
+                )
+            ),
+            "Missing mid-thigh hang position",
+        )
+    if params.get("core_variant") == "bird_dog":
+        require(any(r["travel"] > 0.999 for r in rows), "No contralateral reach")
+        for row in rows:
+            labels = ["diagonal support", "ground / hand.L", "ground / leg.R"]
+            if row["travel"] > 0.999:
+                labels += ["wrist / shoulder level.R", "ankle / hip level.L"]
+            require(
+                all(
+                    0 <= row["contact_mm"].get(label, math.inf) <= 10
+                    for label in labels
+                ),
+                f"Invalid diagonal support or reach frame {row['frame']}",
+            )
+    if (
+        params.get("arm_path") == "lateral_lift"
+        and params.get("pulley_position") == "chest"
+        and params.get("limb_mode") == "unilateral"
+        and report.get("asset_group") == "cables"
+    ):
+        require(
+            all(
+                0 <= r["contact_mm"].get("hand / waist.R", math.inf) <= 2 for r in rows
+            ),
+            "Free hand lifted off waist",
+        )
+
+
 def check_media(out, key, report, steps=()):
     require(
         report["exercise"] == key
@@ -637,6 +680,7 @@ def check_media(out, key, report, steps=()):
         and "脚尖" in steps[0]
         and "抓" in steps[0]
     )
+    check_pose_landmarks(report)
     check_support_contacts(
         report["params"],
         report["frames"],
