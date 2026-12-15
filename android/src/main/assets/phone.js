@@ -99,8 +99,9 @@
     libQuery: '',
     libLimit: PAGE_SIZE,
     bodyMetric: 'weight',
-    profilePage: null, // null | about | diagnostics | photos
+    profilePage: null, // null | measurements | about | diagnostics | photos | cloud
     allMeasurements: false,
+    measureReturn: null,
     calYear: todayDate.getFullYear(),
     calMonth: todayDate.getMonth() + 1,
     selDate: todayStr,
@@ -122,7 +123,7 @@
     } catch (ignored) {}
     return { session: '', open: {}, closed: {} };
   }
-  function saveFold() { try { localStorage.setItem(window.GangjiExperience?.foldKey || 'gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
+  function saveFold() { if(T.rehearsal)return; try { localStorage.setItem(window.GangjiExperience?.foldKey || 'gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
   function foldFor(w) {
     if (ui.fold.session !== w.session) { ui.fold = { session: w.session, open: {}, closed: {} }; saveFold(); }
     return ui.fold;
@@ -157,6 +158,7 @@
   }
 
   function bridgeSend(action, data) {
+    if(T.rehearsal && !(action==='preference' && data?.key==='tutorial'))return T.rehearsal.send(action,data);
     const payload = Object.assign({ action }, data || {});
     if (window.Strength && typeof window.Strength.send === 'function') {
       window.Strength.send(JSON.stringify(payload));
@@ -1400,43 +1402,12 @@
     return BASE_METRICS.concat(fields);
   }
 
-  function trendMetrics() { return bodyFields().filter(key => key !== 'height'); }
-
   function metricValue(value) { return value > 0 ? String(Math.round(value * 10) / 10) : ''; }
 
   function metricInput(key, value) {
     const m = BODY_METRICS[key];
     return '<label class="profile-field">' + m.label + ' (' + m.unit + ')<input data-metric="' + key +
       '" type="number" inputmode="decimal" min="' + m.min + '" max="' + m.max + '" step="0.1" value="' + esc(metricValue(value)) + '"></label>';
-  }
-
-  function bodyTrend(entries) {
-    const options = trendMetrics();
-    if (!options.includes(ui.bodyMetric)) ui.bodyMetric = 'weight';
-    const field = ui.bodyMetric;
-    const metric = BODY_METRICS[field];
-    const label = metric.label;
-    const filters = '<div class="trend-filters">' + options.map(key =>
-      '<button type="button" class="btn btn-sm ' + (key === field ? 'btn-primary' : '') +
-        '" aria-pressed="' + (key === field) + '" data-act="bodyMetric" data-key="' + key + '">' + BODY_METRICS[key].label + '</button>').join('') + '</div>';
-    const samples = entries.filter(row => row[field] > 0).slice(-14);
-    if (samples.length < 2) return filters + '<p class="profile-note">记录两个不同日期的' + label + '后，会显示变化趋势。</p>';
-    const values = samples.map(row => row[field]);
-    const goals = T.prefs().bodyGoals?.[field]||[];
-    const low = Math.min(...values,...goals);
-    const span = Math.max(1, Math.max(...values,...goals) - low);
-    const times = samples.map(row => Date.parse(row.day));
-    const elapsed = times.at(-1) - times[0];
-    const points = values.map((value, index) => [12 + (times[index] - times[0]) * 256 / elapsed,
-      77 - (value - low) * 58 / span]);
-    const delta = values.at(-1) - values[0];
-    return filters + '<svg class="profile-trend" role="img" aria-label="' + label + '趋势" viewBox="0 0 280 90">' +
-      goals.map(v=>'<path d="M12 '+(77-(v-low)*58/span)+'h256" stroke="var(--rest)" stroke-dasharray="4,4"/>').join('')+
-      '<polyline fill="none" stroke="currentColor" stroke-width="2" points="' +
-      points.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ') + '"/>' +
-      points.map(([x, y]) => '<circle fill="currentColor" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3"/>').join('') +
-      '</svg>'+ (goals.length?T.note('目标 '+goals.join('–')+metric.unit+' · '+(values.at(-1)>=goals[0]&&values.at(-1)<=goals[1]?'已在区间内':'距区间 '+Math.min(...goals.map(v=>Math.abs(v-values.at(-1)))).toFixed(1)+metric.unit)):'') + '<div class="trend-summary"><span>' + esc(samples[0].day) + '</span><b>' +
-      (delta > 0 ? '+' : '') + delta.toFixed(1) + ' ' + (metric.changeUnit || metric.unit) + '</b><span>' + esc(samples.at(-1).day) + '</span></div>';
   }
 
   function measurements() {
@@ -1448,15 +1419,6 @@
     const keys = bodyFields();
     Object.keys(BODY_METRICS).forEach(key => { if (!keys.includes(key) && row[key] > 0) keys.push(key); });
     return keys;
-  }
-
-  function measurementRow(row) {
-    const chips = entryMetrics(row).filter(key => row[key] > 0).map(key =>
-      '<span class="m-chip">' + BODY_METRICS[key].label + ' <b>' + esc(metricValue(row[key])) + '</b>' + BODY_METRICS[key].unit + '</span>').join('');
-    return '<button type="button" class="measurement-row" data-act="editMeasurement" data-day="' + esc(row.day) + '">' +
-      '<span class="m-day">' + esc(row.day.slice(5)) + '<small>' + esc(row.day.slice(0, 4)) + '</small></span>' +
-      '<span class="m-chips">' + (chips || '<span class="m-chip">无数据</span>') + '</span>' +
-      '<svg class="m-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>';
   }
 
   function subPageHeader(title) {
@@ -1480,6 +1442,7 @@
     const app = ui.model.app || {};
     if (app.localOnly) {
       bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
+        T.html('tutorials') +
         '<section class="card profile-card info-list">' +
         infoRow('来硬的', app.version) + infoRow('运行环境', app.platform) +
         infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
@@ -1495,6 +1458,7 @@
       '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '来') + '</div><div><div class="about-name">来硬的</div>' +
       '<div class="page-sub">力量训练记录 · 原杠迹</div>' +
       '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
+      T.html('tutorials') +
       '<section class="card profile-card info-list">' +
       infoRow('手表端', 'Vela 快应用 ' + WATCH_VERSION) +
       infoRow('适配手表', WATCH_DEVICES) +
@@ -1623,6 +1587,10 @@
   }
 
   function renderProfileTab() {
+    if (ui.profilePage === 'measurements') {
+      bodyEl.innerHTML = subPageHeader('身体记录') + T.html('measurementDetails', measurements());
+      return;
+    }
     if (ui.profilePage === 'photos' && PHOTOS) return renderPhotosPage();
     if (ui.profilePage === 'about') return renderAboutPage();
     if (ui.profilePage === 'diagnostics') return renderDiagnosticsPage();
@@ -1632,9 +1600,6 @@
     const info = ui.model.personal || {};
     const latest = info.latest || {};
     const entries = measurements();
-    const shown = ui.allMeasurements ? entries.slice().reverse() : entries.slice(-10).reverse();
-    const more = entries.length > 10 ? '<button type="button" class="btn btn-ghost btn-sm" data-act="toggleMeasurements">' +
-      (ui.allMeasurements ? '只看最近 10 条' : '显示全部 ' + entries.length + ' 条') + '</button>' : '';
     const app = ui.model.app || {};
     bodyEl.innerHTML = '<div class="scroll-pane profile-pane profile-root"><h1 class="page-title">我的</h1>' +
       '<form class="card profile-card" data-form="profile"><div class="card-head"><h2>个人信息</h2>' +
@@ -1642,13 +1607,10 @@
       nameAndSexRow(info.name) +
       bodyFields().map(key => metricInput(key, latest[key])).join('') + '</div>' +
       '<button class="btn btn-primary" type="submit">保存今日记录</button></form>' +
-      '<section class="card profile-card"><div class="card-head"><h2>身体趋势</h2>' + T.btn('bodyGoal','设置目标') + '</div><div class="trend-panel" id="body-trend">' + bodyTrend(entries) + '</div>' +
-      (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
-        '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
-        '<span class="profile-note">暂无身体记录</span>') + '</section>' +
+      T.html('measurementPreview', entries) +
+      '<div class="card profile-calcs">' + T.btn('strength','估算 1RM') + T.btn('bodyCalc','FFMI 与能量') + '</div>' +
       T.row(T.html('profile')) +
-      '<section class="card menu-card">' + menuRow('openGyms', '我的健身房', GYMS.current(info)?.name || '不限场地') +
-        menuRow('calculators', '计算工具', '1RM、FFMI 与能量') + '</section>' +
+      '<section class="card menu-card">' + menuRow('openGyms', '我的健身房', GYMS.current(info)?.name || '不限场地') + '</section>' +
       (app.localOnly ? '' : photoWallRow()) +
       '<section class="card menu-card">' +
       '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
@@ -2459,8 +2421,18 @@
 
   function profileBack() {
     if (PHOTOS) PHOTOS.close();
+    const restore = ui.profilePage === 'measurements' && ui.measureReturn;
     ui.profilePage = ui.profilePage === 'diagnostics' ? 'about' : null;
     render();
+    if (restore) {
+      const root = bodyEl.querySelector('.profile-root');
+      root.scrollTop = restore.scroll;
+      for (const [key, value] of restore.dirty) {
+        const input = root.querySelector(key === 'name' ? '#profile-name' : '[data-metric="' + key + '"]');
+        if (input) input.value = value;
+      }
+      ui.measureReturn = null;
+    }
   }
 
   function metricValues(form) {
@@ -2494,6 +2466,7 @@
   window.strengthClipboard = function (text, asked) {
     const plan = SHARE ? SHARE.decode(text) : null;
     if (!plan && !asked) return;
+    if(T.rehearsal)T.interruptTutorial();
     const sheet = plan ? { type: 'importPlan', plan } : { type: 'importPlan', error: '剪贴板里的计划不完整。请让对方重新复制整段文字，或检查是否漏了最后一行。' };
     if (!asked && (ui.overlay || ui.mode === 'editor')) { ui.pendingShare = sheet; return; }
     ui.overlay = sheet;
@@ -2615,6 +2588,7 @@
     const tabBtn = ev.target.closest('.tab-btn');
     if (tabBtn && tabBtn.dataset.tab) {
       if (tabBtn.dataset.tab === 'analysis' && !ui.analysisMode) ui.analysisMode = 'muscles';
+      ui.measureReturn = null;
       ui.tab = tabBtn.dataset.tab;
       ui.profilePage = null;
       if (INS) INS.reset();
@@ -2629,7 +2603,16 @@
     if (!btn) return;
     const act = btn.dataset.act;
 
-    if (act === 'calculators') { T.open('calculators'); return; }
+    if (act === 'openMeasurements') {
+      const root = btn.closest('.profile-root');
+      // Restore only unsaved fields. Other fields should reflect edits made in the log.
+      ui.measureReturn = { scroll:root.scrollTop, dirty:[...root.querySelectorAll('form input')]
+        .filter(input => input.value !== input.defaultValue).map(input => [input.dataset.metric || 'name', input.value]) };
+      ui.profilePage = 'measurements';
+      ui.allMeasurements = false;
+      render();
+      return;
+    }
     if (act === 'openReview') { ui.overlay = { type:'review' }; renderOverlay(); return; }
     if (act === 'openGyms') {
       ui.overlay = { type:'gyms', back: ui.overlay?.type === 'picker' ? ui.overlay : null };
@@ -2751,7 +2734,11 @@
     if (act === 'bodyMetric') {
       if (Object.hasOwn(BODY_METRICS, btn.dataset.key)) {
         ui.bodyMetric = btn.dataset.key;
-        document.getElementById('body-trend').innerHTML = bodyTrend(measurements());
+        for (const option of btn.parentElement.querySelectorAll('button')) {
+          option.classList.toggle('btn-primary', option === btn);
+          option.setAttribute('aria-pressed', String(option === btn));
+        }
+        document.getElementById('body-trend').innerHTML = T.html('trendContent', measurements());
       }
       return;
     }
@@ -3645,6 +3632,7 @@
   // ==================== ANDROID WEBVIEW BRIDGE ====================
   // Android deltas retain the history reference. The Harmony host also supports full snapshots.
   window.strengthPatch = function (delta) {
+    if(T.rehearsal?.receive(delta,true))return;
     if (!ui.booted) { window.Strength.ready(); return; }
     if (delta.workout) {
       if (delta.workout.epoch === ui.model.workout?.epoch && delta.workout.rev < ui.model.workout.rev) return;
@@ -3672,6 +3660,7 @@
 
   window.strengthUpdate = function (frame) {
     if (!frame) return;
+    if(T.rehearsal?.receive(frame,false))return;
     const wasActive = isActive();
     T.html('frame',frame,ui.model);
     const previousPersonal = ui.model.personal;
@@ -3689,6 +3678,7 @@
     // Test builds show how custom clips are doing; release builds show them like the catalog's own GIFs.
     document.documentElement.classList.toggle('debug-media', !!frame.debug);
     const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia) + customMediaBusy;
+    T.tutorialFrame(frame);
     const nowActive = isActive();
 
     if (!ui.booted) {
@@ -3862,6 +3852,7 @@
   });
 
   window.strengthBack = function () {
+    if (T.tutorialBack()) return true;
     if(T.close())return true;
     if (PHOTOS && PHOTOS.back()) return true;
     if (ui.overlay?.type === 'review') { overlayEl.querySelector('.review-sheet').back(); return true; }
@@ -3876,6 +3867,7 @@
   };
 
   window.strengthShowWorkout = function () {
+    T.interruptTutorial();
     if (!isActive()) return;
     ui.overlay = null;
     ui.mode = 'active';
@@ -3900,6 +3892,7 @@
       const c = calcCounts(w);
       mel.textContent = formatDur(T.elapsed(w)) + ' · ' + c.done + '/' + c.total + ' 组';
     }
+    if (T.rehearsal && w.restUntil > 0 && w.restUntil-Date.now()<1000) w.restUntil=Date.now()+1000;
     if (w.restUntil > 0 && w.restUntil >= Date.now() - 1500) {
       renderRestBar();
     }
@@ -3934,7 +3927,7 @@
 
   if (PHOTOS) PHOTOS.init({ model: () => ui.model, esc, bridge: bridgeSend, render });
 
-  T.init({ui,metrics:BODY_METRICS,send:bridgeSend,refresh:render,dismiss:closeOverlay,draft:openDraft,brief:formatSetBrief,pad:keypadValue,
+  T.init({ui,metrics:BODY_METRICS,bodyFields,entryMetrics,metricValue,send:bridgeSend,refresh:render,dismiss:closeOverlay,draft:openDraft,brief:formatSetBrief,pad:keypadValue,
     list:()=>customList.concat(LIST),resolve:resolveEx,meta:defaultMetaFor,open:renderOverlay});
   if (window.Strength && typeof window.Strength.ready === 'function') {
     window.Strength.ready();

@@ -91,17 +91,19 @@ GangjiTools.register(T=>{
         save('bodyGoals',{...goals,[key]:lower?[lower,val('hi')?num('hi',lower,m.max,.1):lower]:null});close();
       },()=>{el('metric').onchange=()=>{const g=goals[val('metric')];el('lo').value=g?.[0]??'';el('hi').value=g?.[1]??'';};el('metric').onchange();});
   });
-  set('calculators',()=>show('计算工具',row(btn('strength','估算 1RM'),btn('bodyCalc','FFMI 与能量'))));
   set('strength',()=>show('估算 1RM',row(input('kg','重量 kg','','number'),input('reps','次数','','number'))+
     input('base','个人参照 1RM kg · 可选','','number')+note('Epley 估算，单次直接采用实际值。分数仅比较个人参照，不代表人群排名。'),'计算',()=>{
       const e=stats.e1rm(num('kg',.1,500,.1),num('reps',1,10));
       show('力量估算',note('1RM 约 '+e+' kg'+(val('base')?' · 个人参照 '+Math.round(100*e/num('base',.1,1000,.1))+'%':'')));
     }));
-  set('bodyCalc',()=>show('成人估算工具',row(input('kg','体重 kg','','number'),input('cm','身高 cm','','number'))+
-    row(input('fat','体脂率 %','','number'),input('age','年龄','','number'))+
-    select('sex','公式参数',{m:'男性',f:'女性'})+input('factor','自选活动系数','','number')+
+  set('bodyCalc',()=>{
+    const {latest={},bodySex}=model().personal;
+    show('FFMI 与能量',row(input('kg','体重 kg',latest.weight||'','number'),input('cm','身高 cm',latest.height||'','number'))+
+    row(input('fat','体脂率 %',latest.bodyFat||'','number'),input('age','年龄','','number'))+
+    select('sex','公式参数',{m:'男性',f:'女性'},bodySex==='female'?'f':'m')+input('factor','自选活动系数','','number')+
     note('按去脂体重和身高计算 FFMI，Mifflin–St Jeor 估算静息消耗后乘活动系数。结果只作参考。'),'计算',()=>{
       const w=num('kg',15,500,.1),h=num('cm',50,260,.1),fat=num('fat',.1,100,.1),age=num('age',18,100),factor=num('factor',1,3,.01);
       show('估算结果',note('FFMI '+(w*(1-fat/100)/(h/100)**2).toFixed(1)+' kg/m²\n每日能量消耗约 '+Math.round((10*w+6.25*h-5*age+(val('sex')==='m'?5:-161))*factor)+' kcal'));
-    }));
+    });
+  });
 });

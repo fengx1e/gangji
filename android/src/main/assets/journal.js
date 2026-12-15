@@ -41,7 +41,8 @@ GangjiTools.register(T=>{
   set('logDay',day=>{
     const end=Math.min(Date.now(),new Date(day+'T19:00').getTime());
     if(!end||day>stats.dayKey(Date.now()))throw Error('请选择今天或更早的日期。');
-    edit({session:'manual_'+Date.now().toString(36),startedAt:end-3600000,endedAt:end,name:'补录训练',marks:{},notes:{},moves:[]});
+    const start=Math.max(+new Date(day+'T00:00'),end-3600000);
+    edit({session:'manual_'+Date.now().toString(36),startedAt:start,endedAt:end,name:'补录训练',marks:{},notes:{},moves:[]});
   });
   function edit(r){
     let next=Math.max(0,...[...(r.kept||[]),...r.moves].flatMap(g=>g.sets.map(s=>s[0])))+1;

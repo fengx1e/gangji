@@ -24,6 +24,17 @@ public class GymProfilesTest {
         assertThrows(IllegalArgumentException.class, () -> GymProfiles.checked(data));
     }
 
+    @Test public void loadingChoicesSurviveBackupMergeAndStayBoundToSelectedEquipment() throws Exception {
+        JSONObject item = gym("home", "家里").put("equipment",new JSONArray().put("shoulder").put("quad").put("db"))
+                .put("loading", Wire.object("shoulder","plate","quad","pin","db","invalid","absent","both"));
+        JSONObject data = Wire.object("active","home","items",new JSONArray().put(item));
+        JSONObject restored = GymProfiles.merge(GymProfiles.empty(), data);
+        JSONObject kinds = restored.getJSONArray("items").getJSONObject(0).getJSONObject("loading");
+        assertEquals(2, kinds.length());
+        assertEquals("plate", kinds.getString("shoulder"));
+        assertEquals("pin", kinds.getString("quad"));
+    }
+
     @Test public void restoreOnlyAddsMissingGymsAndRetainsLocalSelection() throws Exception {
         JSONObject local = Wire.object("active", "home", "items", new JSONArray().put(gym("home", "本机")));
         JSONObject backup = Wire.object("active", "away", "items", new JSONArray()

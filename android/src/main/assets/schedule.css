@@ -1,0 +1,51 @@
+/* Inline schedule. The calendar shares the history grid and the app's glass selector. */
+.sc-modes .ins-seg-btn { padding:9px 3px; }
+#t-schedule { display:grid; gap:10px; }
+#t-schedule .tool-note { margin:0 4px; }
+#t-schedule section { padding:12px; border-radius:19px; border:1px solid var(--border); gap:0; }
+#t-schedule button { appearance:none; border:none; font:inherit; background:none; color:inherit; padding:0; cursor:pointer; }
+#t-schedule button:disabled,.tool-panel:has(#t-schedule) #t-ok:disabled { opacity:.35; cursor:default; }
+.sc-head,.sc-focus,.sc-options header,#t-schedule [data-sc=plan],.sc-head button {
+  display:flex; align-items:center; gap:7px;
+}
+#t-schedule .sc-head button { justify-content:center; min-width:34px; min-height:34px; border-radius:50%; color:var(--ink-soft); }
+#t-schedule .sc-head [data-sc=expand] { border-radius:10px; margin-right:auto; color:var(--ink-strong); font-size:16px; font-weight:750; }
+.sc-head [data-sc=expand] svg { transform:rotate(90deg); width:14px; }
+.sc-head [aria-expanded=true] svg { transform:rotate(-90deg); }
+.sc-head [data-sc=prev] svg { transform:rotate(180deg); }
+#t-schedule .sc-head [data-sc=home] { color:var(--accent); font-size:12px; }
+#t-schedule .sc-head button:active,#t-schedule [data-sc=plan]:active { background:var(--surface-2); }
+.sc-dates { touch-action:pan-y; margin:9px 0 12px; }
+.sc-dates .cal-weekdays { color:var(--muted); margin-bottom:5px; }
+#t-schedule .sc-dates [data-date] {
+  position:relative; min-width:0; font-size:14px; height:40px; border-radius:13px;
+  font-weight:650; font-variant-numeric:tabular-nums; padding-bottom:4px; color:var(--ink);
+}
+#t-schedule [data-date][aria-current] { box-shadow:inset 0 0 0 1px var(--accent-border); color:var(--accent); }
+#t-schedule .sc-dates [data-date][aria-pressed=true] { color:var(--accent-ink); background:var(--accent); }
+.sc-dates .scheduled::after { content:""; position:absolute; left:calc(50% - 2px); bottom:5px; width:4px; height:4px; border-radius:50%; background:var(--accent); }
+.sc-dates [aria-pressed=true].scheduled::after { background:currentColor; }
+.sc-focus { padding:12px 2px 1px; border-top:1px solid var(--border); }
+.sc-focus div { flex:1; min-width:0; }
+.sc-focus small,.sc-options small { color:var(--muted); font-size:12px; }
+.sc-focus strong { color:var(--ink-strong); display:block; margin-top:4px; overflow-wrap:anywhere; font-size:15px; }
+#t-schedule .sc-focus button { color:var(--accent); background:var(--accent-soft); border-radius:13px; font-size:13px; padding:9px 13px; font-weight:700; }
+#t-schedule .sc-focus [data-sc=skip] { background:none; color:var(--muted); padding-inline:7px; }
+.sc-warning { margin:10px 0 0; font-size:13px; color:var(--rest); line-height:1.5; }
+.sc-options header { justify-content:space-between; padding:2px 2px 8px; }
+.sc-options b { font-size:15px; }
+#t-schedule .sc-options { padding-bottom:5px; }
+#t-schedule [data-sc=plan] { gap:11px; min-height:46px; text-align:left; color:var(--ink-soft); padding:6px 2px; font-size:14px; }
+#t-schedule [data-sc=plan]+button { border-top:1px solid var(--border); }
+.sc-options span { flex:1; overflow-wrap:anywhere; }
+.sc-options i { display:grid; place-items:center; width:22px; height:22px; background:var(--surface-2); border-radius:8px; color:var(--muted); font-size:12px; font-weight:700; font-style:normal; }
+.sc-options .sc-check { border-radius:50%; border:1px solid var(--border-strong); background:none; }
+.sc-options [aria-pressed=true] i { color:var(--accent); background:var(--accent-soft); }
+.sc-options [aria-pressed=true] .sc-check { background:var(--accent); border-color:transparent; color:var(--accent-ink); font-size:14px; }
+@media(max-width:355px) {
+  #t-schedule section { padding-inline:9px; }
+  .sc-head { gap:2px; }
+  .sc-modes .ins-seg-btn { font-size:12px; }
+  .sc-dates .cal-grid,.sc-dates .cal-weekdays { gap:2px; }
+  #t-schedule .sc-dates [data-date] { height:36px; }
+}

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>杠迹 · 器材对照图册</title>
+<style>
+:root{font:15px/1.58 system-ui,"Microsoft YaHei",sans-serif;color:#1c211d;background:#f4f5f2;--ink:#181d19;--muted:#616a63;--line:#d9ded6;--green:#c8f663}
+*{box-sizing:border-box}
+body,h1,h2,h3,h4,p,figure{margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #588924;outline-offset:3px}
+button:disabled{opacity:.42;cursor:default}
+a{color:#396729;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+main,header>div{width:min(calc(100% - 80px),1164px);margin:auto}
+header{background:var(--ink);color:white}
+header>div,.row,.actions,.group,.brand{display:flex;align-items:center;gap:10px}
+.row,header>div{justify-content:space-between}
+header>div{height:62px}
+.brand{font-style:italic;font-size:20px;font-weight:900;letter-spacing:1px}
+.mark{display:flex;align-items:center;gap:3px;height:28px;transform:skew(-13deg)}
+.mark b{height:22px;width:6px;border-radius:2px;background:var(--green)}
+.mark b:nth-child(2){height:12px}
+header small{font-size:12px;font-weight:500;letter-spacing:2px;color:#e0e8d8}
+header button{color:var(--green);font-size:14px;font-weight:600;padding:10px 0 10px 10px}
+.intro{margin:28px 0 22px;align-items:end;flex-wrap:wrap}
+h1{font-size:clamp(26px,3vw,35px);line-height:1.3;letter-spacing:-1px}
+#summary{font-size:14px;margin-top:6px;color:var(--muted);font-variant-numeric:tabular-nums}
+.find{display:flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;gap:9px;padding:0 14px;height:45px;color:#586158}
+.find:focus-within{border-color:#659433;box-shadow:0 0 0 2px #dbefbc}
+.find input{width:222px;background:none;border:0;outline:none;font-size:15px}
+.group{flex-wrap:wrap;gap:6px}
+.group button,.switch button{border-radius:10px;font-weight:600;font-size:14px;padding:9px 13px;white-space:nowrap}
+.group button:hover,.switch button:hover{background:#e4e8e0}
+.group button[aria-pressed="true"],.switch button[aria-pressed="true"]{background:var(--ink);color:white}
+.filters{margin-top:16px;margin-bottom:16px;border-top:1px solid var(--line);padding-top:15px;font-size:13px;color:#505951;flex-wrap:wrap}
+.filters label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:540}
+input[type=checkbox]{accent-color:#365b13;width:16px;height:16px;margin:0}
+.filters .actions{gap:18px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(199px,1fr));gap:15px}
+.card{background:#fff;min-width:0;text-align:left;border-radius:17px;padding:0;overflow:hidden;box-shadow:0 1px 2px #28322112;transition:box-shadow .18s,transform .18s}
+@media(hover:hover){.card:hover{box-shadow:0 6px 25px #1e37191f;transform:translateY(-2px)}}
+.card img{width:100%;aspect-ratio:1;display:block;background:#e6e6e6}
+.caption{padding:13px 15px 15px;display:block}
+.caption b{font-size:16px;letter-spacing:-.3px}
+.caption small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.pair{display:inline-block;border-radius:6px;font-size:11px;padding:2px 6px;font-weight:600;white-space:nowrap;line-height:1.6;color:#365018;background:#e9f4db}
+.none{grid-column:1/-1;padding:64px 15px;text-align:center;color:var(--muted);font-size:16px}
+.none button{padding:8px;font-weight:600;color:#365f21;text-decoration:underline}
+footer{color:var(--muted);font-size:13px;margin:25px 0 40px;max-width:900px}
+body:has(dialog[open]){overflow:hidden}
+dialog{border:0;padding:0;border-radius:22px;background:#fff;color:var(--ink);width:min(850px,94vw);max-height:93dvh;box-shadow:0 20px 80px #09100444;overscroll-behavior:contain}
+dialog::backdrop{background:#0b100dc2;backdrop-filter:blur(5px)}
+.nav{position:sticky;top:0;background:#fff;z-index:2;padding:18px 25px 14px;border-bottom:1px solid #edf0ec}
+h2{font-size:23px;line-height:1.35}
+.nav small{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.nav button,.close{height:36px;min-width:36px;border-radius:50%;background:#f0f2ef;font-size:23px;line-height:1;padding:0}
+.nav button:hover,.close:hover{background:#e2e8dd}
+.close{margin-left:5px}
+.inside{padding:15px 25px 23px}
+#guide{font-size:14px;color:#444d45}
+.switch{display:flex;gap:5px;margin-top:12px;flex-wrap:wrap}
+.switch button{font-size:13px;padding:7px 12px;background:#f2f4ef}
+#compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+figure{min-width:0}
+figcaption{margin-top:9px;font-size:14px;font-weight:700}
+figure p{font-size:13px;color:#485248;line-height:1.65;margin-top:4px}
+figure a{font-size:12px}
+.enlarge{width:100%;display:block;position:relative;overflow:hidden;aspect-ratio:1;cursor:zoom-in;background:#e9e9e9;border-radius:14px;padding:0}
+.enlarge img{display:block;object-fit:contain;width:100%;height:100%}
+.enlarge span{position:absolute;bottom:10px;right:10px;width:28px;height:28px;border-radius:50%;font-size:20px;background:#fff;color:#323d35;line-height:28px}
+#notes{border-top:1px solid var(--line);padding-top:11px;font-size:13px}
+#notes p{color:var(--muted);margin-top:4px}
+#notes strong{color:var(--ink)}
+#large{width:max-content;max-width:98vw;border-radius:14px;background:#f8faf7}
+#large .close{position:sticky;right:8px;top:8px;float:right;margin:0 8px -36px 0;background:var(--ink);color:white}
+#large img{display:block;width:min(88dvh,92vw,900px);height:min(88dvh,92vw,900px);object-fit:contain;cursor:zoom-in}
+#large img.zoom{width:max(124vw,125dvh);height:auto;cursor:zoom-out}
+@media(max-width:760px){
+  main,header>div{width:calc(100% - 32px)}
+  header>div{height:54px}
+  .intro{margin:20px 0 10px;gap:15px}
+  #summary{font-size:12px}
+  .find,.find input{width:100%}
+  .group,.switch{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .group button{font-size:13px;padding:8px 11px}
+  .filters{margin:11px 0 14px;padding-top:12px}
+  .filters .actions{gap:12px}
+  #grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .caption{padding:10px 11px 11px}
+  .caption b{font-size:14px}
+  .caption small{font-size:11px}
+  .pair{font-size:10px;padding:2px 4px}
+  .caption .row{gap:2px;align-items:start}
+  .card{border-radius:14px}
+  dialog{width:96vw;max-height:96dvh;border-radius:16px}
+  .inside{padding:14px 15px 18px}
+  .nav{padding:14px 15px}
+  h2{font-size:19px}
+  .nav .actions{gap:5px}
+  #compare{gap:10px}
+  .enlarge{border-radius:10px}
+  .enlarge span{right:5px;bottom:5px;width:23px;height:23px;font-size:16px;line-height:23px}
+  .switch button{font-size:12px;padding:7px 8px}
+  figure p{font-size:12px}
+}
+@media(max-width:349px){
+  main,header>div{width:calc(100% - 24px)}
+  #grid{grid-template-columns:1fr 1fr}
+  .pair{display:none}
+  .nav button{min-width:30px;height:30px}
+  #summary{font-size:11px}
+}
+</style>
+<header><div><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i>杠迹</div>
+<button id="detail">如何区分挂片和插片　↗</button></div></header>
+<main>
+  <section class="row intro">
+    <div><h1>器材对照图册</h1><p id="summary"></p></div>
+    <label class="find"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" id="search" placeholder="搜索器材或部件" aria-label="搜索器材或部件"></label>
+  </section>
+  <nav class="group" aria-label="器材分类" id="groups"></nav>
+  <div class="row filters"><div class="actions"><label><input type="checkbox" id="paired">可对比配重</label>
+    <label><input type="checkbox" id="photos">附有实拍</label></div><span id="count" aria-live="polite"></span></div>
+  <section id="grid" aria-label="器材列表"></section>
+  <footer>点开器材查看两种角度、结构要点和实物参考。模型用于识别器材，尺寸、传动细节和运动范围以现场机型为准。图册可离线浏览，只有点开外部参考链接时才会联网。</footer>
+</main>
+<dialog id="viewer" aria-labelledby="title">
+  <div class="row nav"><div><small id="group"></small><h2 id="title"></h2></div>
+    <div class="actions"><button id="prev" aria-label="上一件">‹</button><button id="next" aria-label="下一件">›</button>
+    <button class="close" aria-label="关闭详情" autofocus>×</button></div></div>
+  <div class="inside"><p id="guide"></p><div class="switch" id="switch"></div>
+    <div id="compare"></div><div id="notes"></div></div>
+</dialog>
+<dialog id="large" aria-label="图片放大"><button class="close" aria-label="返回对照">×</button><img alt=""></dialog>
+<script>
+'use strict';
+const catalog=/* CATALOG */;
+const byId=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const link=(label,url)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
+const label=v=>({pin:'插片式',plate:'挂片式'}[v.type]||'');
+const gallery=catalog.filter(r=>r.id!=='detail'),detail=catalog.find(r=>r.id==='detail');
+const groups=['全部',...new Set(gallery.map(r=>r.group))];
+const viewer=byId('viewer'),large=byId('large'),zoom=large.querySelector('img');
+const first=['legpress','press','rack','rower','air','hip','pulldown','smith','seatedcurl','treadmill'];
+let group=0,active,filtered=[],angle=0,real=false,pick=0;
+byId('summary').textContent=[gallery.length+' 类器材',gallery.filter(r=>r.variants.length>1).length+' 类配重对照',
+  gallery.filter(r=>r.photo).length+' 张实拍',catalog.flatMap(r=>r.variants).length+' 个 Blender 场景'].join('  ·  ');
+byId('groups').innerHTML=groups.map((g,i)=>'<button data-group="'+i+'">'+esc(g)+'</button>').join('');
+function refresh(){
+  for(const b of byId('groups').children)b.setAttribute('aria-pressed',Number(b.dataset.group)===group);
+  const q=byId('search').value.trim().toLowerCase();
+  filtered=gallery.filter(r=>(!group||groups[group]===r.group)&&(!byId('paired').checked||r.variants.length>1)
+    &&(!byId('photos').checked||r.photo)&&(!q||[r.title,r.id,r.guide,r.group,...r.variants.map(v=>label(v)+v.check)]
+    .some(t=>t.toLowerCase().includes(q))));
+  const rank=r=>first.includes(r.id)?first.indexOf(r.id):first.length;
+  if(!group&&!q)filtered.sort((a,b)=>rank(a)-rank(b));
+  byId('count').textContent=filtered.length+' / '+gallery.length+' 类';
+  byId('grid').innerHTML=filtered.map((r,i)=>{
+    const v=r.variants.find(v=>v.type===r.primary)||r.variants[0];
+    const sub=[r.variants.length>1?'挂片 / 插片':'双视角',...(r.photo?['实拍']:[])].join(' · ');
+    return '<button class="card" data-item="'+i+'"><img alt="" loading="lazy" src="'+v.views[0]+'">'+
+      '<span class="caption"><span class="row"><b>'+esc(r.title)+'</b>'+(r.variants.length>1?'<span class="pair">双款</span>':'')+
+      '</span><small>'+sub+'</small></span></button>';
+  }).join('')||'<div class="none">没有符合的器材。<button id="reset">重置筛选</button></div>';
+}
+byId('groups').onclick=e=>{
+  if(e.target.dataset.group===undefined)return;
+  group=Number(e.target.dataset.group);
+  refresh();
+  e.target.scrollIntoView({block:'nearest',inline:'nearest'});
+};
+for(const id of ['search','paired','photos'])byId(id).oninput=refresh;
+byId('grid').onclick=e=>{
+  if(e.target.id==='reset'){
+    group=0;
+    byId('search').value='';
+    byId('paired').checked=byId('photos').checked=false;
+    refresh();
+    return;
+  }
+  const b=e.target.closest('[data-item]');
+  if(b)openItem(filtered[Number(b.dataset.item)]);
+};
+byId('detail').onclick=()=>openItem(detail);
+function openItem(row){
+  active=row;
+  pick=Math.max(0,row.variants.findIndex(v=>v.type===row.primary));
+  real=false;
+  angle=0;
+  const i=filtered.indexOf(row);
+  byId('prev').disabled=i<=0;
+  byId('next').disabled=i<0||i>=filtered.length-1;
+  byId('group').textContent=row.group+(i<0?'':'　'+(i+1)+' / '+filtered.length);
+  byId('title').textContent=row.title;
+  byId('guide').textContent=row.guide;
+  paint();
+  if(!viewer.open)viewer.showModal();
+  viewer.scrollTop=0;
+}
+function move(direction){
+  const i=filtered.indexOf(active);
+  if(i>=0&&filtered[i+direction])openItem(filtered[i+direction]);
+}
+byId('prev').onclick=()=>move(-1);
+byId('next').onclick=()=>move(1);
+viewer.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft')move(-1);
+  if(e.key==='ArrowRight')move(1);
+});
+const photoButton=(title,src)=>'<button class="enlarge" aria-label="放大'+esc(title)+'"><img alt="'+esc(title)+'" src="'+src+'"><span aria-hidden="true">＋</span></button>';
+function modelCard(v,n){
+  const title=[label(v),n?'第二视角':'主视角'].filter(Boolean).join(' · ');
+  return '<figure>'+photoButton(active.title+' '+title,v.views[n])+'<figcaption>'+title+'</figcaption>'+
+    '<p>'+esc(v.check)+'</p>'+link('参考实物 · '+v.label,v.reference)+'</figure>';
+}
+function realCard(p){
+  return '<figure>'+photoButton(active.title+' 实拍',p.image)+'<figcaption>同类器材实拍</figcaption>'+
+    '<p>摄影　'+esc(p.author)+' · '+link(p.license,p.terms)+'<br>按原比例缩放并转换为 WebP，保留原许可。</p>'+
+    link('Wikimedia Commons 原图',p.url)+'</figure>';
+}
+function paint(){
+  const {variants,photo}=active,paired=variants.length>1;
+  const toggle=(id,text,selected)=>'<button data-switch="'+id+'" aria-pressed="'+selected+'">'+text+'</button>';
+  byId('switch').innerHTML=((paired||real)?toggle('angle0','主视角',!angle)+toggle('angle1','第二视角',!!angle):'')+
+    (photo?toggle('real',real?'返回模型对照':'对比实拍',real):'')+(paired&&real?toggle('pick',pick?'切换挂片式':'切换插片式',false):'');
+  byId('compare').innerHTML=real?modelCard(variants[pick],angle)+realCard(photo):
+    paired?variants.map(v=>modelCard(v,angle)).join(''):modelCard(variants[0],0)+modelCard(variants[0],1);
+  const items=real?[variants[pick]]:variants;
+  const fixes=items.filter(v=>v.fix);
+  const same=fixes.length>1&&fixes.every(v=>v.fix===fixes[0].fix);
+  byId('notes').innerHTML='<strong>场景复核</strong><p>'+items.map(v=>esc(v.key)+'.blend　'+v.objects+' 个部件').join('　／　')+
+    '</p>'+(same?[fixes[0]]:fixes).map(v=>'<p>'+(same||!label(v)?'':label(v)+'　')+esc(v.fix)+'</p>').join('')+
+    '<p>已复查装配、支撑位置和两台相机的取景。静态识别模型不用于加工或安装。</p>';
+}
+byId('switch').onclick=e=>{
+  const id=e.target.dataset.switch;
+  if(!id)return;
+  if(id==='real')real=!real;
+  if(id==='angle0'||id==='angle1')angle=Number(id.slice(-1));
+  if(id==='pick')pick=1-pick;
+  paint();
+  byId('switch').querySelector('[data-switch="'+id+'"]')?.focus({preventScroll:true});
+};
+byId('compare').onclick=e=>{
+  const img=e.target.closest('button')?.querySelector('img');
+  if(!img)return;
+  zoom.classList.remove('zoom');
+  zoom.src=img.src;
+  zoom.alt=img.alt;
+  large.showModal();
+  large.scrollLeft=large.scrollTop=0;
+};
+zoom.onclick=e=>{
+  const rect=zoom.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+  zoom.classList.toggle('zoom');
+  large.scrollLeft=x*zoom.width-large.clientWidth/2;
+  large.scrollTop=y*zoom.height-large.clientHeight/2;
+};
+for(const popup of [viewer,large]){
+  popup.querySelector('.close').onclick=()=>popup.close();
+  popup.onclick=e=>{
+    const r=popup.getBoundingClientRect();
+    if(e.target===popup&&(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom))popup.close();
+  };
+}
+refresh();
+</script>
+</html>

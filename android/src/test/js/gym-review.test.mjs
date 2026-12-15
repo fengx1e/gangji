@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const window = {};
-for (const file of ['catalog','stats','gym-catalog','gyms','review']) {
+for (const file of ['catalog','stats','gym-catalog','gear-art','gear-guide','gear-photos','gyms','review']) {
   const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(url, 'utf8'), {window});
 }
@@ -79,4 +79,98 @@ test('long prompts stop at movement boundaries and disclose omitted detail', () 
   assert.ok(text.length <= 20000);
   assert.match(text,/共 600 次/);
   assert.match(text,/部分明细因篇幅省略/);
+});
+
+test('equipment illustrations cover the inventory and explicit loading rules keep generic moves',()=>{
+  const art=window.GangjiGearArt;
+  const codes=Object.values(equipment.groups).flatMap(Object.keys);
+  const drawings=codes.map(id=>art.photo(id));
+  assert.equal(new Set(drawings).size,codes.length);
+  for(const photo of drawings)assert.match(photo,/class="gear-photo model-[a-z-]+"/);
+  for(const [id,type] of gyms.needsType){
+    const codes=gyms.requirements.get(id);
+    assert.equal(codes.length,1);
+    const code=codes[0];
+    assert.ok(art.variants.has(code),id);
+    assert.ok(window.GangjiGearGuide[code]);
+    const allowed=choice=>gyms.filter({equipment:codes,loading:{[code]:choice}})({k:id});
+    for(const v of ['both',undefined,type])assert.ok(allowed(v),id);
+    assert.equal(allowed(type==='pin'?'plate':'pin'),false,id);
+  }
+  const gym={equipment:['shoulder'],loading:{shoulder:'pin'}};
+  assert.ok(gyms.filter(gym)({k:'gj_0124'}));
+  assert.match(gyms.names(gym)[0],/插片式/);
+});
+
+test('inventory explains baseline, single-equipment and combined matches',()=>{
+  const count=equipment=>gyms.coverage({equipment});
+  assert.deepEqual({...count([])},{base:238,additional:0,matched:238,total:1068});
+  assert.equal(count(['db']).matched,339);
+  assert.equal(count(['db','bench']).matched,399);
+  assert.equal(count(Object.values(equipment.groups).flatMap(Object.keys)).matched,1068);
+});
+
+test('machine anatomy and loading options are independent',()=>{
+  const art=window.GangjiGearArt;
+  assert.equal(art.variants.size,31);
+  for(const code of art.variants){
+    assert.ok(window.GangjiGearGuide[code]);
+    for(const type of ['pin','plate']){
+      const shown=art.example(code,type);
+      assert.ok(art.paired(code));
+      assert.equal(shown,type);
+      assert.ok(art.photo(code,type).includes('data-image="'+code+'-'+shown+'"'));
+      assert.ok(art.detail(type).includes('data-image="detail-'+type+'"'));
+    }
+  }
+});
+
+test('Blender views and thumbnails cover every machine, loading system and close-up exactly once',()=>{
+  const art=window.GangjiGearArt, guide=window.GangjiGearGuide;
+  const assets=new URL('../../main/assets/',import.meta.url);
+  const manifest=JSON.parse(readFileSync(new URL('../../../../tools/gear-studio/models.json',import.meta.url)));
+  const codes=Object.values(equipment.groups).flatMap(Object.keys);
+  assert.equal(codes.length,95);
+  const keys=codes.flatMap(id=>art.paired(id)?[id+'-pin',id+'-plate']:[id]);
+  keys.push('detail-pin','detail-plate');
+  assert.deepEqual(manifest.map(x=>x.key).sort(),keys.sort());
+  const css=readFileSync(new URL('gear-models.css',assets),'utf8');
+  const files=[];
+  for(const row of manifest){
+    const {id,key,type}=row;
+    assert.match(row.reference,/^https:\/\//);
+    assert.ok(row.check && row.primary.length===3 && row.secondary.length===3,key);
+    assert.notDeepEqual(row.primary,row.secondary);
+    if(id!=='detail')assert.ok(guide[id],id);
+    for(const [view,suffix] of [['main',''],['side','-side'],['thumb','-thumb']]){
+      const style='model-'+key+suffix;
+      const file=key+suffix+'.webp';
+      const html=art.photo(id==='detail'?key:id,type,view);
+      assert.ok(html.includes('class="gear-photo '+style+'"'),key);
+      assert.ok(html.includes('data-image="'+key+'"'),key);
+      assert.ok(css.includes('.'+style+' { background-image:url("gear-models/'+file+'"); }'),file);
+      const data=readFileSync(new URL('gear-models/'+file,assets));
+      assert.equal(data.toString('ascii',8,12),'WEBP',file);
+      files.push(file);
+    }
+  }
+  assert.deepEqual(readdirSync(new URL('gear-models/',assets)).sort(),files.sort());
+  assert.ok(!readdirSync(assets).some(f=>/^gear-\d+\.webp$/.test(f)));
+});
+
+test('real equipment photos ship with local credits and a license for each source',()=>{
+  const photos=window.GangjiGearPhotos;
+  const asset=file=>readFileSync(new URL('../../main/assets/'+file,import.meta.url));
+  const credits=asset('licenses/gear-photos.txt').toString(),css=asset('gyms.css').toString();
+  const ids=Object.values(equipment.groups).flatMap(Object.keys).filter(id=>photos.source(id));
+  assert.equal(ids.length,34);
+  for(const id of ids){
+    const src=photos.source(id),path='gear-photos/'+id+'.webp';
+    assert.equal(asset(path).toString('ascii',8,12),'WEBP');
+    assert.ok(css.includes('url("'+path+'")'));
+    assert.ok(photos.image(id).includes('real-'+id+'"'));
+    assert.ok(src.url.startsWith('https://commons.wikimedia.org/wiki/File:'));
+    const record=credits.split('\n\n').find(row=>row.includes(path));
+    for(const value of [src.author,src.license,src.url,src.terms])assert.ok(value && record.includes(value),id);
+  }
 });

@@ -117,13 +117,15 @@
     document.getElementById('switch-data').onclick=()=>switchMode(sample?'normal':'sample');
     if(!sample)return;
     const T=window.GangjiTools;
+    if(root.hasAttribute('data-tutorial'))T.open('tutorial','welcome');
     document.getElementById('guide').onclick=()=>T.show('体验指南',
+      T.row(T.btn('tutorial','新手教程','welcome'),T.btn('tutorial','进阶教程','advanced'))+
       T.note('初始样本包含 42 次训练、12 次身体测量和 3 个场地。这里的操作只改变模拟记录。退出后可回到原预览。')+
-      ['训练 · 查看推日的加重建议和拉日的减载建议，开始训练可点上次表现。',
-       '动作库 · 切换收藏、最近和常用，试试不同场地的器械筛选。',
+      ['训练 · 在排程与轮换中点月份展开日历。推日和拉日可查看加重、减载建议。',
+       '动作库 · 编辑「街角健身房」并搜索推肩，点「配重对照」对比挂片和插片。',
        '历史 · 按日期查看、补录训练或整理重复动作。',
        '分析 · 点选正背面肌群查看负荷和推荐动作，在训练进度看热力图和周期对比，到训练复盘查看月报、生成 AI 提示词。',
-       '我的 · 切换体重、体脂与腰围，查看目标区间。'].map(t=>'<section>'+T.esc(t)+'</section>').join('')+
+       '我的 · 点趋势图查看身体记录，滑动切换指标。图下方可直接打开两种计算器。'].map(t=>'<section>'+T.esc(t)+'</section>').join('')+
       T.row(T.btn('resetSample','重新生成样本'),T.btn('clearSample','清除样本并退出')));
     for(const reset of [true,false]){
       T.set(reset?'resetSample':'clearSample',()=>T.show(reset?'重置模拟记录':'清除模拟记录',
