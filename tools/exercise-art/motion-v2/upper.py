@@ -546,7 +546,11 @@ def build(scene, pose, body, exercise, out):
     from variants import variant_for
 
     variant = variant_for(exercise) if exercise.asset_group == "dumbbells" else None
-    if exercise.asset_group == "posterior_support":
+    if exercise.asset_group == "small_props":
+        from portable import small_template
+
+        constructor = small_template(exercise)
+    elif exercise.asset_group == "posterior_support":
         from rear_frame import posterior_template
 
         constructor = posterior_template(exercise)

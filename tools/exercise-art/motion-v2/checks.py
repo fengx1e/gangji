@@ -313,6 +313,8 @@ def check(scene, pose, body, control, template, out):
                 "sync_mm": sync,
                 "drift_mm": drift,
             }
+            if hasattr(template, "sample_metrics"):
+                row["motion_sample"] = template.sample_metrics(p, ids)
             cache[cache_key] = row
         rows.append(dict(row, rotation_step_deg=rotations))
         for test, limit in (("penetration_mm", 5), ("contact_mm", 10)):

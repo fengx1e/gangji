@@ -316,6 +316,7 @@ def run(key, args, data=None):
             "lower_lever",
             "sled_station",
             "posterior_support",
+            "small_props",
         )
         or ex.params.get("cycle") in ("sequence", "gait")
         or ex.motion
