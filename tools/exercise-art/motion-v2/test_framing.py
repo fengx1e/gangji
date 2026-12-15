@@ -279,6 +279,83 @@ class FramingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Disconnected"):
             check_support_contacts(p, [r])
 
+    def test_straight_legs_and_dorsiflexion(self):
+        params = {
+            "equipment": "dumbbell",
+            "lower_variant": "dorsiflexion",
+            "body_setup": "seated",
+            "leg_shape": "straight",
+        }
+        contacts = {"chest_pad": 2}
+        for side in "LR":
+            contacts.update(
+                {"foot." + side: 0.3, side + " bell": 1.4, "palm / thigh." + side: 1.5}
+            )
+        rows = [
+            {
+                "frame": f,
+                "travel": t,
+                "joints": {"knee_L": 11.5, "knee_R": 11.5},
+                "contact_mm": contacts.copy(),
+                "motion_sample": {
+                    "toe_z_mm.L": 65 + 110 * t,
+                    "toe_z_mm.R": 65 + 110 * t,
+                },
+            }
+            for f, t in ((1, 0), (19, 0.5), (38, 1), (90, 0))
+        ]
+        check_support_contacts(params, rows)
+        for index, group, key, invalid in (
+            (1, "joints", "knee_R", 72),
+            (1, "contact_mm", "foot.R", 2),
+            (1, "contact_mm", "L bell", 6),
+            (2, "motion_sample", "toe_z_mm.L", 65),
+            (2, "contact_mm", "palm / thigh.R", 3),
+        ):
+            with self.subTest(key):
+                prior = rows[index][group][key]
+                rows[index][group][key] = invalid
+                with self.assertRaises(ValueError):
+                    check_support_contacts(params, rows)
+                rows[index][group][key] = prior
+        cuff = {
+            "equipment": "cable",
+            "attachment": "ankle_cuff",
+            "leg_shape": "straight",
+        }
+        rows[1]["joints"]["knee_R"] = 89
+        check_support_contacts(cuff, rows)
+        rows[1]["joints"]["knee_L"] = 30
+        with self.assertRaisesRegex(ValueError, "Straight leg"):
+            check_support_contacts(cuff, rows)
+
+    def test_hip_load_alignment(self):
+        params = {
+            "equipment": "dumbbell",
+            "load_position": "hips",
+            "leg_shape": "figure_four",
+        }
+        metrics = {"support_hip_x_mm": 103, "bell_x_mm": 104, "bell_minus_hip_y_mm": 18}
+        row = {
+            "frame": 7,
+            "contact_mm": {
+                "hip / weight": 0.6,
+                "figure four / ankle": 0.5,
+                "grip_surface.L": 2.5,
+                "grip_surface.R": 1.6,
+            },
+            "motion_sample": metrics,
+        }
+        check_support_contacts(params, [row])
+        metrics["bell_x_mm"] = 0
+        with self.assertRaisesRegex(ValueError, "pelvic"):
+            check_support_contacts(params, [row])
+        params["leg_shape"] = "bent_knee"
+        check_support_contacts(params, [row])
+        metrics["bell_minus_hip_y_mm"] = 109
+        with self.assertRaisesRegex(ValueError, "pelvic"):
+            check_support_contacts(params, [row])
+
     def test_support_on_both_sides(self):
         c = {
             label + "." + s: 0.5

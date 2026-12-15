@@ -637,6 +637,66 @@ def check_support_contacts(params, rows, toe_hold=False):
             else "upper arm / preacher"
         )
         expected.update({label: 4, "distal arm / preacher": 4})
+    seated_ankle = (
+        params.get("equipment") == "dumbbell"
+        and params.get("lower_variant") == "dorsiflexion"
+        and params.get("body_setup") == "seated"
+        and params.get("leg_shape") == "straight"
+    )
+    straight_cuff = (
+        params.get("equipment") == "cable"
+        and params.get("attachment") == "ankle_cuff"
+        and params.get("leg_shape") == "straight"
+    )
+    if seated_ankle or straight_cuff:
+        # A kneeling or standing brace can be flexed independently of
+        # the cuffed leg. The two feet move together for a shared bell.
+        for side in "LR" if seated_ankle else "L":
+            require(
+                all(
+                    0
+                    <= r["joints"].get("knee_" + side, math.inf)
+                    <= (15 if seated_ankle else 21)
+                    for r in rows
+                ),
+                f"Straight leg bent on side {side}",
+            )
+            if seated_ankle:
+                expected.update(
+                    {
+                        "chest_pad": 3,
+                        "foot." + side: 1,
+                        side + " bell": 2,
+                        "palm / thigh." + side: 2,
+                    }
+                )
+                heights = [r["motion_sample"]["toe_z_mm." + side] for r in rows]
+                require(
+                    all(math.isfinite(h) for h in heights)
+                    and max(heights) - min(heights) >= 80
+                    and min(h for h, r in zip(heights, rows) if r["travel"] > 0.99)
+                    >= heights[0] + 80,
+                    f"Incomplete toe lift on side {side}",
+                )
+    if params.get("equipment") == "dumbbell" and params.get("load_position") == "hips":
+        expected.update({"hip / weight": 3, "grip_surface.L": 3, "grip_surface.R": 3})
+        for row in rows:
+            m = row["motion_sample"]
+            # Compare the actual carrier with the two hip joints. For
+            # figure four the left (supporting) hip is the load centre.
+            require(
+                abs(
+                    m["bell_x_mm"]
+                    - (
+                        m["support_hip_x_mm"]
+                        if params["leg_shape"] == "figure_four"
+                        else 0
+                    )
+                )
+                < 12
+                and abs(m["bell_minus_hip_y_mm"]) <= 75,
+                f"Load off the pelvic crease at frame {row['frame']}",
+            )
     if not (toe_hold or reclined or expected):
         return
     if toe_hold:

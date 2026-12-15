@@ -158,7 +158,13 @@ class StandingHip(Cuff):
             self.loose("L", 1, "hips")
 
     def place(self, u):
-        self.p.set_pelvis((-0.073 if self.inward else -0.044, 0.011, 0.853))
+        self.p.set_pelvis(
+            (
+                -0.073 if self.inward else -0.044,
+                0.011,
+                0.853 if self.front or self.inward else 0.870,
+            )
+        )
         angle = radians(32 - 48 * u if self.inward else 2 + 38 * u)
         direction = unit(
             sin(angle),
@@ -166,7 +172,7 @@ class StandingHip(Cuff):
             -cos(angle),
         )
         length = (self.p.upper_leg_len + self.p.lower_leg_len) * (
-            0.988 if self.front or self.inward else 0.972
+            0.988 if self.front or self.inward else 0.992
         )
         self.ankles["L"] = self.joint("upperleg01", "L") + direction * length
         self.ankle_targets = self.ankles
@@ -275,14 +281,14 @@ class Kick(Cuff):
             )
             bent_leg(self.p, "R", self.ankles["R"], unit(0, 0, -1), 178, 0.046)
         else:
-            self.p.set_pelvis((-0.031, 0.018, 0.869), pitch_deg=22)
+            self.p.set_pelvis((-0.031, 0.018, 0.885), pitch_deg=22)
             self.p.set_spine(head_pitch_deg=-16)
             bent_leg(self.p, "R", self.ankles["R"], unit(-0.14, -1, 0), 0, 0.104)
         theta = radians(12 + 80 * u if self.bench else -3 + 53 * u)
         vec = unit(0.322 if self.bench else 0.097, sin(theta), -cos(theta))
         self.ankles["L"] = self.joint("upperleg01", "L") + vec * (
             self.p.upper_leg_len + self.p.lower_leg_len
-        ) * (0.989 if self.bench else 0.968)
+        ) * (0.989 if self.bench else 0.987)
         bent_leg(
             self.p,
             "L",

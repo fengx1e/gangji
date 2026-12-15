@@ -21,7 +21,7 @@ class HipExtension:
         self.crossed = ex.params["leg_shape"] == "figure_four"
         if self.crossed:
             self.skin_patches = ("leg.L", "leg.R", "foot.R")
-        self.shift = 0.034 if self.crossed else 0.0
+        self.shift = 0.104 if self.crossed else 0.0
         if ex.params["load_count"] != 1:
             raise ValueError("髋部横置负重需要一只哑铃")
         self.floor_back = ex.params["lower_variant"] == "bridge"
@@ -29,16 +29,16 @@ class HipExtension:
         self.single = ex.params["limb_mode"] == "unilateral"
         # Clear the flexing thigh so it cannot carry the plate off the pelvis.
         self.load_offset = (
-            0.068
+            0.002
             if self.crossed
-            else 0.015
+            else 0.037
             if self.single
-            else 0.079
+            else -0.026
             if self.raised
             else -0.067
         )
         if self.floor_back and self.raised:
-            self.load_offset = 0.083
+            self.load_offset = 0.063
         self.body = body
         self.p = pose
         self.gear = Equipment(scene)
@@ -79,6 +79,7 @@ class HipExtension:
                     (sign * 0.246, 0.505, 0.165),
                 )
         self.pivot = Vector((0, 0.403, self.base + 0.124))
+        self.fit = []
         self.place(0)
         sub = body.modifiers["Subdivision"]
         previous, sub.levels = sub.levels, sub.render_levels
@@ -88,9 +89,9 @@ class HipExtension:
             self.ankles[side].z += self.foot_z - float(
                 coords[ids["foot." + side], 2].min()
             )
-        self.fit = []
         # Fit the actual subdivided back patch to the pad through the full arc.
-        for u in np.linspace(0, 1, 11):
+        samples = 21 if not (self.single or self.raised) else 11
+        for u in np.linspace(0, 1, samples):
             self.place(u)
             for _ in range(2):
                 _, pts = geometry(body)
@@ -183,7 +184,8 @@ class HipExtension:
             if self.floor_back
             else 10
         )
-        if len(getattr(self, "fit", [])) == 11:
+        # Shared with the barbell bridge, which fits a different grid.
+        if getattr(self, "fit", None) and self.fit[-1][0] == 1.0:
             self.p.rig.location.z = float(np.interp(u, *np.array(self.fit).T[:2]))
             update()
         self.legs()
@@ -240,6 +242,8 @@ class HipExtension:
             rot = palm_rotation(
                 self.p.rig, side, Vector((s, 0, 0)), Vector((0, -1, 0)), s
             )
+            if self.crossed and side == "R":
+                rot = Matrix.Rotation(radians(22), 3, "Z") @ rot
             wrist = target - rot @ self.grip_offsets[side]
             solve(
                 self.p,
@@ -248,6 +252,8 @@ class HipExtension:
                 rot,
                 Vector((s * 1.55, 0.32, 0.14))
                 if self.floor_back and self.raised
+                else Vector((-1, 0.34, 0.28))
+                if self.crossed and side == "R"
                 else Vector((s * 0.8, 0.15, -0.3)),
             )
             goal = self.goals[side]
@@ -260,6 +266,16 @@ class HipExtension:
             )
             return [self.bell, *self.goals.values(), self.feet["R"]]
         return [self.bell, *self.goals.values()]
+
+    def sample_metrics(self, p, ids):
+        left = self.p.bone_world_head("upperleg01.L")
+        right = self.p.bone_world_head("upperleg01.R")
+        load = self.bell.matrix_world.translation
+        return {
+            "bell_x_mm": 1000 * load.x,
+            "support_hip_x_mm": 1000 * left.x,
+            "bell_minus_hip_y_mm": 1000 * (load.y - 0.5 * (left.y + right.y)),
+        }
 
     def measure(self, u, p, ids, patches, pen, contact):
         if self.crossed:
