@@ -283,6 +283,15 @@ public final class MainActivity extends Activity {
     }
 
     private final class Phone {
+        /** Read once per WebView. Keep the catalog out of training frames and user backups. */
+        @JavascriptInterface public String motions() {
+            try {
+                byte[] index = RemoteIO.read(getAssets().open("motions/index.json"), 256 * 1024);
+                return new JSONArray(new String(index, StandardCharsets.UTF_8)).toString();
+            } catch (java.io.IOException | JSONException ignored) {
+                return "[]";
+            }
+        }
         @JavascriptInterface public void ready() {
             runOnUiThread(() -> {
                 ready = true;

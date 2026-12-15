@@ -1,4 +1,4 @@
-import { readFileSync as read, writeFileSync as write, mkdirSync, copyFileSync, cpSync } from 'node:fs';
+import { readFileSync as read, writeFileSync as write, mkdirSync, copyFileSync, cpSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,18 +26,35 @@ for (const file of ['host.js','phone-local.css']) copyFileSync(join(root,'web',f
 copyFileSync(join(root,'core/build/web/core.js'),join(out,'core.js'));
 const markup = source
   .replace(/<meta http-equiv="Content-Security-Policy"[^>]+>/,
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' resource:; style-src 'self' 'unsafe-inline' resource:; img-src data: resource:; base-uri 'none'">`)
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' resource:; style-src 'self' 'unsafe-inline' resource:; img-src 'self' data: resource:; base-uri 'none'">`)
   .replace('<main id="body" class="app-body"></main>',
     '<main id="body" class="app-body"><p class="launch">正在加载来硬的…</p></main>')
   .replace('</head>', '<link rel="stylesheet" href="phone-local.css"></head>')
   .replace('<script src="phone.js">', '<aside hidden role="status" id="notice"></aside>\n  <script src="core.js"></script>\n  <script src="host.js"></script>\n  <script src="phone.js">');
 write(join(out,'phone.html'),markup);
 console.log('Staged phone UI from',files.length,'assets in',out);
-if (process.argv.includes('--project')) {
-  const { packProject } = await import('./project.mjs');
-  packProject(root, files);
-}
 if (process.argv.includes('--demo')) {
   const { makeDemo } = await import('./preview/build.mjs');
   makeDemo(markup, out, resolve(root,'../build'));
+}
+
+// Only the generated rawfile directory is refreshed. Keep the single-file demo portable.
+const target = join(out, 'motions');
+rmSync(target, {recursive:true, force:true});
+if (process.env.LAIYINGDE_MOTION_ASSETS) {
+  const motions = join(process.env.LAIYINGDE_MOTION_ASSETS, 'motions');
+  const keys = JSON.parse(read(join(motions, 'index.json'), 'utf8'));
+  mkdirSync(target);
+  for (const key of keys) {
+    if (!/^[a-z][a-z0-9_-]{0,63}$/.test(key)) throw Error('Invalid motion key');
+    copyFileSync(join(motions, key+'.webp'), join(target, key+'.webp'));
+  }
+  copyFileSync(join(motions, 'index.json'), join(target, 'index.json'));
+  const host = join(out, 'host.js');
+  write(host, '\'use strict\';\nwindow.LaiyingdeMotions = '+JSON.stringify(keys)+';\n'+read(host, 'utf8'));
+  files.push('motions');
+}
+if (process.argv.includes('--project')) {
+  const { packProject } = await import('./project.mjs');
+  packProject(root, files);
 }

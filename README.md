@@ -1,8 +1,10 @@
 # 来硬的 · 原杠迹
 
-0.4.5 开发版沿用原包名、签名、备份和计划码。手机「我的 → 骚话模式」可开启训练调侃，默认关闭。连接后小米表端同步开关，独立训练沿用最近一次选择。锁屏通知和分享图片保留常规文案。
+[0.5.0 测试版](docs/release-050.md)统一了 Android 手机、小米 Vela、安卓手表实验版及 HarmonyOS 手机的版本号。两端手机的全量测试包内置 1,068 项动作动图。部分画面仍在校对，仓库单独构建时可省略动图。
 
-> 0.4.4 测试包的[小米手表独立训练与模板缓存](docs/vela-offline.md)需要配套的 Android APK 和 Vela RPK。
+Android 手机与小米表沿用原包名、签名、备份和计划码。手机「我的 → 骚话模式」可开启训练调侃，默认关闭。连接后小米表端同步开关，独立训练沿用最近一次选择。锁屏通知和分享图片保留常规文案。
+
+> [小米手表独立训练与模板缓存](docs/vela-offline.md)需要配套的 Android APK 和 Vela RPK。
 >
 > 开发分支的功能与测试范围见[分批验收记录](docs/batches.md)。共享核心编译后运行 `node harmony/prepare.mjs --demo` 可生成带独立模拟记录的 `build/Gangji-Experience.html`。离线桌面工作台可通过 `node scripts/build-desk.mjs` 生成到 `build/Gangji-Desktop.html`。下方版本说明对应已发布版本。
 

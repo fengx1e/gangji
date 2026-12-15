@@ -5,6 +5,7 @@
   const LEGACY = window.LEGACY_EXERCISE_KEYS || {};
   const ATTRIBUTION = window.EXERCISE_ATTRIBUTION || '© Gym visual — https://gymvisual.com/';
   const BY_KEY = Object.create(null);
+  const bundledMotions = new Set(window.LaiyingdeMotions || JSON.parse(window.Strength?.motions?.() || '[]'));
   let localMedia = new Set();
   let customMedia = {};
   /** The custom exercise whose picture or clip the phone is converting and saving, or ''. */
@@ -44,7 +45,7 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.4.5';
+  const WATCH_VERSION = '0.5.0';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
   const GYMS = window.GangjiGyms;
   const THEMES = window.GangjiThemes;
@@ -377,7 +378,7 @@
     const file = ex ? (ex.o || ex.k).replace(/^ex_/, '') + '.gif' : '';
     const url = localMedia.has(file)
       ? 'https://appassets.androidplatform.net/exercise-media/' + file
-      : ex?.f;
+      : bundledMotions.has(ex?.k) ? 'motions/' + ex.k + '.webp' : ex?.f;
     if (!url) {
       return '<div class="gif-box gif-empty ' + sizeClass + '">' + (ex && ex.custom ? '<span>自定义</span>' : '—') + '</div>';
     }
@@ -1446,7 +1447,7 @@
         '<section class="card profile-card info-list">' +
         infoRow('来硬的', app.version) + infoRow('运行环境', app.platform) +
         infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
-        infoRow('手表', ui.model.status) + infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
+        infoRow('手表', ui.model.status) + infoRow('动作动图', mediaCountText()) + infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
         infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') +
         '</section><section class="card profile-card"><h2>本次运行日志</h2>' +
         '<div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
@@ -1466,7 +1467,7 @@
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
       infoRow('数据存储', '训练与身体记录默认保存在本机。主动开启 ChatGPT 同步会上传不含昵称和健身房的备份。WebDAV 加密快照含昵称和身体资料。其他模型只接收你确认的提示词。照片不进入备份。') +
       infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
-      infoRow('动作动图', ATTRIBUTION) +
+      infoRow('动作动图', bundledMotions.size ? mediaCountText() : ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card profile-card"><h2>手表</h2>' +
       '<p class="profile-note">首次使用或手表连不上时，先授权来硬的访问手表，再到小米运动健康确认手表在线。</p>' +
@@ -1474,7 +1475,7 @@
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></section>' +
       '<section class="card profile-card"><h2>安卓手表 · 实验</h2>' +
-      '<p class="profile-note">仅限已配对且支持经典蓝牙的测试设备。先在杠迹腕上点「连接手机」，再选择手表。手机应用进程重启后恢复小米联动。</p>' +
+      '<p class="profile-note">仅限已配对且支持经典蓝牙的测试设备。先在来硬的腕上点「连接手机」，再选择手表。手机应用进程重启后恢复小米联动。</p>' +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="androidWatch">连接安卓表</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="xiaomiWatch">切回小米手表</button></div></section>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +
@@ -1505,7 +1506,10 @@
   }
 
   function mediaCountText() {
-    return localMedia.size ? '本机已保存 ' + localMedia.size + ' 张动图' : '本机还没有动图';
+    const sources = [];
+    if (bundledMotions.size) sources.push('内置 ' + bundledMotions.size + ' 张动图');
+    if (localMedia.size) sources.push('已导入 ' + localMedia.size + ' 张动图');
+    return sources.join(' · ') || '本机还没有动图';
   }
 
   /** Nickname with the body type beside it (the muscle maps draw a male or female figure). */
@@ -1976,7 +1980,7 @@
             muscleLabels(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
-              '<div style="font-size:11px;color:var(--dim);">' + esc(ATTRIBUTION) + '</div>' +
+              '<div style="font-size:11px;color:var(--dim);">' + esc(bundledMotions.has(ex.k) && !localMedia.has((ex.o || ex.k).replace(/^ex_/, '') + '.gif') ? '来硬的 · 动作演示预览，部分画面仍在校对' : ATTRIBUTION) + '</div>' +
             '</div>') +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
             (tips ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">注意事项</div>' + tips + '</div>' : '') +

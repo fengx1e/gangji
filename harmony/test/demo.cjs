@@ -16,7 +16,7 @@ function phoneAssets(hap) {
   const api = JSON.parse(read('pack.info').toString()).summary.modules[0].apiVersion;
   assert.equal(api.compatible,12);
   assert.ok(read('ets/modules.abc').length);
-  const mime = { html:'text/html',css:'text/css',js:'text/javascript' };
+  const mime = { html:'text/html',css:'text/css',js:'text/javascript',webp:'image/webp' };
   return name => ({body:read('resources/rawfile/phone/'+name), contentType:mime[name.split('.').pop()]+'; charset=utf-8'});
 }
 
@@ -94,7 +94,7 @@ function phoneAssets(hap) {
     });
     await packaged.route('**/*', route => {
       const uri = new URL(route.request().url());
-      if (uri.hostname !== 'local.invalid' || !/^\/[\w.-]+\.(html|js|css)$/.test(uri.pathname)) {
+      if (uri.hostname !== 'local.invalid' || !/^\/(?:[\w.-]+\.(?:html|js|css)|motions\/[a-z0-9_-]+\.webp)$/.test(uri.pathname)) {
         errors.push(uri.href);
         return route.abort();
       }
