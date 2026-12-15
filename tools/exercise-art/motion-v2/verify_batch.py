@@ -482,9 +482,11 @@ def check_diagonal_curl(rows):
     )
     for r in pause:
         motion = r["motion_sample"]
+        require(0 <= motion["forearm_deg"] < 25, "Forearm inclination at peak")
         require(
-            0 <= motion["forearm_deg"] < 25 and motion["inner_cap_mm"][0] < 0,
-            "Forearm inclination or opposite chest reach",
+            motion["inner_cap_mm"][0] < motion["handle_x_mm"] < 0
+            and motion["wrist_x_mm"] < 0,
+            "Wrist and grip must cross the sternum",
         )
     require(
         rows[0]["joints"]["elbow_L"] < 18 and pause[0]["joints"]["elbow_L"] > 110,

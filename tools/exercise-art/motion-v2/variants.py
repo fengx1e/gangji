@@ -161,7 +161,7 @@ class Variations(UpperDumbbells):
     def place(self, u):
         super().place(u)
         if self.variant == "cross_body":
-            self.p.set_clavicle("L", -3 - 10 * u, 34 + 10 * u)
+            self.p.set_clavicle("L", -3 - 12 * u, 44 + 11 * u)
         if "press_to_tilt" in self.params.get("modifiers", []):
             self.p.set_pelvis(self.base_xyz, roll_deg=11)
             self.put_legs(self.ankles)
@@ -221,7 +221,7 @@ class Variations(UpperDumbbells):
     def handle_axis(self, f, s, u, axis):
         if self.variant == "cross_body":
             return (
-                Matrix.Rotation(radians(-s * 56 * ramp((u - 0.17) / 0.81)), 3, f) @ axis
+                Matrix.Rotation(radians(-s * 58 * ramp((u - 0.17) / 0.81)), 3, f) @ axis
             )
         if self.action == "前臂旋转":
             return Matrix.Rotation(radians(s * 180 * u), 3, f) @ axis
@@ -271,6 +271,7 @@ class Variations(UpperDumbbells):
             "elbow_y_mm": elbow.y * 1000,
             "elbow_x_mm": elbow.x * 1000,
             "wrist_x_mm": wrist.x * 1000,
+            "handle_x_mm": holder.matrix_world.translation.x * 1000,
             "forearm_deg": degrees((wrist - elbow).angle(Vector((0, 0, 1)))),
             "inner_cap_mm": [v * 1000 for v in cap],
         }
@@ -337,10 +338,10 @@ class Variations(UpperDumbbells):
             if self.variant == "cross_body":
                 # The elbow stays in a fixed frontal plane. Only the upper arm
                 # adducts a little, as the forearm folds towards the sternum.
-                a = radians(22 + 146 * u)
+                a = radians(23 + 147 * u)
                 sh = self.p.bone_world_head("upperarm01." + side)
-                elbow_y = -0.164 - sh.y
-                lateral = 0.247 - 0.124 * ramp(u / 0.96) - s * sh.x
+                elbow_y = -0.202 - sh.y
+                lateral = 0.246 - 0.166 * ramp(u / 0.965) - s * sh.x
                 length = self.p.upper_arm_len
                 arm = Vector(
                     (
@@ -349,7 +350,7 @@ class Variations(UpperDumbbells):
                         -((length**2 - elbow_y**2 - lateral**2) ** 0.5),
                     )
                 )
-                toward = 0.52 * ramp(u / 0.73) - 0.225 * ramp((u - 0.73) / 0.27)
+                toward = 0.498 * ramp(u / 0.73) - 0.111 * ramp((u - 0.73) / 0.27)
                 return arm.normalized(), unit(-s * toward, -sin(a), -cos(a))
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
@@ -422,7 +423,7 @@ class Variations(UpperDumbbells):
                 scene,
                 (4.54, -2.68, 1.53)
                 if self.variant == "preacher" or self.sequence
-                else (0.47, -5.57, 1.24)
+                else (0, -5.57, 1.24)
                 if self.variant == "cross_body"
                 else (2.89, -4.8, 1.38),
                 (0, 0, z),
