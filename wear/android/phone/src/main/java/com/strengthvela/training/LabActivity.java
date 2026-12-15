@@ -11,7 +11,7 @@ public final class LabActivity extends Activity {
         super.onCreate(bundle);
         if (getIntent().getBooleanExtra("choose",false)) { pick(); return; }
         new AlertDialog.Builder(this)
-            .setTitle("杠迹联调")
+            .setTitle("来硬的联调")
             .setMessage("可先在手机上体验训练。连接手表时请仅使用模拟数据。")
             .setPositiveButton("本机试用",(dialog,which)->enter())
             .setNegativeButton("连接手表",(dialog,which)->pick())

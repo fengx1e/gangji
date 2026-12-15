@@ -10,7 +10,7 @@ export function ux({out,source,engine,write,icon,partner,sha,offline,lightCss}) 
     if (vivo && sha) features.push('blueos.bluexlink.connectionManager')
     const manifest={
       package:vivo?'com.strengthvela.gangjiblue':'com.strengthvela.gangjigx',
-      name:'杠迹',versionName:'0.2.0',versionCode:2,
+      name:'来硬的',versionName:'0.5.0',versionCode:5,
       features:features.map(name=>({name})),
       config:{designWidth:466},router:{entry,pages:{[entry]:{component:'index'}}}
     }

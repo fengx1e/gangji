@@ -25,23 +25,23 @@ export function android(here,out,engine,styles) {
       .replace(/case "companion" -> \{[\s\S]*?\n            \}/,
         'case "companion" -> startActivity(new Intent(this, LabActivity.class).putExtra("choose",true));')
       .replace('手表节点在线但没有应用消息 · 可在系统设置强行停止小米运动健康，重新打开后再连接',
-        '请在配对的手表打开杠迹腕上，点顶部重新连接')
+        '请在配对的手表打开来硬的腕上，点顶部重新连接')
     if (/小米运动健康|com\.xiaomi\.wearable/.test(lab)) throw Error('Review lab phone prompts in '+name)
     write(resolve(dest,pkg,name),lab)
   }
   const manifest=readFileSync(resolve(main,'AndroidManifest.xml'),'utf8')
   if (!manifest.includes('<activity android:name=".MainActivity"')) throw Error('Recheck launcher for lab phone')
   write(resolve(dest,'AndroidManifest.xml'),isolate(manifest)
-    .replace('android:label="杠迹"','android:label="杠迹联调"')
+    .replace('android:label="杠迹"','android:label="来硬的联调"')
     .replace('<activity android:name=".MainActivity"','<activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />\n        <activity android:name=".LabActivity"'))
   for(const name of readdirSync(resolve(main,'assets'))) {
     if (name==='phone.js') {
       const ui=readFileSync(resolve(main,'assets',name),'utf8')
-        .replace(/const WATCH_VERSION = .*;/,"const WATCH_VERSION = '0.2.0';")
+        .replace(/const WATCH_VERSION = .*;/,"const WATCH_VERSION = '0.5.0';")
         .replace(/const WATCH_DEVICES = .*;/,"const WATCH_DEVICES = 'Android 蓝牙测试设备';")
-        .replace('Vela 快应用','杠迹腕上 APK')
+        .replace('Vela 快应用','来硬的腕上 APK')
         .replace('首次使用或手表连不上时，先授权杠迹访问手表，再到小米运动健康确认手表在线。',
-          '联调仅用模拟数据。先在杠迹腕上点连接手机，再从这里选择同一对已配对设备。')
+          '联调仅用模拟数据。先在来硬的腕上点连接手机，再从这里选择同一对已配对设备。')
         .replace('打开小米运动健康','重新选择手表')
       write(resolve(dest,'assets',name),ui)
       continue

@@ -79,7 +79,7 @@ export default function createWatch(raw, save, transmit, render) {
         kind:'panel',meta,status,slots:[],focus:0,danger:p.danger,weight:'',count:'',detail:'',next:'',percent:0,
         card:p.card,edge:p.cardBorder,btn:p.btn,track:p.restTrack,badge:p.restBg,
         running:mode==='local'||(remote&&active(s)),linked:remote})
-    if (broken) page = panel('杠迹','读取记录失败','请重开','','保留原数据','','','',p.danger)
+    if (broken) page = panel('来硬的','读取记录失败','请重开','','保留原数据','','','',p.danger)
     else if (menu === 'history') {
       const saved = data.archive[index]
       page = saved ? panel('最近 '+data.archive.length+' 次',saved.name,summary(saved),'‹',
@@ -92,7 +92,7 @@ export default function createWatch(raw, save, transmit, render) {
       page = panel('已保存 · kg × 次',saved.name,row[3]?(row[1]/10)+'×'+row[2]:'未完成',
         '‹','第 '+(recordIndex+1)+' 组','›','返回记录','')
     } else if (mode === 'home') {
-      page = panel('杠迹  ·  单项训练',presets[index],'3 组','‹',transmit?'查看记录':'换动作','›','腕上开始',
+      page = panel('来硬的  ·  单项训练',presets[index],'3 组','‹',transmit?'查看记录':'换动作','›','腕上开始',
         transmit ? '连接手机' : '查看记录')
 
     } else if (menu==='wheel') {
@@ -111,7 +111,7 @@ export default function createWatch(raw, save, transmit, render) {
     } else if (remote && data.queue.some(q=>q.op==='finish')) {
       page = panel(status,'等待手机确认','···','','已暂存','','重试','')
     } else if (!active(s)) {
-      page = panel(status,s && s.endedAt?'训练已结束':'手机联动','杠迹','','在手机开始训练','','重新连接','返回')
+      page = panel(status,s && s.endedAt?'训练已结束':'手机联动','来硬的','','在手机开始训练','','重新连接','返回')
     } else if (menu === 'overview') {
       const list = rows(s)
       const item = list[index % list.length]
