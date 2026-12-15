@@ -606,6 +606,23 @@ def check_support_contacts(params, rows, toe_hold=False):
                 0 <= contacts.get("occiput / support", math.inf) <= 2,
                 f"Unsupported head frame {frame}",
             )
+            grade = params.get("bench_incline")
+            if grade in ("incline", "steep_incline", "decline"):
+                count = 10 if grade == "decline" else 6
+                require(
+                    all(
+                        contacts.get(f"bench joint {i}", math.inf) == 0
+                        for i in range(count)
+                    ),
+                    f"Disconnected bench frame {frame}",
+                )
+                labels = ["pelvis / bench seat"]
+                if grade == "decline":
+                    labels += ["roller.L", "roller.R"]
+                require(
+                    all(0 <= contacts.get(label, math.inf) <= 2 for label in labels),
+                    f"Missing bench support frame {frame}",
+                )
         if toe_hold:
             for side in "LR":
                 for label in ("toe grip", "toe thumb", "toe index", "toe middle"):

@@ -265,6 +265,24 @@ def check(scene, pose, body, control, template, out):
                 contact["chest_pad"] = float(
                     abs(signed(p[ids["trunk"]], template.chest_pad).min()) * 1000
                 )
+            if hasattr(template, "hip_cushion"):
+                # Check an interior witness point for every pair of joined
+                # solids. Merely positioning a post below a pad is insufficient.
+                for index, (a, b, point) in enumerate(template.bench_joints):
+                    contact[f"bench joint {index}"] = 1000 * max(
+                        0.0,
+                        max(float(signed(np.array([point]), obj)[0]) for obj in (a, b)),
+                    )
+                contact["pelvis / bench seat"] = 1000 * abs(
+                    float(signed(p[ids["trunk"]], template.hip_cushion).min())
+                )
+            if hasattr(template, "ankle_roller"):
+                for side, _ in SIDES:
+                    contact["roller." + side] = 1000 * abs(
+                        float(
+                            signed(p[ids["foot." + side]], template.ankle_roller).min()
+                        )
+                    )
             if getattr(template, "head_supported", False):
                 head = p[ids["head"]]
                 gap = (

@@ -589,6 +589,97 @@ class Lunge(Dumbbells):
             )
 
 
+def fit_reclining_seat(t):
+    """Fit the front cushion and foot restraint to the posed V3 surface."""
+    sub = t.body.modifiers["Subdivision"]
+    old, sub.levels = sub.levels, sub.render_levels
+    mesh, xyz = geometry(t.body)
+    ids, _ = segmentation(t.body, mesh)
+    sub.levels = old
+    front = -0.167
+    back = 0.093 if t.angle > -90 else 0.072
+    y0 = (front + back) / 2
+
+    def points(region):
+        p = xyz[ids[region]]
+        return p[
+            (abs(p[:, 0]) < 0.179)
+            & (p[:, 1] >= front - 0.005)
+            & (p[:, 1] <= back + 0.005)
+        ]
+
+    rear = points("trunk")
+    thighs = np.concatenate([points("leg." + s) for s, _ in SIDES])
+    # Pick the flattest pad whose leading edge clears both hamstrings.
+    for pitch in range(27):
+        slope = np.tan(radians(pitch))
+        seat_z = float((rear[:, 2] - slope * (rear[:, 1] - y0)).min()) - 0.00045
+        if (thighs[:, 2] - slope * (thighs[:, 1] - y0)).min() >= seat_z - 0.00075:
+            break
+    else:
+        raise ValueError("No stable pelvic support within seat tilt limits")
+    normal = Vector((0, -sin(radians(pitch)), cos(radians(pitch))))
+    t.hip_cushion = t.pf.pad(
+        "Bench seat",
+        (0.36, (back - front) / cos(radians(pitch)), 0.055),
+        Vector((0, y0, seat_z)) - normal * 0.0275,
+        (pitch, 0, 0),
+    )
+    # Each upright enters the underside of its pad, and the low rail joins
+    # both bases. A single shaft carries the instep roller on decline setups.
+    mount = t.chest_pad.location.copy()
+    first_z = seat_z - 0.035
+    front_rail = -0.467 if t.angle < -90 else y0
+    rail = t.pf.box(
+        "Bench rail",
+        (0.058, mount.y - front_rail + 0.025, 0.054),
+        (0, (mount.y + front_rail) / 2, 0.074),
+    )
+    t.bench_joints = []
+    for name, pad, y, top in (
+        ("Seat", t.hip_cushion, y0, first_z),
+        ("Backrest", t.chest_pad, mount.y, mount.z - 0.01),
+    ):
+        bottom = t.pf.box(name + " base", (0.476, 0.091, 0.044), (0, y, 0.022))
+        post = t.pf.box(
+            name + " post", (0.061, 0.06, top - 0.026), (0, y, (top + 0.026) / 2)
+        )
+        t.bench_joints.extend(
+            (
+                (bottom, post, (0, y, 0.035)),
+                (rail, post, (0, y, 0.074)),
+                (pad, post, (0, y, top - 0.008)),
+            )
+        )
+    if t.angle < -90:
+        y = -0.53
+        radius = 0.038
+        feet = xyz[np.concatenate([ids["foot." + s] for s, _ in SIDES])]
+        dy = feet[:, 1] - y
+        ok = abs(dy) < radius
+        z = float((feet[ok, 2] + np.sqrt(radius * radius - dy[ok] ** 2)).max()) + 0.0001
+        t.ankle_roller = t.pf.cyl(
+            "Decline ankle pad", radius, 0.58, (0, y, z), (0, 90, 0), mat="pad"
+        )
+        base = t.foot_floor["L"] - 0.015
+        post = t.pf.box(
+            "Roller upright", (0.043, 0.043, z - base), (0, y, (base + z) * 0.5)
+        )
+        strut = t.pf.box(
+            "Tread strut",
+            (0.056, 0.061, base - 0.058),
+            (0, front_rail, (base + 0.058) * 0.5),
+        )
+        t.bench_joints.extend(
+            (
+                (rail, strut, (0, front_rail, 0.074)),
+                (strut, t.decline_step, (0, front_rail, base - 0.01)),
+                (post, t.decline_step, (0, y, base + 0.007)),
+                (post, t.ankle_roller, (0, y, z - 0.009)),
+            )
+        )
+
+
 class UpperDumbbells(Dumbbells):
     leg_motion = False
 
@@ -658,18 +749,10 @@ class UpperDumbbells(Dumbbells):
             self.ankles = {s: Vector((sg * 0.175, -0.46, 0.067)) for s, sg in SIDES}
             if grade < 0:
                 platform = 0.34
-                self.gear.platform(platform, -0.47, (0.53, 0.37))
+                self.decline_step = self.gear.platform(platform, -0.47, (0.53, 0.37))
                 for s, _ in SIDES:
                     self.foot_floor[s] = platform
                     self.ankles[s].z += platform
-                self.pf.cyl(
-                    "Decline ankle pad",
-                    0.038,
-                    0.64,
-                    (0, -0.576, platform + 0.169),
-                    (0, 90, 0),
-                    mat="pad",
-                )
             self.lie(height)
         else:
             if self.support != "none":
@@ -795,13 +878,7 @@ class UpperDumbbells(Dumbbells):
             center - normal * 0.030 + direction * (extension / 2),
             rot=(self.angle + 90, 0, 0),
         )
-        if self.angle < -90:
-            mount = center - normal * 0.065
-            self.pf.box(
-                "Backrest column", (0.055, 0.065, mount.z), (0, mount.y, mount.z / 2)
-            )
-            self.pf.box("Bench foot", (0.41, 0.09, 0.04), (0, mount.y, 0.02))
-        else:
+        if self.posture != "supine":
             self.pf.box(
                 "Backrest column",
                 (0.055, 0.065, max(0.10, center.z - 0.41)),
@@ -809,23 +886,15 @@ class UpperDumbbells(Dumbbells):
             )
 
     def lie(self, height):
+        if self.angle > -89:
+            self.base_xyz = (
+                0,
+                0.04,
+                height + 0.031 if self.angle < -45 else height + 0.043,
+            )
         xyz = self.trunk_geometry()
         if abs(self.angle + 90) > 1:
             self.back_panel(xyz)
-            self.pf.pad("Bench seat", (0.35, 0.30, 0.055), (0, -0.07, height - 0.0275))
-            if self.angle > -90:
-                rear = self.chest_pad.location.y + 0.075
-                for name, y in (("Front", -0.065), ("Rear", rear)):
-                    self.pf.box(name + " base", (0.51, 0.088, 0.044), (0, y, 0.022))
-                    self.pf.box(name + " post", (0.074, 0.073, 0.36), (0, y, 0.218))
-                self.pf.box(
-                    "Bench rail",
-                    (0.075, rear + 0.065, 0.06),
-                    (0, (rear - 0.065) / 2, 0.065),
-                )
-            else:
-                self.pf.box("Decline post", (0.072, 0.08, 0.37), (0, -0.07, 0.185))
-                self.pf.box("Decline base", (0.46, 0.09, 0.04), (0, -0.07, 0.02))
         else:
             fit = float(xyz[:, 2].min())
             pos = list(self.base_xyz)
@@ -850,7 +919,10 @@ class UpperDumbbells(Dumbbells):
                 ankle.z += 0.005
         if self.angle < -90:
             for ankle in self.ankles.values():
-                ankle.z += 0.008
+                ankle.z += 0.0008
+        if abs(self.angle + 90) > 1:
+            self.place(0)
+            fit_reclining_seat(self)
 
     def arm_path(self, side, s, u):
         if self.action == "卧姿推举":

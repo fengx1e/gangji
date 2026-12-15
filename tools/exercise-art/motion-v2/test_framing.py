@@ -78,6 +78,30 @@ class FramingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reach"):
             check_pose_landmarks(q)
 
+    def test_decline_pad_and_post(self):
+        c = {
+            "occiput / support": 0.4,
+            "pelvis / bench seat": 0.3,
+            "roller.L": 0.7,
+            "roller.R": 0.4,
+            **{f"bench joint {i}": 0 for i in range(10)},
+        }
+        p = {
+            "arm_path": "horizontal",
+            "body_setup": "supine",
+            "support": "bench_back",
+            "bench_incline": "decline",
+        }
+        r = {"frame": 18, "contact_mm": c}
+        check_support_contacts(p, [r])
+        c["roller.L"] = 3
+        with self.assertRaisesRegex(ValueError, "bench support"):
+            check_support_contacts(p, [r])
+        c["roller.L"] = 0.5
+        c["bench joint 7"] = 0.2
+        with self.assertRaisesRegex(ValueError, "Disconnected"):
+            check_support_contacts(p, [r])
+
     def test_support_on_both_sides(self):
         c = {
             label + "." + s: 0.5
