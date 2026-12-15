@@ -18,7 +18,7 @@
 
     <!-- REST VIEW -->
     <div if="{{ view === 'rest' }}" class="panel panel-{{ form }}">
-      <text class="restBadge restBadge-{{ form }}" style="background-color: {{ tRestBg }}; color: {{ tRest }};">组间休息</text>
+      <text class="restBadge restBadge-{{ form }}" style="background-color: {{ tRestBg }}; color: {{ tRest }};">{{ restLabel }}</text>
       <text class="clock clock-{{ form }}">{{ timer }}</text>
       <text class="next next-{{ form }}">下一组 · {{ title }}</text>
       <text class="subLabel subLabel-{{ form }}">{{ nextSet }}</text>
@@ -165,7 +165,9 @@
 
     <!-- IDLE VIEW -->
     <div else class="panel panel-{{ form }}">
-      <text class="heading heading-{{ form }}">杠迹</text>
+      <image class="brandIcon" src="/icon.png"></image>
+      <text class="heading heading-{{ form }}">来硬的</text>
+      <text if="{{ banter }}" class="subLabel subLabel-{{ form }}">今天想练哪儿？</text>
       <text class="soloStart soloStart-{{ form }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="solo">{{ idle }}</text>
     </div>
 
@@ -278,6 +280,8 @@ export default {
     finishTitle: '',
     finishDetail: '',
     idle: '独立训练',
+    banter: false,
+    restLabel: '组间休息',
     running: false,
     stepLabel: '',
     status: '等待手机',
@@ -540,6 +544,7 @@ export default {
 
   paint(state, link, issues) {
     this.applyTheme(sync.theme(), sync.watchTheme())
+    this.banter = sync.cache.banter === true
     const nowLocal = Date.now()
     const nowPhone = sync.phoneNow()
     const clockStr = formatClock(nowLocal)
@@ -613,6 +618,8 @@ export default {
     const remainMs = state.restUntil - nowPhone
     const seconds = remainMs > 0 ? Math.ceil(remainMs / 1000) : 0
     this.handleCountdownHaptics(state, seconds)
+    this.restLabel = !this.banter ? '组间休息' :
+      nowPhone - state.restStarted < 2300 ? '挺能干啊' : '喘口气'
 
     this.view = this.screen === 'group' && seconds > 0 ? 'rest' : this.screen
     if (entry) {
@@ -632,6 +639,10 @@ export default {
         this.weight + this.leftUnit + ' × ' + this.reps + this.rightUnit
     }
 
+    if (this.banter && this.view === 'group' && state.restUntil > 0 &&
+        nowPhone >= state.restUntil && nowPhone - state.restUntil < 4000) {
+      this.setLabel = '再顶一组！'
+    }
     if (this.view === 'rest') {
       const totalMs = Math.max(1000, state.restUntil - (state.restStarted || (state.restUntil - (state.restSeconds || 90) * 1000)))
       const ratio = Math.max(0, Math.min(1, remainMs / totalMs))
@@ -722,6 +733,7 @@ export default {
     this.finishTitle = save ? '完成训练？' : '放弃训练？'
     this.finishDetail = save ? '手机上可更新计划、分享' : '本次训练不计入历史'
     if (save && sync.cache.solo) this.finishDetail = sync.cardio() ? this.timer + ' · 保存' : '只保存已完成的组'
+    if (this.banter && save) this.finishDetail = sync.cardio() ? this.timer + ' · 保存' : '榨干了，明天见。'
     this.screen = 'finish'
     sync.update()
   },
@@ -897,6 +909,7 @@ export default {
   justify-content: center;
 }
 
+.brandIcon { width: 80px; height: 80px; border-radius: 22px; margin-bottom: 6px; }
 .soloStart {
   margin-top: 18px;
   width: 280px;

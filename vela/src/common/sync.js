@@ -206,6 +206,11 @@ class Sync {
         })
       }
     }
+    // An older phone (no setting) always selects the neutral voice.
+    if ((frame.banter === true) !== !!this.cache.banter && frame.state.rev >= this.cache.state.rev) {
+      this.cache.banter = frame.banter === true
+      changed = true
+    }
     const prevTheme = this.cache.theme || 'volt'
     const prevPalette = this.cache.watchTheme || null
     const nextTheme = typeof frame.theme === 'string' && frame.theme ? frame.theme : prevTheme

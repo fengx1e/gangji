@@ -1586,3 +1586,14 @@ button {
 .replace-expand-btn {
   margin-top: 4px;
 }
+
+.brand-line, .coach-line { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:800; }
+.brand-line { color:var(--ink); }
+.coach-line { color:var(--accent); line-height:1.5; }
+.active-header .coach-line { justify-content:center; }
+.menu-row.banter-row { grid-template-columns:minmax(0,1fr) 42px; }
+.banter-row small { display:block; font-size:12px; font-weight:500; color:var(--muted); margin-top:5px; }
+.banter-switch { display:block; width:42px; padding:3px; border-radius:20px; background:var(--dim); }
+.banter-switch::after { display:block; content:''; width:18px; height:18px; border-radius:50%; background:var(--bg); }
+.banter-row[aria-checked="true"] .banter-switch { background:var(--accent); }
+.banter-row[aria-checked="true"] .banter-switch::after { transform:translateX(18px); background:var(--accent-ink); }

@@ -139,10 +139,10 @@
     const payload = { n: plan.name, r: plan.restSeconds, m: moves };
     if (custom.length) payload.c = custom;
     const total = plan.moves.reduce((n, m) => n + m.sets.length, 0);
-    return '【杠迹训练计划】' + plan.name + '\n' +
+    return '【来硬的训练计划】' + plan.name + '\n' +
       plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 组间休息 ' + (plan.restSeconds ? plan.restSeconds + ' 秒' : '关闭') + '\n' +
       plan.moves.map(moveLine).join('\n') + '\n\n' +
-      '复制整段文字后打开杠迹，即可导入这个计划。\n' +
+      '复制整段文字后打开来硬的，即可导入这个计划。\n' +
       (plan.moves.some(m => m.circuit||m.alternate||m.rest!=null||m.sets.some(s => s[6]||s[7])) ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
   }
 

@@ -139,7 +139,7 @@ final class XiaomiLink {
         if (!repairLogged) listener.log("手表应用无回执 · 重建 XMS 消息监听");
         repairLogged = true;
         if (++silentRepairs == 3) {
-            listener.log("重建监听后仍收不到手表消息 · 请确认手表上已打开杠迹；仍不行时强行停止小米运动健康再打开，杠迹会自动重新注册");
+            listener.log("重建监听后仍收不到手表消息 · 请确认手表上已打开来硬的；仍不行时强行停止小米运动健康再打开，来硬的会自动重新注册");
         }
         removeListener();
     }

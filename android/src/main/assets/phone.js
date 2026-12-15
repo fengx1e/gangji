@@ -44,7 +44,7 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.4.4';
+  const WATCH_VERSION = '0.4.5';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
   const GYMS = window.GangjiGyms;
   const THEMES = window.GangjiThemes;
@@ -668,6 +668,15 @@
     renderOverlay();
   }
 
+  // Only the foreground workout sees these lines. No toasts or system notifications.
+  function coachLine(w, done, now) {
+    if (w.pausedAt) return '歇会儿，等你。';
+    if (!done) return '今天想练哪儿？';
+    if (w.restUntil > 0 && now >= w.restUntil) return '起来，再顶一组。';
+    if (w.restUntil > now && now - w.restStarted >= 2300) return '喘口气，一会儿继续。';
+    return '挺能干啊。';
+  }
+
   function renderRestBar() {
     const w = ui.model.workout;
     const show = isActive() && ui.mode === 'active';
@@ -744,10 +753,11 @@
     bodyEl.innerHTML =
       '<div class="scroll-pane"><div class="page-pad">' +
         '<div class="page-head">' +
-          '<div><div class="page-sub">杠迹</div><h1 class="page-title">训练</h1></div>' +
+          '<div><div class="brand-line">' + INS.iconSvg(20) + '来硬的</div><h1 class="page-title">训练</h1></div>' +
           '<div class="head-actions"><button type="button" class="btn btn-sm btn-pill" data-act="bridge" data-cmd="readClipboard">粘贴导入</button>' +
           '<button type="button" class="btn btn-sm btn-pill" data-act="newTpl">＋ 新建模板</button></div>' +
         '</div>' +
+        (ui.model.personal?.banter && !active ? '<div class="coach-line">今天想练哪儿？</div>' : '') +
         (INS ? INS.homeReports() : '') +
         (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
         T.html('plans') +
@@ -1046,6 +1056,7 @@
           '</div>' +
           '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="openFinish">结束</button>' +
         '</div>' +
+        (ui.model.personal?.banter ? '<div id="coach" class="coach-line" role="status">' + coachLine(w, c.done, Date.now()) + '</div>' : '') +
         '<div class="metric-strip">' +
           '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(T.elapsed(w)) + '</span></div>' +
           '<div class="metric-box"><span class="metric-label">' + metric.label + '</span><span class="metric-val lime tabular">' + metric.value.replace(" ","") + '</span></div>' +
@@ -1470,7 +1481,7 @@
     if (app.localOnly) {
       bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
         '<section class="card profile-card info-list">' +
-        infoRow('杠迹', app.version) + infoRow('运行环境', app.platform) +
+        infoRow('来硬的', app.version) + infoRow('运行环境', app.platform) +
         infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
         infoRow('手表', ui.model.status) + infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
         infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') +
@@ -1481,8 +1492,8 @@
       return;
     }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
-      '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '杠') + '</div><div><div class="about-name">杠迹</div>' +
-      '<div class="page-sub">StrengthVela · 力量训练记录</div>' +
+      '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '来') + '</div><div><div class="about-name">来硬的</div>' +
+      '<div class="page-sub">力量训练记录 · 原杠迹</div>' +
       '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
       '<section class="card profile-card info-list">' +
       infoRow('手表端', 'Vela 快应用 ' + WATCH_VERSION) +
@@ -1494,8 +1505,8 @@
       infoRow('动作动图', ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card profile-card"><h2>手表</h2>' +
-      '<p class="profile-note">首次使用或手表连不上时，先授权杠迹访问手表，再到小米运动健康确认手表在线。</p>' +
-      (app.android ? '<p class="profile-note">两端打开杠迹，训练空闲时手表按手机顺序缓存最多 8 套完整模板。看到已缓存数量后，可在手表选「独立训练」。重新连接后，已保存的训练会传回手机历史。</p>' : '') +
+      '<p class="profile-note">首次使用或手表连不上时，先授权来硬的访问手表，再到小米运动健康确认手表在线。</p>' +
+      (app.android ? '<p class="profile-note">两端打开来硬的，训练空闲时手表按手机顺序缓存最多 8 套完整模板。看到已缓存数量后，可在手表选「独立训练」。重新连接后，已保存的训练会传回手机历史。</p>' : '') +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></section>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +
@@ -1510,7 +1521,7 @@
       menuRow('openDiagnostics', '诊断日志', ui.model.status) +
       menuRow('liveUpdateSettings', '实时动态设置', '') + '</section>' +
       T.html('about') +
-      '<p class="profile-note about-foot">杠迹仅用于记录训练，不提供医疗建议。</p></div>';
+      '<p class="profile-note about-foot">来硬的仅用于记录训练，不提供医疗建议。</p></div>';
   }
 
   function renderDiagnosticsPage() {
@@ -1643,8 +1654,11 @@
       '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
       '<span class="menu-detail">' + (THEMES ? THEMES.swatchBadge(currentTheme()) : '') + '</span>' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>' +
+      '<button type="button" class="menu-row banter-row" data-act="toggleBanter" role="switch" aria-checked="' + (info.banter === true) + '">' +
+        '<span>骚话模式<small>训练时开点玩笑，锁屏和分享照常</small></span>' +
+        '<span class="banter-switch" aria-hidden="true"></span></button>' +
       (app.localOnly ? '' : cloudSyncRow()) +
-      menuRow('openAbout', '关于杠迹', app.version ? 'v' + app.version : '') + '</section></div>';
+      menuRow('openAbout', '关于来硬的', app.version ? 'v' + app.version : '') + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
 
@@ -2265,7 +2279,7 @@
         '<div class="sheet"><div class="sheet-handle"></div>' +
         '<div class="sheet-head"><h3 class="sheet-title">导入训练计划</h3>' +
         '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
-        '<div class="sheet-body"><p class="profile-note">从杠迹复制计划，在下方长按粘贴完整文字，包括最后一行计划码。</p>' +
+        '<div class="sheet-body"><p class="profile-note">从来硬的复制计划，在下方长按粘贴完整文字，包括最后一行计划码。</p>' +
         '<textarea id="plan-text" class="note-input" rows="4" maxlength="70000" aria-label="计划文字" placeholder="粘贴计划文字"></textarea></div>' +
         '<button type="button" class="btn btn-primary btn-wide" data-act="previewPlan">预览计划</button></div>';
       return;
@@ -2319,7 +2333,7 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div style="text-align:center;padding:4px 0;">' +
-            '<div style="font-size:12px;font-weight:800;color:var(--accent);">训练总结</div>' +
+            '<div style="font-size:12px;font-weight:800;color:var(--accent);">' + (ui.model.personal?.banter && c.done < c.total ? '这就不行了？' : '训练总结') + '</div>' +
             '<h3 class="sheet-title" style="margin-top:4px;">结束「' + esc(w.name) + '」？</h3>' +
             '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · ' + trainingMetric([w]).value + ' · 用时 ' + formatDur(T.elapsed(w)) + '</div>' +
           '</div>' +
@@ -2686,6 +2700,10 @@
       return;
     }
     if (act === 'cloudSyncClear') { bridgeSend('cloudSyncClear'); closeOverlay(); return; }
+    if (act === 'toggleBanter') {
+      bridgeSend('saveBanter', { enabled: !ui.model.personal?.banter });
+      return;
+    }
     if (act === 'openThemes') {
       ui.overlay = { type: 'themes' };
       renderOverlay();
@@ -3870,6 +3888,11 @@
     if (!isActive()) { ui.timer = null; return; }
     const w = ui.model.workout;
     T.tick(w);
+    const coach = document.getElementById('coach');
+    if (coach) {
+      const line = coachLine(w, calcCounts(w).done, Date.now());
+      if (coach.textContent !== line) coach.textContent = line;
+    }
     const el = document.getElementById('active-elapsed');
     if (el) el.textContent = formatDur(T.elapsed(w));
     const mel = document.getElementById('mini-elapsed');
@@ -3905,7 +3928,7 @@
     editNote: (key, text) => { ui.overlay = { type: 'note', key, text }; renderOverlay(); },
     shareImage: (dataUrl, mode) => {
       if (window.Strength && typeof window.Strength.image === 'function') window.Strength.image(dataUrl, mode);
-      else { const a = document.createElement('a'); a.href = dataUrl; a.download = '杠迹-训练小结.png'; a.click(); }
+      else { const a = document.createElement('a'); a.href = dataUrl; a.download = '来硬的-训练小结.png'; a.click(); }
     }
   });
 

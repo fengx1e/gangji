@@ -55,7 +55,7 @@ final class RestLiveUpdate {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) return "超级岛 · 应用通知权限未开启";
         if (!supported()) return "超级岛 · 需要 Android 16，当前使用普通休息通知";
-        if (Boolean.FALSE.equals(canPostPromoted(manager))) return "超级岛 · 杠迹的「实时动态」已在系统设置关闭";
+        if (Boolean.FALSE.equals(canPostPromoted(manager))) return "超级岛 · 来硬的的「实时动态」已在系统设置关闭";
         return "超级岛 · 已请求 Android 16 实时更新，是否上岛由系统决定";
     }
 

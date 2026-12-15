@@ -178,7 +178,7 @@ public final class MainActivity extends Activity {
         SharedPreferences seen = getSharedPreferences("clipboard", MODE_PRIVATE);
         if (description == null || !(description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
                 || description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML))) {
-            if (asked) toast("剪贴板里没有杠迹计划");
+            if (asked) toast("剪贴板里没有来硬的计划");
             return;
         }
         long stamp = description.getTimestamp();
@@ -188,7 +188,7 @@ public final class MainActivity extends Activity {
         CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(this);
         String text = raw == null ? "" : raw.toString();
         if (text.length() > MAX_CLIP_CHARS || !text.contains(PLAN_MARK)) {
-            if (asked) toast("剪贴板里没有杠迹计划");
+            if (asked) toast("剪贴板里没有来硬的计划");
             return;
         }
         int hash = text.substring(text.indexOf(PLAN_MARK)).trim().hashCode();
@@ -203,7 +203,7 @@ public final class MainActivity extends Activity {
             toast("未能复制，请长按文字手动复制");
             return;
         }
-        ClipData clip = ClipData.newPlainText("杠迹训练复盘", text);
+        ClipData clip = ClipData.newPlainText("来硬的训练复盘", text);
         android.os.PersistableBundle extras = new android.os.PersistableBundle();
         extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
         clip.getDescription().setExtras(extras);
@@ -214,7 +214,7 @@ public final class MainActivity extends Activity {
     private void copyText(String text) {
         ClipboardManager clipboard = getSystemService(ClipboardManager.class);
         if (clipboard == null || text.isEmpty() || text.length() > MAX_CLIP_CHARS) return;
-        clipboard.setPrimaryClip(ClipData.newPlainText("杠迹训练计划", text));
+        clipboard.setPrimaryClip(ClipData.newPlainText("来硬的训练计划", text));
         // Coming back to the app should not offer the user their own plan.
         int at = text.indexOf(PLAN_MARK);
         if (at >= 0) getSharedPreferences("clipboard", MODE_PRIVATE).edit()
@@ -413,7 +413,7 @@ public final class MainActivity extends Activity {
                 sendState();
             }
             case "cloudSyncClear" -> { new CloudSync(this).clear(this); sendState(); toast("已关闭同步并清除本机凭证"); }
-            case "exportData" -> createDocument("application/json", "杠迹-备份-" + stamp() + ".json", EXPORT_DATA);
+            case "exportData" -> createDocument("application/json", "来硬的-备份-" + stamp() + ".json", EXPORT_DATA);
             case "importData" -> selectBackup();
             case "saveTemplate" -> { training.store.saveTemplate(Templates.parse(command.getJSONObject("template"), false)); sendState(); }
             case "deleteTemplate" -> { training.store.deleteTemplate(command.optLong("id")); sendState(); }
@@ -485,6 +485,11 @@ public final class MainActivity extends Activity {
                 sendState();
             }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
+            case "saveBanter" -> {
+                personal.saveBanter(command.getBoolean("enabled"));
+                training.publish(null);
+                sendState();
+            }
             case "saveTheme" -> {
                 String themeId = command.getString("theme");
                 personal.saveTheme(themeId);
@@ -498,7 +503,7 @@ public final class MainActivity extends Activity {
                 try {
                     startActivity(RestLiveUpdate.settings(this));
                 } catch (ActivityNotFoundException missing) {
-                    toast("请在系统设置 → 通知中打开杠迹的实时动态");
+                    toast("请在系统设置 → 通知中打开来硬的的实时动态");
                 }
             }
             case "appSettings" -> {
@@ -506,7 +511,7 @@ public final class MainActivity extends Activity {
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.fromParts("package", getPackageName(), null)));
                 } catch (ActivityNotFoundException missing) {
-                    toast("请在系统设置 → 应用管理中找到杠迹");
+                    toast("请在系统设置 → 应用管理中找到来硬的");
                 }
             }
             case "importExerciseMedia" -> selectExerciseMedia();
@@ -866,7 +871,7 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.strengthRemote("+JSONObject.quote(kind)+","+JSONObject.quote(text)+")",null);
     }
 
-    private void exportLog() { createDocument("text/plain", "杠迹-日志-" + stamp() + ".txt", EXPORT_LOG); }
+    private void exportLog() { createDocument("text/plain", "来硬的-日志-" + stamp() + ".txt", EXPORT_LOG); }
 
     private static String stamp() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")); }
 
@@ -938,7 +943,7 @@ public final class MainActivity extends Activity {
             android.content.ContentValues values = new android.content.ContentValues();
             values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, imageName());
             values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
-            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/杠迹");
+            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/来硬的");
             values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
             Uri item = null;
             try {
@@ -951,7 +956,7 @@ public final class MainActivity extends Activity {
                 values.clear();
                 values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
                 resolver.update(item, values, null, null);
-                runOnUiThread(() -> toast("已保存到相册 · 图片/杠迹"));
+                runOnUiThread(() -> toast("已保存到相册 · 图片/来硬的"));
             } catch (IOException | RuntimeException error) {
                 if (item != null) resolver.delete(item, null, null);
                 runOnUiThread(() -> {
@@ -1100,7 +1105,7 @@ public final class MainActivity extends Activity {
         if (request == EXPORT_DATA) { exportData(destination); return; }
         if (request == IMPORT_DATA) { importData(destination); return; }
         if (request != EXPORT_LOG) return;
-        String log = "杠迹诊断日志\n当前手表状态：" + training.link.status() + "\n\n" +
+        String log = "来硬的诊断日志\n当前手表状态：" + training.link.status() + "\n\n" +
                 String.join("\n", training.logs) + "\n";
         writeDocument(destination, log.getBytes(StandardCharsets.UTF_8), "日志已导出", "日志导出失败", "export-diagnostics");
     }

@@ -16,7 +16,7 @@ GangjiTools.register(T=>{
   slot('about',()=>btn('community','问题反馈与截图'));
   set('community',()=>{
     const url='https://github.com/fengx1e/gangji/issues/new';
-    show('社区反馈',note('GitHub 议题公开可见。可在外部浏览器中填写复现步骤、预期结果和实际表现，并自行添加打码截图。请遮挡姓名、身体数据、设备标识和密钥。杠迹不会附带日志或训练记录。')+
+    show('社区反馈',note('GitHub 议题公开可见。可在外部浏览器中填写复现步骤、预期结果和实际表现，并自行添加打码截图。请遮挡姓名、身体数据、设备标识和密钥。来硬的不会附带日志或训练记录。')+
       input('address','反馈地址',url,'text','readonly'),model().app.localOnly?'关闭':'打开 GitHub',()=>{
         close();if(!model().app.localOnly)send('source',{url});
       });

@@ -8,7 +8,7 @@ const out = join(root, 'entry/src/main/resources/rawfile/phone');
 const media = join(root, 'AppScope/resources/base/media');
 mkdirSync(out, {recursive:true});
 mkdirSync(media, {recursive:true});
-copyFileSync(resolve(root, '../vela/src/icon.png'), join(media, 'icon.png'));
+copyFileSync(resolve(root, '../docs/brand/laiyingde.png'), join(media, 'icon.png'));
 const source = read(join(assets, 'phone.html'), 'utf8');
 const files = [...source.matchAll(/(?:src|href)="([\w.-]+\.(?:css|js))"/g)].map(m => m[1]);
 if (!files.includes('phone.js') || !files.includes('catalog.js')) throw Error('Missing phone entry or catalog');
@@ -23,7 +23,7 @@ const markup = source
   .replace(/<meta http-equiv="Content-Security-Policy"[^>]+>/,
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' resource:; style-src 'self' 'unsafe-inline' resource:; img-src data: resource:; base-uri 'none'">`)
   .replace('<main id="body" class="app-body"></main>',
-    '<main id="body" class="app-body"><p class="launch">正在加载杠迹…</p></main>')
+    '<main id="body" class="app-body"><p class="launch">正在加载来硬的…</p></main>')
   .replace('</head>', '<link rel="stylesheet" href="phone-local.css"></head>')
   .replace('<script src="phone.js">', '<aside hidden role="status" id="notice"></aside>\n  <script src="core.js"></script>\n  <script src="host.js"></script>\n  <script src="phone.js">');
 write(join(out,'phone.html'),markup);

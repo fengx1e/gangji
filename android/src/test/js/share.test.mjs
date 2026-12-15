@@ -24,7 +24,7 @@ test('custom keys match the ChatGPT plugin for the same name', () => {
 
 test('a shared plan reads back as the same plan, with fresh rows and the custom exercise', () => {
   const text = S.encode(PLAN, key => MINE[key] || null);
-  assert.match(text, /^【杠迹训练计划】推日 · 胸肩\n2 个动作 · 共 6 组 · 组间休息 120 秒\n/);
+  assert.match(text, /^【来硬的训练计划】推日 · 胸肩\n2 个动作 · 共 6 组 · 组间休息 120 秒\n/);
   assert.match(text, /· 杠铃卧推 {2}3×8 60kg（另 1 组热身）/);
   assert.match(text, /· 绳索单臂反向飞鸟 {2}7\.5kg×15 \/ 7\.5kg×12/);
   assert.ok(S.has(text));

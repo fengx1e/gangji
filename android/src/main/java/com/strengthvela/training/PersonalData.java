@@ -24,7 +24,7 @@ final class PersonalData {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
-                "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
+                "banter", banter(), "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
                 "customExercises", customExercises(), "exercisePrefs", exercisePrefs(), "gyms", gyms(), "tools", tools());
     }
 
@@ -287,6 +287,13 @@ final class PersonalData {
     void saveRest(int seconds) {
         if (seconds < 0 || seconds > 900) throw new IllegalArgumentException("休息秒数超出范围");
         preferences.edit().putInt("defaultRest", seconds).apply();
+    }
+
+    // Local UI preference only. Never add it to exports, cloud sync or notification content.
+    boolean banter() { return preferences.getBoolean("banter", false); }
+
+    void saveBanter(boolean enabled) {
+        preferences.edit().putBoolean("banter", enabled).apply();
     }
 
     String theme() {

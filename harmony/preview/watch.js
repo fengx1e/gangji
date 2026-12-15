@@ -47,7 +47,7 @@ function showWatch() {
   const title = byId('name'), label = byId('label'), value = byId('value'), tip = byId('tip');
   value.textContent = '';
   if (!active(s) || !entry) {
-    label.textContent = '杠迹';
+    label.textContent = '来硬的';
     title.textContent = !active(s) ? '等待训练' : s.moves.length ? '已完成全部组' : '等待添加动作';
     tip.textContent = !active(s) ? '在手机端选择模板，点击「开始」。手表会显示当前动作和组数。' :
       s.moves.length ? '请在手机端结束训练，选择保存或放弃。' : '在手机上添加一个动作，开始记录。';

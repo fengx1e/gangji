@@ -106,7 +106,7 @@ if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     }
   });
-  set('csvInput',()=>show('导入训练',note('支持杠迹 CSV、英文 Strong / Hevy 常见列。先匹配动作，再预览。文件不上传。')+
+  set('csvInput',()=>show('导入训练',note('支持来硬的 CSV、英文 Strong / Hevy 常见列。先匹配动作，再预览。文件不上传。')+
     (native()?btn('selectCsv','选择 CSV 文件'):'<input id="t-file" type="file" accept=".csv,text/csv">')+
     '<textarea id="t-csv" placeholder="或粘贴 CSV"></textarea>','匹配动作',()=>prepare(val('csv')),()=>{
       if(el('file'))el('file').onchange=async()=>{el('csv').value=await el('file').files[0].text();};

@@ -467,6 +467,7 @@
       tile('新纪录', d.prs.length ? new Set(d.prs.map(p => p.key)).size : 0, '', d.prs.length ? 'accent' : '') + '</div>' +
       (d.compare != null ? '<div class="page-sub vs-total">比上次「' + esc(rec.name) + '」容量 ' + pctHtml(d.compare) +
         ' <span class="tabular">（上次 ' + volume(d.vs.total.previous) + '）</span></div>' : '') +
+      (personal().banter ? '<p class="ins-highlight">' + (d.prs.length ? '今天是真的硬。 ' : '') + '榨干了，明天见。</p>' : '') +
       d.milestones.map(m => '<p class="ins-highlight">' + milestoneText(m) + '</p>').join('') + '</section>';
 
     // The week this workout belongs to (Monday to Sunday): which parts got enough work this week.
@@ -882,7 +883,7 @@
     const span = month ? '这个月' : '这一年';
     const slides = [];
 
-    slides.push(slide('cover', ani('<div class="st-kicker">杠迹 · ' + (month ? '月度回顾' : '年度回顾') + '</div>', 100) +
+    slides.push(slide('cover', ani('<div class="st-kicker">来硬的 · ' + (month ? '月度回顾' : '年度回顾') + '</div>', 100) +
       ani('<div class="st-cover-big tabular">' + (month ? page.month + '<small>月</small>' : page.year) + '</div>', 250) +
       ani('<p class="st-lead">' + (month ? page.year + ' 年 ' + page.month + ' 月' : page.year + ' 年') + '，你在训练里留下了这些。</p>', 500) +
       (r.partial ? ani('<p class="st-note">' + (month ? '本月' : '今年') + '还没结束，数据截至 ' + shortDay(now) + '</p>', 650) : '') +
@@ -893,7 +894,7 @@
       slides.push(slide('first', ani('<div class="st-kicker">第一练</div>', 0) +
         ani('<div class="st-date tabular">' + (d.getMonth() + 1) + '月' + d.getDate() + '日<small>' + WEEKDAY[d.getDay()] + ' ' + hm(d.getHours() * 60 + d.getMinutes()) + '</small></div>', 150) +
         ani('<p class="st-lead">' + span + '的第一次训练，是「' + esc(first.name || '训练') + '」。</p>', 400) +
-        (r.firstTimeInPeriod ? ani('<p class="st-tag">也是你在杠迹里的第一次训练</p>', 650) : '')));
+        (r.firstTimeInPeriod ? ani('<p class="st-tag">也是你在来硬的里的第一次训练</p>', 650) : '')));
     }
 
     slides.push(slide('count', ani('<div class="st-kicker">' + span + '你一共训练了</div>', 0) +
@@ -1109,40 +1110,32 @@
     };
   }
 
-  // The launcher icon (res/drawable/ic_launcher_foreground.xml on #101511), cropped to its visible 72 dp.
+  // Same silhouette as the app launcher and the watch. Keep the face cutouts transparent.
   const ICON = {
-    bg: '#101511', fg: '#C8FF2E',
-    bar: 'M16,32 H20 V45 H16 Q13,45 13,42 V35 Q13,32 16,32 Z M25,26 H28 Q32,26 32,30 V34 H64 V30 Q64,26 68,26 H71 ' +
-      'Q75,26 75,30 V47 Q75,51 71,51 H68 Q64,51 64,47 V42 H32 V47 Q32,51 28,51 H25 Q21,51 21,47 V30 Q21,26 25,26 Z ' +
-      'M76,32 H80 Q83,32 83,35 V42 Q83,45 80,45 H76 Z',
-    check: 'M36,64 L44,72 L61,55',
+    bg: '#C8FF2E', fg: '#0B090A',
+    face: 'M64 41 C53 58 59 69 73 74 Q128 38 183 74 C197 69 203 58 192 41 Q189 36 195 38 C220 49 232 80 212 100 C222 112 227 130 227 147 C227 194 183 228 128 228 C73 228 29 194 29 147 C29 130 34 112 44 100 C24 80 36 49 61 38 Q67 36 64 41 Z ' +
+      'M67 106 Q67 101 72 103 L111 122 Q118 126 111 128 C80 133 71 128 67 106 Z ' +
+      'M141 125 C148 115 173 103 181 101 Q190 99 189 112 Q189 119 182 119 Q159 121 144 130 Q136 133 141 125 Z ' +
+      'M54 142 Q56 137 61 139 Q66 140 64 146 L55 170 Q53 175 48 173 Q43 171 45 166 Z ' +
+      'M202 142 Q200 137 195 139 Q190 140 192 146 L201 170 Q203 175 208 173 Q213 171 211 166 Z ' +
+      'M69 140 Q71 134 77 136 L80 137 Q86 139 84 145 L80 156 Q128 184 176 156 L172 145 Q170 139 176 137 L179 136 Q185 134 187 140 L199 173 Q201 179 195 181 L192 182 Q186 184 184 178 L181 169 Q128 198 75 169 L72 178 Q70 184 64 182 L61 181 Q55 179 57 173 Z'
   };
 
   function iconSvg(size) {
-    return '<svg width="' + size + '" height="' + size + '" viewBox="18 18 72 72" aria-hidden="true">' +
-      '<rect x="18" y="18" width="72" height="72" rx="20" fill="' + ICON.bg + '"/>' +
-      '<g transform="translate(13.68 13.68) scale(0.84)"><path fill="' + ICON.fg + '" d="' + ICON.bar + '"/>' +
-      '<path fill="none" stroke="' + ICON.fg + '" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="' + ICON.check + '"/></g></svg>';
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 256 256" aria-hidden="true">' +
+      '<rect width="256" height="256" rx="68" fill="' + ICON.bg + '"/>' +
+      '<path fill="' + ICON.fg + '" fill-rule="evenodd" d="' + ICON.face + '"/></svg>';
   }
 
   function drawIcon(g, x, y, size) {
-    const k = size / 72;
     g.save();
-    roundRect(g, x, y, size, size, 20 * k);
+    g.translate(x, y);
+    g.scale(size / 256, size / 256);
+    roundRect(g, 0, 0, 256, 256, 68);
     g.fillStyle = ICON.bg;
     g.fill();
-    g.clip();
-    g.translate(x - 18 * k, y - 18 * k);
-    g.scale(k, k);
-    g.translate(13.68, 13.68);
-    g.scale(0.84, 0.84);
     g.fillStyle = ICON.fg;
-    g.fill(new Path2D(ICON.bar));
-    g.strokeStyle = ICON.fg;
-    g.lineWidth = 7;
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    g.stroke(new Path2D(ICON.check));
+    g.fill(new Path2D(ICON.face), 'evenodd');
     g.restore();
   }
 
@@ -1192,7 +1185,7 @@
       let y = P;
       // brand and date
       drawIcon(g, P, y, 30);
-      text('杠迹', P + 40, y + 21, 16, c.strong, 800);
+      text('来硬的', P + 40, y + 21, 16, c.strong, 800);
       text(day(rec.startedAt), W - P, y + 12, 12, c.muted, 600, 'right');
       text(clock(rec.startedAt) + ' – ' + clock(rec.endedAt || rec.startedAt), W - P, y + 28, 12, c.muted, 400, 'right');
       y += 66;
@@ -1283,7 +1276,7 @@
       y += 30;
       text((d.vs && Object.values(d.vs.byKey).some(v => v.pct != null) ? '动作后的百分比：比上次做这个动作的容量' : '') +
         (sum.warmups ? (d.vs && Object.values(d.vs.byKey).some(v => v.pct != null) ? ' · ' : '') + '热身 ' + sum.warmups + ' 组未计入容量' : ''), P, y, 11, c.muted, 400);
-      text('杠迹 · 力量训练记录', W - P, y, 11, c.dim, 400, 'right');
+      text('来硬的 · 力量训练记录', W - P, y, 11, c.dim, 400, 'right');
       return y + P;
     }
 
@@ -1339,7 +1332,7 @@
 
     // header
     drawIcon(g, P, P, 30);
-    text('杠迹', P + 40, P + 21, 16, c.strong, 800);
+    text('来硬的', P + 40, P + 21, 16, c.strong, 800);
     text(month ? '月度回顾' : page.kind === 'half' ? '半年回顾' : '年度回顾', W - P, P + 20, 13, c.accent, 800, 'right');
 
     // the period, big
@@ -1439,7 +1432,7 @@
     const slot = r.slots && Math.max(...r.slots) ? SLOTS[r.slots.indexOf(Math.max(...r.slots))] : null;
     g.beginPath(); g.moveTo(P, H - 56); g.lineTo(W - P, H - 56); g.strokeStyle = c.border; g.lineWidth = 1; g.stroke();
     text(slot ? slot[2] + ' · 最常在' + slot[0] + '训练' : '', P, H - 30, 12, c.muted, 600);
-    text('杠迹 · 力量训练记录', W - P, H - 30, 12, c.dim, 500, 'right');
+    text('来硬的 · 力量训练记录', W - P, H - 30, 12, c.dim, 500, 'right');
     return canvas.toDataURL('image/png');
   }
 

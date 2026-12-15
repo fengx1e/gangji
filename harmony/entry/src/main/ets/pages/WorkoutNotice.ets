@@ -36,7 +36,7 @@ export class WorkoutNotice {
         try {
           await notificationManager.requestEnableNotification(this.context);
         } catch {
-          this.warn('通知未开启，仍可正常训练。可在系统设置中允许杠迹通知。');
+          this.warn('通知未开启，仍可正常训练。可在系统设置中允许来硬的通知。');
           return;
         }
       }
@@ -55,13 +55,13 @@ export class WorkoutNotice {
       if (generation !== this.generation) return;
       const progress = total > 0 ? '已完成 ' + done + '/' + total + ' 组' : '已开始空白训练';
       const resting = until > Date.now();
-      const detail = resting ? '休息至 ' + new Date(until).toTimeString().slice(0, 8) : '点击返回杠迹';
+      const detail = resting ? '休息至 ' + new Date(until).toTimeString().slice(0, 8) : '点击返回来硬的';
       await notificationManager.publish({
         id: TRAINING_ID,
         notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION,
         content: {
           notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
-          normal: { title: '杠迹 · 训练中', text: progress + '  ·  ' + detail }
+          normal: { title: '来硬的 · 训练中', text: progress + '  ·  ' + detail }
         },
         wantAgent: agent,
         tapDismissed: false,

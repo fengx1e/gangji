@@ -46,7 +46,7 @@ function createPhone(core, disk, now, render, demo) {
   function publish() {
     render(copy({
       ...state, app: { localOnly: true, manualPlan: true, platform: demo ? '浏览器演示' : 'HarmonyOS',
-        version: demo ? '0.1.1 预览版' : '0.1.1 测试版' },
+        version: demo ? '0.1.2 预览版' : '0.1.2 测试版' },
       online: false, hasNode: false, status: demo ? '本地表型预览' : '尚未接入设备',
       logs, exerciseMedia: [], photos: [], customMedia: {}
     }), copy(wire));
@@ -129,6 +129,7 @@ function createPhone(core, disk, now, render, demo) {
         if (index < 0) throw new Error('找不到训练记录');
         next.history[index] = workout(next.history[index], cmd).workout;
         break;
+      case 'saveBanter': p.banter = cmd.enabled === true; break;
       case 'saveTheme': p.theme = cmd.theme; break;
       case 'setBodySex': p.bodySex = cmd.sex; break;
       case 'pinNote':

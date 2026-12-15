@@ -124,7 +124,7 @@ final class CloudSync {
             case 400 -> new Result(Outcome.FAIL, "服务器无法识别上传的数据", code, body);
             case 404 -> new Result(Outcome.FAIL, "服务器地址不对，或插件尚未支持同步", code, body);
             case 413 -> new Result(Outcome.FAIL, "数据超过服务器的大小上限", code, body);
-            case 415 -> new Result(Outcome.FAIL, "服务器要求的格式不同，请更新杠迹", code, body);
+            case 415 -> new Result(Outcome.FAIL, "服务器要求的格式不同，请更新来硬的", code, body);
             case 422 -> new Result(Outcome.FAIL, "服务器不支持这个备份版本，请更新插件", code, body);
             default -> code == 408 || code == 429 || code >= 500
                     ? new Result(Outcome.RETRY, "服务器暂时不可用，稍后自动重试", code, body)
