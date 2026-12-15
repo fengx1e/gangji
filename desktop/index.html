@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>杠迹 · 训练工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090b0e;color:#eef0f5;font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+main{max-width:1160px;margin:auto;padding:36px 28px}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #ffffff17;padding-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:23px}h2{font-size:18px;margin:0 0 14px}small,p{color:#a7afbc;font-size:13px}
+strong{color:#c8ff2e}button,input,select,textarea,summary{font:inherit;border:0;border-radius:12px;background:#262b33;color:inherit;padding:9px 14px;max-width:100%;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #c8ff2e}.primary{color:#121510;background:#c8ff2e;font-weight:700}
+section{padding:22px;border-radius:22px;background:#15181e;min-width:0}.metrics,.grid{display:grid;gap:16px;margin:18px 0}
+.metrics{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:2fr 3fr}
+.metrics b{display:block;font-size:27px;font-weight:650;font-variant-numeric:tabular-nums}
+input[type=number]{width:94px}input{cursor:text;min-width:0}label{font-size:13px;display:grid;gap:4px;color:#d2d9e1}
+label input{font-size:15px;color:white}article{padding:15px 0;border-top:1px solid #ffffff14;overflow-wrap:anywhere}
+article .row{margin:7px 0}.bar{height:6px;background:#2b3038;border-radius:12px;margin:7px 0 18px;overflow:hidden}.bar i{display:block;height:100%;background:#c8ff2e}
+#status{margin:16px 0}#plan{display:grid;gap:12px}#empty{padding:70px 6vw;max-width:810px}#empty h2{font-size:clamp(32px,5vw,55px);line-height:1.25}#empty p{font-size:16px;max-width:510px;margin:18px 0}
+#recent,#edit{max-height:57vh;overflow:auto;scrollbar-width:thin}#recent{margin-top:16px}
+#recent article b{display:block}textarea{width:100%;height:150px;cursor:text}#licenses{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#a7afbc}
+@media(max-width:740px){main{padding:18px 12px}.grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}section{padding:14px}}
+</style></head><body><main>
+<header><h1><strong>杠迹</strong>　训练工作台</h1><div class="row"><small>离线版 · 数据仅在本页处理</small><button id="choose" class="primary">打开 JSON 备份</button><input type="file" id="file" accept=".json" hidden></div></header>
+<p id="status" role="status"></p>
+<div id="empty"><h2>查看训练变化，<br>排好下一次训练。</h2><p>在手机的「我的 → 关于 → 导出备份」中保存文件，再在这里打开。也可以先用模拟训练体验编辑流程。</p><button id="sample">使用示例记录　↗</button></div>
+<div id="desk" hidden>
+<div class="row"><select id="range" aria-label="时间范围"><option value="30">最近 30 天</option><option value="7">最近 7 天</option><option value="0">全部记录</option></select><button id="csv">导出训练 CSV</button></div>
+<div class="metrics" id="metrics"></div><div class="grid">
+<section><h2>常练动作</h2><div id="top"></div><h2>近期记录</h2><div id="recent"></div></section>
+<section id="plan"><h2>计划编辑</h2><select id="templates" aria-label="计划"></select>
+<div class="row"><label>计划名称<input maxlength="30" id="name"></label><label>休息 / 秒<input type="number" id="seconds" min="0" max="900"></label></div>
+<div id="edit"></div>
+<div class="row"><input list="choices" id="add" placeholder="搜索动作名称"><datalist id="choices"></datalist><button id="insert">添加动作</button></div>
+<div class="row"><button class="primary" id="export">生成手机导入码</button><button id="download">下载计划文本</button></div>
+<textarea id="output" hidden readonly aria-label="计划导入文本"></textarea><p>复制整段文本，在杠迹训练页点「粘贴导入」后预览。重新选择计划会丢弃未导出的改动。</p>
+</section></div></div>
+<details><summary>开源许可和动作数据来源</summary><div id="licenses">LICENSES</div></details>
+</main><!--modules--></body></html>

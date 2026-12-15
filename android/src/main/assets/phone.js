@@ -5,6 +5,7 @@
   const LEGACY = window.LEGACY_EXERCISE_KEYS || {};
   const ATTRIBUTION = window.EXERCISE_ATTRIBUTION || '© Gym visual — https://gymvisual.com/';
   const BY_KEY = Object.create(null);
+  const bundledMotions = new Set(window.LaiyingdeMotions || JSON.parse(window.Strength?.motions?.() || '[]'));
   let localMedia = new Set();
   let customMedia = {};
   /** The custom exercise whose picture or clip the phone is converting and saving, or ''. */
@@ -44,13 +45,17 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.4.3';
+  const WATCH_VERSION = '0.5.0';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
+  const GYMS = window.GangjiGyms;
   const THEMES = window.GangjiThemes;
   const INS = window.GangjiInsights;
   const PHOTOS = window.GangjiPhotos;
   const SHARE = window.GangjiShare;
   const STATS = window.GangjiStats;
+  const T = window.GangjiTools;
+  const MUSCLES = window.GangjiMuscles;
+  function muscleLabels(ex) { return MUSCLES.html(ex, esc); }
 
   // The user's own exercises, shaped like catalog entries so lists, details and pickers treat them alike.
   let CUSTOM = Object.create(null);
@@ -65,7 +70,7 @@
       const defR = (lt === 'weight_distance') ? 0
         : (lt === 'distance_time' ? 1200 : (lt === 'time' || lt === 'weight_time' ? 45 : (lt === 'bw_reps' || lt === 'reps' ? 15 : 10)));
       const entry = {
-        k: c.k, n: c.n, en: '', p: c.p, e: c.e, t: '自定义动作', m: {}, f: '', w: defW, r: defR, s: [], custom: true
+        k: c.k, n: c.n, en: '', p: c.p, e: c.e, t: '自定义动作', assigned:true, m: MUSCLES.weights(ui.model.personal?.tools?.muscles?.[c.k]), f: '', w: defW, r: defR, s: [], custom: true
       };
       if (lt && lt !== 'weight_reps') entry.lt = lt;
       if (sd && sd !== 'both') entry.sd = sd;
@@ -95,8 +100,9 @@
     libQuery: '',
     libLimit: PAGE_SIZE,
     bodyMetric: 'weight',
-    profilePage: null, // null | about | diagnostics | photos
+    profilePage: null, // null | measurements | about | diagnostics | photos | cloud
     allMeasurements: false,
+    measureReturn: null,
     calYear: todayDate.getFullYear(),
     calMonth: todayDate.getMonth() + 1,
     selDate: todayStr,
@@ -113,12 +119,12 @@
   // fold/unfold wins and survives app switches and WebView reloads.
   function loadFold() {
     try {
-      const saved = JSON.parse(localStorage.getItem('gangji-fold') || 'null');
+      const saved = JSON.parse(localStorage.getItem(window.GangjiExperience?.foldKey || 'gangji-fold') || 'null');
       if (saved && typeof saved.session === 'string' && saved.open && saved.closed) return saved;
     } catch (ignored) {}
     return { session: '', open: {}, closed: {} };
   }
-  function saveFold() { try { localStorage.setItem('gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
+  function saveFold() { if(T.rehearsal)return; try { localStorage.setItem(window.GangjiExperience?.foldKey || 'gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
   function foldFor(w) {
     if (ui.fold.session !== w.session) { ui.fold = { session: w.session, open: {}, closed: {} }; saveFold(); }
     return ui.fold;
@@ -153,6 +159,7 @@
   }
 
   function bridgeSend(action, data) {
+    if(T.rehearsal && !(action==='preference' && data?.key==='tutorial'))return T.rehearsal.send(action,data);
     const payload = Object.assign({ action }, data || {});
     if (window.Strength && typeof window.Strength.send === 'function') {
       window.Strength.send(JSON.stringify(payload));
@@ -219,7 +226,7 @@
 
   function exercisePref(key) {
     const prefs = ui.model.personal && ui.model.personal.exercisePrefs;
-    return (prefs && key && prefs[key]) || {};
+    return (prefs && key && prefs[STATS.storedKey(prefs, key)]) || {};
   }
 
   function defaultMetaFor(ex) {
@@ -336,6 +343,22 @@
     return Math.round(v) + 'kg';
   }
 
+  // A distance, timed or unweighted workout has no meaningful tonnage.
+  function trainingMetric(records) {
+    const kg=records.reduce((sum,w)=>sum+calcVolume(w),0);
+    if (kg) return {label:'容量',value:kg+' kg',short:compactVol(kg)};
+    let meters=0,seconds=0,reps=0;
+    for(const w of records)for(const s of STATS.working(w)){
+      if(s.log.includes('distance'))meters+=s.distance;
+      if(s.log.includes('time'))seconds+=s.reps;
+      else if(s.log!=='weight_distance')reps+=s.reps;
+    }
+    if(meters)return {label:'距离',value:formatDist(meters),short:formatDist(meters).replace(' ','')};
+    if(seconds)return {label:'计时',value:formatSec(seconds),short:seconds>=60?Math.round(seconds/60)+'分':seconds+'秒'};
+    if(reps)return {label:'次数',value:reps+' 次',short:reps+'次'};
+    return {label:'容量',value:'0 kg',short:'—'};
+  }
+
   function shortPlan(name) {
     if (!name) return '训练';
     const head = String(name).split('·')[0].trim();
@@ -355,7 +378,7 @@
     const file = ex ? (ex.o || ex.k).replace(/^ex_/, '') + '.gif' : '';
     const url = localMedia.has(file)
       ? 'https://appassets.androidplatform.net/exercise-media/' + file
-      : ex?.f;
+      : bundledMotions.has(ex?.k) ? 'motions/' + ex.k + '.webp' : ex?.f;
     if (!url) {
       return '<div class="gif-box gif-empty ' + sizeClass + '">' + (ex && ex.custom ? '<span>自定义</span>' : '—') + '</div>';
     }
@@ -422,8 +445,15 @@
   function planVolume(tpl) { return STATS ? STATS.templateVolume(tpl) : 0; }
 
   /** Total and per-exercise volume against last time, for the workout in progress. */
+  // Live Android patches retain the same history. Full reloads and the Harmony host replace it.
+  let reference;
   function liveCompare(w) {
-    return STATS ? STATS.compareVolumes(w, ui.model.history || []) : { total: { pct: null }, byKey: {} };
+    const history = ui.model.history;
+    if (!reference || reference.history !== history || reference.session !== w.session ||
+        reference.name !== w.name || reference.start !== w.startedAt) {
+      reference = { history, session: w.session, name: w.name, start: w.startedAt, base: STATS.comparisonBase(w, history) };
+    }
+    return STATS.compareVolumes(w, history, reference.base);
   }
 
   /**
@@ -473,39 +503,15 @@
     return { vol: Math.round(vol), reps, dur, dist, minAssist };
   }
 
-  function lastExerciseMetric(w, key, log) {
-    const t = w.startedAt || Date.now();
-    const earlier = (ui.model.history || []).filter(x => x && x.session !== w.session && (x.startedAt || x.endedAt || 0) < t)
-      .sort((a, b) => (b.startedAt || b.endedAt || 0) - (a.startedAt || a.endedAt || 0));
-    for (const x of earlier) {
-      const own = STATS ? STATS.working(x).filter(s => s.key === key) : [];
-      if (!own.length) continue;
-      if (log === 'bw_reps' || log === 'reps') {
-        const total = own.reduce((a, s) => a + STATS.setReps(s), 0);
-        if (total > 0) return total;
-      } else if (log === 'assisted_reps') {
-        const vals = own.filter(s => s.weight > 0).map(s => s.weight);
-        if (vals.length) return Math.min.apply(null, vals);
-      } else if (log === 'time' || log === 'weight_time') {
-        const total = own.reduce((a, s) => a + STATS.setDuration(s), 0);
-        if (total > 0) return total;
-      } else if (log === 'distance_time' || log === 'weight_distance') {
-        const total = own.reduce((a, s) => a + STATS.setDistance(s), 0);
-        if (total > 0) return total;
-      }
-    }
-    return 0;
-  }
-
   /** Under an exercise in the workout: this time so far against the last time it was trained. */
   function exVsLine(w, g, v) {
     const meta = moveMeta(g);
     if (meta.log === 'weight_reps') {
       if (!v || !(v.previous > 0)) return '';
-      if (!(v.now > 0)) return '<div class="ex-vs tabular">上次 ' + volText(v.previous) + '</div>';
-      return '<div class="ex-vs tabular">' + liveVs(v) + ' · ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
+      if (!(v.now > 0)) return '<div class="ex-vs tabular">上次容量 ' + volText(v.previous) + '</div>';
+      return '<div class="ex-vs tabular">' + liveVs(v) + ' · 容量 ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
     }
-    const prev = lastExerciseMetric(w, g.key, meta.log);
+    const prev = reference.base.metrics.get(STATS.canonicalKey(g.key) + '/' + meta.log);
     if (!(prev > 0)) return '';
     const cur = groupTotals(w, g);
     if (meta.log === 'bw_reps' || meta.log === 'reps') {
@@ -601,7 +607,7 @@
         if (a[i].sets[j][1] !== b[i].sets[j][1] || a[i].sets[j][2] !== b[i].sets[j][2]) return true;
         const da = a[i].sets[j][5] || 0;
         const db = (marks[b[i].sets[j][0]] && marks[b[i].sets[j][0]].d) || 0;
-        if (da !== db) return true;
+        if (da !== db || (a[i].sets[j][6] || '') !== (marks[b[i].sets[j][0]]?.side || '')) return true;
       }
     }
     return false;
@@ -611,7 +617,7 @@
   let lastPage = '';
   function render() {
     const active = isActive();
-    const page = ui.mode + ':' + ui.tab + ':' + (ui.profilePage || '') + ':' + (INS && INS.active() ? 'ins' : '');
+    const page = ui.mode + ':' + ui.tab + ':' + (ui.tab === 'analysis' ? ui.analysisMode : ui.profilePage || '') + ':' + (INS && INS.active() ? 'ins' : '');
     const pane = bodyEl.querySelector('.scroll-pane');
     const keep = page === lastPage && pane ? pane.scrollTop : 0;
     lastPage = page;
@@ -634,6 +640,7 @@
       if (INS && INS.active()) INS.renderInto(bodyEl);
       else if (ui.tab === 'train') renderTrainTab();
       else if (ui.tab === 'library') renderLibraryTab();
+      else if (ui.tab === 'analysis') bodyEl.innerHTML = T.analysisPage();
       else if (ui.tab === 'profile') renderProfileTab();
       else renderHistoryTab();
       const next = keep && bodyEl.querySelector('.scroll-pane');
@@ -649,7 +656,7 @@
               '<span style="width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent-glow);flex-shrink:0;"></span>' +
               '<div style="min-width:0;">' +
                 '<div style="font-size:13px;font-weight:800;color:var(--ink-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(w.name) + ' · 进行中</div>' +
-                '<div id="mini-elapsed" class="tabular" style="font-size:12px;color:var(--muted);">' + formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组</div>' +
+                '<div id="mini-elapsed" class="tabular" style="font-size:12px;color:var(--muted);">' + formatDur(T.elapsed(w)) + ' · ' + c.done + '/' + c.total + ' 组</div>' +
               '</div>' +
             '</div>' +
             '<span class="btn btn-primary btn-pill btn-sm">回到训练</span>' +
@@ -662,6 +669,15 @@
 
     renderRestBar();
     renderOverlay();
+  }
+
+  // Only the foreground workout sees these lines. No toasts or system notifications.
+  function coachLine(w, done, now) {
+    if (w.pausedAt) return '歇会儿，等你。';
+    if (!done) return '今天想练哪儿？';
+    if (w.restUntil > 0 && now >= w.restUntil) return '起来，再顶一组。';
+    if (w.restUntil > now && now - w.restStarted >= 2300) return '喘口气，一会儿继续。';
+    return '挺能干啊。';
   }
 
   function renderRestBar() {
@@ -677,6 +693,13 @@
     const pct = Math.min(100, Math.max(0, (remain / total) * 100));
     const cur = currentFocus(w);
     restBarEl.classList.remove('hidden');
+    // Keep the controls mounted while the timer ticks, including during a long press.
+    if (restBarEl.firstElementChild) {
+      restBarEl.querySelector('.rest-fill').style.width = pct + '%';
+      restBarEl.querySelector('.rest-time').textContent = formatDur(remain * 1000);
+      restBarEl.querySelector('.rest-next').textContent = cur ? '下一组 · ' + cur.group.name + ' 第 ' + (cur.si + 1) + ' 组' : '全部组已完成';
+      return;
+    }
     restBarEl.innerHTML =
       '<div class="rest-card">' +
         '<div class="rest-track"><div class="rest-fill" style="width:' + pct + '%;"></div></div>' +
@@ -698,7 +721,7 @@
   }
 
   function renderTrainTab() {
-    const templates = ui.model.templates || [];
+    const templates = T.filterPlans(ui.model.templates || []);
     const active = isActive();
     const cardsHtml = templates.map(tpl => {
       const totalSets = (tpl.moves || []).reduce((n, m) => n + m.sets.length, 0);
@@ -725,6 +748,7 @@
             '</div>' +
           '</div>' +
           '<div class="tpl-grid">' + grid + '</div>' +
+          T.html('planCard',tpl) +
         '</section>'
       );
     }).join('');
@@ -732,12 +756,14 @@
     bodyEl.innerHTML =
       '<div class="scroll-pane"><div class="page-pad">' +
         '<div class="page-head">' +
-          '<div><div class="page-sub">杠迹</div><h1 class="page-title">训练</h1></div>' +
+          '<div><div class="brand-line">' + INS.iconSvg(20) + '来硬的</div><h1 class="page-title">训练</h1></div>' +
           '<div class="head-actions"><button type="button" class="btn btn-sm btn-pill" data-act="bridge" data-cmd="readClipboard">粘贴导入</button>' +
           '<button type="button" class="btn btn-sm btn-pill" data-act="newTpl">＋ 新建模板</button></div>' +
         '</div>' +
+        (ui.model.personal?.banter && !active ? '<div class="coach-line">今天想练哪儿？</div>' : '') +
         (INS ? INS.homeReports() : '') +
         (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
+        T.html('plans') +
         '<div class="section-bar"><span>我的训练计划</span><span class="section-tools">' +
           (templates.length > 1 ? '<span class="drag-hint">长按拖动排序</span>' : '') +
           '<span class="tabular">' + templates.length + ' 套计划</span></span></div>' +
@@ -881,12 +907,13 @@
     const savedTop = prevScroll ? prevScroll.scrollTop : 0;
     const w = ui.model.workout;
     const c = calcCounts(w);
-    const vol = calcVolume(w);
+    const metric = trainingMetric([w]);
     const vs = liveCompare(w);
     const focus = currentFocus(w);
     const online = !!ui.model.online;
     const marks = w.marks || {};
 
+    const tools = T.html('training',w);
     const movesHtml = !(w.moves || []).length
       ? '<div class="card" style="text-align:center;padding:24px;"><div style="font-weight:800;color:var(--ink-strong);">空白训练已就绪</div><div style="font-size:12px;color:var(--muted);margin-top:4px;">点击下方「添加动作」从动作库挑选动作</div></div>'
       : w.moves.map((g, gi) => {
@@ -981,6 +1008,7 @@
                 (pace ? '<div class="set-sub-note tabular">配速 ' + pace + '</div>' : '') +
                 (switchSideHint ? '<div class="set-sub-note side-next-hint">已完成左侧，请直接换右侧</div>' : '') +
               '</div>' +
+              '<div class="tool-set">'+T.html('set',g,gi,s)+'</div>' +
               (tActive ? inlineTimerHtml(tActive) : '')
             );
           }).join('');
@@ -1002,11 +1030,13 @@
                       '</div>' +
                     '</div>' +
                     '<div class="ex-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + gd + '/' + g.sets.length + ' 组</div>' +
+                    muscleLabels(ex) +
                     metaBadgesHtml(meta, splitGroup) +
                     exVsLine(w, g, vs.byKey[g.key]) +
                   '</div>' +
                 '</div>' +
               '</div>' +
+              T.html('group',w,g,gi) +
               setHeadHtml(meta, false, showTW, splitGroup) +
               rows +
               '<div class="add-set-row">' +
@@ -1029,16 +1059,17 @@
           '</div>' +
           '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="openFinish">结束</button>' +
         '</div>' +
+        (ui.model.personal?.banter ? '<div id="coach" class="coach-line" role="status">' + coachLine(w, c.done, Date.now()) + '</div>' : '') +
         '<div class="metric-strip">' +
-          '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(Date.now() - w.startedAt) + '</span></div>' +
-          '<div class="metric-box"><span class="metric-label">容量</span><span class="metric-val lime tabular">' + vol + 'kg</span></div>' +
+          '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(T.elapsed(w)) + '</span></div>' +
+          '<div class="metric-box"><span class="metric-label">' + metric.label + '</span><span class="metric-val lime tabular">' + metric.value.replace(" ","") + '</span></div>' +
           '<div class="metric-box"><span class="metric-label">进度</span><span class="metric-val tabular">' + c.done + '/' + c.total + '</span></div>' +
         '</div>' +
         (vs.total.previous > 0 ? '<div class="vs-line tabular">比上次「' + esc(w.name) + '」 ' + (liveVs(vs.total) || '<span class="vs-pct down">还没开始</span>') +
           '<span>本次 ' + volText(vs.total.now) + ' / 上次 ' + volText(vs.total.previous) + '</span></div>' : '') +
       '</header>' +
       '<div class="scroll-pane"><div class="workout-list">' +
-        movesHtml +
+        tools + (w.pausedAt ? '<div class="card">暂停期间不计入有效训练时长</div>' : movesHtml) +
         '<div class="workout-footer-grid">' +
           '<button type="button" class="btn btn-accent-soft" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
           '<button type="button" class="btn tabular" data-act="openRestSetting">休息 · ' + (w.restSeconds ? w.restSeconds + 's' : '关闭') + '</button>' +
@@ -1058,7 +1089,8 @@
       const meta = moveMeta(g);
       const showTW = hasTimeWeight(g, meta);
       const gridCls = setGridClass(meta, true, showTW);
-      const labels = setLabels(g.sets, s => s[4]);
+      const split = g.sets.some(s => s[6]);
+      const labels = setLabels(g.sets, s => s[4], s => s[6]);
       const rows = g.sets.map((s, si) => {
         const dist = s[5] || 0;
         let cells = '';
@@ -1089,7 +1121,7 @@
             '<div class="set-idx tabular">' + labels[si] + '</div>' +
             cells +
             '<button type="button" class="del-set-btn" data-act="draftRemoveSet" data-gi="' + gi + '" data-si="' + si + '" ' + (g.sets.length <= 1 ? 'disabled style="opacity:0.35;"' : '') + '>×</button>' +
-          '</div>'
+          '</div>' + T.html('target',g,gi,s,si)
         );
       }).join('');
       return (
@@ -1097,7 +1129,8 @@
           '<div class="ex-head" data-drag-handle>' +
             '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
               gifHtml(g.key, 'gif-sm') +
-              '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+              '<div class="ex-text"><div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                muscleLabels(resolveEx(g.key)) + '</div>' +
             '</div>' +
             '<div class="ex-tools">' +
               '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
@@ -1105,8 +1138,9 @@
               '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
             '</div>' +
           '</div>' +
-          metaBadgesHtml(meta, false) +
-          setHeadHtml(meta, true, showTW, false) +
+          metaBadgesHtml(meta, split) +
+          T.html("draftGroup",g,gi) +
+          setHeadHtml(meta, true, showTW, split) +
           rows +
           '<div class="add-set-row">' +
             (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
@@ -1151,16 +1185,19 @@
   }
 
   // ==================== SPLIT-RAIL EXERCISE LIBRARY (Left Vertical Body Parts + Right Equipment Groups) ====================
-  function groupedMatches(part, query) {
+  function groupedMatches(part, query, library) {
     const q = (query || '').trim().toLowerCase();
     const matched = [];
+    const allowed = GYMS.filter(GYMS.current(ui.model.personal));
     const all = customList.length ? customList.concat(LIST) : LIST;
     for (let i = 0; i < all.length; i++) {
       const ex = all[i];
+      if (!allowed(ex) || (library && !T.search.filter(ex))) continue;
       if (part !== '全部' && ex.p !== part) continue;
-      if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q))) continue;
+      if (q && !(ex.n.toLowerCase().includes(q) || ex.en.toLowerCase().includes(q) || ex.p.includes(q) || ex.e.includes(q) || ex.t.includes(q) || T.search.matches(ex,q) || MUSCLES.matches(ex, q))) continue;
       matched.push(ex);
     }
+    if (library) T.search.sort(matched);
     const groups = Object.create(null);
     for (let i = 0; i < EQUIPS.length; i++) groups[EQUIPS[i]] = [];
     for (let i = 0; i < matched.length; i++) {
@@ -1185,11 +1222,19 @@
   }
 
   function buildGroupedListHtml(part, query, limit, itemAct) {
-    const { matched, groups } = groupedMatches(part, query);
+    const { matched, groups } = groupedMatches(part, query, itemAct === 'exDetail');
+    const filter = itemAct === 'exDetail' && T.search.mode;
+    if (filter && !matched.length) {
+      const tip = filter === 'fav' ? '这里还没有匹配的收藏。可在动作详情里收藏。' : '这里还没有匹配的训练记录。完成并保存训练后再来看看。';
+      return '<div class="custom-entry empty">' + tip + T.btn('filter','查看全部动作','all') + '</div>';
+    }
+    if (!matched.length && GYMS.current(ui.model.personal)) {
+      return '<div class="custom-entry empty">当前场地没有匹配动作<button type="button" class="btn btn-sm" data-act="openGyms">切换场地或查看全部</button></div>';
+    }
     if (!matched.length) return customEntryHtml(query, true);
 
     let rendered = 0;
-    let html = part === '全部' && !(query || '').trim() ? customTopHtml() : '';
+    let html = !filter && !GYMS.current(ui.model.personal) && part === '全部' && !(query || '').trim() ? customTopHtml() : '';
     for (let i = 0; i < EQUIPS.length; i++) {
       const eq = EQUIPS[i];
       const items = groups[eq];
@@ -1204,8 +1249,8 @@
         const ex = slice[j];
         html +=
           '<button type="button" class="lib-item" data-act="' + itemAct + '" data-key="' + esc(ex.k) +
-            '" aria-label="' + esc(ex.n) + '">' + gifHtml(ex.k, 'gif-grid') +
-            '<span class="lib-item-name">' + esc(ex.n) + '</span>' + (ex.custom ? '<span class="custom-badge">自定义</span>' : '') + '</button>';
+            '"><span aria-hidden="true">' + gifHtml(ex.k, 'gif-grid') + '</span>' +
+            '<span class="lib-item-name">' + esc(ex.n) + '</span>' + muscleLabels(ex) + (ex.custom ? '<span class="custom-badge">自定义</span>' : '') + '</button>';
       }
       html += '</div></section>';
     }
@@ -1213,7 +1258,7 @@
     // Scrolling near the end loads the next page by itself; the button stays for a tap.
     if (matched.length > rendered) {
       html += '<button type="button" class="btn btn-sm btn-ghost lib-more" data-act="loadMoreLib">继续加载（还有 ' + (matched.length - rendered) + ' 个）</button>';
-    } else {
+    } else if (!filter && !GYMS.current(ui.model.personal)) {
       html += customEntryHtml(query, false);
     }
     return html;
@@ -1223,10 +1268,10 @@
   const EQUIP_MARK = { 杠铃: '杠', 哑铃: '哑', 绳索: '绳', 固定器械: '器', 自重: '自', 其他: '其' };
 
   function equipIndexHtml(target, part, query) {
-    const { groups } = groupedMatches(part, query);
+    const { groups } = groupedMatches(part, query, target === 'lib-right');
     const present = EQUIPS.filter(eq => groups[eq].length);
     return '<nav class="equip-index' + (present.length < 2 ? ' hidden' : '') + '" data-target="' + target + '" aria-label="器械快速定位">' +
-      present.map(eq => '<button type="button" class="equip-mark" data-equip="' + eq + '" aria-label="' + eq + '">' + EQUIP_MARK[eq] + '</button>').join('') +
+      present.map((eq, i) => '<button type="button" class="equip-mark' + (i === 0 ? ' on' : '') + '" data-equip="' + eq + '" aria-label="' + eq + '">' + EQUIP_MARK[eq] + '</button>').join('') +
       '<span class="equip-bubble hidden" aria-hidden="true"></span></nav>';
   }
 
@@ -1252,7 +1297,7 @@
     if (!box || !st) return;
     let section = box.querySelector('.equip-group[data-equip="' + eq + '"]');
     if (!section) { // not drawn yet: draw everything up to and including that group
-      const { groups } = groupedMatches(st.s[st.part], st.s[st.query]);
+      const { groups } = groupedMatches(st.s[st.part], st.s[st.query], target === 'lib-right');
       let need = 0;
       for (const name of EQUIPS) { need += groups[name].length; if (name === eq) break; }
       st.s[st.limit] = Math.max(st.s[st.limit], need);
@@ -1261,7 +1306,7 @@
     }
     if (section) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top;
     const bubble = index.querySelector('.equip-bubble');
-    if (bubble) { bubble.textContent = eq; bubble.classList.remove('hidden'); }
+    if (bubble && equipDrag?.index === index) { bubble.textContent = eq; bubble.classList.remove('hidden'); }
     markEquip(box, eq);
   }
 
@@ -1287,15 +1332,15 @@
   }
   document.addEventListener('pointerdown', e => {
     const index = e.target.closest && e.target.closest('.equip-index');
-    if (!index) return;
+    if (!index || !e.isPrimary || e.button !== 0) return;
     e.preventDefault();
-    equipDrag = { index, last: '' };
+    equipDrag = { index, id: e.pointerId, last: '' };
     try { index.setPointerCapture(e.pointerId); } catch (ignored) { /* synthetic events have no active pointer */ }
     const mark = equipAt(e.clientX, e.clientY);
     if (mark) { equipDrag.last = mark.dataset.equip; jumpToEquip(index, mark.dataset.equip); }
   });
   document.addEventListener('pointermove', e => {
-    if (!equipDrag) return;
+    if (!equipDrag || e.pointerId !== equipDrag.id) return;
     const rect = equipDrag.index.getBoundingClientRect();
     // Keep tracking when the finger drifts sideways off the narrow strip.
     const mark = equipAt(rect.left + rect.width / 2, Math.min(rect.bottom - 2, Math.max(rect.top + 2, e.clientY)));
@@ -1305,14 +1350,21 @@
       if (navigator.vibrate) try { navigator.vibrate(8); } catch (ignored) { /* optional */ }
     }
   });
-  function endEquipDrag() {
-    if (!equipDrag) return;
+  function endEquipDrag(e) {
+    if (!equipDrag || e.pointerId !== equipDrag.id) return;
     const bubble = equipDrag.index.querySelector('.equip-bubble');
     if (bubble) bubble.classList.add('hidden');
     equipDrag = null;
   }
   document.addEventListener('pointerup', endEquipDrag);
   document.addEventListener('pointercancel', endEquipDrag);
+  document.addEventListener('lostpointercapture', e => {
+    if (e.target === equipDrag?.index || !equipDrag?.index.isConnected) endEquipDrag(e);
+  });
+  document.addEventListener('click', e => {
+    const mark = e.detail === 0 && e.target.closest('.equip-mark');
+    if (mark) jumpToEquip(mark.parentElement, mark.dataset.equip);
+  });
   function loadMore(target) {
     const st = groupedState(target);
     if (!st) return;
@@ -1322,7 +1374,8 @@
   document.addEventListener('scroll', e => {
     const box = e.target;
     if (!box || (box.id !== 'lib-right' && box.id !== 'pick-right')) return;
-    if (!equipDrag) markEquip(box);
+    if (equipDrag?.index.isConnected) return;
+    markEquip(box);
     if (box.scrollTop + box.clientHeight > box.scrollHeight - 600 && box.querySelector('.lib-more')) loadMore(box.id);
   }, true);
 
@@ -1350,40 +1403,12 @@
     return BASE_METRICS.concat(fields);
   }
 
-  function trendMetrics() { return bodyFields().filter(key => key !== 'height'); }
-
   function metricValue(value) { return value > 0 ? String(Math.round(value * 10) / 10) : ''; }
 
   function metricInput(key, value) {
     const m = BODY_METRICS[key];
     return '<label class="profile-field">' + m.label + ' (' + m.unit + ')<input data-metric="' + key +
       '" type="number" inputmode="decimal" min="' + m.min + '" max="' + m.max + '" step="0.1" value="' + esc(metricValue(value)) + '"></label>';
-  }
-
-  function bodyTrend(entries) {
-    const options = trendMetrics();
-    if (!options.includes(ui.bodyMetric)) ui.bodyMetric = 'weight';
-    const field = ui.bodyMetric;
-    const metric = BODY_METRICS[field];
-    const label = metric.label;
-    const filters = '<div class="trend-filters">' + options.map(key =>
-      '<button type="button" class="btn btn-sm ' + (key === field ? 'btn-primary' : '') +
-        '" aria-pressed="' + (key === field) + '" data-act="bodyMetric" data-key="' + key + '">' + BODY_METRICS[key].label + '</button>').join('') + '</div>';
-    const samples = entries.filter(row => row[field] > 0).slice(-14);
-    if (samples.length < 2) return filters + '<p class="profile-note">记录两个不同日期的' + label + '后，会显示变化趋势。</p>';
-    const values = samples.map(row => row[field]);
-    const low = Math.min(...values);
-    const span = Math.max(1, Math.max(...values) - low);
-    const times = samples.map(row => Date.parse(row.day));
-    const elapsed = times.at(-1) - times[0];
-    const points = values.map((value, index) => [12 + (times[index] - times[0]) * 256 / elapsed,
-      77 - (value - low) * 58 / span]);
-    const delta = values.at(-1) - values[0];
-    return filters + '<svg class="profile-trend" role="img" aria-label="' + label + '趋势" viewBox="0 0 280 90"><polyline fill="none" stroke="currentColor" stroke-width="2" points="' +
-      points.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ') + '"/>' +
-      points.map(([x, y]) => '<circle fill="currentColor" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3"/>').join('') +
-      '</svg><div class="trend-summary"><span>' + esc(samples[0].day) + '</span><b>' +
-      (delta > 0 ? '+' : '') + delta.toFixed(1) + ' ' + (metric.changeUnit || metric.unit) + '</b><span>' + esc(samples.at(-1).day) + '</span></div>';
   }
 
   function measurements() {
@@ -1395,15 +1420,6 @@
     const keys = bodyFields();
     Object.keys(BODY_METRICS).forEach(key => { if (!keys.includes(key) && row[key] > 0) keys.push(key); });
     return keys;
-  }
-
-  function measurementRow(row) {
-    const chips = entryMetrics(row).filter(key => row[key] > 0).map(key =>
-      '<span class="m-chip">' + BODY_METRICS[key].label + ' <b>' + esc(metricValue(row[key])) + '</b>' + BODY_METRICS[key].unit + '</span>').join('');
-    return '<button type="button" class="measurement-row" data-act="editMeasurement" data-day="' + esc(row.day) + '">' +
-      '<span class="m-day">' + esc(row.day.slice(5)) + '<small>' + esc(row.day.slice(0, 4)) + '</small></span>' +
-      '<span class="m-chips">' + (chips || '<span class="m-chip">无数据</span>') + '</span>' +
-      '<svg class="m-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>';
   }
 
   function subPageHeader(title) {
@@ -1425,25 +1441,41 @@
 
   function renderAboutPage() {
     const app = ui.model.app || {};
+    if (app.localOnly) {
+      bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
+        T.html('tutorials') +
+        '<section class="card profile-card info-list">' +
+        infoRow('来硬的', app.version) + infoRow('运行环境', app.platform) +
+        infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
+        infoRow('手表', ui.model.status) + infoRow('动作动图', mediaCountText()) + infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
+        infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') +
+        '</section><section class="card profile-card"><h2>本次运行日志</h2>' +
+        '<div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
+        '<p class="profile-note">仅显示最近 20 条读写状态，重启后清空。</p>' +
+        '</section>'+T.html('about')+'<p class="profile-note">本版本暂不提供完整备份、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
+      return;
+    }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
-      '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '杠') + '</div><div><div class="about-name">杠迹</div>' +
-      '<div class="page-sub">StrengthVela · 力量训练记录</div>' +
+      '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '来') + '</div><div><div class="about-name">来硬的</div>' +
+      '<div class="page-sub">力量训练记录 · 原杠迹</div>' +
       '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
+      T.html('tutorials') +
       '<section class="card profile-card info-list">' +
       infoRow('手表端', 'Vela 快应用 ' + WATCH_VERSION) +
       infoRow('适配手表', WATCH_DEVICES) +
       infoRow('应用包名', app.package || 'com.strengthvela.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
-      infoRow('数据存储', '训练与身体记录默认只保存在本机；开启「同步到 ChatGPT」后会上传训练备份（不含昵称）到你配置的服务器。照片墙的照片只保存在本机，不进入备份和同步') +
+      infoRow('数据存储', '训练与身体记录默认保存在本机。主动开启 ChatGPT 同步会上传不含昵称和健身房的备份。WebDAV 加密快照含昵称和身体资料。其他模型只接收你确认的提示词。照片不进入备份。') +
       infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
-      infoRow('动作动图', ATTRIBUTION) +
+      infoRow('动作动图', bundledMotions.size ? mediaCountText() : ATTRIBUTION) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card profile-card"><h2>手表</h2>' +
-      '<p class="profile-note">首次使用或手表连不上时，先授权杠迹访问手表，再到小米运动健康确认手表在线。</p>' +
+      '<p class="profile-note">首次使用或手表连不上时，先授权来硬的访问手表，再到小米运动健康确认手表在线。</p>' +
+      (app.android ? '<p class="profile-note">两端打开来硬的，训练空闲时手表按手机顺序缓存最多 8 套完整模板。看到已缓存数量后，可在手表选「独立训练」。重新连接后，已保存的训练会传回手机历史。</p>' : '') +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></section>' +
       '<section class="card profile-card"><h2>安卓手表 · 实验</h2>' +
-      '<p class="profile-note">仅限已配对且支持经典蓝牙的测试设备。先在杠迹腕上点「连接手机」，再选择手表。手机应用进程重启后恢复小米联动。</p>' +
+      '<p class="profile-note">仅限已配对且支持经典蓝牙的测试设备。先在来硬的腕上点「连接手机」，再选择手表。手机应用进程重启后恢复小米联动。</p>' +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="androidWatch">连接安卓表</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="xiaomiWatch">切回小米手表</button></div></section>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +
@@ -1451,13 +1483,14 @@
       '<p class="profile-note">带动图的安装包首次打开时自动保存动图；不带动图的安装包可以在这里导入 ZIP。动图存在本机，覆盖安装任一版本都会保留。</p>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="importExerciseMedia">导入动图 ZIP</button></section>' +
       '<section class="card profile-card"><h2>数据备份</h2>' +
-      '<p class="profile-note">把训练记录、计划、自定义动作和身体记录导出为一个 JSON 文件。恢复时只补充本机没有的记录，不会覆盖现有数据。</p>' +
+      '<p class="profile-note">把训练记录、计划、自定义动作、健身房和身体记录导出为一个 JSON 文件。恢复时只补充本机没有的记录，不会覆盖现有数据。</p>' +
       '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportData">导出备份</button>' +
       '<button type="button" class="btn" data-act="bridge" data-cmd="importData">从备份恢复</button></div></section>' +
       '<section class="card menu-card">' +
       menuRow('openDiagnostics', '诊断日志', ui.model.status) +
       menuRow('liveUpdateSettings', '实时动态设置', '') + '</section>' +
-      '<p class="profile-note about-foot">杠迹仅用于记录训练，不提供医疗建议。</p></div>';
+      T.html('about') +
+      '<p class="profile-note about-foot">来硬的仅用于记录训练，不提供医疗建议。</p></div>';
   }
 
   function renderDiagnosticsPage() {
@@ -1473,7 +1506,10 @@
   }
 
   function mediaCountText() {
-    return localMedia.size ? '本机已保存 ' + localMedia.size + ' 张动图' : '本机还没有动图';
+    const sources = [];
+    if (bundledMotions.size) sources.push('内置 ' + bundledMotions.size + ' 张动图');
+    if (localMedia.size) sources.push('已导入 ' + localMedia.size + ' 张动图');
+    return sources.join(' · ') || '本机还没有动图';
   }
 
   /** Nickname with the body type beside it (the muscle maps draw a male or female figure). */
@@ -1559,6 +1595,10 @@
   }
 
   function renderProfileTab() {
+    if (ui.profilePage === 'measurements') {
+      bodyEl.innerHTML = subPageHeader('身体记录') + T.html('measurementDetails', measurements());
+      return;
+    }
     if (ui.profilePage === 'photos' && PHOTOS) return renderPhotosPage();
     if (ui.profilePage === 'about') return renderAboutPage();
     if (ui.profilePage === 'diagnostics') return renderDiagnosticsPage();
@@ -1568,9 +1608,6 @@
     const info = ui.model.personal || {};
     const latest = info.latest || {};
     const entries = measurements();
-    const shown = ui.allMeasurements ? entries.slice().reverse() : entries.slice(-10).reverse();
-    const more = entries.length > 10 ? '<button type="button" class="btn btn-ghost btn-sm" data-act="toggleMeasurements">' +
-      (ui.allMeasurements ? '只看最近 10 条' : '显示全部 ' + entries.length + ' 条') + '</button>' : '';
     const app = ui.model.app || {};
     bodyEl.innerHTML = '<div class="scroll-pane profile-pane profile-root"><h1 class="page-title">我的</h1>' +
       '<form class="card profile-card" data-form="profile"><div class="card-head"><h2>个人信息</h2>' +
@@ -1578,17 +1615,20 @@
       nameAndSexRow(info.name) +
       bodyFields().map(key => metricInput(key, latest[key])).join('') + '</div>' +
       '<button class="btn btn-primary" type="submit">保存今日记录</button></form>' +
-      '<section class="card profile-card"><h2>身体趋势</h2><div class="trend-panel" id="body-trend">' + bodyTrend(entries) + '</div>' +
-      (shown.length ? '<div class="card-head"><span class="profile-note">身体记录</span><span class="profile-note">点按可修改</span></div>' +
-        '<div class="measurement-list">' + shown.map(measurementRow).join('') + '</div>' + more :
-        '<span class="profile-note">暂无身体记录</span>') + '</section>' +
-      photoWallRow() +
+      T.html('measurementPreview', entries) +
+      '<div class="card profile-calcs">' + T.btn('strength','估算 1RM') + T.btn('bodyCalc','FFMI 与能量') + '</div>' +
+      T.row(T.html('profile')) +
+      '<section class="card menu-card">' + menuRow('openGyms', '我的健身房', GYMS.current(info)?.name || '不限场地') + '</section>' +
+      (app.localOnly ? '' : photoWallRow()) +
       '<section class="card menu-card">' +
       '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
       '<span class="menu-detail">' + (THEMES ? THEMES.swatchBadge(currentTheme()) : '') + '</span>' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>' +
-      cloudSyncRow() +
-      menuRow('openAbout', '关于杠迹', app.version ? 'v' + app.version : '') + '</section></div>';
+      '<button type="button" class="menu-row banter-row" data-act="toggleBanter" role="switch" aria-checked="' + (info.banter === true) + '">' +
+        '<span>骚话模式<small>训练时开点玩笑，锁屏和分享照常</small></span>' +
+        '<span class="banter-switch" aria-hidden="true"></span></button>' +
+      (app.localOnly ? '' : cloudSyncRow()) +
+      menuRow('openAbout', '关于来硬的', app.version ? 'v' + app.version : '') + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
 
@@ -1604,7 +1644,8 @@
     bodyEl.innerHTML =
       '<div class="lib-shell">' +
         '<div class="lib-top">' +
-          '<h1 class="page-title">动作库</h1>' +
+          '<div class="gym-heading"><h1 class="page-title">动作库</h1>' + GYMS.selector(ui.model.personal, esc) + '</div>' +
+          T.html('library') +
           '<div class="search-wrap">' +
             '<svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
             '<input id="lib-search" class="search-input" type="search" placeholder="搜索中文/英文动作、肌群或器械…" value="' + esc(ui.libQuery) + '">' +
@@ -1665,12 +1706,12 @@
       const isSel = dk === ui.selDate;
       const isToday = dk === todayStr;
       const cls = 'cal-cell' + (isSel ? ' selected' : has ? ' trained' : isToday ? ' today' : '');
-      const dayVol = has ? recs.reduce((n, r) => n + calcVolume(r), 0) : 0;
+      const dayMetric = has ? trainingMetric(recs).short : "";
       const planText = has ? shortPlan(recs[0].name) : '';
       cells +=
         '<button type="button" class="' + cls + '" data-act="calDay" data-date="' + dk + '">' +
           '<span class="cal-day-num tabular">' + d + '</span>' +
-          (has ? '<span class="cal-plan">' + esc(planText) + '</span><span class="cal-vol tabular">' + compactVol(dayVol) + '</span>' : '') +
+          (has ? '<span class="cal-plan">' + esc(planText) + '</span><span class="cal-vol tabular">' + dayMetric + '</span>' : '') +
         '</button>';
     }
 
@@ -1678,7 +1719,7 @@
     const summaryHtml = selRecs.length
       ? selRecs.map(r => {
           const c = calcCounts(r);
-          const durMin = Math.max(1, Math.round(((r.endedAt || r.startedAt) - (r.startedAt || r.endedAt)) / 60000));
+          const durMin = Math.max(1, Math.round(T.elapsed(r) / 60000)), metric = trainingMetric([r]);
           return (
             '<section class="card" style="cursor:pointer;" data-act="historyDetail" data-session="' + esc(r.session) + '">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
@@ -1688,8 +1729,8 @@
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
                   '<div style="text-align:right;">' +
-                    '<div class="tabular" style="font-size:16px;font-weight:800;color:var(--accent);">' + calcVolume(r) + ' kg</div>' +
-                    '<div style="font-size:11px;color:var(--dim);">总容量</div>' +
+                    '<div class="tabular" style="font-size:16px;font-weight:800;color:var(--accent);">' + metric.value + '</div>' +
+                    '<div style="font-size:11px;color:var(--dim);">总' + metric.label + '</div>' +
                   '</div>' +
                   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>' +
                 '</div>' +
@@ -1704,7 +1745,6 @@
         '<div class="page-head">' +
           '<h1 class="page-title">历史</h1>' +
           '<div style="display:flex;align-items:center;gap:6px;">' +
-            '<button type="button" class="btn btn-sm btn-accent-soft btn-pill" data-act="insStats">统计</button>' +
             '<button type="button" class="icon-btn" data-act="calPrev">‹</button>' +
             '<span class="tabular" style="font-size:14px;font-weight:800;padding:0 4px;">' + y + '年 ' + m + '月</span>' +
             '<button type="button" class="icon-btn" data-act="calNext">›</button>' +
@@ -1719,9 +1759,9 @@
           '<div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
           '<div class="cal-grid">' + cells + '</div>' +
         '</div>' +
+        T.html('history',ui.selDate) +
         '<div class="section-bar"><span>当日记录</span></div>' +
         summaryHtml +
-        (INS ? INS.historyReports() : '') +
       '</div></div>';
   }
 
@@ -1734,6 +1774,21 @@
       return;
     }
     overlayEl.classList.remove('hidden');
+
+    if (ov.type === 'review') {
+      window.GangjiReview.mount(overlayEl, ui.model, BODY_METRICS, esc, bridgeSend, closeOverlay);
+      return;
+    }
+    if (ov.type === 'gyms') {
+      const exit = () => { ui.overlay = ov.back; if (ui.overlay) renderOverlay(); else closeOverlay(); };
+      GYMS.mount(overlayEl, ui.model.personal, esc, exit, gyms => {
+        if (ov.back) { ov.back.equipFilter = ''; ov.back.limit = PAGE_SIZE; }
+        if (JSON.stringify(gyms) === JSON.stringify(ui.model.personal.gyms)) return exit();
+        ov.saved = exit;
+        bridgeSend('saveGyms', { gyms });
+      });
+      return;
+    }
 
     if (ov.type === 'themes' && THEMES) {
       overlayEl.innerHTML = THEMES.sheetHtml(currentTheme());
@@ -1827,6 +1882,7 @@
               gifHtml(m.key, 'gif-md') +
               '<div style="min-width:0;flex:1;">' +
                 '<div class="lib-item-name">' + esc(m.name) + '</div>' +
+                muscleLabels(ex) +
                 '<div class="lib-item-sub tabular">' + (ex ? esc(ex.p + ' · ' + ex.e) + ' · ' : '') + m.sets.length + ' 组 · ' + esc(formatSetBrief(moveMeta(m), first[1], first[2], first[5] || 0)) + '</div>' +
               '</div>' +
             '</div>' +
@@ -1910,19 +1966,21 @@
         '<div class="step-row"><span class="step-num">0' + (idx + 1) + '</span><span>' + esc(st) + '</span></div>'
       ).join('');
       const tips = (ex.tp || []).map(t => '<div class="step-row"><span class="step-num">·</span><span>' + esc(t) + '</span></div>').join('');
-      const canAdd = ui.mode === 'tabs' && ui.tab === 'library';
+      const canAdd = ui.mode === 'tabs' && (ui.tab === 'library' || ui.tab === 'analysis');
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div class="sheet-head">' +
-            '<div style="min-width:0;"><h3 class="sheet-title">' + esc(ex.n) + '</h3><div class="page-sub">' + esc(ex.p + ' · ' + ex.e + ' · ' + ex.t) + '</div></div>' +
+            '<div style="min-width:0;"><h3 class="sheet-title">' + esc(ex.n) + '</h3><div class="page-sub">' + esc(ex.p + ' · ' + ex.e + (ex.custom ? ' · ' + ex.t : '')) + '</div></div>' +
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="sheet-body">' +
+            T.html('detail',ex) +
+            muscleLabels(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
-              '<div style="font-size:11px;color:var(--dim);">' + esc(ATTRIBUTION) + '</div>' +
+              '<div style="font-size:11px;color:var(--dim);">' + esc(bundledMotions.has(ex.k) && !localMedia.has((ex.o || ex.k).replace(/^ex_/, '') + '.gif') ? '来硬的 · 动作演示预览，部分画面仍在校对' : ATTRIBUTION) + '</div>' +
             '</div>') +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
             (tips ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">注意事项</div>' + tips + '</div>' : '') +
@@ -1930,7 +1988,7 @@
           (hasHistory(ex.k) ? '<button type="button" class="btn btn-accent-soft btn-wide" data-act="insExercise" data-key="' + esc(ex.k) + '">纪录与变化曲线</button>' : '') +
           (canAdd ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="addFromDetail" data-key="' + esc(ex.k) + '">' + (isActive() ? '＋ 加入当前训练（4 组）' : '以此动作开始训练') + '</button>' : '') +
           (ex.custom ? '<button type="button" class="btn btn-wide" data-act="editCustomEx" data-key="' + esc(ex.k) + '">修改名称和类别</button>' : '') +
-          (ex.custom && canAdd ? '<button type="button" class="btn btn-ghost btn-wide" data-act="deleteCustomEx" data-key="' + esc(ex.k) + '">删除这个自定义动作</button>' : '') +
+          (ex.custom && canAdd && ui.tab === 'library' ? '<button type="button" class="btn btn-ghost btn-wide" data-act="deleteCustomEx" data-key="' + esc(ex.k) + '">删除这个自定义动作</button>' : '') +
         '</div>';
       return;
     }
@@ -1943,12 +2001,13 @@
       const ex = resolveEx(g.key);
       const meta = moveMeta(g);
       const pref = exercisePref(g.key);
-      const splitNow = isDraft ? !!pref.splitSides : isSplitGroup(w, g);
+      const splitNow = isDraft ? g.sets.some(s => s[6]) : isSplitGroup(w, g);
       const showLoad = canToggleLoad(ex, meta);
       const showSplit = meta.sides === 'single';
       const showTimeW = meta.log === 'time' && ((ex && ex.ld === 'added') || meta.load === 'added');
       const twOn = hasTimeWeight(g, meta);
-      const note = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[g.key]) || '';
+      const notes = ui.model.personal?.notes || {};
+      const note = notes[STATS.storedKey(notes, g.key)] || '';
       const loadOptA = ex && ex.ld === 'one'
         ? { val: 'one', title: '单只重量', sub: '单手使用一只（容量×1）' }
         : { val: 'per_hand', title: '每只重量', sub: '记录单手重量（容量×2）' };
@@ -2034,6 +2093,7 @@
               (hint ? '<div class="keypad-hint">' + esc(hint) + '</div>' : '') +
             '</div>' +
             '<div class="keypad-head-actions">' +
+              (isW ? T.html('pad',ov) : '') +
               (otherField ? '<button type="button" class="btn btn-sm" data-act="padSwitch">' + otherLabel + '</button>' : '') +
               '<button type="button" class="btn btn-primary btn-sm" data-act="padCommit">完成</button>' +
             '</div>' +
@@ -2070,8 +2130,10 @@
 
       let bodyHtml = '';
       if (showRecs) {
-        const recs = STATS.recommendReplacements(repMove.key, {
-          catalog: LIST.concat(customList),
+        // Keep the source for similarity even if this gym cannot perform it.
+        const allowed = GYMS.filter(GYMS.current(ui.model.personal));
+        const recs = STATS.recommendReplacements(repSource?.k || repMove.key, {
+          catalog: LIST.concat(customList).filter(ex => ex === repSource || allowed(ex)),
           history: ui.model.history || [],
           excludeKeys: repExclude,
           equipFilter: ov.equipFilter || '',
@@ -2079,6 +2141,8 @@
         });
         const itemsHtml = recs.length ? recs.map(r => {
           const ex = r.ex;
+          const targetPrefix = '主练' + ex.t + ' · ';
+          const reason = !ex.custom && r.reason.startsWith(targetPrefix) ? r.reason.slice(targetPrefix.length) : r.reason;
           let lastNote = '';
           if (r.last) {
             const lm = { log: r.last.log || (ex.lt || 'weight_reps'), load: r.last.load || (ex.ld || 'total'), sides: r.last.sides || (ex.sd || 'both') };
@@ -2095,7 +2159,8 @@
                     '<span class="replace-item-name">' + esc(ex.n) + '</span>' +
                     (r.recent ? '<span class="replace-recent-badge">最近练过</span>' : '') +
                   '</div>' +
-                  '<div class="replace-item-reason tabular">' + esc(r.reason + lastNote) + '</div>' +
+                  muscleLabels(ex) +
+                  '<div class="replace-item-reason tabular">' + esc(reason + lastNote) + '</div>' +
                 '</div>' +
               '</div>' +
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
@@ -2107,7 +2172,7 @@
           '<div class="replace-pane">' +
             '<div class="replace-sec-head"><span>为你推荐（按肌群与动作模式匹配）</span><span class="tabular">' + recs.length + ' 个</span></div>' +
             itemsHtml +
-            '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">展开全量动作库 ▾</button>' +
+            '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">展开动作库 ▾</button>' +
           '</div>';
       } else {
         const rails = PARTS.map(p =>
@@ -2132,8 +2197,9 @@
               '</div>' +
               '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
             '</div>' +
+            GYMS.selector(ui.model.personal, esc) +
             '<div class="search-wrap"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
-              '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、部位或器械…" value="' + esc(ov.query) + '"></div>' +
+              '<input id="pick-search" class="search-input" type="search" placeholder="搜索动作、肌群或器械…" value="' + esc(ov.query) + '"></div>' +
             chipsHtml +
           '</div>' +
           bodyHtml +
@@ -2177,6 +2243,18 @@
       return;
     }
 
+    if (ov.type === 'pastePlan') {
+      overlayEl.innerHTML =
+        '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
+        '<div class="sheet"><div class="sheet-handle"></div>' +
+        '<div class="sheet-head"><h3 class="sheet-title">导入训练计划</h3>' +
+        '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button></div>' +
+        '<div class="sheet-body"><p class="profile-note">从来硬的复制计划，在下方长按粘贴完整文字，包括最后一行计划码。</p>' +
+        '<textarea id="plan-text" class="note-input" rows="4" maxlength="70000" aria-label="计划文字" placeholder="粘贴计划文字"></textarea></div>' +
+        '<button type="button" class="btn btn-primary btn-wide" data-act="previewPlan">预览计划</button></div>';
+      return;
+    }
+
     if (ov.type === 'importPlan') {
       const plan = ov.plan;
       if (!plan) {
@@ -2196,6 +2274,7 @@
         const work = m.sets.filter(s => s[4] !== 'warmup'), first = (work[0] || m.sets[0]);
         return '<div class="lib-item"><div class="lib-item-main">' + gifHtml(m.key, 'gif-md') +
           '<div style="min-width:0;flex:1;"><div class="lib-item-name">' + esc(m.name) + '</div>' +
+          muscleLabels(known) +
           '<div class="lib-item-sub tabular">' + m.sets.length + ' 组 · ' + esc(formatSetBrief(moveMeta(m), first[1], first[2], first[5] || 0)) +
           (own ? ' · <b class="custom-badge">新的自定义动作</b>' : known ? '' : ' · 动作库没有，按名称记录') + '</div></div></div></div>';
       }).join('');
@@ -2224,9 +2303,9 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<div style="text-align:center;padding:4px 0;">' +
-            '<div style="font-size:12px;font-weight:800;color:var(--accent);">训练总结</div>' +
+            '<div style="font-size:12px;font-weight:800;color:var(--accent);">' + (ui.model.personal?.banter && c.done < c.total ? '这就不行了？' : '训练总结') + '</div>' +
             '<h3 class="sheet-title" style="margin-top:4px;">结束「' + esc(w.name) + '」？</h3>' +
-            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur(Date.now() - w.startedAt) + '</div>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · ' + trainingMetric([w]).value + ' · 用时 ' + formatDur(T.elapsed(w)) + '</div>' +
           '</div>' +
           (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="doFinish" data-upd="1">保存记录并同步更新模板</button>' : '') +
           '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="doFinish" data-upd="0">保存本次训练记录</button>' +
@@ -2247,7 +2326,7 @@
           '<div style="text-align:center;padding:4px 0;">' +
             '<div style="font-size:12px;font-weight:800;color:var(--accent);">手表已结束训练</div>' +
             '<h3 class="sheet-title" style="margin-top:4px;">「' + esc(w.name) + '」已保存</h3>' +
-            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · 容量 ' + calcVolume(w) + ' kg · 用时 ' + formatDur((w.endedAt || Date.now()) - w.startedAt) + '</div>' +
+            '<div class="page-sub tabular" style="margin-top:4px;">已完成 ' + c.done + '/' + c.total + ' 组 · ' + trainingMetric([w]).value + ' · 用时 ' + formatDur(T.elapsed(w)) + '</div>' +
           '</div>' +
           (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="watchDone" data-upd="1">同步更新模板并查看小结</button>' : '') +
           '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="watchDone" data-upd="0">' + (changed ? '不更新模板，查看小结' : '训练小结与分享图') + '</button>' +
@@ -2307,7 +2386,7 @@
       if (!rec) return closeOverlay();
       const c = calcCounts(rec);
       const dk = dateKey(new Date(rec.startedAt || rec.endedAt));
-      const durMin = Math.max(1, Math.round(((rec.endedAt || rec.startedAt) - (rec.startedAt || rec.endedAt)) / 60000));
+      const durMin = Math.max(1, Math.round(T.elapsed(rec) / 60000)), metric = trainingMetric([rec]);
       const groups = completedGroups(rec);
       const recMarks = rec.marks || {};
       const bodyRows = groups.map(g => {
@@ -2337,11 +2416,11 @@
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="cal-stats">' +
-            '<div><div class="cal-stat-label">总容量</div><div class="cal-stat-val lime tabular">' + calcVolume(rec) + ' kg</div></div>' +
+            '<div><div class="cal-stat-label">总' + metric.label + '</div><div class="cal-stat-val lime tabular">' + metric.value + '</div></div>' +
             '<div><div class="cal-stat-label">完成组</div><div class="cal-stat-val tabular">' + c.done + '/' + c.total + '</div></div>' +
             '<div><div class="cal-stat-label">动作数</div><div class="cal-stat-val tabular">' + groups.length + ' 个</div></div>' +
           '</div>' +
-          '<div class="sheet-body">' + bodyRows + '</div>' +
+          '<div class="sheet-body">' + T.html('record',rec) + bodyRows + '</div>' +
           '<button type="button" class="btn btn-primary btn-wide" data-act="insSummary" data-session="' + esc(rec.session) + '">训练小结与分享图</button>' +
           '<button type="button" class="btn btn-danger btn-wide" data-act="deleteHistory" data-session="' + esc(rec.session) + '">删除训练记录</button>' +
         '</div>';
@@ -2350,14 +2429,39 @@
 
   function profileBack() {
     if (PHOTOS) PHOTOS.close();
+    const restore = ui.profilePage === 'measurements' && ui.measureReturn;
     ui.profilePage = ui.profilePage === 'diagnostics' ? 'about' : null;
     render();
+    if (restore) {
+      const root = bodyEl.querySelector('.profile-root');
+      root.scrollTop = restore.scroll;
+      for (const [key, value] of restore.dirty) {
+        const input = root.querySelector(key === 'name' ? '#profile-name' : '[data-metric="' + key + '"]');
+        if (input) input.value = value;
+      }
+      ui.measureReturn = null;
+    }
   }
 
   function metricValues(form) {
     const values = {};
     form.querySelectorAll('[data-metric]').forEach(input => { values[input.dataset.metric] = Number(input.value); });
     return values;
+  }
+
+  function showSheetError(message) {
+    const sheet = overlayEl.querySelector('.sheet') || overlayEl.firstElementChild;
+    if (!sheet) return;
+    let error = sheet.querySelector('[data-sheet-error]');
+    if (!error) {
+      error = document.createElement('p');
+      error.dataset.sheetError = 'true';
+      error.className = 'form-error';
+      error.setAttribute('role', 'alert');
+      sheet.prepend(error);
+    }
+    error.textContent = message;
+    error.scrollIntoView({block:'nearest'});
   }
 
   function closeOverlay() {
@@ -2370,6 +2474,7 @@
   window.strengthClipboard = function (text, asked) {
     const plan = SHARE ? SHARE.decode(text) : null;
     if (!plan && !asked) return;
+    if(T.rehearsal)T.interruptTutorial();
     const sheet = plan ? { type: 'importPlan', plan } : { type: 'importPlan', error: '剪贴板里的计划不完整。请让对方重新复制整段文字，或检查是否漏了最后一行。' };
     if (!asked && (ui.overlay || ui.mode === 'editor')) { ui.pendingShare = sheet; return; }
     ui.overlay = sheet;
@@ -2490,6 +2595,8 @@
     if (Date.now() < drag.until) { ev.preventDefault(); ev.stopPropagation(); return; }
     const tabBtn = ev.target.closest('.tab-btn');
     if (tabBtn && tabBtn.dataset.tab) {
+      if (tabBtn.dataset.tab === 'analysis' && !ui.analysisMode) ui.analysisMode = 'muscles';
+      ui.measureReturn = null;
       ui.tab = tabBtn.dataset.tab;
       ui.profilePage = null;
       if (INS) INS.reset();
@@ -2504,6 +2611,22 @@
     if (!btn) return;
     const act = btn.dataset.act;
 
+    if (act === 'openMeasurements') {
+      const root = btn.closest('.profile-root');
+      // Restore only unsaved fields. Other fields should reflect edits made in the log.
+      ui.measureReturn = { scroll:root.scrollTop, dirty:[...root.querySelectorAll('form input')]
+        .filter(input => input.value !== input.defaultValue).map(input => [input.dataset.metric || 'name', input.value]) };
+      ui.profilePage = 'measurements';
+      ui.allMeasurements = false;
+      render();
+      return;
+    }
+    if (act === 'openReview') { ui.overlay = { type:'review' }; renderOverlay(); return; }
+    if (act === 'openGyms') {
+      ui.overlay = { type:'gyms', back: ui.overlay?.type === 'picker' ? ui.overlay : null };
+      renderOverlay();
+      return;
+    }
     if (act === 'closeOverlay') { closeOverlay(); return; }
     if (INS && act.startsWith('ins')) { INS.handle(act, btn); return; }
     if (PHOTOS && act.startsWith('photo')) { PHOTOS.handle(act, btn); return; }
@@ -2522,6 +2645,15 @@
     }
     if (act === 'resumeActive') { ui.mode = 'active'; ui.overlay = null; render(); return; }
     if (act === 'minimizeActive') { ui.mode = 'tabs'; ui.tab = 'train'; render(); return; }
+    if (act === 'bridge' && btn.dataset.cmd === 'readClipboard' && ui.model.app?.manualPlan) {
+      ui.overlay = { type: 'pastePlan' };
+      renderOverlay();
+      return;
+    }
+    if (act === 'previewPlan') {
+      window.strengthClipboard(document.getElementById('plan-text').value, true);
+      return;
+    }
     if (act === 'bridge') { bridgeSend(btn.dataset.cmd); return; }
     if (act === 'openAbout' || act === 'openDiagnostics' || act === 'openCloudPage') {
       ui.profilePage = act === 'openAbout' ? 'about' : act === 'openCloudPage' ? 'cloud' : 'diagnostics';
@@ -2559,6 +2691,10 @@
       return;
     }
     if (act === 'cloudSyncClear') { bridgeSend('cloudSyncClear'); closeOverlay(); return; }
+    if (act === 'toggleBanter') {
+      bridgeSend('saveBanter', { enabled: !ui.model.personal?.banter });
+      return;
+    }
     if (act === 'openThemes') {
       ui.overlay = { type: 'themes' };
       renderOverlay();
@@ -2606,7 +2742,11 @@
     if (act === 'bodyMetric') {
       if (Object.hasOwn(BODY_METRICS, btn.dataset.key)) {
         ui.bodyMetric = btn.dataset.key;
-        document.getElementById('body-trend').innerHTML = bodyTrend(measurements());
+        for (const option of btn.parentElement.querySelectorAll('button')) {
+          option.classList.toggle('btn-primary', option === btn);
+          option.setAttribute('aria-pressed', String(option === btn));
+        }
+        document.getElementById('body-trend').innerHTML = T.html('trendContent', measurements());
       }
       return;
     }
@@ -2631,7 +2771,7 @@
       const plan = ui.overlay.plan;
       const name = SHARE.freeName(plan.name, (ui.model.templates || []).map(t => t.name));
       const custom = plan.custom.filter(c => !BY_KEY[c.k]);
-      syncCustom(customList.concat(custom.filter(c => !CUSTOM[c.k])));
+      if (!ui.model.app?.manualPlan) syncCustom(customList.concat(custom.filter(c => !CUSTOM[c.k])));
       bridgeSend('importPlan', { template: { id: 0, name, restSeconds: plan.restSeconds, moves: plan.moves }, custom });
       closeOverlay();
       if (ui.mode === 'tabs') { ui.tab = 'train'; ui.profilePage = null; if (INS) INS.reset(); render(); }
@@ -2658,14 +2798,14 @@
       const tpl = ui.model.templates.find(t => t.id === Number(btn.dataset.id));
       if (!tpl) return;
       ui.overlay = null;
-      ui.mode = 'active';
-      bridgeSend('start', { template: tpl });
+      closeOverlay();
+      T.start(tpl);
       return;
     }
     if (act === 'startBlank') {
       ui.overlay = null;
-      ui.mode = 'active';
-      bridgeSend('start', { template: { id: 0, name: '自由力量训练', restSeconds: defaultRest(), moves: [] } });
+      closeOverlay();
+      T.start({ id:0,name:'自由力量训练',restSeconds:defaultRest(),moves:[] });
       return;
     }
     if (act === 'newTpl') {
@@ -2704,7 +2844,13 @@
       if (g && g.sets.length < 30) {
         const last = g.sets[g.sets.length - 1] || [0, 200, 10, 0];
         const dist = last[5] || 0;
-        g.sets.push(dist > 0 ? [0, last[1], last[2], 0, '', dist] : [0, last[1], last[2], 0]);
+        if (last[6]) {
+          if (g.sets.length > 28) return;
+          for (const side of ['L', 'R']) {
+            const ref = g.sets.slice().reverse().find(row => row[6] === side) || last;
+            g.sets.push([0, ref[1], ref[2], 0, '', ref[5] || 0, side]);
+          }
+        } else g.sets.push(dist > 0 ? [0, last[1], last[2], 0, '', dist] : [0, last[1], last[2], 0]);
         render();
       }
       return;
@@ -2938,6 +3084,17 @@
       const w = isDraft ? null : ui.model.workout;
       const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
       if (!g) return;
+      if (isDraft) {
+        const rows = STATS.splitPlanRows(g.sets, enabled);
+        if (!rows) { showSheetError('分记后超过 30 组或左右数据不同，请先调整组数和数值。'); return; }
+        g.sets = rows;
+      } else if (!enabled && !STATS.canMergeSides(g.sets, w.marks || {})) {
+        showSheetError('请先完成正在进行的左右组，或将未完成的左右组调整为相同数值。');
+        return;
+      } else if (enabled && g.sets.length + g.sets.filter(s => !s[3] && !w.marks?.[s[0]]?.side && w.marks?.[s[0]]?.t !== 'warmup').length > 30) {
+        showSheetError('左右分记后超过 30 组，请先减少组数。');
+        return;
+      }
       const nextPref = Object.assign({}, exercisePref(g.key), { splitSides: enabled });
       if (!enabled) delete nextPref.splitSides;
       if (ui.model.personal) {
@@ -2950,6 +3107,7 @@
         bridgeSend('splitSides', { session: w.session, index: ov.gi, enabled });
       }
       closeOverlay();
+      if (isDraft) render();
       return;
     }
     if (act === 'moveSetTimeWeight' && ui.overlay?.type === 'moveMenu') {
@@ -2963,7 +3121,7 @@
       return;
     }
     if (act === 'moveOpenNote') {
-      const key = btn.dataset.key;
+      const key = STATS.storedKey(ui.model.personal?.notes, btn.dataset.key);
       const text = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[key]) || '';
       ui.overlay = { type: 'note', key, text };
       renderOverlay();
@@ -3075,7 +3233,8 @@
     if (act === 'libPart') {
       ui.libPart = btn.dataset.part;
       ui.libLimit = PAGE_SIZE;
-      renderLibraryTab();
+      btn.parentElement.querySelectorAll('.rail-btn').forEach(item => item.classList.toggle('active', item === btn));
+      fillGrouped('lib-right', true);
       return;
     }
     if (act === 'loadMoreLib') {
@@ -3106,10 +3265,10 @@
         render();
       } else {
         const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
-        const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: [mk(), mk(), mk(), mk()] }, meta);
+        const move = attachMeta({ key: ex.k, name: ex.n.slice(0, 60), sets: STATS.splitPlanRows([mk(), mk(), mk(), mk()], splitSides) }, meta);
         ui.overlay = null;
         ui.mode = 'active';
-        bridgeSend('start', { template: { id: 0, name: ex.n.slice(0, 28), restSeconds: defaultRest(), moves: [move] } });
+        T.start({ id:0,name:ex.n.slice(0,28),restSeconds:defaultRest(),moves:[move] });
       }
       return;
     }
@@ -3132,7 +3291,8 @@
     if (act === 'pickPart') {
       ui.overlay.part = btn.dataset.part;
       ui.overlay.limit = PAGE_SIZE;
-      renderOverlay();
+      btn.parentElement.querySelectorAll('.rail-btn').forEach(item => item.classList.toggle('active', item === btn));
+      fillGrouped('pick-right', true);
       return;
     }
     if (act === 'chooseEx') {
@@ -3274,7 +3434,8 @@
     const defs = defaultValuesFor(ex, meta);
     const isRep = ov.mode === 'replace' || ov.mode === 'draftReplace';
     // When replacing, prefill the replacement exercise's own last-used values rather than carrying over the old exercise's weight.
-    const prev = isRep && STATS && STATS.lastUsedSet ? STATS.lastUsedSet(ui.model.history || [], ex.k) : null;
+    const last = isRep ? STATS.lastUsedSet(ui.model.history || [], ex.k) : null;
+    const prev = last && last.load === meta.load && last.sides === meta.sides ? last : null;
     const initWeight = prev && prev.log === meta.log ? Math.max(0, Math.min(5000, Math.round((prev.weight || 0) * 10))) : defs.weight;
     const initReps = prev && prev.log === meta.log && prev.reps > 0 ? prev.reps : defs.reps;
     const initDist = prev && prev.log === meta.log && prev.distance > 0 ? prev.distance : defs.distance;
@@ -3298,16 +3459,18 @@
     } else if (ov.mode === 'draftAdd') {
       if (ui.draft.moves.length < 24) {
         const mk = () => defs.distance > 0 ? [0, defs.weight, defs.reps, 0, '', defs.distance] : [0, defs.weight, defs.reps, 0];
-        ui.draft.moves.push(attachMeta({ key: ex.k, name: safeName, sets: [mk(), mk(), mk(), mk()] }, meta));
+        ui.draft.moves.push(attachMeta({ key: ex.k, name: safeName, sets: STATS.splitPlanRows([mk(), mk(), mk(), mk()], splitSides) }, meta));
       }
     } else if (ov.mode === 'draftReplace') {
       const old = ui.draft.moves[ov.gi];
-      const count = old ? old.sets.length : 4;
+      const count = old ? Math.max(1, old.sets.filter(s => s[6] !== 'R').length) : 4;
       const sets = [];
       for (let i = 0; i < count; i++) {
         sets.push(initDist > 0 ? [0, initWeight, initReps, 0, '', initDist] : [0, initWeight, initReps, 0]);
       }
-      ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets }, meta);
+      const rows = STATS.splitPlanRows(sets, splitSides);
+      if (!rows) { showSheetError('左右分记后超过 30 组，请先减少组数。'); return; }
+      ui.draft.moves[ov.gi] = attachMeta({ key: ex.k, name: safeName, sets: rows }, meta);
     }
     closeOverlay();
     if (ov.mode === 'draftAdd' || ov.mode === 'draftReplace') render();
@@ -3352,7 +3515,8 @@
       if (s.length < 5) s[4] = '';
       s[5] = meters;
     } else if (s.length > 5) {
-      s.length = s[4] ? 5 : 4;
+      if (s[6] || s[7]) s[5] = 0;
+      else s.length = s[4] ? 5 : 4;
     }
   }
 
@@ -3474,12 +3638,43 @@
   }
 
   // ==================== ANDROID WEBVIEW BRIDGE ====================
+  // Android deltas retain the history reference. The Harmony host also supports full snapshots.
+  window.strengthPatch = function (delta) {
+    if(T.rehearsal?.receive(delta,true))return;
+    if (!ui.booted) { window.Strength.ready(); return; }
+    if (delta.workout) {
+      if (delta.workout.epoch === ui.model.workout?.epoch && delta.workout.rev < ui.model.workout.rev) return;
+      const wasActive = isActive();
+      if (!wasActive || delta.workout.endedAt || delta.workout.session !== ui.model.workout.session) {
+        return window.strengthUpdate(Object.assign({}, ui.model, delta));
+      }
+    }
+    Object.assign(ui.model, delta);
+    if (delta.workout) {
+      ui.lastRev = delta.workout.rev;
+      render();
+      return;
+    }
+    const pill = document.querySelector('.watch-pill');
+    if (pill) {
+      pill.classList.toggle('online', !!ui.model.online);
+      pill.classList.toggle('offline', !ui.model.online);
+    }
+    const status = document.getElementById('diagnostic-status');
+    if (status) status.textContent = ui.model.status;
+    const logs = document.getElementById('diagnostic-logs');
+    if (logs && delta.logs) logs.innerHTML = profileLogs();
+  };
+
   window.strengthUpdate = function (frame) {
     if (!frame) return;
+    if(T.rehearsal?.receive(frame,false))return;
     const wasActive = isActive();
+    T.html('frame',frame,ui.model);
     const previousPersonal = ui.model.personal;
     const previousPhotos = JSON.stringify(ui.model.photos || []);
-    const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [], ui.model.exerciseMedia || []]);
+    const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [],ui.model.personal?.tools?.muscles,ui.model.personal?.tools?.favorites, ui.model.exerciseMedia || []]);
+    if (reference && reference.history !== frame.history) reference = null;
     ui.model = frame;
     syncCustom(frame.personal?.customExercises);
     if (PHOTOS) PHOTOS.sync();
@@ -3491,6 +3686,7 @@
     // Test builds show how custom clips are doing; release builds show them like the catalog's own GIFs.
     document.documentElement.classList.toggle('debug-media', !!frame.debug);
     const customMediaChanged = previousCustomMedia !== JSON.stringify(customMedia) + customMediaBusy;
+    T.tutorialFrame(frame);
     const nowActive = isActive();
 
     if (!ui.booted) {
@@ -3523,6 +3719,22 @@
       }
     }
 
+    const gymChanged = JSON.stringify(previousPersonal?.gyms) !== JSON.stringify(frame.personal?.gyms);
+    if (gymChanged) {
+      if (ui.overlay?.type === 'gyms') ui.overlay.saved?.();
+      ui.libLimit = PAGE_SIZE;
+      const library = document.getElementById('lib-right');
+      if (library) library.scrollTop = 0;
+      if (ui.overlay?.type === 'picker') { renderOverlay(); return; }
+      const badge = document.querySelector('[data-act="openGyms"] .menu-detail');
+      if (badge && frame.personal && ui.mode === 'tabs' && ui.tab === 'profile' &&
+          JSON.stringify({...previousPersonal, gyms:frame.personal.gyms}) === JSON.stringify(frame.personal) &&
+          previousPhotos === JSON.stringify(frame.photos || [])) {
+        badge.textContent = GYMS.current(frame.personal)?.name || '不限场地';
+        return;
+      }
+    }
+
     // Avoid tearing down an open keypad or picker when background heartbeat/status arrives
     const rev = frame.workout ? frame.workout.rev : -1;
     if (ui.mode === 'tabs' && ui.tab === 'profile' &&
@@ -3545,8 +3757,8 @@
       return;
     }
     // Nothing on the library page depends on the watch status: redrawing it would reset the list and restart GIFs.
-    if (ui.mode === 'tabs' && ui.tab === 'library' && !(INS && INS.active()) && wasActive === nowActive &&
-        previousLibrary === JSON.stringify([frame.personal?.customExercises || [], frame.exerciseMedia || []]) && !customMediaChanged) {
+    if (!gymChanged && ui.mode === 'tabs' && ui.tab === 'library' && !(INS && INS.active()) && wasActive === nowActive &&
+        previousLibrary === JSON.stringify([frame.personal?.customExercises || [],frame.personal?.tools?.muscles,frame.personal?.tools?.favorites, frame.exerciseMedia || []]) && !customMediaChanged) {
       renderRestBar();
       return;
     }
@@ -3648,7 +3860,11 @@
   });
 
   window.strengthBack = function () {
+    if (T.tutorialBack()) return true;
+    if(T.close())return true;
     if (PHOTOS && PHOTOS.back()) return true;
+    if (ui.overlay?.type === 'review') { overlayEl.querySelector('.review-sheet').back(); return true; }
+    if (ui.overlay?.type === 'gyms') { overlayEl.querySelector('.gym-sheet').back(); return true; }
     if (ui.overlay) { closeOverlay(); return true; }
     if (ui.mode === 'tabs' && INS && INS.active()) return INS.back();
     if (ui.mode === 'tabs' && ui.tab === 'profile' && ui.profilePage) { profileBack(); return true; }
@@ -3659,6 +3875,7 @@
   };
 
   window.strengthShowWorkout = function () {
+    T.interruptTutorial();
     if (!isActive()) return;
     ui.overlay = null;
     ui.mode = 'active';
@@ -3670,13 +3887,20 @@
   setInterval(function () {
     if (!isActive()) { ui.timer = null; return; }
     const w = ui.model.workout;
+    T.tick(w);
+    const coach = document.getElementById('coach');
+    if (coach) {
+      const line = coachLine(w, calcCounts(w).done, Date.now());
+      if (coach.textContent !== line) coach.textContent = line;
+    }
     const el = document.getElementById('active-elapsed');
-    if (el) el.textContent = formatDur(Date.now() - w.startedAt);
+    if (el) el.textContent = formatDur(T.elapsed(w));
     const mel = document.getElementById('mini-elapsed');
     if (mel) {
       const c = calcCounts(w);
-      mel.textContent = formatDur(Date.now() - w.startedAt) + ' · ' + c.done + '/' + c.total + ' 组';
+      mel.textContent = formatDur(T.elapsed(w)) + ' · ' + c.done + '/' + c.total + ' 组';
     }
+    if (T.rehearsal && w.restUntil > 0 && w.restUntil-Date.now()<1000) w.restUntil=Date.now()+1000;
     if (w.restUntil > 0 && w.restUntil >= Date.now() - 1500) {
       renderRestBar();
     }
@@ -3705,12 +3929,14 @@
     editNote: (key, text) => { ui.overlay = { type: 'note', key, text }; renderOverlay(); },
     shareImage: (dataUrl, mode) => {
       if (window.Strength && typeof window.Strength.image === 'function') window.Strength.image(dataUrl, mode);
-      else { const a = document.createElement('a'); a.href = dataUrl; a.download = '杠迹-训练小结.png'; a.click(); }
+      else { const a = document.createElement('a'); a.href = dataUrl; a.download = '来硬的-训练小结.png'; a.click(); }
     }
   });
 
   if (PHOTOS) PHOTOS.init({ model: () => ui.model, esc, bridge: bridgeSend, render });
 
+  T.init({ui,metrics:BODY_METRICS,bodyFields,entryMetrics,metricValue,send:bridgeSend,refresh:render,dismiss:closeOverlay,draft:openDraft,brief:formatSetBrief,pad:keypadValue,
+    list:()=>customList.concat(LIST),resolve:resolveEx,meta:defaultMetaFor,open:renderOverlay});
   if (window.Strength && typeof window.Strength.ready === 'function') {
     window.Strength.ready();
   } else {

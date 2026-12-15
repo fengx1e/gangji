@@ -479,3 +479,33 @@ test('smart replacement ranks curated al with 90d history boost, excludes curren
   assert.equal(lastM.weight, 50);
   assert.equal(lastM.reps, 12);
 });
+
+test('paired rows preserve total load, template volume and muscle equivalents', () => {
+  const sets = S.splitPlanRows([[0,100,10,0]], true);
+  const g = {key:'ex_0025',name:'测试',sides:'single',load:'one',sets};
+  assert.equal(S.templateVolume({moves:[g]}), 200);
+  assert.deepEqual(S.splitPlanRows(sets,false), [[0,100,10,0]]);
+  sets[1][1] = 120;
+  assert.equal(S.splitPlanRows(sets,false), null);
+  const rec = {moves:[{...g,sets:[[1,100,10,1],[2,120,10,1]]}],marks:{1:{side:'L'},2:{side:'R'}}};
+  assert.equal(S.canMergeSides(rec.moves[0].sets,rec.marks),true); // already completed
+  assert.equal(S.canMergeSides([[1,100,10,0],[2,120,10,0]],rec.marks),false);
+  assert.equal(S.muscleLoad(rec, {ex_0025:{m:{chest:1}}}).chest,1);
+  assert.equal(S.templateVolume({moves:[g]}),S.exerciseVolumes(rec).ex_0025);
+});
+
+test('old ids and new ids share history without changing stored rows', () => {
+  S.setAliases({ex_0025: 'barbell-bench-press'});
+  try {
+    const key = 'barbell-bench-press';
+    const old = workout(new Date(1000), [['ex_0025', [[60,8]]]]);
+    const current = workout(new Date(2000), [[key, [[65,8]]]]);
+    const base = S.comparisonBase(current, [old]);
+    assert.equal(S.compareVolumes(current, null, base).byKey[key].previous,480);
+    assert.equal(S.exerciseHistory([old,current], 'ex_0025').points.length,2);
+    assert.equal(S.records([old,current])[key].sessions,2);
+    assert.equal(S.lastUsedSet([old], key).weight,60);
+    assert.equal(S.storedKey({ex_0025:'hello'},key),'ex_0025');
+    assert.equal(old.moves[0].key,'ex_0025');
+  } finally { S.setAliases({}); }
+});

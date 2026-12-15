@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "com.strengthvela.gangji",
+    "vendor": "Gangji",
+    "versionCode": 4,
+    "versionName": "0.5.0",
+    "icon": "$media:icon",
+    "label": "$string:app_name"
+  }
+}

@@ -124,7 +124,7 @@ final class CloudSync {
             case 400 -> new Result(Outcome.FAIL, "服务器无法识别上传的数据", code, body);
             case 404 -> new Result(Outcome.FAIL, "服务器地址不对，或插件尚未支持同步", code, body);
             case 413 -> new Result(Outcome.FAIL, "数据超过服务器的大小上限", code, body);
-            case 415 -> new Result(Outcome.FAIL, "服务器要求的格式不同，请更新杠迹", code, body);
+            case 415 -> new Result(Outcome.FAIL, "服务器要求的格式不同，请更新来硬的", code, body);
             case 422 -> new Result(Outcome.FAIL, "服务器不支持这个备份版本，请更新插件", code, body);
             default -> code == 408 || code == 429 || code >= 500
                     ? new Result(Outcome.RETRY, "服务器暂时不可用，稍后自动重试", code, body)
@@ -197,7 +197,7 @@ final class CloudSync {
         String iv = prefs.getString(name + "Iv", null), data = prefs.getString(name + "Data", null);
         if (iv == null || data == null) throw new GeneralSecurityException("missing " + name);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, secret(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+        cipher.init(Cipher.DECRYPT_MODE, DeviceKeys.secret(KEY_ALIAS), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
         return new String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
@@ -217,24 +217,9 @@ final class CloudSync {
 
     private static String[] seal(String key) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, secret());
+        cipher.init(Cipher.ENCRYPT_MODE, DeviceKeys.secret(KEY_ALIAS));
         byte[] data = cipher.doFinal(key.getBytes(StandardCharsets.UTF_8));
         return new String[]{Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP), Base64.encodeToString(data, Base64.NO_WRAP)};
-    }
-
-    private static SecretKey secret() throws GeneralSecurityException {
-        try {
-            KeyStore store = KeyStore.getInstance(KEYSTORE);
-            store.load(null);
-            if (store.getEntry(KEY_ALIAS, null) instanceof KeyStore.SecretKeyEntry entry) return entry.getSecretKey();
-        } catch (IOException unreadable) {
-            throw new GeneralSecurityException(unreadable);
-        }
-        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE);
-        generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build());
-        return generator.generateKey();
     }
 
     // ---- Scheduling ----

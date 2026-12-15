@@ -10,6 +10,7 @@ final class Workout {
     static final String OK = "ok", CONFLICT = "conflict", CLOSED = "closed", INVALID = "invalid";
     static final int MAX_MOVES = 24, MAX_SETS = 30;
     static final int MAX_WEIGHT = 5000, MAX_REPS = 999, MAX_SECONDS = 86400, MAX_DISTANCE = 500_000;
+    // Only for decoding old nine-row snapshots. Current plans come from StarterPlans.
     static final String[] DEFAULT_KEYS = {"ex_0025", "ex_0294", "ex_0043"};
     static final String[] DEFAULT_NAMES = {"杠铃卧推", "哑铃二头弯举", "杠铃全蹲"};
     static final java.util.Set<String> LOG_TYPES = java.util.Set.of(
@@ -22,6 +23,7 @@ final class Workout {
     final String epoch;
     long rev, startedAt, endedAt, restUntil, restToken, restStarted;
     long templateId;
+    long pausedAt, pausedMs;
     int selected, restSet, restSeconds = 90, nextId = 1;
     String session = "", name = "空白训练";
     JSONArray moves = new JSONArray(), kept = new JSONArray();
@@ -70,6 +72,11 @@ final class Workout {
         if (isLogType(log)) Wire.put(to, "log", log);
         if (isSides(sides)) Wire.put(to, "sides", sides);
         if (isLoad(load)) Wire.put(to, "load", load);
+        if (from.optString("alternate").matches("[a-z][a-z0-9_-]{0,63}"))
+            Wire.put(to, "alternate", from.optString("alternate"));
+        if(from.optString("circuit").matches("[a-z0-9_-]{1,32}")) Wire.put(to,"circuit",from.optString("circuit"));
+
+        if (from.optInt("rest",-1)>=0 && from.optInt("rest")<=900) Wire.put(to,"rest",from.optInt("rest"));
     }
 
     Workout() { this(UUID.randomUUID().toString()); }
@@ -81,16 +88,6 @@ final class Workout {
     }
     static JSONArray set(int id, int weight, int reps, int done) {
         return new JSONArray().put(id).put(weight).put(reps).put(done);
-    }
-    static JSONObject defaultTemplate() {
-        JSONArray groups = new JSONArray();
-        int[] weights = {400, 100, 500};
-        for (int i = 0; i < DEFAULT_KEYS.length; i++) {
-            JSONArray rows = new JSONArray();
-            for (int j = 0; j < 3; j++) rows.put(set(0, weights[i], 10, 0));
-            groups.put(exercise(DEFAULT_KEYS[i], DEFAULT_NAMES[i], rows));
-        }
-        return Wire.object("id", 0, "name", "全身力量", "restSeconds", 90, "moves", groups);
     }
     void start(JSONObject template, long now) {
         if (active()) return;
@@ -109,10 +106,7 @@ final class Workout {
             for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
                 int id = nextId++;
-                JSONObject mark = new JSONObject();
-                if (row.length() > 4 && isSetType(row.optString(4))) Wire.put(mark, "t", row.optString(4));
-                int dist = row.length() > 5 ? row.optInt(5, 0) : 0;
-                if (dist > 0 && dist <= MAX_DISTANCE) Wire.put(mark, "d", dist);
+                JSONObject mark = PlanSet.marks(row, group);
                 if (mark.length() > 0) Wire.put(marks, String.valueOf(id), mark);
                 rows.put(set(id, row.optInt(1), row.optInt(2), 0));
             }
@@ -122,6 +116,7 @@ final class Workout {
         }
         session = UUID.randomUUID().toString();
         startedAt = now;
+        pausedAt = pausedMs = 0;
         endedAt = 0;
         selected = nextIncomplete(0);
         clearRest();
@@ -129,6 +124,8 @@ final class Workout {
     }
     void end(long now, boolean keepDetails) {
         if (!active()) return;
+        if(pausedAt>0)pausedMs+=Math.max(0,now-pausedAt);
+        pausedAt=0;
         endedAt = now;
         clearRest();
         if (!keepDetails) {
@@ -164,21 +161,15 @@ final class Workout {
         }
         return null;
     }
-    int nextIncomplete(int after) {
-        boolean passed = after == 0;
-        int first = 0;
-        for (int i = 0; i < moves.length(); i++) {
-            JSONArray rows = moves.optJSONObject(i).optJSONArray("sets");
-            for (int j = 0; j < rows.length(); j++) {
-                JSONArray row = rows.optJSONArray(j);
-                if (row.optInt(0) == after) { passed = true; continue; }
-                if (row.optInt(3) != 0) continue;
-                if (first == 0) first = row.optInt(0);
-                if (passed) return row.optInt(0);
-            }
-        }
-        return first;
+    int nextIncomplete(int after) { return new TrainingOrder(this).next(after); }
+    /** Matches the offline watch preview. Skip only within a left/right pair or before a drop. */
+    private boolean shouldRest(int completed, int next, JSONObject group) {
+        if (next == 0 || SessionTools.rest(this, completed, group) == 0 || "drop".equals(typeOf(next))) return false;
+        JSONObject rounds=new TrainingOrder(this).rounds;
+        if(rounds.optInt(String.valueOf(completed),-1)==rounds.optInt(String.valueOf(next),0))return false;
+        return !("L".equals(sideOf(completed)) && "R".equals(sideOf(next)) && findGroup(next) == group);
     }
+
     void clearRest() { restUntil = 0; restSet = 0; restToken = 0; restStarted = 0; }
     private static void setValue(JSONArray row, int index, int value) {
         try { row.put(index, value); }
@@ -187,6 +178,7 @@ final class Workout {
 
     String apply(JSONObject op, long now) {
         if (!active() || !epoch.equals(op.optString("epoch")) || !session.equals(op.optString("session"))) return CLOSED;
+        if(pausedAt>0 && !"finish".equals(op.optString("op"))) return CONFLICT;
         String type = op.optString("op");
         int value = Wire.integer(op, "value", Integer.MIN_VALUE);
         if (type.equals("finish")) {
@@ -224,16 +216,14 @@ final class Workout {
             int previous = row.optInt(field);
             if (previous == value) return OK;
             if (previous != expected) return CONFLICT;
+            if(field==1 && marks.optJSONObject(String.valueOf(id))!=null)marks.optJSONObject(String.valueOf(id)).remove("lb");
             setValue(row, field, value);
             if (field == 3 && value == 1) {
                 long completed = Math.min(now, Math.max(startedAt, op.optLong("at", now)));
                 if (restSet == 0 || completed >= restStarted) {
                     selected = nextIncomplete(id);
-                    long deadline = completed + restSeconds * 1000L;
-                    // A drop set or the paired right side (R after L in the same exercise) follows without rest.
-                    boolean pairFollows = "L".equals(sideOf(id)) && selected != 0
-                            && "R".equals(sideOf(selected)) && findGroup(selected) == group;
-                    if (selected != 0 && restSeconds != 0 && deadline > now && !"drop".equals(typeOf(selected)) && !pairFollows) {
+                    long deadline = completed + SessionTools.rest(this, id, group) * 1000L;
+                    if (deadline > now && shouldRest(id, selected, group)) {
                         restSet = id; restUntil = deadline; restStarted = completed;
                         restToken = op.optLong("completionToken", rev + 1);
                     } else clearRest();
@@ -247,13 +237,39 @@ final class Workout {
         return OK;
     }
 
-    String structure(JSONObject command) {
+    // Only the host owns this one-step checkpoint. Reject stale revisions and never recycle row IDs.
+    Workout undo(Workout previous, JSONObject command, long now) throws JSONException {
+        if (previous == null || !active() || !previous.active() || pausedAt != 0 || previous.pausedAt != 0
+                || !epoch.equals(previous.epoch) || !session.equals(previous.session)
+                || !session.equals(command.optString("session")) || rev != command.optLong("rev",-1)
+                || previous.rev + 1 != rev) throw new IllegalArgumentException("没有可撤销的操作，或训练已变化");
+        Workout restored = read(new JSONObject(previous.json().toString()));
+        restored.rev = rev + 1;
+        restored.nextId = Math.max(nextId, restored.nextId);
+        if (restored.restUntil <= now) restored.clearRest();
+        else restored.restToken = restored.rev;
+        return restored;
+    }
+
+    String structure(JSONObject command) { return structure(command,System.currentTimeMillis()); }
+    String structure(JSONObject command, long now) {
         if (!active()) return CLOSED;
         String action = command.optString("action");
+        if ("pause".equals(action)) {
+            if(command.optLong("rev")!=rev)return CONFLICT;
+            if(pausedAt==0){pausedAt=now;clearRest();}
+            else {pausedMs+=Math.max(0,now-pausedAt);pausedAt=0;}
+            rev++;return OK;
+        }
+        if(pausedAt!=0)return CONFLICT;
         int index = command.optInt("index", -1);
         JSONObject group = moves.optJSONObject(index);
         JSONArray rows = group == null ? null : group.optJSONArray("sets");
         switch (action) {
+            case "sessionTool" -> {
+                String result = SessionTools.apply(this,command,group);
+                if (!OK.equals(result)) return result;
+            }
             case "setRest" -> {
                 int seconds = Wire.integer(command, "seconds", -1);
                 if (seconds < 0 || seconds > 900) return INVALID;
@@ -328,12 +344,19 @@ final class Workout {
                 if (rows == null || rows.length() >= MAX_SETS) return INVALID;
                 JSONArray last = rows.optJSONArray(rows.length()-1);
                 int lastDist = distanceOf(last.optInt(0));
-                if (hasSplitSides(rows) && rows.length() + 2 <= MAX_SETS) {
+                if (hasSplitSides(rows)) {
+                    if (rows.length() + 2 > MAX_SETS) return INVALID;
                     for (String side : new String[]{"L", "R"}) {
+                        JSONArray ref = last;
+                        for (int i = rows.length() - 1; i >= 0; i--) {
+                            JSONArray candidate = rows.optJSONArray(i);
+                            if (side.equals(sideOf(candidate.optInt(0)))) { ref = candidate; break; }
+                        }
                         int setId = nextId++;
-                        rows.put(set(setId, last.optInt(1), last.optInt(2), 0));
+                        rows.put(set(setId, ref.optInt(1), ref.optInt(2), 0));
                         JSONObject m = Wire.object("side", side);
-                        if (lastDist > 0) Wire.put(m, "d", lastDist);
+                        int d = distanceOf(ref.optInt(0));
+                        if (d > 0) Wire.put(m, "d", d);
                         Wire.put(marks, String.valueOf(setId), m);
                     }
                 } else {
@@ -347,6 +370,14 @@ final class Workout {
                 boolean enabled = command.optBoolean("enabled", false);
                 JSONArray next = new JSONArray();
                 if (enabled) {
+                    // Refuse the entire split if it would discard trailing rows (including completed sets).
+                    int required = rows.length();
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONArray row = rows.optJSONArray(i);
+                        int id = row.optInt(0);
+                        if (row.optInt(3) == 0 && !"warmup".equals(typeOf(id)) && sideOf(id).isEmpty()) required++;
+                    }
+                    if (required > MAX_SETS) return INVALID;
                     for (int i = 0; i < rows.length(); i++) {
                         JSONArray r = rows.optJSONArray(i);
                         int id = r.optInt(0);
@@ -367,6 +398,7 @@ final class Workout {
                         }
                     }
                 } else {
+                    if (!canMergeSides(rows)) return INVALID;
                     boolean prevIncompleteLeft = false;
                     for (int i = 0; i < rows.length(); i++) {
                         JSONArray r = rows.optJSONArray(i);
@@ -448,6 +480,9 @@ final class Workout {
         if (rpe != 0) Wire.put(entry, "rpe", rpe);
         if (dist > 0) Wire.put(entry, "d", dist);
         if (!side.isEmpty()) Wire.put(entry, "side", side);
+        if(existing!=null && existing.has("lb"))Wire.put(entry,"lb",existing.optInt("lb"));
+        if(existing!=null && existing.has("target"))Wire.put(entry,"target",existing.optJSONObject("target"));
+        if (existing != null && existing.has("rest")) Wire.put(entry,"rest",existing.optInt("rest"));
         if (entry.length() == 0) marks.remove(String.valueOf(id));
         else Wire.put(marks, String.valueOf(id), entry);
         return OK;
@@ -474,6 +509,23 @@ final class Workout {
     String sideOf(int id) {
         JSONObject entry = marks.optJSONObject(String.valueOf(id));
         return entry == null ? "" : entry.optString("side");
+    }
+
+    private boolean canMergeSides(JSONArray rows) {
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray left = rows.optJSONArray(i);
+            int id = left.optInt(0);
+            if (left.optInt(3) == 1 || sideOf(id).isEmpty()) continue;
+            JSONArray right = rows.optJSONArray(++i);
+            if (right == null || right.optInt(3) != 0 || !"L".equals(sideOf(id))) return false;
+            int other = right.optInt(0);
+            if (!"R".equals(sideOf(other)) || left.optInt(1) != right.optInt(1)
+                    || left.optInt(2) != right.optInt(2) || distanceOf(id) != distanceOf(other)
+                    || !typeOf(id).equals(typeOf(other))
+                    || marks.optJSONObject(String.valueOf(id)).optDouble("rpe", 0)
+                    != marks.optJSONObject(String.valueOf(other)).optDouble("rpe", 0)) return false;
+        }
+        return true;
     }
 
     private boolean hasSplitSides(JSONArray rows) {
@@ -536,6 +588,11 @@ final class Workout {
             groups.put(cleaned);
         }
         JSONObject cleanMarks = new JSONObject(), cleanNotes = new JSONObject();
+        for (int i=0;i<kept.length();i++) {
+            JSONObject preserved = kept.optJSONObject(i);
+            collectIds(preserved, used);
+            keys.add(preserved.optString("key"));
+        }
         java.util.Iterator<String> ids = newMarks.keys();
         while (ids.hasNext()) {
             String id = ids.next();
@@ -548,17 +605,21 @@ final class Workout {
             int dist = entry.optInt("d", 0);
             if (dist > 0 && dist <= MAX_DISTANCE) Wire.put(clean, "d", dist);
             if (isSetSide(entry.optString("side"))) Wire.put(clean, "side", entry.optString("side"));
+            if(entry.has("lb"))Wire.put(clean,"lb",entry.optInt("lb"));
+            if(entry.optJSONObject("target")!=null)Wire.put(clean,"target",PlanSet.checked(entry.optJSONObject("target")));
+            if (entry.optInt("rest",-1)>=0 && entry.optInt("rest")<=900) Wire.put(clean,"rest",entry.optInt("rest"));
             if (clean.length() != 0) Wire.put(cleanMarks, id, clean);
         }
         java.util.Iterator<String> noteKeys = newNotes.keys();
         while (noteKeys.hasNext()) {
             String key = noteKeys.next(), text = newNotes.optString(key).trim();
-            if (keys.contains(key) && !text.isEmpty() && text.length() <= 200) Wire.put(cleanNotes, key, text);
+            if ((keys.contains(key) || key.equals("_session")) && !text.isEmpty() && text.length() <= 200) Wire.put(cleanNotes, key, text);
         }
         moves = groups;
         marks = cleanMarks;
         notes = cleanNotes;
         nextId = next;
+        rev++;
     }
 
     private static void collectIds(JSONObject group, java.util.Set<Integer> ids) {
@@ -584,7 +645,7 @@ final class Workout {
         return false;
     }
 
-    /** Templates remember set types in column 5 and optional distance (meters) in column 6. */
+    /** Templates remember set types in column 5 and optional distance (meters) and side in columns 6 and 7. */
     JSONObject template() {
         JSONArray groups = new JSONArray();
         for (int i = 0; i < moves.length(); i++) {
@@ -592,17 +653,10 @@ final class Workout {
             JSONArray rows = new JSONArray(), sets = group.optJSONArray("sets");
             for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
-                JSONObject entry = marks.optJSONObject(String.valueOf(row.optInt(0)));
-                JSONArray copy = set(row.optInt(0), row.optInt(1), row.optInt(2), row.optInt(3));
-                String t = entry == null ? "" : entry.optString("t");
-                int dist = entry == null ? 0 : entry.optInt("d", 0);
-                if (dist > 0) {
-                    copy.put(isSetType(t) ? t : "");
-                    copy.put(dist);
-                } else if (isSetType(t)) {
-                    copy.put(t);
-                }
-                rows.put(copy);
+                int id = row.optInt(0);
+                JSONObject mark=marks.optJSONObject(String.valueOf(id));
+                rows.put(PlanSet.targets(PlanSet.encode(id, row.optInt(1), row.optInt(2), row.optInt(3),
+                        typeOf(id), distanceOf(id), sideOf(id)),PlanSet.fromMark(mark)));
             }
             JSONObject item = exercise(group.optString("key"), group.optString("name"), rows);
             copyMeta(group, item);
@@ -615,11 +669,13 @@ final class Workout {
                 "endedAt", endedAt, "selected", selected, "restUntil", restUntil, "restSet", restSet,
                 "restToken", restToken, "restStarted", restStarted, "restSeconds", restSeconds,
                 "name", name, "moves", moves, "finishSupported", true,
-                "templateId", templateId, "nextId", nextId, "kept", kept, "marks", marks, "notes", notes);
+                "pausedMs", pausedMs, "pausedAt", pausedAt, "templateId", templateId, "nextId", nextId, "kept", kept, "marks", marks, "notes", notes);
     }
     /** Watch v2 wire frame: strictly 4-int set rows and clamped col2; annotates phone-only/assisted names. */
     JSONObject wire() {
         JSONArray safeMoves = new JSONArray();
+        JSONObject rests = new JSONObject();
+        JSONObject hints = new JSONObject();
         for (int i = 0; i < moves.length(); i++) {
             JSONObject group = moves.optJSONObject(i);
             if (group == null) continue;
@@ -630,15 +686,29 @@ final class Workout {
             JSONArray sets = group.optJSONArray("sets"), rows = new JSONArray();
             if (sets != null) for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.optJSONArray(j);
+                int id = row.optInt(0);
+                int seconds = SessionTools.rest(this,id,group);
+                if (seconds != restSeconds) Wire.put(rests,String.valueOf(id),seconds);
+                String hint = sideOf(id) + ("drop".equals(typeOf(id)) ? "D" : "");
+                if (!hint.isEmpty()) Wire.put(hints, String.valueOf(id), hint);
                 int col2 = isPhoneOnlyMetrics(log) ? Math.min(Math.max(0, row.optInt(2)), MAX_REPS) : row.optInt(2);
                 rows.put(set(row.optInt(0), row.optInt(1), col2, row.optInt(3)));
             }
             safeMoves.put(exercise(group.optString("key"), label, rows));
         }
-        return Wire.object("epoch", epoch, "rev", rev, "session", session, "startedAt", startedAt,
+        JSONObject frame = Wire.object("epoch", epoch, "rev", rev, "session", session, "startedAt", startedAt,
                 "endedAt", endedAt, "selected", selected, "restUntil", restUntil, "restSet", restSet,
                 "restToken", restToken, "restStarted", restStarted, "restSeconds", restSeconds,
                 "name", name, "moves", safeMoves, "finishSupported", true);
+        TrainingOrder order=new TrainingOrder(this);
+        if(order.sequence.length()>0){
+            Wire.put(frame,"sequence",order.sequence);
+            Wire.put(frame,"rounds",order.rounds);
+        }
+        if(pausedAt>0) Wire.put(frame,"pausedAt",pausedAt);
+        if (rests.length() > 0) Wire.put(frame,"rests",rests);
+        if (hints.length() > 0) Wire.put(frame, "restHints", hints);
+        return frame;
     }
     private static String watchName(String name, String suffix) {
         if (name.endsWith(suffix)) return name;
@@ -650,6 +720,8 @@ final class Workout {
         state.rev = data.optLong("rev");
         state.session = data.optString("session");
         state.startedAt = data.optLong("startedAt");
+        state.pausedAt=data.optLong("pausedAt");
+        state.pausedMs=data.optLong("pausedMs");
         state.endedAt = data.optLong("endedAt");
         state.restSeconds = data.optInt("restSeconds", 90);
         state.templateId = data.optLong("templateId");

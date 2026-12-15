@@ -37,14 +37,21 @@ final class Training implements XiaomiLink.Listener {
     private final SharedPreferences review;
     private final Runnable persistLogs = this::writeLogs;
     private final Runnable stopAfterFinish = this::stopFinishedService;
+    private final Runnable cueDeadline = this::refreshNotification;
+    private final RestCue cue = new RestCue();
     private final Runnable restTick = this::refreshNotification;
     Workout state;
-    Runnable observer;
+    private Workout previous;
+    // Full updates are reserved for data outside the active workout (archive, import, sync).
+    interface Observer { void update(boolean full); }
+    Observer observer;
+    long logRevision;
     boolean serviceRunning;
     long confirmedRevision = -1;
     private int watchPending = -1;
     private String launchSession = "";
     private long launchBefore;
+    private final WatchPlans.Parts watchParts = new WatchPlans.Parts();
     private long messageId = System.currentTimeMillis();
     private long lastLaunchAttempt;
     private long reconnectId;
@@ -109,6 +116,11 @@ final class Training implements XiaomiLink.Listener {
     void refreshNotification() {
         main.removeCallbacks(restTick);
         try {
+            long now=System.currentTimeMillis();
+            main.removeCallbacks(cueDeadline);
+            if (state.active() && state.restUntil>now) main.postDelayed(cueDeadline,state.restUntil-now);
+            try { cue.update(app,state,personalData.alert(),now); }
+            catch (RuntimeException ignored) { Log.w("StrengthVela","手机提醒不可用"); }
             long next = notification.update(state, currentTheme(), serviceRunning);
             String note = notification.takeNote();
             if (note != null) log(note);
@@ -207,6 +219,14 @@ final class Training implements XiaomiLink.Listener {
         result.accept(success);
     }
 
+    void undo(JSONObject command) throws JSONException {
+        Workout restored = state.undo(previous, command, System.currentTimeMillis());
+        if (persist(restored, null, null, false)) {
+            previous = null;
+            publish(null);
+        }
+    }
+
     void structure(JSONObject data) {
         if (!state.session.equals(data.optString("session"))) return;
         Workout next = WorkoutStore.copy(state);
@@ -256,7 +276,12 @@ final class Training implements XiaomiLink.Listener {
                             stopFinishedService();
                         }
                     }
-                    if (!frame.optBoolean("receipt")) publish(null);
+                    if (!frame.optBoolean("receipt")) publish(null, frame);
+                }
+                case "archive" -> acceptIndependent(frame);
+                case "archivePart" -> {
+                    JSONObject item = watchParts.take(frame);
+                    if (item != null) acceptIndependent(item);
                 }
                 case "event" -> accept(frame);
                 default -> log("收到未知手表消息");
@@ -266,7 +291,22 @@ final class Training implements XiaomiLink.Listener {
         }
     }
 
-    /** Watch 0.3.2+ reports how many of its taps are still queued; log only when that changes. */
+    private void acceptIndependent(JSONObject frame) throws JSONException {
+        String session=frame.getString("session");
+        if(!session.matches("manual_watch_[a-z0-9_]{5,36}")||frame.has("expected")||frame.has("remove"))return;
+        if(store.historyEntry(session)==null){
+            try {
+                store.journal(new JSONArray().put(frame));
+            } catch (RuntimeException error) {
+                log("独立训练暂未写入，请检查手表时间和存储空间");
+                return; // Keep the watch copy pending until a successful commit.
+            }
+            CloudSync.changed(app);
+            notifyPage(true);
+        }
+        publish(Wire.object("archive",session));
+    }
+
     private void notePending(int pending) {
         if (pending < 0 || pending == watchPending) return;
         if (pending > 0) log("手表有 " + pending + " 条操作待同步");
@@ -294,8 +334,6 @@ final class Training implements XiaomiLink.Listener {
             boolean archive = ended && frame.optInt("value") == 1;
             if (!persist(next, client, new WorkoutStore.Receipt(seq, result), archive)) return;
             if (ended) finishCommitted();
-            // The watch only saves; the phone then asks whether to update the plan and opens the summary.
-            if (archive) review.edit().putString("watchFinished", next.session).apply();
             long now = System.currentTimeMillis();
             long lag = Math.max(0, now - frame.optLong("at", now)) / 1000;
             String rest = state.restUntil > now ? " · 休息剩余 " + (state.restUntil - now + 999) / 1000 + " 秒" : "";
@@ -316,22 +354,35 @@ final class Training implements XiaomiLink.Listener {
             log("训练写入失败 · " + error.getClass().getSimpleName());
             return false;
         }
+        // Publish the review marker together with the newly archived row.
+        if (archive && client != null) review.edit().putString("watchFinished", next.session).apply();
+        if(state.active()!=next.active()) TrainingWidget.update(app,store,next);
+        previous = client == null && next.active() && state.active() && next.rev == state.rev + 1
+                && next.pausedAt == 0 && state.pausedAt == 0 ? state : null;
         state = next;
         updateLink();
         refreshNotification();
         if (archive) CloudSync.changed(app);
-        changed();
+        notifyPage(archive);
         return true;
     }
 
-    void publish(JSONObject ack) {
+    void publish(JSONObject ack) { publish(ack, null); }
+
+    private void publish(JSONObject ack, JSONObject hello) {
         if (!link.hasNode()) return;
         long now = System.currentTimeMillis();
         AppTheme theme = currentTheme();
-        String frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
+        JSONObject frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
                 "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId,
-                "theme", theme.id, "watchTheme", theme.watchPalette()).toString();
-        link.send(Wire.packets(frame, ++messageId));
+                "theme", theme.id, "watchTheme", theme.watchPalette(), "banter", personalData.banter());
+        if (!state.active() && hello != null && hello.has("plansTag")) {
+            JSONObject snapshot = WatchPlans.snapshot(store.templates());
+            if (!snapshot.optString("tag").equals(hello.optString("plansTag"))) {
+                Wire.put(frame, "library", snapshot);
+            }
+        }
+        link.send(Wire.packets(frame.toString(), ++messageId));
     }
 
     @Override public void connected() {
@@ -361,9 +412,11 @@ final class Training implements XiaomiLink.Listener {
         link.openWatch();
     }
 
-    @Override public void changed() {
+    @Override public void changed() { notifyPage(false); }
+
+    private void notifyPage(boolean full) {
         tryLaunch();
-        if (observer != null) observer.run();
+        if (observer != null) observer.update(full);
     }
 
     @Override public void log(String text) {
@@ -376,6 +429,7 @@ final class Training implements XiaomiLink.Listener {
         String item = text.substring(0, Math.min(text.length(), MAX_LOG_LINE_LENGTH - stamp.length()))
                 .replace('\r', ' ').replace('\n', ' ');
         Log.i("StrengthVela", item);
+        logRevision++;
         logs.addFirst(stamp + item);
         boundedLogs();
         main.removeCallbacks(persistLogs);

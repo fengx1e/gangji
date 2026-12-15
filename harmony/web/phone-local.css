@@ -1,0 +1,16 @@
+/* System-only actions are unavailable in the offline phone preview. */
+[data-cmd="reconnect"], [data-act="customMediaOpen"],
+[data-act="shareTpl"], .ins-preview-actions { display: none !important; }
+.launch { margin: auto; color: var(--muted); }
+#plan-text { user-select: text; -webkit-user-select: text; }
+#notice {
+  position: fixed; bottom: 90px; left: 8%; right: 8%; z-index: 9999; padding: 14px;
+  border-radius: 16px; background: var(--surface-2); color: var(--ink); text-align: center;
+  box-shadow: 0 3px 30px #0008; pointer-events: none;
+}
+/* A small barbell marks exercises without imported media. */
+.gif-empty:is(.gif-xs,.gif-sm):not(:has(span)) { font-size: 0; }
+.gif-empty:is(.gif-xs,.gif-sm):not(:has(span))::before {
+  content: ""; width: 20px; height: 16px; background: var(--muted); transform: rotate(-28deg);
+  clip-path: polygon(0 37%,10% 37%,10% 17%,18% 17%,18% 0,30% 0,30% 44%,70% 44%,70% 0,82% 0,82% 17%,90% 17%,90% 37%,100% 37%,100% 63%,90% 63%,90% 83%,82% 83%,82% 100%,70% 100%,70% 56%,30% 56%,30% 100%,18% 100%,18% 83%,10% 83%,10% 63%,0 63%);
+}

@@ -1,16 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.84" android:scaleY="0.84"
-        android:translateX="13.68" android:translateY="13.68">
-        <path android:fillColor="#C8FF2E"
-            android:pathData="M16,32 H20 V45 H16 Q13,45 13,42 V35 Q13,32 16,32 Z
-                M25,26 H28 Q32,26 32,30 V34 H64 V30 Q64,26 68,26 H71
-                Q75,26 75,30 V47 Q75,51 71,51 H68 Q64,51 64,47 V42 H32
-                V47 Q32,51 28,51 H25 Q21,51 21,47 V30 Q21,26 25,26 Z
-                M76,32 H80 Q83,32 83,35 V42 Q83,45 80,45 H76 Z" />
-        <path android:strokeColor="#C8FF2E" android:strokeWidth="7"
-            android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M36,64 L44,72 L61,55" />
+    android:viewportWidth="384" android:viewportHeight="384">
+    <group android:translateX="64" android:translateY="64">
+        <path android:fillColor="#0B090A" android:fillType="evenOdd"
+            android:pathData="M64 41 C53 58 59 69 73 74 Q128 38 183 74 C197 69 203 58 192 41 Q189 36 195 38 C220 49 232 80 212 100 C222 112 227 130 227 147 C227 194 183 228 128 228 C73 228 29 194 29 147 C29 130 34 112 44 100 C24 80 36 49 61 38 Q67 36 64 41 Z
+                M67 106 Q67 101 72 103 L111 122 Q118 126 111 128 C80 133 71 128 67 106 Z
+                M141 125 C148 115 173 103 181 101 Q190 99 189 112 Q189 119 182 119 Q159 121 144 130 Q136 133 141 125 Z
+                M54 142 Q56 137 61 139 Q66 140 64 146 L55 170 Q53 175 48 173 Q43 171 45 166 Z
+                M202 142 Q200 137 195 139 Q190 140 192 146 L201 170 Q203 175 208 173 Q213 171 211 166 Z
+                M69 140 Q71 134 77 136 L80 137 Q86 139 84 145 L80 156 Q128 184 176 156 L172 145 Q170 139 176 137 L179 136 Q185 134 187 140 L199 173 Q201 179 195 181 L192 182 Q186 184 184 178 L181 169 Q128 198 75 169 L72 178 Q70 184 64 182 L61 181 Q55 179 57 173 Z" />
     </group>
 </vector>

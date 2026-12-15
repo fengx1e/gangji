@@ -173,7 +173,7 @@ final class GptChanges {
                         Wire.object("type", "pinNote", "key", key, "name", name, "text", before));
             }
             default:
-                throw new IllegalArgumentException("杠迹版本过旧，不认识这种改动，请更新");
+                throw new IllegalArgumentException("来硬的版本过旧，不认识这种改动，请更新");
         }
     }
 

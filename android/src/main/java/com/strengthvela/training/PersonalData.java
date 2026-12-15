@@ -22,13 +22,60 @@ final class PersonalData {
         JSONObject latest = new JSONObject();
         for (String key : BodyRecords.keys()) Wire.put(latest, key, preferences.getFloat(key, 0));
         JSONArray history = measurements();
+        JSONObject settings = tools();
+        try {
+            Wire.put(settings, "tutorial", new JSONObject(preferences.getString("tutorial", "{}")));
+        } catch (JSONException ignored) { /* Invalid progress should not affect training. */ }
         return Wire.object("name", preferences.getString("name", ""), "latest", latest,
                 "fields", fields(history), "defaultRest", preferences.getInt("defaultRest", 90),
-                "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
-                "customExercises", customExercises(), "exercisePrefs", exercisePrefs());
+                "banter", banter(), "theme", theme(), "measurements", history, "notes", notes(), "bodySex", preferences.getString("bodySex", "male"),
+                "customExercises", customExercises(), "exercisePrefs", exercisePrefs(), "gyms", gyms(), "tools", settings);
     }
 
-    /** What a backup carries: no derived values, only what the user entered. */
+    String alert() { return preferences.getString("restCue","none"); }
+
+    JSONObject tools() {
+        try { return new JSONObject(preferences.getString("trainingTools","{}")); }
+        catch (JSONException e) { return new JSONObject(); }
+    }
+
+    void preference(JSONObject c) throws JSONException {
+        String key = c.getString("key");
+        if (!key.matches("[a-zA-Z0-9_-]{1,80}")) throw new IllegalArgumentException("设置编号无效");
+        // Completing onboarding must not mark trainingTools as populated before a backup import.
+        if ("tutorial".equals(key)) {
+            preferences.edit().putString(key, c.getJSONObject("value").toString()).apply();
+            return;
+        }
+        JSONObject next = tools();
+        next.put(key,c.get("value"));
+        SharedPreferences.Editor editor = preferences.edit().putString("trainingTools",next.toString());
+        if ("alert".equals(key)) editor.putString("restCue",c.optString("value","none"));
+        editor.apply();
+    }
+
+    JSONObject gyms() {
+        String raw = preferences.getString("gyms", null);
+        if (raw == null) return GymProfiles.empty();
+        try { return GymProfiles.checked(new JSONObject(raw)); }
+        catch (JSONException | IllegalArgumentException e) { return GymProfiles.empty(); }
+    }
+
+    void saveGyms(JSONObject input) throws JSONException {
+        preferences.edit().putString("gyms", GymProfiles.checked(input).toString()).apply();
+    }
+
+    /** Local exports can carry venue names. CloudSync only receives backup(). */
+    JSONObject deviceBackup() {
+        JSONObject data = backup();
+        Wire.put(data, "gyms", gyms());
+        JSONObject settings=tools();
+        for(String transientKey:new String[]{"interval","folders","schedule","alert"})settings.remove(transientKey);
+        Wire.put(data,"tools",settings);
+        return data;
+    }
+
+    /** Shared backup fields. */
     JSONObject backup() {
         JSONArray history = measurements();
         return Wire.object("name", preferences.getString("name", ""), "fields", fields(history),
@@ -77,6 +124,14 @@ final class PersonalData {
         if (incomingPrefs != null) {
             JSONObject mine = exercisePrefs();
             if (mergeExercisePrefs(mine, incomingPrefs) > 0) editor.putString("exercisePrefs", mine.toString());
+        }
+        JSONObject prefs = incoming.optJSONObject("tools");
+        if (prefs != null && !preferences.contains("trainingTools"))
+            editor.putString("trainingTools", prefs.toString());
+        JSONObject venues = incoming.optJSONObject("gyms");
+        if (venues != null) {
+            try { editor.putString("gyms", GymProfiles.merge(gyms(), venues).toString()); }
+            catch (JSONException | IllegalArgumentException ignored) { /* Keep other records from an older export. */ }
         }
         editor.apply();
         if (added > 0) keepLatest(history);
@@ -218,6 +273,14 @@ final class PersonalData {
         editor.apply();
     }
 
+    boolean importWeight(String day,double kg) throws JSONException {
+        JSONArray entries=measurements();
+        int i=BodyRecords.find(entries,day);
+        if(i>=0 && entries.getJSONObject(i).optDouble("weight",0)>0)return false;
+        keepLatest(BodyRecords.upsert(entries,day,Wire.object("weight",kg)));
+        return true;
+    }
+
     void editMeasurement(String day, JSONObject values) throws JSONException {
         keepLatest(BodyRecords.edit(measurements(), day, values));
     }
@@ -233,6 +296,13 @@ final class PersonalData {
     void saveRest(int seconds) {
         if (seconds < 0 || seconds > 900) throw new IllegalArgumentException("休息秒数超出范围");
         preferences.edit().putInt("defaultRest", seconds).apply();
+    }
+
+    // Local UI preference only. Never add it to exports, cloud sync or notification content.
+    boolean banter() { return preferences.getBoolean("banter", false); }
+
+    void saveBanter(boolean enabled) {
+        preferences.edit().putBoolean("banter", enabled).apply();
     }
 
     String theme() {

@@ -47,7 +47,7 @@ public class CloudSyncTest {
 
     @Test public void payloadIsTheBackupWithoutTheNickname() throws Exception {
         Workout done = new Workout();
-        done.start(Workout.defaultTemplate(), 1_800_000_000_000L);
+        done.start(LegacyFixture.defaultTemplate(), 1_800_000_000_000L);
         done.end(1_800_003_600_000L, true);
         JSONObject backup = Backup.build(Wire.object("version", "0.3.0"), new JSONArray(), List.of(done),
                 Wire.object("name", "小王", "notes", Wire.object("ex_0025", "握距一拳半")), 1_800_004_000_000L);

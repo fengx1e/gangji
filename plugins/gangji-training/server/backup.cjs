@@ -67,7 +67,8 @@ async function configuredPath(env, configFile) {
   }
 }
 
-function validateWorkout(workout) {
+const format = require('./format.cjs');
+function validateWorkout(workout, version) {
   if (!object(workout) || typeof workout.session !== 'string' || !workout.session ||
       typeof workout.name !== 'string' || !Number.isSafeInteger(workout.startedAt) ||
       !Number.isSafeInteger(workout.endedAt) || workout.startedAt <= 0 ||
@@ -76,23 +77,20 @@ function validateWorkout(workout) {
       (workout.marks !== undefined && !object(workout.marks))) return false;
 
   return (workout.kept || []).concat(workout.moves).every(move =>
-    object(move) && typeof move.key === 'string' && typeof move.name === 'string' &&
-    Array.isArray(move.sets) && move.sets.every(row =>
-      Array.isArray(row) && row.length >= 4 &&
-      row.slice(0, 4).every(Number.isSafeInteger) && row[0] > 0 &&
-      row[1] >= 0 && row[1] <= 5000 && row[2] >= 0 && row[2] <= 999 &&
-      (row[3] === 0 || row[3] === 1)));
+    format.validMove(move, version, workout.marks || {}));
 }
 
 function validateBackup(backup) {
   if (backup?.format !== FORMAT) {
     throw new ToolError('INVALID_FORMAT', '文件格式不符，请使用杠迹「数据备份 → 导出备份」生成的 JSON。');
   }
-  if (backup.version !== 1) {
-    throw new ToolError('UNSUPPORTED_VERSION', '备份版本不受支持，插件支持版本 1。');
+  if (![1, 2].includes(backup.version)) {
+    throw new ToolError('UNSUPPORTED_VERSION', '备份版本不受支持，插件支持版本 1 和 2。');
   }
   if (!Number.isSafeInteger(backup.exportedAt) || !Array.isArray(backup.history) ||
-      !backup.history.every(validateWorkout) || !object(backup.personal)) {
+      !backup.history.every(w => validateWorkout(w, backup.version)) ||
+      (backup.version === 2 && backup.templates !== undefined && (!Array.isArray(backup.templates) ||
+        !backup.templates.every(plan => Array.isArray(plan?.moves) && plan.moves.every(m => format.validMove(m, 2, {}, true))))) || !object(backup.personal)) {
     throw new ToolError('INVALID_BACKUP', '备份缺少有效的导出时间、训练历史或个人数据，请重新导出。');
   }
   return backup;

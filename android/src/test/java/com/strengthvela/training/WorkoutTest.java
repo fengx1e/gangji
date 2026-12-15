@@ -10,6 +10,36 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 public class WorkoutTest {
+    @Test public void splitTemplateAndWatchPreserveSideTiming() throws Exception {
+        JSONObject move = Wire.object("key","row","name","单臂划船","sides","single",
+                "sets",new JSONArray("[[0,100,10,0,\"\",0,\"L\"],[0,120,8,0,\"\",0,\"R\"]]"));
+        Workout w = new Workout();
+        w.start(Wire.object("name","训练","restSeconds",90,"moves",new JSONArray().put(move)),START);
+        JSONObject hints = w.wire().getJSONObject("restHints");
+        assertEquals("L", hints.getString("1"));
+        assertEquals("R", hints.getString("2"));
+        assertEquals(Workout.OK, w.apply(Wire.object("op","done","i",1,"value",1,"expected",0,
+                "epoch",w.epoch,"session",w.session), START + 10));
+        assertEquals(0, w.restUntil);
+        Workout next = new Workout();
+        next.start(Templates.parse(w.template(),false), START + 100);
+        assertEquals("L", next.sideOf(1));
+        assertEquals("R", next.sideOf(2));
+        assertEquals(120, next.find(2).getInt(1));
+        assertEquals(Workout.INVALID, next.structure(Wire.object("action","splitSides","index",0,"enabled",false)));
+        assertEquals(Workout.OK, next.structure(Wire.object("action","addSet","index",0)));
+        assertEquals(100, next.find(3).getInt(1));
+        assertEquals(120, next.find(4).getInt(1));
+    }
+
+    @Test public void nextTimedSetHasDurationNotReps() {
+        Workout w = new Workout();
+        JSONObject move = Wire.object("key","plank","name","平板支撑","log","time",
+                "sets",new JSONArray().put(Workout.set(0,0,60,0)));
+        w.start(Wire.object("moves",new JSONArray().put(move)),START);
+        assertEquals("第 1 组 · 1:00",RestSnapshot.next(w).nextDetail());
+    }
+
     private static final long START = 1_800_000_000_000L;
 
     @Test public void acceptsIndependentEditsAndPreservesPhoneChangesOnConflict() {
@@ -93,7 +123,7 @@ public class WorkoutTest {
         JSONObject late = edit(state, "reps", firstId, 10, 12, START + 2_000);
         state.end(START + 3_000, true);
         assertEquals("closed", state.apply(late, START + 4_000));
-        state.start(Workout.defaultTemplate(), START + 5_000);
+        state.start(LegacyFixture.defaultTemplate(), START + 5_000);
         assertEquals("closed", state.apply(late, START + 6_000));
         assertEquals(10, state.find(state.selected).optInt(2));
     }
@@ -111,7 +141,7 @@ public class WorkoutTest {
         assertEquals("closed", state.apply(finish, START + 6_000));
         assertEquals(endedRevision, state.rev);
 
-        state.start(Workout.defaultTemplate(), START + 7_000);
+        state.start(LegacyFixture.defaultTemplate(), START + 7_000);
         assertEquals("closed", state.apply(finish, START + 8_000));
         assertTrue(state.active());
     }
@@ -264,7 +294,7 @@ public class WorkoutTest {
 
     private static Workout started() {
         Workout state = new Workout();
-        state.start(Workout.defaultTemplate(), START);
+        state.start(LegacyFixture.defaultTemplate(), START);
         return state;
     }
 

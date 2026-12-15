@@ -59,12 +59,12 @@ public final class MainActivity extends Activity {
     private static final int CUSTOM_MEDIA_VIDEO = 21;
     private static final int VIDEO_SECONDS = 30;
     private static final int MAX_IMAGE_CHARS = 24 << 20;
-    /** Commands that change what a backup carries; each queues an upload when sync is on. */
-    private static final Set<String> SYNCED = Set.of("deleteHistory", "editHistory", "pinNote", "saveTemplate",
+    /** Commands that change the cloud snapshot; each queues an upload when sync is on. */
+    private static final Set<String> SYNCED = Set.of("journal", "deleteHistory", "editHistory", "pinNote", "saveTemplate",
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
             "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom", "saveExercisePref");
     /** Shared plans carry this mark; see share.js. */
-    private static final String PLAN_MARK = "GANGJI-PLAN-1:";
+    private static final String PLAN_MARK = "GANGJI-PLAN-";
     private static final int MAX_CLIP_CHARS = 60_000;
     private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
@@ -85,8 +85,8 @@ public final class MainActivity extends Activity {
     private WebView web;
     private boolean ready;
     private boolean connectionPermission;
-    private String lastFrame = "";
-    private final Runnable observer = this::sendState;
+    private final PhoneFrames frames = new PhoneFrames();
+    private final Training.Observer observer = this::sendState;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -179,7 +179,7 @@ public final class MainActivity extends Activity {
         SharedPreferences seen = getSharedPreferences("clipboard", MODE_PRIVATE);
         if (description == null || !(description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
                 || description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML))) {
-            if (asked) toast("剪贴板里没有杠迹计划");
+            if (asked) toast("剪贴板里没有来硬的计划");
             return;
         }
         long stamp = description.getTimestamp();
@@ -189,7 +189,7 @@ public final class MainActivity extends Activity {
         CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(this);
         String text = raw == null ? "" : raw.toString();
         if (text.length() > MAX_CLIP_CHARS || !text.contains(PLAN_MARK)) {
-            if (asked) toast("剪贴板里没有杠迹计划");
+            if (asked) toast("剪贴板里没有来硬的计划");
             return;
         }
         int hash = text.substring(text.indexOf(PLAN_MARK)).trim().hashCode();
@@ -198,10 +198,24 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.strengthClipboard(" + JSONObject.quote(text) + "," + asked + ")", null);
     }
 
+    private void copyReview(String text) {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        if (clipboard == null || text.trim().isEmpty() || text.length() > 20_000) {
+            toast("未能复制，请长按文字手动复制");
+            return;
+        }
+        ClipData clip = ClipData.newPlainText("来硬的训练复盘", text);
+        android.os.PersistableBundle extras = new android.os.PersistableBundle();
+        extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+        clip.getDescription().setExtras(extras);
+        clipboard.setPrimaryClip(clip);
+        if (Build.VERSION.SDK_INT < 33) toast("已复制训练提示词");
+    }
+
     private void copyText(String text) {
         ClipboardManager clipboard = getSystemService(ClipboardManager.class);
         if (clipboard == null || text.isEmpty() || text.length() > MAX_CLIP_CHARS) return;
-        clipboard.setPrimaryClip(ClipData.newPlainText("杠迹训练计划", text));
+        clipboard.setPrimaryClip(ClipData.newPlainText("来硬的训练计划", text));
         // Coming back to the app should not offer the user their own plan.
         int at = text.indexOf(PLAN_MARK);
         if (at >= 0) getSharedPreferences("clipboard", MODE_PRIVATE).edit()
@@ -230,7 +244,10 @@ public final class MainActivity extends Activity {
         openWorkoutFromNotification();
     }
 
+    private HeartLink heart;
+
     @Override public void onDestroy() {
+        if(heart!=null)heart.close();
         web.destroy();
         super.onDestroy();
     }
@@ -243,30 +260,41 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
-    private void sendState() {
+    private void sendState() { sendState(true); }
+
+    private void sendState(boolean full) {
         if (!ready || isFinishing() || isDestroyed()) return;
-        JSONArray history = new JSONArray();
-        for (Workout record : training.store.history()) history.put(record.json());
+        if(full) TrainingWidget.update(this,training.store,training.state);
         String status = training.link.watchResponding() && training.confirmedRevision == training.state.rev
                 ? "手表已同步" : training.link.status();
-        JSONObject frame = Wire.object("workout", training.state.json(), "templates", training.store.templates(),
-                "history", history, "status", status, "online", training.link.watchResponding(),
-                "hasNode", training.link.hasNode(), "logs", new JSONArray(training.logs), "personal", personal.snapshot(),
+        String script = frames.update(full, training.state, status, training.link.watchResponding(),
+                training.link.hasNode(), training.logRevision, training.logs, this::pageData);
+        if (script != null) web.evaluateJavascript(script, null);
+    }
+
+    private JSONObject pageData() {
+        JSONArray history = new JSONArray();
+        for (Workout record : training.store.history()) history.put(record.json());
+        return Wire.object("templates", training.store.templates(), "history", history, "personal", personal.snapshot(),
                 "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "customMediaBusy", customMediaBusy,
                 "debug", (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot(),
                 "watchFinished", training.watchFinished());
-        String json = frame.toString();
-        if (json.equals(lastFrame)) return;
-        lastFrame = json;
-        web.evaluateJavascript("window.strengthUpdate(JSON.parse(" + JSONObject.quote(json) + "))", null);
     }
 
     private final class Phone {
+        /** Read once per WebView. Keep the catalog out of training frames and user backups. */
+        @JavascriptInterface public String motions() {
+            try {
+                byte[] index = RemoteIO.read(getAssets().open("motions/index.json"), 256 * 1024);
+                return new JSONArray(new String(index, StandardCharsets.UTF_8)).toString();
+            } catch (java.io.IOException | JSONException ignored) {
+                return "[]";
+            }
+        }
         @JavascriptInterface public void ready() {
             runOnUiThread(() -> {
                 ready = true;
-                lastFrame = "";
                 sendState();
                 openWorkoutFromNotification();
                 if (hasWindowFocus()) checkClipboard(false);
@@ -285,6 +313,14 @@ public final class MainActivity extends Activity {
                     else shareImage(png);
                 });
             }, "decode-image").start();
+        }
+        @JavascriptInterface public void csv(String text) {
+            if(text==null||text.length()>Backup.MAX_BYTES)return;
+            runOnUiThread(()->{
+                if(isDestroyed())return;
+                pendingCsv=text;
+                createDocument("text/csv","Gangji-"+stamp()+".csv",WRITE_CSV);
+            });
         }
         @JavascriptInterface public void send(String raw) {
             if (raw.length() > 70_000) return;
@@ -329,6 +365,28 @@ public final class MainActivity extends Activity {
                 if (training.store.deleteHistory(command.getString("session"))) toast("训练记录已删除");
                 sendState();
             }
+            case "health" -> {
+                if (Build.VERSION.SDK_INT<34){toast("此设备请继续使用本地记录");return;}
+                Workout record=command.has("session")?training.store.historyEntry(command.getString("session")):null;
+                if(record==null&&command.has("session")){toast("找不到训练");return;}
+                try{HealthLink.execute(this,record,this::toast,this::sendState);}
+                catch(RuntimeException|LinkageError unavailable){toast("此设备暂不可用，请检查系统健康服务");}
+            }
+            case "heart" -> {
+                if(heart==null)heart=new HeartLink(this,value->web.evaluateJavascript("window.strengthPulse("+JSONObject.quote(value)+")",null));
+                try {
+                    if(command.optBoolean("stop"))heart.close();else heart.choose();
+                } catch (RuntimeException unavailable) {
+                    heart.close();
+                    toast("请检查蓝牙连接和授权");
+                }
+            }
+            case "readCsv" -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),READ_CSV);
+            case "remote" -> RemoteCommands.perform(this,command,this::reply);
+            case "davStatus" -> reply("status",DavJob.status(this));
+            case "journal" -> { training.store.journal(command.getJSONArray("changes")); sendState(); }
+            case "preference" -> { personal.preference(command); sendState(); }
             case "editHistory" -> {
                 Workout record = training.store.historyEntry(command.getString("session"));
                 if (record == null) throw new IllegalArgumentException("找不到这条训练记录");
@@ -340,6 +398,7 @@ public final class MainActivity extends Activity {
                 sendState();
             }
             case "pinNote" -> { personal.pinNote(command.getString("key"), command.optString("text")); sendState(); }
+            case "saveGyms" -> { personal.saveGyms(command.getJSONObject("gyms")); sendState(); }
             case "setBodySex" -> { personal.saveBodySex(command.getString("sex")); sendState(); }
             case "cloudSyncSave" -> { if (!saveCloudSync(command)) return; }
             case "cloudSyncNow" -> {
@@ -364,7 +423,7 @@ public final class MainActivity extends Activity {
                 sendState();
             }
             case "cloudSyncClear" -> { new CloudSync(this).clear(this); sendState(); toast("已关闭同步并清除本机凭证"); }
-            case "exportData" -> createDocument("application/json", "杠迹-备份-" + stamp() + ".json", EXPORT_DATA);
+            case "exportData" -> createDocument("application/json", "来硬的-备份-" + stamp() + ".json", EXPORT_DATA);
             case "importData" -> selectBackup();
             case "saveTemplate" -> { training.store.saveTemplate(Templates.parse(command.getJSONObject("template"), false)); sendState(); }
             case "deleteTemplate" -> { training.store.deleteTemplate(command.optLong("id")); sendState(); }
@@ -375,6 +434,7 @@ public final class MainActivity extends Activity {
                 training.store.orderTemplates(order);
                 sendState();
             }
+            case "copyReview" -> copyReview(command.getString("text"));
             case "copyText" -> copyText(command.optString("text"));
             case "readClipboard" -> checkClipboard(true);
             case "importPlan" -> {
@@ -445,6 +505,11 @@ public final class MainActivity extends Activity {
                 sendState();
             }
             case "saveSettings" -> { personal.saveRest(command.getInt("seconds")); sendState(); toast("设置已保存"); }
+            case "saveBanter" -> {
+                personal.saveBanter(command.getBoolean("enabled"));
+                training.publish(null);
+                sendState();
+            }
             case "saveTheme" -> {
                 String themeId = command.getString("theme");
                 personal.saveTheme(themeId);
@@ -458,7 +523,7 @@ public final class MainActivity extends Activity {
                 try {
                     startActivity(RestLiveUpdate.settings(this));
                 } catch (ActivityNotFoundException missing) {
-                    toast("请在系统设置 → 通知中打开杠迹的实时动态");
+                    toast("请在系统设置 → 通知中打开来硬的的实时动态");
                 }
             }
             case "appSettings" -> {
@@ -466,7 +531,7 @@ public final class MainActivity extends Activity {
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.fromParts("package", getPackageName(), null)));
                 } catch (ActivityNotFoundException missing) {
-                    toast("请在系统设置 → 应用管理中找到杠迹");
+                    toast("请在系统设置 → 应用管理中找到来硬的");
                 }
             }
             case "importExerciseMedia" -> selectExerciseMedia();
@@ -482,6 +547,9 @@ public final class MainActivity extends Activity {
             case "uiError" -> training.log("手机界面错误 · " + command.optString("message"));
             case "edit" -> training.editSet(command.getString("session"), command.optInt("id"),
                     command.getString("op"), command.optInt("expected"), command.getInt("value"), command.optLong("token"));
+            case "sessionTool" -> training.structure(command);
+            case "pause" -> training.structure(command);
+            case "undoLive" -> training.undo(command);
             case "setRest", "addSet", "addWarmup", "removeSet", "removeMove", "select", "markSet", "moveNote", "setMoveMeta", "splitSides" -> training.structure(command);
             case "addMove", "replace" -> {
                 Templates.validateMove(command);
@@ -581,6 +649,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if(code==811||code==812){
+            toast(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"授权完成，请再次点按操作":"未授权，仍可离线训练");
+            return;
+        }
         if (code == NOTIFICATIONS) {
             training.refreshNotification();
             updateIslandStatus();
@@ -819,7 +891,20 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void exportLog() { createDocument("text/plain", "杠迹-日志-" + stamp() + ".txt", EXPORT_LOG); }
+    private static final int WRITE_CSV=4301, READ_CSV=4302;
+    private String pendingCsv;
+    private void reply(String kind,String text){
+        if(isDestroyed())return;
+        if(kind.equals("restore")){
+            new android.app.AlertDialog.Builder(this).setTitle("恢复 WebDAV 快照")
+                .setMessage("只补充本机缺少的数据。确认恢复？").setNegativeButton("取消",null)
+                .setPositiveButton("恢复",(dialog,which)->restoreText(text)).show();
+            return;
+        }
+        web.evaluateJavascript("window.strengthRemote("+JSONObject.quote(kind)+","+JSONObject.quote(text)+")",null);
+    }
+
+    private void exportLog() { createDocument("text/plain", "来硬的-日志-" + stamp() + ".txt", EXPORT_LOG); }
 
     private static String stamp() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")); }
 
@@ -847,7 +932,7 @@ public final class MainActivity extends Activity {
 
     private void exportData(Uri destination) {
         List<Workout> history = training.store.history();
-        JSONObject backup = Backup.build(app, training.store.templates(), history, personal.backup(), System.currentTimeMillis());
+        JSONObject backup = Backup.build(app, training.store.templates(), history, personal.deviceBackup(), System.currentTimeMillis());
         writeDocument(destination, backup.toString().getBytes(StandardCharsets.UTF_8),
                 "已导出 " + history.size() + " 次训练", "备份导出失败", "export-backup");
     }
@@ -891,7 +976,7 @@ public final class MainActivity extends Activity {
             android.content.ContentValues values = new android.content.ContentValues();
             values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, imageName());
             values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
-            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/杠迹");
+            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/来硬的");
             values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
             Uri item = null;
             try {
@@ -904,7 +989,7 @@ public final class MainActivity extends Activity {
                 values.clear();
                 values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
                 resolver.update(item, values, null, null);
-                runOnUiThread(() -> toast("已保存到相册 · 图片/杠迹"));
+                runOnUiThread(() -> toast("已保存到相册 · 图片/来硬的"));
             } catch (IOException | RuntimeException error) {
                 if (item != null) resolver.delete(item, null, null);
                 runOnUiThread(() -> {
@@ -920,6 +1005,27 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
         startActivityForResult(intent, IMPORT_DATA);
+    }
+
+    private void restoreText(String text) {
+        try {
+            Backup.Restore restore = Backup.read(new JSONObject(text), training.store.sessions(), training.store.templates());
+            int workouts = training.store.restore(restore.history(), restore.templates());
+            int previousGyms = personal.gyms().getJSONArray("items").length();
+            int days = personal.restore(restore.personal());
+            int gyms = personal.gyms().getJSONArray("items").length() - previousGyms;
+            training.log("恢复备份 · 训练 " + workouts + " · 计划 " + restore.templates().size()
+                    + " · 身体记录 " + days + " · 跳过 " + restore.skipped());
+            if (workouts + days + restore.templates().size() > 0) CloudSync.changed(this);
+            sendState();
+            toast(workouts + days + gyms + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
+                    : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录"
+                    + (gyms > 0 ? "、" + gyms + " 个场地" : ""));
+        } catch (JSONException | RuntimeException error) {
+            training.log("恢复备份失败 · " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " · " + error.getMessage()));
+            toast(error instanceof IllegalArgumentException && error.getMessage() != null ? error.getMessage() : "备份文件无法识别");
+        }
     }
 
     private void importData(Uri source) {
@@ -944,21 +1050,7 @@ public final class MainActivity extends Activity {
             }
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                try {
-                    Backup.Restore restore = Backup.read(new JSONObject(text), training.store.sessions(), training.store.templates());
-                    int workouts = training.store.restore(restore.history(), restore.templates());
-                    int days = personal.restore(restore.personal());
-                    training.log("恢复备份 · 训练 " + workouts + " · 计划 " + restore.templates().size()
-                            + " · 身体记录 " + days + " · 跳过 " + restore.skipped());
-                    if (workouts + days + restore.templates().size() > 0) CloudSync.changed(this);
-                    sendState();
-                    toast(workouts + days + restore.templates().size() == 0 ? "备份里没有本机缺少的记录"
-                            : "已补充 " + workouts + " 次训练、" + restore.templates().size() + " 个计划、" + days + " 条身体记录");
-                } catch (JSONException | RuntimeException error) {
-                    training.log("恢复备份失败 · " + error.getClass().getSimpleName()
-                            + (error.getMessage() == null ? "" : " · " + error.getMessage()));
-                    toast(error instanceof IllegalArgumentException && error.getMessage() != null ? error.getMessage() : "备份文件无法识别");
-                }
+                restoreText(text);
             });
         }, "import-backup").start();
     }
@@ -966,6 +1058,23 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         byte[] image = request == SAVE_IMAGE ? pendingImage : null;
+        if(request==READ_CSV||request==WRITE_CSV){
+            String text=pendingCsv;
+            if(request==WRITE_CSV)pendingCsv=null;
+            if(result!=RESULT_OK||data==null||data.getData()==null)return;
+            Uri file=data.getData();
+            if(request==WRITE_CSV){
+                if(text!=null)writeDocument(file,text.getBytes(StandardCharsets.UTF_8),"已导出 CSV","导出失败","export-csv");
+                return;
+            }
+            new Thread(()->{
+                try {
+                    String csv=new String(RemoteIO.read(getContentResolver().openInputStream(file),4*1024*1024),StandardCharsets.UTF_8);
+                    runOnUiThread(()->{if(!isDestroyed()) web.evaluateJavascript("window.strengthCsv("+JSONObject.quote(csv)+")",null);});
+                }catch(Exception error){runOnUiThread(()->toast("无法打开文件，请选用 4 MB 以内的 UTF-8 CSV"));}
+            }).start();
+            return;
+        }
         if (request == SAVE_IMAGE) pendingImage = null;
         if (request == TAKE_PHOTO) {
             // The camera returns no data: the photo, if any, is in the capture file.
@@ -1029,7 +1138,7 @@ public final class MainActivity extends Activity {
         if (request == EXPORT_DATA) { exportData(destination); return; }
         if (request == IMPORT_DATA) { importData(destination); return; }
         if (request != EXPORT_LOG) return;
-        String log = "杠迹诊断日志\n当前手表状态：" + training.link.status() + "\n\n" +
+        String log = "来硬的诊断日志\n当前手表状态：" + training.link.status() + "\n\n" +
                 String.join("\n", training.logs) + "\n";
         writeDocument(destination, log.getBytes(StandardCharsets.UTF_8), "日志已导出", "日志导出失败", "export-diagnostics");
     }

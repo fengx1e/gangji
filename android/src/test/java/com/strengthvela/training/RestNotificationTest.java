@@ -9,7 +9,7 @@ public class RestNotificationTest {
 
     @Test public void followsTheCurrentGroupAndRejectsActionsFromDifferentRests() {
         Workout workout = new Workout();
-        workout.start(Workout.defaultTemplate(), NOW);
+        workout.start(LegacyFixture.defaultTemplate(), NOW);
         assertNull(RestSnapshot.from(workout, NOW));
         assertEquals(Workout.OK, workout.apply(Wire.object("epoch", workout.epoch, "session", workout.session,
                 "op", "done", "i", workout.selected, "expected", 0, "value", 1, "at", NOW), NOW));
@@ -71,7 +71,7 @@ public class RestNotificationTest {
 
     @Test public void oneCardShowsTheSetToDoWhenNoRestRuns() {
         Workout workout = new Workout();
-        workout.start(Workout.defaultTemplate(), NOW);
+        workout.start(LegacyFixture.defaultTemplate(), NOW);
         assertEquals("当前 · 杠铃卧推", WorkoutNotification.summary(workout));
         assertEquals("第 1 组 · 40 kg × 10 次", WorkoutNotification.detail(workout));
         String setKey = WorkoutNotification.key(workout, RestSnapshot.from(workout, NOW));

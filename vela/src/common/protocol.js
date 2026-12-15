@@ -40,11 +40,29 @@ function clearRest(state) {
   state.restStarted = 0
 }
 
+// Optional v2 metadata, keyed by stable row id. The four-value row shape remains unchanged.
+function secondsFor(view, id) {
+  const value = (view.rests || {})[id]
+  return typeof value === 'number' ? value : view.restSeconds
+}
+
+function shouldRest(view, completed, next) {
+  if (!next || !secondsFor(view, completed.row[0])) return false
+  if (view.rounds && view.rounds[completed.row[0]] && view.rounds[completed.row[0]] === view.rounds[next.row[0]]) return false
+  const hints = view.restHints || {}
+  const before = String(hints[completed.row[0]] || '')
+  const after = String(hints[next.row[0]] || '')
+  return after.indexOf('D') < 0 &&
+    !(completed.group === next.group && before[0] === 'L' && after[0] === 'R')
+}
+
 export function preview(base, pending) {
   if (!base) return null
   const view = Object.assign({}, base, { moves: base.moves.map(group =>
     Object.assign({}, group, { sets: group.sets.map(row => row.slice()) })) })
   const entries = rows(view)
+  if (view.pausedAt) return view
+  if (view.sequence) entries.sort((a,b)=>view.sequence.indexOf(a.row[0])-view.sequence.indexOf(b.row[0]))
   for (const op of pending) {
     if (!active(view) || op.v !== VERSION || op.epoch !== view.epoch || op.session !== view.session) continue
     if (op.op === 'select') {
@@ -68,9 +86,9 @@ export function preview(base, pending) {
     if (op.op === 'done' && op.value === 1 && (!view.restSet || op.at >= view.restStarted)) {
       const next = entries.slice(index + 1).find(entry => !entry.row[3]) || entries.find(entry => !entry.row[3])
       view.selected = next ? next.row[0] : 0
-      if (next && view.restSeconds) {
+      if (shouldRest(view, entries[index], next)) {
         view.restSet = op.i
-        view.restUntil = op.at + view.restSeconds * 1000
+        view.restUntil = op.at + secondsFor(view, op.i) * 1000
         view.restStarted = op.at
         view.restToken = op.completionToken
       } else clearRest(view)

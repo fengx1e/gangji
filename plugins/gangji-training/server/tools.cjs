@@ -1,5 +1,7 @@
 const stats = require('./vendor/stats.js');
-const { legacy, exercises } = require('./vendor/catalog.json');
+const format = require('./format.cjs');
+const v1 = require('./vendor/catalog-v1.json');
+const { legacy, exercises, retired } = require('./vendor/catalog.json');
 const { loadBackup, ToolError, object } = require('./backup.cjs');
 
 const MAX_RESULTS = 50;
@@ -10,7 +12,7 @@ const token = { type: 'string', minLength: 1, maxLength: 128 };
 const hints = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 const catalog = Object.create(null);
-for (const exercise of exercises) catalog[exercise.k] = exercise;
+for (const exercise of [...v1.exercises, ...retired, ...exercises]) catalog[exercise.k] = exercise;
 for (const [old, key] of Object.entries(legacy)) catalog[old] = catalog[key];
 
 function tool(name, description, properties, required = []) {
@@ -121,11 +123,12 @@ function listWorkouts(history, args) {
 }
 
 function workoutDetail(workout, offset = 0) {
-  const detail = groups(workout).flatMap(({ key, name, sets }, groupIndex) => sets.map((row, index) => {
-    const [id, weight, reps, done] = row;
+  const detail = groups(workout).flatMap((move, groupIndex) => move.sets.map((row, index) => {
+    const { key, name } = move;
+    const [id, , , done] = row;
     const mark = workout.marks?.[id];
     return {
-      groupIndex: groupIndex + 1, setIndex: index + 1, key, name, id, weightKg: weight / 10, reps, done: done === 1,
+      groupIndex: groupIndex + 1, setIndex: index + 1, key, name, id, ...format.metadata(move), ...format.setValues(move, row, mark), done: done === 1,
       type: ['warmup', 'drop', 'failure'].includes(mark?.t) ? mark.t : null,
       rpe: Number.isFinite(mark?.rpe) && mark.rpe > 0 ? mark.rpe : null,
     };
@@ -181,7 +184,7 @@ function repMaxTo12(record, history) {
   for (const workout of history) {
     for (const set of stats.working(workout)) {
       for (const reps of missing) {
-        if (set.reps >= reps && set.weight > (repMax[reps]?.value ?? 0)) {
+        if (set.log === 'weight_reps' && set.reps >= reps && set.weight > (repMax[reps]?.value ?? 0)) {
           repMax[reps] = { value: set.weight, reps: set.reps, session: workout.session, date: workout.startedAt };
         }
       }
@@ -192,7 +195,10 @@ function repMaxTo12(record, history) {
 
 function exerciseHistory(backup, args) {
   const notes = object(backup.personal.notes) ? backup.personal.notes : {};
-  const matches = exerciseMatches(backup.history, notes, args);
+  const keyOf = k => backup.version === 2 && Object.hasOwn(legacy,k) ? legacy[k] : k;
+  const lookup = backup.history.map(w => ({ ...w, kept: [], moves: groups(w).map(m => ({...m, key:keyOf(m.key)})) }));
+  const noteKeys = new Map(Object.keys(notes).map(k => [keyOf(k),k]));
+  const matches = exerciseMatches(lookup, Object.fromEntries(noteKeys), args.key ? {...args,key:keyOf(args.key)} : args);
   if (!matches.length) throw new ToolError('EXERCISE_NOT_FOUND', '找不到该动作的训练记录或置顶备注。');
   if (matches.length > 1) {
     return { ambiguous: true, candidates: summaries(matches, MAX_RESULTS, ({ key, name }) => ({ key, name })),
@@ -200,18 +206,23 @@ function exerciseHistory(backup, args) {
   }
   const [{ key, name }] = matches;
   // Give stats.js only the selected exercise, retaining set ids and the workout's marks.
-  const history = workoutsIn(backup.history, args).reverse().flatMap(workout => {
+  const history = workoutsIn(lookup, args).reverse().flatMap(workout => {
     const moves = groups(workout).filter(move => move.key === key);
     return moves.length ? [{ ...workout, moves, kept: [] }] : [];
   });
   const { points, records } = stats.exerciseHistory(history, key);
   return {
-    key, name, pinnedNote: typeof notes[key] === 'string' ? notes[key] : null,
+    key, name, pinnedNote: notes[key] ?? notes[noteKeys.get(key)] ?? null,
     maxWeight: records?.maxWeight ?? null, estimated1RM: records?.e1rm ?? null, bestSet: records?.bestSet ?? null,
     repMax: repMaxTo12(records, history),
     workouts: summaries(points.reverse(), args.limit ?? MAX_RESULTS, point => ({
       session: point.session, date: stats.dayKey(point.date), startedAt: point.date, sets: point.sets,
-      reps: point.reps, volumeKg: point.volume, top: point.top, estimated1RMKg: point.e1rm || null,
+      reps: point.reps, volumeKg: point.volume,
+      ...(point.log !== 'weight_reps' ? {log:point.log} : {}),
+      ...(point.duration ? {durationSeconds:point.duration} : {}),
+      ...(point.distance ? {distanceMeters:point.distance} : {}),
+      top: format.timed(point.log) ? {weight:point.top.weight, durationSeconds:point.top.reps} : point.top,
+      estimated1RMKg: point.e1rm || null,
     })),
   };
 }
@@ -263,9 +274,11 @@ async function callTool(name, args, { now = Date.now(), ...config } = {}) {
   }
 
   const backup = await loadBackup(config);
-  const history = backup.history.sort((a, b) => b.startedAt - a.startedAt);
+  // One backup per synchronous query, shared stats module also used by the Android phone.
+  stats.setAliases(backup.version === 2 ? legacy : {});
+  const history = backup.history.slice().sort((a, b) => b.startedAt - a.startedAt);
   switch (name) {
-    case 'get_overview': return overview(backup, now);
+    case 'get_overview': return overview({...backup,history}, now);
     case 'list_workouts': return listWorkouts(history, args);
     case 'get_workout': {
       const workout = history.find(entry => entry.session === args.session);

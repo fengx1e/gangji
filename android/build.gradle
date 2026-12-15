@@ -10,10 +10,17 @@ android {
         applicationId = 'com.strengthvela.training'
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = '0.4.3'
+        versionCode = 25
+        versionName = '0.5.0'
     }
 
+    def motionAssets = System.getenv('LAIYINGDE_MOTION_ASSETS')
+    if (motionAssets) {
+        if (!file("$motionAssets/motions/index.json").isFile()) {
+            throw new GradleException("Missing offline motion index")
+        }
+        sourceSets.main.assets.srcDir file(motionAssets)
+    }
     sourceSets.main.java.srcDir '../wear/android/common'
 
     signingConfigs {
@@ -37,7 +44,7 @@ android {
     }
 
     androidResources {
-        noCompress += ['gif', 'zip']
+        noCompress += ['gif', 'zip', 'webp']
     }
 }
 

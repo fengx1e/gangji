@@ -1,5 +1,5 @@
 <script>
 export default {
-  onCreate() { console.info('杠迹已启动') }
+  onCreate() { console.info('来硬的已启动') }
 }
 </script>

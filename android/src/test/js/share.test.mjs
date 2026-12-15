@@ -24,7 +24,7 @@ test('custom keys match the ChatGPT plugin for the same name', () => {
 
 test('a shared plan reads back as the same plan, with fresh rows and the custom exercise', () => {
   const text = S.encode(PLAN, key => MINE[key] || null);
-  assert.match(text, /^【杠迹训练计划】推日 · 胸肩\n2 个动作 · 共 6 组 · 组间休息 120 秒\n/);
+  assert.match(text, /^【来硬的训练计划】推日 · 胸肩\n2 个动作 · 共 6 组 · 组间休息 120 秒\n/);
   assert.match(text, /· 杠铃卧推 {2}3×8 60kg（另 1 组热身）/);
   assert.match(text, /· 绳索单臂反向飞鸟 {2}7\.5kg×15 \/ 7\.5kg×12/);
   assert.ok(S.has(text));
@@ -80,4 +80,12 @@ test('shared plans preserve 64-char slugs, logging metadata, long durations and 
     { key: 'treadmill-running-steady-state', name: '跑步机慢跑', log: 'distance_time', load: 'none', sets: [[0, 0, 1800, 0, '', 5000]] },
     { key: 'machine-assisted-pull-up', name: '器械辅助引体向上', log: 'assisted_reps', load: 'assist', sets: [[0, 200, 10, 0]] },
   ]);
+});
+
+test('split prescriptions use a distinct marker and retain unequal weights', () => {
+  const sets = [[0,100,10,0,'',0,'L'], [0,120,8,0,'',0,'R']];
+  const plan = {name:'左右',restSeconds:90,moves:[{key:'row',name:'划船',sides:'single',sets}]};
+  const code = S.encode(plan);
+  assert.match(code, /GANGJI-PLAN-2:/);
+  assert.deepEqual(S.decode(code).moves[0].sets, sets);
 });

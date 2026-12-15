@@ -256,3 +256,12 @@ test('rest view: nothing touches the 14px rest ring on any screen (8px clearance
   assert.equal(px('clock', 'pill', 'font-size'), 118)
   assert.equal(px('btn', 'pill', 'font-size'), 46)
 })
+
+test('paused cardio controls fit every display including the manual step entry and discard button', () => {
+  for (const form of FORMS) {
+    const used = ['headingSmall','duration','subLabel','actions','subLabel']
+      .reduce((h,key)=>h+px(key,form,'height'),0)
+    assert.ok(used <= px('panel',form,'height'), form)
+    assert.ok(px('duration',form,'width') <= px('panel',form,'width'), form)
+  }
+})

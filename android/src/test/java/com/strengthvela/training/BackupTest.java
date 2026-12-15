@@ -15,10 +15,10 @@ public class BackupTest {
 
     @Test public void roundTripAddsOnlyMissingWorkoutsAndPlans() throws Exception {
         Workout first = new Workout(), second = finished(START + 86_400_000L);
-        first.start(Workout.defaultTemplate(), START);
+        first.start(LegacyFixture.defaultTemplate(), START);
         assertEquals("ok", first.structure(Wire.object("action", "markSet", "id", 1, "type", "warmup")));
         first.end(START + 3_600_000L, true);
-        JSONArray plans = new JSONArray().put(Templates.parse(Workout.defaultTemplate().put("name", "全身").put("restSeconds", 90), false));
+        JSONArray plans = new JSONArray().put(Templates.parse(LegacyFixture.defaultTemplate().put("name", "全身").put("restSeconds", 90), false));
         JSONObject file = Backup.build(Wire.object("version", "0.3.0"), plans, List.of(first, second),
                 Wire.object("name", "A"), START);
         JSONObject parsed = new JSONObject(file.toString());
@@ -80,22 +80,22 @@ public class BackupTest {
     }
 
     @Test public void templatesCompareByContentNotId() throws Exception {
-        JSONObject a = Templates.parse(Workout.defaultTemplate().put("name", "A").put("restSeconds", 90).put("id", 3), false);
-        JSONObject b = Templates.parse(Workout.defaultTemplate().put("name", "A").put("restSeconds", 90).put("id", 9), false);
+        JSONObject a = Templates.parse(LegacyFixture.defaultTemplate().put("name", "A").put("restSeconds", 90).put("id", 3), false);
+        JSONObject b = Templates.parse(LegacyFixture.defaultTemplate().put("name", "A").put("restSeconds", 90).put("id", 9), false);
         assertTrue(Templates.same(a, b));
-        assertFalse(Templates.same(a, Templates.parse(Workout.defaultTemplate().put("name", "A").put("restSeconds", 60), false)));
+        assertFalse(Templates.same(a, Templates.parse(LegacyFixture.defaultTemplate().put("name", "A").put("restSeconds", 60), false)));
     }
 
     private static Workout finished(long start) {
         Workout state = new Workout();
-        state.start(Workout.defaultTemplate(), start);
+        state.start(LegacyFixture.defaultTemplate(), start);
         state.end(start + 3_600_000L, true);
         return state;
     }
 
     @Test public void v2RoundTripPreservesMetaDistanceAndPrefsAndReadsV1() throws Exception {
         Workout w = new Workout();
-        w.start(Workout.defaultTemplate(), START);
+        w.start(LegacyFixture.defaultTemplate(), START);
         String longKey = "single-leg-dumbbell-romanian-deadlift-elevated";
         assertEquals("ok", w.structure(Wire.object("action", "addMove", "key", longKey, "name", "跑步",
                 "log", "distance_time", "sides", "both", "load", "none", "weight", 0, "reps", 1800, "distance", 5000, "sets", 1)));

@@ -116,7 +116,7 @@ final class WatchLink implements XiaomiLink.Listener {
     void endManual() { if (!androidMode()) xms.endManual(); }
     void repairSilentListener() { if (androidMode()) refresh(); else xms.repairSilentListener(); }
     void openWatch() {
-        if (androidMode()) observer.log("请在安卓表打开杠迹腕上并连接手机"); else xms.openWatch();
+        if (androidMode()) observer.log("请在安卓表打开来硬的腕上并连接手机"); else xms.openWatch();
     }
     void requestPermission() {
         if (androidMode()) observer.log("如需恢复小米连接，请在关于页切回小米手表"); else xms.requestPermission();

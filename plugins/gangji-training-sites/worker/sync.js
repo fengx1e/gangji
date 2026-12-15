@@ -57,15 +57,8 @@ async function decodeSnapshot(compressed) {
   }
 }
 
-function validMove(move) {
-  return object(move) && typeof move.key === 'string' && typeof move.name === 'string' &&
-    Array.isArray(move.sets) && move.sets.every(row =>
-      Array.isArray(row) && row.length >= 4 && row.slice(0, 4).every(Number.isSafeInteger) &&
-      row[0] > 0 && row[1] >= 0 && row[1] <= 5000 && row[2] >= 0 && row[2] <= 999 &&
-      (row[3] === 0 || row[3] === 1));
-}
-
-function validWorkout(workout) {
+function validWorkout(workout, version) {
+  const validMove = move => format.validMove(move, version, workout.marks || {});
   return object(workout) && typeof workout.session === 'string' && workout.session.length > 0 &&
     typeof workout.name === 'string' && Number.isSafeInteger(workout.startedAt) &&
     Number.isSafeInteger(workout.endedAt) && workout.startedAt > 0 &&
@@ -77,11 +70,13 @@ function validWorkout(workout) {
 
 function validateSnapshot(backup, header) {
   if (!object(backup) || backup.format !== 'gangji-backup') throw new SyncError('invalid_backup');
-  if (Number.isInteger(backup.version) && backup.version > 1) throw new SyncError('unsupported_version');
-  if (backup.version !== 1 || !Number.isSafeInteger(backup.exportedAt) || backup.exportedAt <= 0 ||
+  if (Number.isInteger(backup.version) && backup.version > 2) throw new SyncError('unsupported_version');
+  if (![1, 2].includes(backup.version) || !Number.isSafeInteger(backup.exportedAt) || backup.exportedAt <= 0 ||
       header !== String(backup.exportedAt) || !object(backup.app) || !Array.isArray(backup.templates) ||
       !object(backup.personal) || Object.hasOwn(backup.personal, 'name') ||
-      !Array.isArray(backup.history) || !backup.history.every(validWorkout)) {
+      !Array.isArray(backup.history) || !backup.history.every(w => validWorkout(w, backup.version)) ||
+      (backup.version === 2 && !backup.templates.every(plan => Array.isArray(plan?.moves) &&
+        plan.moves.every(m => format.validMove(m, 2, {}, true))))) {
     throw new SyncError('invalid_backup');
   }
 }

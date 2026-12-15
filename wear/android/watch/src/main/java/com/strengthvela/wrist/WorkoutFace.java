@@ -21,7 +21,7 @@ public final class WorkoutFace extends Activity {
         if (WebView.getCurrentWebViewPackage()==null) {
             android.widget.TextView message=new android.widget.TextView(this);
             message.setGravity(android.view.Gravity.CENTER);
-            message.setText("此设备缺少可用的系统 WebView，无法运行杠迹腕上");
+            message.setText("此设备缺少可用的系统 WebView，无法运行来硬的腕上");
             setContentView(message);
             return;
         }
@@ -45,7 +45,7 @@ public final class WorkoutFace extends Activity {
             picking=false;
             Peer socket=new Peer();
             peer=socket;
-            Toast.makeText(this,"请在手机打开杠迹联调",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,"请在手机打开来硬的",Toast.LENGTH_SHORT).show();
             socket.open(getApplicationContext(),target,true,new Peer.Events(){
                 public void connected(){
                     if(peer==socket) web.evaluateJavascript("connected()",null);

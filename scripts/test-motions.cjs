@@ -1,0 +1,73 @@
+// Run against the phone APK and HAP. Desktop Chromium simulates only the native bridges.
+const { chromium } = require('playwright')
+const { execFileSync } = require('node:child_process')
+const { readFileSync, mkdtempSync, rmSync } = require('node:fs')
+const { resolve, join } = require('node:path')
+const { tmpdir } = require('node:os')
+const { pathToFileURL } = require('node:url')
+const assert = require('node:assert/strict')
+async function check(browser, archive, snapshot) {
+  const android = archive.endsWith('.apk')
+  const prefix = android ? 'assets' : 'resources/rawfile/phone'
+  const temp = mkdtempSync(join(tmpdir(),'motion-ui-'))
+  const folder = join(temp,prefix)
+  const errors = []
+  const page = await browser.newPage({viewport:{width:390,height:844}})
+  try {
+    execFileSync('tar',['-xf',resolve(archive),'-C',temp,prefix])
+    const read = name => readFileSync(join(folder,name))
+    const keys = JSON.parse(read('motions/index.json'))
+    assert.deepEqual(keys,snapshot.files.map(f => f.key))
+    for (const file of snapshot.files) {
+      assert.match(file.key,/^[a-z][a-z0-9_-]{0,63}$/)
+      const sha = require('node:crypto').createHash('sha256')
+      assert.equal(sha.update(read('motions/'+file.key+'.webp')).digest('hex'),file.sha256,file.key)
+    }
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('request', r => { if (/^https?:/.test(r.url())) errors.push(r.url()) })
+    page.setDefaultTimeout(8000)
+    if (android) {
+      await page.addInitScript(index => {
+        window.Strength = {motions:()=>index,ready:()=>{},send:()=>{}}
+      }, JSON.stringify(keys))
+    } else {
+      await page.addInitScript(() => {
+        window.GangjiDisk = {syncNotice:()=>{},read:()=>'',commit:()=>true}
+      })
+    }
+    await page.goto(pathToFileURL(join(folder,'phone.html')).href)
+    if (android) {
+      await page.evaluate(()=>strengthUpdate({app:{version:'test'},workout:null,personal:{name:'测试用户'},history:[],templates:[],photos:[]}))
+    } else {
+      await page.locator('[data-guide=exit]').click()
+      assert.deepEqual(await page.evaluate(()=>window.LaiyingdeMotions),keys)
+    }
+    assert.deepEqual(await page.evaluate(()=>EXERCISE_LIST.map(e=>e.k)), keys)
+    await page.locator('[data-tab=library]').click()
+    const item = page.locator('.lib-item[data-act=exDetail]').first()
+    const key = await item.getAttribute('data-key')
+    const url = 'motions/'+key+'.webp'
+    assert.equal(await item.locator('img').getAttribute('src'),url)
+    await item.locator('img').evaluate(img=>img.decode())
+    await item.click()
+    const detail = page.locator('.detail-stage img')
+    assert.equal(await detail.getAttribute('src'),url)
+    await detail.evaluate(img=>img.decode())
+    assert.deepEqual(errors,[])
+    console.log(archive,keys.length,'verified, offline grid and detail OK')
+  } finally {
+    await page.close()
+    rmSync(temp,{recursive:true,force:true})
+  }
+}
+async function main() {
+  const [manifest,...packages] = process.argv.slice(2)
+  if (!packages.length) throw Error('Usage: node scripts/test-motions.cjs manifest.json phone.apk phone.hap')
+  const snapshot = JSON.parse(readFileSync(manifest))
+  assert.equal(snapshot.files.length,snapshot.total)
+  const browser = await chromium.launch({channel:'chrome'})
+  try {
+    for (const archive of packages) await check(browser, archive, snapshot)
+  } finally { await browser.close() }
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,0 +1,16 @@
+**/.hvigor/
+**/oh_modules/
+.idea/
+.cache/
+**/local.properties
+*.hap
+*.app
+*.p7b
+*.cer
+*.csr
+*.pfx
+**/signingConfigs/
+**/sign-config.json5
+**/material/
+entry/src/main/resources/rawfile/phone/
+AppScope/resources/base/media/icon.png

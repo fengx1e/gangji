@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self' about:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<title>来硬的 · 手机与手表联动预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% 28%,#20252a 0%,#111419 44%,#090b0e 90%);color:#f5f6fa;font:15px system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
+main{max-width:1010px;margin:auto;display:flex;align-items:center;justify-content:space-evenly;gap:50px;padding:34px 32px;min-height:100vh}
+iframe{display:block;width:394px;height:clamp(670px,89vh,865px);border-radius:39px;border:8px solid #060709;box-shadow:0 0 0 2px #484d52,0 0 0 4px #1a1c21,5px 30px 80px #0009;background:#050608}
+section{max-width:420px;flex:1;text-align:center;min-width:330px}
+header{display:flex;align-items:center;justify-content:center;gap:13px;font-weight:650;letter-spacing:1px;color:#b2bac3}
+header b{font-size:24px;letter-spacing:2px;color:#c8ff2e}header span{border-left:1px solid #454950;padding-left:13px}
+p{color:#a4afba;line-height:1.75;font-size:14px;margin:14px auto 0}small{display:block;color:#939ca6;font-size:12px;margin-top:13px}
+button,select{font:inherit;cursor:pointer;color:inherit;border:0;border-radius:30px;background:#23282e;padding:10px 17px;font-weight:650}
+select{font-size:14px;padding:10px 20px;border:1px solid #494e56;color:#f0f2f5}button:hover{filter:brightness(1.25)}button:active{transform:scale(.96)}
+#stage{position:relative;margin:24px 0;display:grid;place-items:center;height:410px}
+#stage:before{content:'';position:absolute;inset:0 25%;background:repeating-linear-gradient(90deg,#16181a,#22262c 2px,#191a20 4px);mask-image:linear-gradient(transparent,#000 15%,#000 85%,transparent)}
+#case{width: min(304px,78vw);position:relative;aspect-ratio:var(--ratio);border-radius:var(--radius);box-shadow:0 23px 45px #000b,0 0 0 2px #14161b,0 0 0 3px #5b5c5e}
+#case:before{content:'';position:absolute;inset:-12px;background:linear-gradient(135deg,#c5c9ce,#393a3f 15%,#818589 36%,#17181e 56%,#888c92 76%,#313238);border-radius:inherit}
+#case:after{content:'';position:absolute;right:-22px;top:32%;height:13%;width:10px;background:repeating-linear-gradient(0deg,#555,#c0c3c4 2px,#35373d 3px);border-radius:0 5px 5px 0}
+#face{container-type:inline-size;border-radius:inherit;position:absolute;inset:0;overflow:hidden;background:black;box-shadow:0 0 0 6px #08090b,0 0 0 7px #777;display:grid;place-items:center}
+#screen{display:grid;justify-items:center;gap:2.8cqw;width:82%;min-width:0;text-align:center;position:relative;z-index:2}
+#face.round #screen{width:73%}
+#label{font-size:4.65cqw;color:#adb6c1;font-weight:600}
+#name{font-size:7cqw;line-height:1.23;margin:0;width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#value{font-size:8cqw;font-variant-numeric:tabular-nums;font-weight:720;color:var(--primary);letter-spacing:-.2cqw}
+#actions,#adjust{display:flex;justify-content:center;gap:2.5cqw}
+#face button{font-size:5.15cqw;padding:0 4cqw;min-height:13.7cqw}
+#face .main{background:var(--primary);color:var(--ink);min-width:43cqw;font-weight:750}
+#face .rest{background:var(--rest);color:var(--restInk)}
+#face .metric{min-width:31cqw;padding:0 2cqw}
+#face.resting #value{font-size:15cqw;line-height:1.08;color:var(--rest)}
+#track{position:absolute;inset:2%;border-radius:inherit;background:conic-gradient(var(--rest) var(--angle),#302213 0);display:none}
+#track:before{content:'';position:absolute;inset:1.6cqw;border-radius:inherit;background:#000}
+.resting #track{display:block}
+#tip{min-height:3.5em;max-width:350px}
+@media(max-width:800px){main{flex-direction:column;padding:22px 10px;gap:30px}iframe{width:min(96vw,394px);height:74vh;min-height:540px}section{min-width:0;width:100%}#stage{margin:14px 0;height:min(408px,110vw)}}
+details{font-size:12px;color:#949ca5;margin:12px auto;max-width:340px}summary{cursor:pointer}pre{white-space:pre-wrap;text-align:left;max-height:175px;overflow:auto;overflow-wrap:anywhere}
+</style>
+<main>
+  <iframe title="来硬的手机端"></iframe>
+  <section>
+    <header><b>来硬的</b><span>鸿蒙手机版 · 表型预览</span></header>
+    <div id="stage"><div id="case"><div id="face">
+      <div id="track"></div><div id="screen">
+        <div id="label"></div><h1 id="name">来硬的</h1><div id="value"></div>
+        <div id="adjust"></div><div id="actions"></div>
+      </div>
+    </div></div></div>
+    <select aria-label="选择手表型号" id="models"></select>
+    <p id="tip"></p>
+    <small>浏览器本地演示 · 未连接真表 · 请用模拟数据</small>
+    <details><summary>开源许可与数据来源</summary><pre><!--NOTICES--></pre></details>
+  </section>
+</main>
+<script>
+'use strict';
+/*SHARED*/
+/*WATCH*/
+document.querySelector('iframe').srcdoc = /*APP*/;
+</script>
+</html>
