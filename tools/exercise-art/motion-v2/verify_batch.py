@@ -471,6 +471,56 @@ def check_portable(params, rows):
         )
 
 
+def check_diagonal_curl(rows):
+    """Verify the loaded end, the forearm and the elbow separately."""
+    depth = [r["motion_sample"]["elbow_y_mm"] for r in rows]
+    require(max(depth) - min(depth) < 1, "Curl elbow moves in depth")
+    pause = [r for r in rows if abs(1 - r["travel"]) < 1e-6]
+    require(
+        len(pause) >= 30 and len(pause) == pause[-1]["frame"] - pause[0]["frame"] + 1,
+        "Missing continuous one-second hold",
+    )
+    for r in pause:
+        motion = r["motion_sample"]
+        require(0 <= motion["forearm_deg"] < 25, "Forearm inclination at peak")
+        require(
+            motion["inner_cap_mm"][0] < motion["handle_x_mm"] < 0
+            and motion["wrist_x_mm"] < 0,
+            "Wrist and grip must cross the sternum",
+        )
+    require(
+        rows[0]["joints"]["elbow_L"] < 18 and pause[0]["joints"]["elbow_L"] > 110,
+        "Incomplete cross-body curl",
+    )
+
+
+def check_held_bell(rows):
+    """Both heels on the upper face, fingertips reaching the lower cap."""
+    for r in rows:
+        c = r["contact_mm"]
+        require(0 <= c.get("hand spacing", math.inf) <= 10, "Hands not together")
+        for side in "LR":
+            for tag in (
+                "palm_heel",
+                "top face",
+                "hand_platform",
+                "tip / lower rim",
+                "lower rim",
+            ):
+                value = c.get(tag + "." + side, math.inf)
+                require(0 <= value <= 5, f"Missing {tag} on {side}, frame {r['frame']}")
+            require(
+                c.get("forearm length." + side, math.inf) < 1,
+                "Unreachable palm contact",
+            )
+    for side in "LR":
+        angles = [r["joints"]["elbow_" + side] for r in rows]
+        require(
+            angles[0] < 18 and max(angles) > 95 and angles[-1] < 18,
+            "Incomplete close-grip push-up",
+        )
+
+
 def check_media(out, key, report):
     require(
         report["exercise"] == key
@@ -482,6 +532,19 @@ def check_media(out, key, report):
         "Incomplete full QA",
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
+    if report.get("asset_group") == "dumbbells":
+        params = report["params"]
+        if (
+            params.get("arm_path") == "elbow_flexion"
+            and params.get("upper_variant") == "cross_body"
+        ):
+            check_diagonal_curl(report["frames"])
+        if (
+            report.get("motion") == "俯卧撑"
+            and params.get("grip_width") == "narrow"
+            and params.get("load_count") == 1
+        ):
+            check_held_bell(report["frames"])
     if report.get("asset_group") == "small_props":
         check_portable(report["params"], report["frames"])
     if report.get("asset_group") == "posterior_support":
