@@ -197,35 +197,15 @@ def teaching_clip(folder, key, report, steps=(), destination=None):
 
 
 def run(key, args, data=None):
-    # Reproducible constraint evaluation during fast switches of foot support.
+    # Keep pose evaluation deterministic even on a return stroke. Run
+    # separate processes to parallelize exercises, not the constraint graph.
     ex = (data or Handoff(args.data)).exercise(key)
-    transfer = (
-        ex.asset_group
-        in (
-            "barbells",
-            "cables",
-            "studio",
-            "benches",
-            "bodyweight_rack",
-            "lever_station",
-            "smith_rack",
-            "lower_lever",
-            "sled_station",
-            "posterior_support",
-            "small_props",
-        )
-        or ex.params.get("stance") in ("single_leg", "kickstand")
-        or ex.params.get("cycle") in ("sequence", "gait")
-        or ex.motion
-        in ("土耳其起立", "臀推/桥", "挺举", "借力推举", "举重提拉", "跪姿展腹", "耸肩")
-        or "jump_in" in ex.params.get("phase_sequence", [])
-    )
     stem_key = stem(key)
     command = [
         args.blender,
         "-b",
         "-t",
-        "1" if transfer else "6",
+        "1",
         "--factory-startup",
         "--python-exit-code",
         "1",

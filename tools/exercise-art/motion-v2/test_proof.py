@@ -39,6 +39,7 @@ class ProofTests(unittest.TestCase):
         def execute(command, check):
             self.assertTrue(check)
             self.assertIn("--proof-only", command)
+            self.assertEqual(command[command.index("-t") + 1], "1")
             self.assertNotIn("--check-only", command)
             self.assertEqual(
                 command[command.index("--camera-plan") + 1],
