@@ -21,7 +21,7 @@ struct Index {
   @State center: number = 0;
   @State face: Face = { kind:'panel',meta:'',status:'',weight:'',count:'',detail:'',next:'',percent:0,
     card:'#141820',edge:'#2B3340',btn:'#1C212A',track:'#30220D',badge:'#2B1F0B',danger:'#FF9F9D',slots:[],
-    tag:'杠迹', title:'读取中', value:'', left:'', unit:'', right:'', main:'', foot:'',
+    tag:'来硬的', title:'读取中', value:'', left:'', unit:'', right:'', main:'', foot:'',
     color:'#C8FF2E',ink:'#080B08',running:false,linked:false };
 
   private light(): void {

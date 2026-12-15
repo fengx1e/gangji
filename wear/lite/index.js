@@ -16,7 +16,7 @@ function light(enabled) {
 }
 export default {
   data: {
-    tag:'杠迹', title:'读取中', value:'', left:'', unit:'', right:'', main:'', foot:'',
+    tag:'来硬的', title:'读取中', value:'', left:'', unit:'', right:'', main:'', foot:'',
     wheel:false,previousItem:'',currentItem:'',nextItem:'',itemColor:'#FFFFFF',cancel:'取消',
     confirm:false,status:'',group:false,edit:false,rest:false,pad:false,panel:true,actions:false,showMeta:false,
     meta:'',weight:'',count:'',detail:'',next:'',progressWidth:0,dot:'.',

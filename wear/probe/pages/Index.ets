@@ -114,7 +114,7 @@ struct Index {
   build() {
     Scroll() {
       Column({space:18}) {
-        Text('杠迹  /  手机联调').fontColor('#C8FF2E').fontSize(20).fontWeight(FontWeight.Bold)
+        Text('来硬的  /  手机联调').fontColor('#C8FF2E').fontSize(20).fontWeight(FontWeight.Bold)
         Text('仅用模拟数据 · 退到后台会断开').fontColor('#B7BFC9').fontSize(14)
         Text(this.summary).fontSize(28).fontColor(Color.White).lineHeight(42)
         Button('当前组 +0.5 kg').width('100%').backgroundColor('#C8FF2E').fontColor('#080B08')

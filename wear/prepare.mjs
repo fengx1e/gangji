@@ -11,14 +11,14 @@ const write = (path, data) => {
   writeFileSync(path, typeof data === 'string' ? data : JSON.stringify(data, null, 2))
 }
 const icon = resolve(here, '../vela/src/icon.png')
-const name = '杠迹'
+const name = '来硬的'
 const strings = {string:[{name:'app_name',value:name}]}
 const bundle = process.env.GANGJI_PHONE_BUNDLE || 'com.strengthvela.gangjilab'
 const sha = (process.env.GANGJI_PHONE_SHA256 || '').toUpperCase()
 if (!/^[a-zA-Z][a-zA-Z0-9_.]+$/.test(bundle) || (sha && !/^[0-9A-F]{64}$/.test(sha))) throw Error('Check peer identity')
 const partner = "export const bundleName = '"+bundle+"'\nexport const fingerprint = '"+sha+"'\n"
 const offline = 'export default function open() { return null }\n'
-const app = {versionCode:2,versionName:'0.2.0',vendor:'Gangji',icon:'$media:icon',label:'$string:app_name'}
+const app = {versionCode:5,versionName:'0.5.0',vendor:'Gangji',icon:'$media:icon',label:'$string:app_name'}
 // Use the production protocol and palette as-is. One JS module for all renderers.
 import { readLayout, webLayout, arkLayout, lightLayout } from './layout.mjs'
 const layout=readLayout(source('../vela/src/pages/index/index.ux'))
@@ -51,12 +51,12 @@ for (const target of ['watch','lite','probe']) {
   }
   put('entry/build-profile.json5',{apiType:lite?'faMode':'stageMode',targets:[{name:'default'}]})
   const scope=lite?'entry/src/main/':'AppScope/'
-  put(scope+'resources/base/element/string.json',phone ? {string:[{name:'app_name',value:'杠迹联调'}]} : strings)
+  put(scope+'resources/base/element/string.json',phone ? {string:[{name:'app_name',value:'来硬的联调'}]} : strings)
   mkdirSync(resolve(root,scope+'resources/base/media'),{recursive:true})
   copyFileSync(icon,resolve(root,scope+'resources/base/media/icon.png'))
   if (lite) {
     put('entry/src/main/config.json',{
-      app:{bundleName,vendor:'Gangji',version:{code:2,name:'0.2.0'}},
+      app:{bundleName,vendor:'Gangji',version:{code:5,name:'0.5.0'}},
       deviceConfig:{},module:{deviceType:['liteWearable'],
         distro:{deliveryWithInstall:true,moduleName:'entry',moduleType:'entry'},
         abilities:[{name:'default',label:'$string:app_name',icon:'$media:icon',

@@ -38,7 +38,7 @@ public final class WorkoutFace extends Activity {
             picking=false;
             Peer socket=new Peer();
             peer=socket;
-            Toast.makeText(this,"请在手机打开杠迹联调",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,"请在手机打开来硬的",Toast.LENGTH_SHORT).show();
             socket.open(getApplicationContext(),target,true,new Peer.Events(){
                 public void connected(){
                     if(peer==socket) web.evaluateJavascript("connected()",null);
