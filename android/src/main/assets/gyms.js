@@ -46,6 +46,13 @@
     };
   }
 
+  const catalog=window.EXERCISE_LIST;
+  const base=catalog.filter(filter({equipment:[]})).length;
+  function coverage(gym){
+    const matched=catalog.filter(filter(gym)).length;
+    return {base,additional:matched-base,matched,total:catalog.length};
+  }
+
   function selector(personal, esc) {
     const gym = current(personal);
     return '<button type="button" class="gym-selector' + (gym ? ' chosen' : '') +
@@ -75,8 +82,7 @@
           '</b><small>' + esc(hint) + '</small></span>', 'gym-pick') +
         (id ? btn('edit:' + id, '编辑', 'btn btn-sm') : '') + '</div>';
       header('我的健身房', '<div class="sheet-body">' + option('', '不限场地', '显示完整动作库') +
-        items.map(g => option(g.id, g.name, names(g).length ? names(g).length + ' 种器材 · ' +
-          names(g).slice(0,3).join('、') : '无需专用器材')).join('') +
+        items.map(g => option(g.id, g.name, (names(g).length ? names(g).length + ' 种器材' : '无需专用器材') + ' · 可做 ' + coverage(g).matched + ' 个动作')).join('') +
         '<div class="profile-note">场地筛选会影响选动作、课表库和动作推荐。选择「不限场地」可查看和添加自定义动作。场地仅保存在本机和本地备份中。</div></div>',
         items.length < 20 ? btn('new', '＋ 添加健身房', 'btn btn-primary') : '');
     }
@@ -87,7 +93,7 @@
       const tile = (id,title) => {
         const active = picked.has(id), variant = art.variants.has(id);
         return '<div class="gear-tile"><label><input type="checkbox" value="' + id + '"' +
-          (active ? ' checked' : '') + '><span>' + art.svg(id,loading[id]) + '<b>' + title + '</b></span></label>' +
+          (active ? ' checked' : '') + '><span>' + art.photo(id,loading[id]) + '<b>' + title + '</b></span></label>' +
           btn('picture:'+id, variant ? styles[loading[id]] || '配重对照' : '放大', 'gear-zoom' + (variant?' compare':'')) + '</div>';
       };
       const sections = Object.entries(groups).map(([title, group]) =>
@@ -96,16 +102,16 @@
       header(gym ? '编辑健身房' : '添加健身房',
         '<label class="gym-name">场地名称<input maxlength="24" id="gym-name" placeholder="例如 公司楼下、家里" value="' + esc(draft.name) + '"></label>' +
         '<input type="search" id="gear-find" class="search-input" placeholder="查找器材，如史密斯、腿举" aria-label="查找器材">' +
-        '<div class="gym-count"><b></b>' + btn('clear','清空','btn btn-sm btn-ghost') + '</div>' +
-        '<div class="sheet-body"><div class="profile-note">点图勾选，点「配重对照」区分挂片和插片。徒手动作自动包含，可调凳兼作平凳，杠铃套装含杠铃片。</div>' +
+        '<div class="gym-count"><div aria-live="polite"><b></b><small></small></div>' + btn('clear','清空','btn btn-sm btn-ghost') + '</div>' +
+        '<div class="sheet-body"><div class="profile-note">点图勾选，需多种器材的动作选齐才计入。可调凳兼作平凳，杠铃套装含杠铃片。图片为生成示意，机型外观可能不同。</div>' +
         sections + '<div class="profile-note hidden" id="gear-empty">未找到匹配器材，请换个关键词。</div></div>' +
         '<div role="status" class="gym-error"></div><div class="gym-actions">' +
         (gym ? btn('delete','删除','btn btn-danger') : '') + btn('save','保存并使用','btn btn-primary') + '</div>', '');
       const name = root.querySelector('#gym-name'), search = root.querySelector('#gear-find');
       const count = () => {
-        const required = filter({equipment:[...picked],loading});
-        root.querySelector('.gym-count b').textContent = '已选 ' + picked.size + ' 种 · 匹配 ' +
-          window.EXERCISE_LIST.filter(required).length + ' 个动作';
+        const {matched,base,additional,total}=coverage({equipment:[...picked],loading});
+        root.querySelector('.gym-count b').textContent = '已选 '+picked.size+' 种 · 可做 '+matched+' / '+total+' 个动作';
+        root.querySelector('.gym-count small').textContent = '无需专用器材 '+base+' 个 · '+(picked.size?'器材新增 '+additional+' 个':'勾选器材可增加动作');
       };
       count();
       search.oninput = () => {
@@ -131,14 +137,14 @@
         box.setAttribute('aria-label',labels[id]);
         box.setAttribute('aria-modal','true');
         const choice = (type,desc) => '<button type="button" data-type="'+type+'" aria-pressed="'+
-          (picked.has(id)&&(loading[id]||'')===type)+'">'+(desc?art.svg(id,type)+art.detail(type):'')+
+          (picked.has(id)&&(loading[id]||'')===type)+'">'+(desc?art.photo(id,type)+art.detail(type):'')+
           '<b>'+(styles[type]||'不区分')+'</b>'+(desc?'<small>'+desc+'</small>':'')+'</button>';
         box.innerHTML = '<div class="sheet-head"><h3 class="sheet-title">'+labels[id]+'</h3>'+
           '<button type="button" class="icon-btn" aria-label="返回器材列表">×</button></div>'+
           (variant?'<p>对照配重结构，点选场地里有的款式。</p><div class="gear-types">'+
             choice('plate','侧面有挂杆，装圆形杠铃片')+choice('pin','成排配重块，用插销选重量')+
             choice('both')+choice('')+'</div><p>示意图仅用于辨别配重，具体机型外观可能不同。未标明款式的动作仍会保留。</p>':
-            art.svg(id)+'<button type="button" class="btn btn-primary" data-toggle>'+ (picked.has(id)?'取消勾选':'添加到场地')+'</button>');
+            art.photo(id)+'<button type="button" class="btn btn-primary" data-toggle>'+ (picked.has(id)?'取消勾选':'添加到场地')+'</button>');
         const children = [...sheet.children];
         children.forEach(node=>node.inert=true);
         sheet.append(box);
@@ -213,5 +219,5 @@
     if (items.length) list(); else edit();
   }
 
-  window.GangjiGyms = { current, names, filter, selector, mount, requirements, needsType };
+  window.GangjiGyms = { current, names, filter, coverage, selector, mount, requirements, needsType };
 })();

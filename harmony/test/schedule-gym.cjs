@@ -50,7 +50,16 @@ const {pathToFileURL}=require('node:url'), {resolve}=require('node:path');
       await tap('[data-gym="edit:g_sample_club"]');
     };
     await gym();
-    assert.equal(await p.locator('.gear-tile svg').count(),95);
+    assert.equal(await p.locator('.gear-tile .gear-photo').count(),95);
+    assert.equal(await p.evaluate(async()=>{
+      const urls=new Set([...document.querySelectorAll('.gear-tile .gear-photo')].map(x=>getComputedStyle(x).backgroundImage.slice(5,-2)));
+      for(const url of urls){
+        if(!url.startsWith('data:image/webp;base64,'))throw Error('Expected embedded equipment assets');
+        const image=new Image();image.src=url;await image.decode();
+        if(image.width!==image.height||image.width<1000)throw Error('Unexpected sprite sheet geometry');
+      }
+      return urls.size;
+    }),8);
     await tap('[data-gym="picture:db"]');await p.evaluate(()=>strengthBack());
     assert.ok(await p.locator('#gear-find').isVisible());
     await p.fill('#gear-find','推肩 插销');
@@ -64,7 +73,10 @@ const {pathToFileURL}=require('node:url'), {resolve}=require('node:path');
     await p.fill('#gear-find','推肩');await tap('[data-gym="picture:shoulder"]');await tap('[data-type=pin]');
     await tap('[data-gym=save]');
     assert.equal((await read()).gyms.items[0].loading.shoulder,'pin');
-    await gym();await tap('[data-gym=clear]');await tap('[data-gym=save]');
+    await gym();await tap('[data-gym=clear]');assert.match(await p.locator('.gym-count').innerText(),/238 \/ 1068/);
+    await tap('.gear-grid input[value=db]');
+    assert.match(await p.locator('.gym-count').innerText(),/339 \/ 1068/);
+    await tap('[data-gym=clear]');await tap('[data-gym=save]');
     assert.equal((await read()).gyms.items[0].loading,undefined);
     assert.deepEqual(errors,[]);
     console.log('Schedule navigation, year boundary, cancel, conflicting dates, rotation, gym art and saved loading types passed.');

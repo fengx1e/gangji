@@ -84,15 +84,15 @@ test('long prompts stop at movement boundaries and disclose omitted detail', () 
 test('equipment illustrations cover the inventory and explicit loading rules keep generic moves',()=>{
   const art=window.GangjiGearArt;
   const codes=Object.values(equipment.groups).flatMap(Object.keys);
-  const drawings=codes.map(id=>art.svg(id));
+  const drawings=codes.map(id=>art.photo(id));
   assert.equal(new Set(drawings).size,codes.length);
-  for(const svg of drawings)assert.match(svg,/<(path|circle|rect) /);
+  for(const photo of drawings)assert.match(photo,/class="gear-photo gear-[0-7]"/);
   for(const [id,type] of gyms.needsType){
     const codes=gyms.requirements.get(id);
     assert.equal(codes.length,1);
     const code=codes[0];
     assert.ok(art.variants.has(code),id);
-    assert.notEqual(art.svg(code,'pin'),art.svg(code,'plate'));
+    assert.notEqual(art.photo(code,'pin'),art.photo(code,'plate'));
     const allowed=choice=>gyms.filter({equipment:codes,loading:{[code]:choice}})({k:id});
     for(const v of ['both',undefined,type])assert.ok(allowed(v),id);
     assert.equal(allowed(type==='pin'?'plate':'pin'),false,id);
@@ -100,4 +100,12 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
   const gym={equipment:['shoulder'],loading:{shoulder:'pin'}};
   assert.ok(gyms.filter(gym)({k:'gj_0124'}));
   assert.match(gyms.names(gym)[0],/插片式/);
+});
+
+test('inventory explains baseline, single-equipment and combined matches',()=>{
+  const count=equipment=>gyms.coverage({equipment});
+  assert.deepEqual({...count([])},{base:238,additional:0,matched:238,total:1068});
+  assert.equal(count(['db']).matched,339);
+  assert.equal(count(['db','bench']).matched,399);
+  assert.equal(count(Object.values(equipment.groups).flatMap(Object.keys)).matched,1068);
 });

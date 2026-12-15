@@ -18,7 +18,7 @@ GangjiTools.register(T=>{
   };
   const icon=id=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
   const button=(id,label,cls='',attrs='')=>'<button type="button" data-guide="'+id+'" class="'+cls+'" '+attrs+'>'+label+'</button>';
-  let root,enteredSession,screen,course,index,practice,feedback,trigger,blocked,progress,lastSaved;
+  let root,enteredSession,screen,course,index,position,clearSpot,trigger,blocked,progress,lastSaved;
   const completed=(key,i)=>!!(progress?.[key]&(1<<i));
   const count=key=>courses[key].filter((_,i)=>completed(key,i)).length;
   function load(frame){
@@ -70,8 +70,8 @@ GangjiTools.register(T=>{
   function welcome(){
     return '<header><div class="learn-brand">'+window.GangjiInsights.iconSvg(34)+'杠迹</div>'+button('exit','跳过')+'</header>'+
       '<div class="learn-scroll learn-intro">'+hero()+
-      '<div class="learn-eyebrow">新手教程 · '+courses.basic.length+' 步互动练习</div><h1>记下你的第一练</h1>'+
-      '<p>从选动作到保存记录，跟着做一遍。<br>练习用的是模拟数据，不会写入训练历史。</p></div>'+
+      '<div class="learn-eyebrow">新手教程 · '+courses.basic.length+' 节互动练习</div><h1>记下你的第一练</h1>'+
+      '<p>跟着高亮提示，在应用里点一遍。<br>使用示例数据，不会写入训练历史。</p></div>'+
       '<footer>'+button('start','开始练习'+icon('arrow'),'learn-cta')+button('advanced','我想直接看进阶教程','learn-text')+'</footer>';
   }
   function top(label,side){
@@ -87,16 +87,6 @@ GangjiTools.register(T=>{
         '</b><small>'+item.path+'</small></span>'+icon(completed(course,i)?'check':'right'),completed(course,i)?'passed':'')).join('')+'</div></div>'+
       '<footer>'+button('start',(n===lessons.length?'从头再练':n?'继续练习':'开始练习')+icon('arrow'),'learn-cta')+'</footer>';
   }
-  function step(){
-    const lessons=courses[course],item=lessons[index];
-    return top(titles[course],'list')+'<div class="learn-progress"><div>'+
-      lessons.map((_,i)=>'<i class="'+(i===index?'here':completed(course,i)?'past':'')+'"></i>').join('')+
-      '</div><span>'+(index+1)+' / '+lessons.length+'</span></div>'+
-      '<div class="learn-scroll learn-step"><div class="learn-eyebrow">'+item.path+'</div><h1>'+item.title+'</h1><p>'+item.hint+'</p>'+
-      '<section class="learn-stage"><div class="learn-label"><i></i>模拟练习</div><div id="learn-scene">'+item.view(practice)+'</div></section>'+
-      '<div id="learn-feedback" role="status"></div></div><footer class="learn-bottom">'+
-      button('exit','稍后再学','learn-text')+button('next',(index===lessons.length-1?'查看进度':'下一步')+icon('arrow'),'learn-cta','disabled')+'</footer>';
-  }
   function finale(){
     const total=courses[course].length,n=count(course),all=n===total;
     return top(titles[course],'list')+'<div class="learn-scroll learn-intro"><div class="learn-medal">'+icon(all?'check':'trend')+'</div>'+
@@ -106,15 +96,54 @@ GangjiTools.register(T=>{
       '</p></div><footer>'+(!all?button('start','继续未完成章节','learn-cta'):course==='basic'?button('advanced','进入进阶教程'+icon('arrow'),'learn-cta'):'')+
       button('train','回到训练页',all&&course==='advanced'?'learn-cta':'learn-text')+'</footer>';
   }
+  function stopPractice(){
+    clearSpot?.();clearSpot=null;
+    T.rehearsal?.close();
+    root.className='';
+    root.setAttribute('aria-modal','true');
+    blocked.forEach(n=>n.inert=true);
+  }
   function show(page){
-    screen=page;feedback='';
-    if(page==='step')courses[course][index].reset?.(practice);
-    root.innerHTML=page==='welcome'?welcome():page==='directory'?directory():page==='finale'?finale():step();
+    stopPractice();
+    screen=page;
+    root.innerHTML=page==='welcome'?welcome():page==='directory'?directory():finale();
     const title=root.querySelector('h1');
     title.tabIndex=-1;title.focus({preventScroll:true});
   }
+  function start(){
+    stopPractice();
+    blocked.forEach(n=>n.inert=n.id==='preview-bar');
+    screen='step';position=0;
+    root.removeAttribute('aria-modal');
+    root.className='coaching';
+    beginPractice(T,course,index);
+    point();
+  }
+  function point(){
+    clearSpot?.();
+    const item=courses[course][index],step=item.steps[position];
+    if(step.selector==='#draft-name'&&!ui.draft.name){
+      document.querySelector('#draft-name').value=ui.draft.name='周三上肢';
+    }
+    root.innerHTML='<div class="guide-ring"></div><div class="guide-card">'+
+      '<div class="guide-top">'+button('list',icon('list')+'目录')+'<span>练习 · '+(index+1)+' / '+courses[course].length+'</span>'+button('exit','退出')+'</div>'+
+      '<h3>'+item.title+'</h3><p id="guide-hint" role="status">'+step.text+'</p>'+
+      '<div class="guide-steps">'+item.steps.map((s,i)=>'<i class="'+(i<=position?'lit':'')+'"></i>').join('')+'</div>'+
+      (step.read?button('next',position+1===item.steps.length?'知道了':'继续','guide-read'):'')+'</div>';
+    clearSpot=guideControl(root,step,advance);
+  }
+  function advance(){
+    if(++position<courses[course][index].steps.length)return point();
+    progress[course]|=1<<index;
+    persist();
+    if(++index===courses[course].length)return show('finale');
+    position=0;
+    if(course==='advanced')start();
+    else point();
+  }
   function leave(goTrain=false,interrupted=false){
     if(!root)return;
+    stopPractice();
     root.remove();root=null;
     blocked.forEach(n=>n.inert=false);
     blocked=[];
@@ -123,7 +152,7 @@ GangjiTools.register(T=>{
     if(panel)panel.innerHTML=menu('basic')+menu('advanced');
     if(goTrain)document.querySelector('.tab-btn[data-tab=train]').click();
     else if(trigger?.isConnected)trigger.focus({preventScroll:true});
-    practice=trigger=null;
+    trigger=null;
   }
   function navigate(key){
     const [action,ref]=key.split(':');
@@ -131,40 +160,14 @@ GangjiTools.register(T=>{
     if(action==='advanced'){course='advanced';return show('directory');}
     if(action==='list')return show('directory');
     if(action==='back'){
-      if(screen==='step'&&index>0){index--;return show('step');}
       if(screen==='step'||screen==='finale')return show('directory');
       return leave();
     }
-    if(action==='next'){
-      if(!feedback)return;
-      if(index+1===courses[course].length)return show('finale');
-      index++;
-    }else if(action==='start'){
-      index=screen==='welcome'?0:Math.max(0,courses[course].findIndex((_,i)=>!completed(course,i)));
-      if(!index&&course==='basic')practice=courses.sample();
-    }else if(action==='step')index=+ref;
+    if(action==='next')return advance();
+    if(action==='start')index=screen==='welcome'?0:Math.max(0,courses[course].findIndex((_,i)=>!completed(course,i)));
+    else if(action==='step')index=+ref;
     else return;
-    show('step');
-  }
-  function interact(b){
-    const [key,v]=b.dataset.try.split(':'),item=courses[course][index];
-    const box=root.querySelector('#learn-scene'),status=root.querySelector('#learn-feedback');
-    try{
-      feedback=item.act(practice,key,v||b.dataset.ref,box);
-      if(feedback){
-        progress[course]|=1<<index;
-        persist();
-      }
-      box.innerHTML=item.view(practice);
-      status.className='';status.textContent=feedback;
-      if(feedback)status.insertAdjacentHTML('afterbegin',icon('check'));
-    }catch(e){
-      feedback='';status.className='learn-error';status.textContent=e.message;
-    }
-    root.querySelector('[data-guide=next]').disabled=!feedback;
-    if(status.textContent)status.scrollIntoView({block:'nearest'});
-    const focus=[...box.querySelectorAll('[data-try]')].find(n=>n.dataset.try===b.dataset.try&&n.dataset.ref===b.dataset.ref);
-    (focus||box.querySelector('button')||root.querySelector('[data-guide=next]'))?.focus({preventScroll:true});
+    start();
   }
   function open(kind){
     if(root)return;
@@ -173,7 +176,7 @@ GangjiTools.register(T=>{
     progress.seen=true;
     enteredSession=ui.model.workout?.endedAt?null:ui.model.workout?.session;
     trigger=document.activeElement;
-    course=kind==='advanced'?'advanced':'basic';practice=courses.sample();
+    course=kind==='advanced'?'advanced':'basic';
     const app=document.getElementById('app');
     blocked=[...app.children,document.getElementById('preview-bar')].filter(node=>node&&!node.inert);
     blocked.forEach(n=>n.inert=true);
@@ -181,21 +184,12 @@ GangjiTools.register(T=>{
     root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','杠迹使用教程');
     root.onclick=e=>{
       e.stopPropagation();
-      const b=e.target.closest('[data-try],[data-guide]');
-      if(!b||b.disabled)return;
-      if(b.hasAttribute('data-guide'))navigate(b.dataset.guide);else interact(b);
-    };
-    root.oninput=()=>{
-      courses[course][index].edit?.(practice,root.querySelector('#learn-scene'));
-      feedback='';
-      root.querySelector('#learn-feedback').textContent='';
-      root.querySelector('[data-guide=next]').disabled=true;
-      root.querySelector('.learn-result')?.remove();
+      const b=e.target.closest('[data-guide]');
+      if(b&&!b.disabled)navigate(b.dataset.guide);
     };
     root.onkeydown=e=>{
       e.stopPropagation();
       if(e.key==='Escape'){e.preventDefault();navigate('back');}
-      else if(e.target.matches('.rm-region')&&['Enter',' '].includes(e.key)){e.preventDefault();interact(e.target);}
     };
     app.append(root);
     show(kind==='welcome'?'welcome':'directory');

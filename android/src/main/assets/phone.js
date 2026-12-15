@@ -123,7 +123,7 @@
     } catch (ignored) {}
     return { session: '', open: {}, closed: {} };
   }
-  function saveFold() { try { localStorage.setItem(window.GangjiExperience?.foldKey || 'gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
+  function saveFold() { if(T.rehearsal)return; try { localStorage.setItem(window.GangjiExperience?.foldKey || 'gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
   function foldFor(w) {
     if (ui.fold.session !== w.session) { ui.fold = { session: w.session, open: {}, closed: {} }; saveFold(); }
     return ui.fold;
@@ -158,6 +158,7 @@
   }
 
   function bridgeSend(action, data) {
+    if(T.rehearsal && !(action==='preference' && data?.key==='tutorial'))return T.rehearsal.send(action,data);
     const payload = Object.assign({ action }, data || {});
     if (window.Strength && typeof window.Strength.send === 'function') {
       window.Strength.send(JSON.stringify(payload));
@@ -2450,6 +2451,7 @@
   window.strengthClipboard = function (text, asked) {
     const plan = SHARE ? SHARE.decode(text) : null;
     if (!plan && !asked) return;
+    if(T.rehearsal)T.interruptTutorial();
     const sheet = plan ? { type: 'importPlan', plan } : { type: 'importPlan', error: '剪贴板里的计划不完整。请让对方重新复制整段文字，或检查是否漏了最后一行。' };
     if (!asked && (ui.overlay || ui.mode === 'editor')) { ui.pendingShare = sheet; return; }
     ui.overlay = sheet;
@@ -3611,6 +3613,7 @@
   // ==================== ANDROID WEBVIEW BRIDGE ====================
   // Android deltas retain the history reference. The Harmony host also supports full snapshots.
   window.strengthPatch = function (delta) {
+    if(T.rehearsal?.receive(delta,true))return;
     if (!ui.booted) { window.Strength.ready(); return; }
     if (delta.workout) {
       if (delta.workout.epoch === ui.model.workout?.epoch && delta.workout.rev < ui.model.workout.rev) return;
@@ -3638,6 +3641,7 @@
 
   window.strengthUpdate = function (frame) {
     if (!frame) return;
+    if(T.rehearsal?.receive(frame,false))return;
     const wasActive = isActive();
     T.html('frame',frame,ui.model);
     const previousPersonal = ui.model.personal;
@@ -3844,8 +3848,8 @@
   };
 
   window.strengthShowWorkout = function () {
-    if (!isActive()) return;
     T.interruptTutorial();
+    if (!isActive()) return;
     ui.overlay = null;
     ui.mode = 'active';
     ui.tab = 'train';
@@ -3864,6 +3868,7 @@
       const c = calcCounts(w);
       mel.textContent = formatDur(T.elapsed(w)) + ' · ' + c.done + '/' + c.total + ' 组';
     }
+    if (T.rehearsal && w.restUntil > 0 && w.restUntil-Date.now()<1000) w.restUntil=Date.now()+1000;
     if (w.restUntil > 0 && w.restUntil >= Date.now() - 1500) {
       renderRestBar();
     }
