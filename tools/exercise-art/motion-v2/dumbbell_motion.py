@@ -47,8 +47,20 @@ class StrictCurl(UpperDumbbells):
 
 
 class UpperArc(UpperDumbbells):
+    def fly_height(self, p, ids):
+        return {
+            "handle_minus_shoulder_mm." + side: 1000
+            * (
+                self.gear.grips[side].carrier.matrix_world.translation.z
+                - self.p.bone_world_head("upperarm01." + side).z
+            )
+            for side, _ in SIDES
+        }
+
     def setup(self):
         posture = self.params["body_setup"]
+        if self.ex.motion == "反向飞鸟" and posture == "seated":
+            self.sample_metrics = self.fly_height
         if posture == "prone":
             self.posture = posture
             self.action = self.ex.motion
@@ -124,6 +136,7 @@ class UpperArc(UpperDumbbells):
             )
         angle = radians(16 + 71 * u)
         if self.posture == "seated":
+            angle += radians(11.8 * u)
             return unit(s * sin(angle), 0.23, -cos(angle)), unit(
                 s * sin(angle - 0.22), 0.14, -cos(angle - 0.22)
             )

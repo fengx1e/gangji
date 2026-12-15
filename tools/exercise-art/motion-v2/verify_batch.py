@@ -549,6 +549,44 @@ def check_held_bell(rows):
         )
 
 
+def check_dumbbell_support(report):
+    config = report["params"]
+    rows = report["frames"]
+    if config.get("lower_variant") == "good_morning":
+        require(
+            all(
+                0 <= r["contact_mm"].get("shoulder shelf", math.inf) <= 2 for r in rows
+            ),
+            "Dumbbell off shoulder",
+        )
+    if (
+        config.get("stance") == "kickstand"
+        and config.get("load_count") == 1
+        and report["motion"] == "髋铰链"
+    ):
+        for r in rows:
+            m = r["motion_sample"]
+            require(
+                m["loaded_side"] == "R"
+                and m["stride_mm"] > 100
+                and m["rear_heel_rise_mm"] > 20
+                and r["contact_mm"]["foot.L"] < 5,
+                "Expected right-hand load and planted left lead foot",
+            )
+        require(set(report["frame_sides"]) == {"L"}, "Highlight the lead leg")
+    if report["motion"] == "反向飞鸟" and config["body_setup"] == "seated":
+        top = [r for r in rows if r["travel"] >= 0.99999]
+        require(
+            top
+            and all(
+                abs(r["motion_sample"]["handle_minus_shoulder_mm." + side]) < 20
+                for r in top
+                for side in "LR"
+            ),
+            "Top of seated fly not level with shoulders",
+        )
+
+
 def check_media(out, key, report):
     require(
         report["exercise"] == key
@@ -561,6 +599,7 @@ def check_media(out, key, report):
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
     if report.get("asset_group") == "dumbbells":
+        check_dumbbell_support(report)
         params = report["params"]
         if (
             params.get("arm_path") == "elbow_flexion"

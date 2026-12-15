@@ -35,6 +35,9 @@ class Balance(Dumbbells):
     def setup(self):
         self.kind_of = self.params.get("lower_variant", self.params.get("core_variant"))
         self.pistol = self.kind_of == "pistol"
+        if self.kind_of == "good_morning":
+            self.measure = self.shoulder_contact
+            self.check_lengths = True
         self.step = self.ex.motion == "登阶/下阶"
         self.high = "high_box" in self.params.get("modifiers", [])
         self.free = (
@@ -60,9 +63,12 @@ class Balance(Dumbbells):
                 (0.67, 0.335 if self.high else 0.4),
             )
         if self.kick:
-            self.ankles["R"].y = -0.112
-            self.ankles["L"].y = 0.13
-            self.ankles["L"].z = 0.137
+            # L is the working hip. Keep the contralateral load on R.
+            self.sides = ("R",)
+            self.sample_metrics = self.support_metrics
+            self.ankles["L"].y = -0.112
+            self.ankles["R"].y = 0.13
+            self.ankles["R"].z = 0.137
         if self.kind_of == "swing":
             for s, d in SIDES:
                 self.ankles[s].x = d * 0.321
@@ -97,14 +103,14 @@ class Balance(Dumbbells):
         else:
             t = sin(pi * u) ** 2 if self.kind_of == "swing" else u
             x, y, z = (
-                (0.053 if self.free else -0.044 if self.kick else 0),
+                (0.053 if self.free else 0.044 if self.kick else 0),
                 0.033 + 0.18 * t,
                 0.86,
             )
             tilt = (61 if self.kind_of == "swing" else 77) * t
         p.set_pelvis((x, y, z), pitch_deg=tilt)
         if not (self.pistol or self.step or self.sidebend):
-            side = "R" if self.kick else "L"
+            side = "L"
             d = p.bone_world_head("upperleg01." + side) - self.ankles[side]
             reach = (p.upper_leg_len + p.lower_leg_len) * (
                 0.967 if self.kind_of != "swing" else 0.94 - 0.11 * t
@@ -118,7 +124,7 @@ class Balance(Dumbbells):
         )
         for side, sign in SIDES:
             a = self.ankles[side].copy()
-            angle = 24 if self.kick and side == "L" else 0
+            angle = 24 if self.kick and side == "R" else 0
             if self.free and side == "R":
                 hip = p.bone_world_head("upperleg01.R")
                 if self.step:
@@ -159,8 +165,7 @@ class Balance(Dumbbells):
 
     def arm_path(self, side, s, u):
         if self.kind_of == "good_morning":
-            m = pose_matrix(77 * u)
-            return m @ unit(0.84, -1, -0.78), m @ unit(0.09, 0.03, 1)
+            return None, None
         if self.kind_of == "swing":
             a = radians(22 - 57 * sin(pi * u) + 76 * u - 18 * max(0, 2 * u - 1) ** 2)
             return unit(0.069, -sin(a), -cos(a)), unit(
@@ -171,8 +176,8 @@ class Balance(Dumbbells):
                 -0.17 - 0.49 * u, -0.50 + 0.36 * u, -1
             )
         if self.kick:
-            return unit(0.32 - 0.18 * u, -0.22 + 0.22 * u, -1), unit(
-                0.08 - 0.53 * u, -0.32 + 0.42 * u, -1
+            return unit(s * (0.32 - 0.18 * u), -0.22 + 0.22 * u, -1), unit(
+                s * (0.08 - 0.53 * u), -0.32 + 0.42 * u, -1
             )
         if self.sidebend:
             u = self.phase
@@ -181,10 +186,59 @@ class Balance(Dumbbells):
             )
         return unit(s * 0.3, -0.15 + 0.18 * u, -1), unit(s * 0.06, -0.31 + 0.43 * u, -1)
 
-    def hand_direction(self, fore, amount):
-        if self.kind_of == "good_morning":
-            return pose_matrix(77 * amount) @ Vector((0, 1, 0))
-        return fore.normalized()
+    def put_hand(self, side, sign, arm, fore, amount):
+        if self.kind_of != "good_morning":
+            return super().put_hand(side, sign, arm, fore, amount)
+        from assemblies import RADIUS, THICKNESS, orient_prop
+        from hand_grip import _palm_frame_in_wrist_local
+        from rigging import palm_rotation, solve
+
+        p = self.p
+        shoulder = p.bone_world_head("upperarm01." + side)
+        basis = pose_matrix(77 * amount)
+        center = shoulder + basis @ Vector((-0.012, -0.006, 0.179))
+        up = basis @ Vector((0, 0, 1))
+        finger = basis @ unit(-0.822, 0.57, 0)
+        rotation = palm_rotation(p.rig, side, up, finger, sign)
+        _, v, w, c = _palm_frame_in_wrist_local(p.rig, side)
+        wrist = center - rotation @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
+        item = self.gear.grips[side]
+        orient_prop(item.carrier, center, up, finger)
+        solve(p, side, wrist, rotation, basis @ unit(0.87, -0.57, -0.52))
+        goal = self.goals[side]
+        goal.location = wrist - center
+        goal.rotation_mode = "QUATERNION"
+        goal.rotation_quaternion = rotation.to_quaternion()
+        return item.carrier, goal
+
+    def support_metrics(self, p, ids):
+        front = self.p.bone_world_head("foot.L")
+        back = self.p.bone_world_head("foot.R")
+        return {
+            "stride_mm": (back.y - front.y) * 1000,
+            "rear_heel_rise_mm": (back.z - front.z) * 1000,
+            "loaded_side": next(iter(self.gear.grips)),
+        }
+
+    def shoulder_contact(self, u, p, ids, patches, pen, contact):
+        from qa_check import signed
+
+        holder = self.gear.grips["L"].carrier
+        support = [
+            o
+            for o in holder.children
+            if o.name.startswith(("Dumbbell head L.-1", "Dumbbell end L.-1"))
+        ]
+        gap = (
+            min(
+                float(signed(p[ids[z]], o).min())
+                for z in ("trunk", "upper.L")
+                for o in support
+            )
+            * 1000
+        )
+        contact["shoulder shelf"] = abs(gap)
+        pen["shoulder shelf"] = max(0, -gap)
 
     def idle(self, side, sign):
         if self.sidebend:
@@ -216,7 +270,7 @@ class Balance(Dumbbells):
         if self.params.get("stance") == "cross_step":
             frame_camera(scene, (0.44, -5.52, 1.27), (0, 0, 0.86), 4.13, 67)
         elif self.kick:
-            frame_camera(scene, (-2.7, -4.87, 1.45), (0, 0, 0.85), 4.09, 67)
+            frame_camera(scene, (2.7, -4.87, 1.45), (0, 0, 0.85), 4.09, 67)
         elif self.kind_of == "swing":
             frame_camera(scene, (2.65, -4.95, 1.21), (0, -0.08, 0.87), 4.07, 67)
         elif self.sidebend:
