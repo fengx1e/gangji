@@ -17,7 +17,15 @@ def ring(pf, root):
 
     def at(i):
         a = (i - 0.5) * pi / 12
-        return Vector((sin(a) * radius, 0, radius * (1 - cos(a))))
+        rise = 1 - cos(a)
+        # Reduce curvature at the grip over the width of the closed hand.
+        return Vector(
+            (
+                sin(a) * radius,
+                0,
+                radius * rise * (0.17 + 0.83 * ease(rise, 0.071, 0.434)),
+            )
+        )
 
     for i in range(24):
         piece = pf.place_frame_bar(
@@ -34,6 +42,7 @@ class Sling(Rig):
         self.rings = self.params.get("ring", False)
         self.one = self.params.get("one", False)
         self.handles = {}
+        self.cradles = {}
         self.leads = {}
         self.kind_of_end = self.params.get("end", "hands")
         self.bars = {}
@@ -78,26 +87,27 @@ class Sling(Rig):
             if self.rings:
                 surface = ring(pf, root)
             elif self.kind_of_end == "foot":
-                pf.pad(
-                    "Heel cradle", (0.128, 0.063, 0.019), (0, 0, -0.027), parent=root
+                sign = 1 if k == "L" else -1
+                # Fit a wide U strap around the shoe. The foot rests on a
+                # transverse web, with a separate free strap on either side.
+                rest = pf.pad(
+                    "Sole web",
+                    (0.117, 0.043, 0.014),
+                    (0.006 * sign, -0.102, -0.073),
+                    parent=root,
                 )
-                for sign in (-1, 1):
-                    pf.place_frame_bar(
-                        "Foot strap",
-                        (0.059 * sign, 0, -0.027),
-                        (0.028 * sign, 0, 0.087),
-                        0.013,
-                        "accent",
-                        root,
+                self.extra_contacts["stirrup." + k] = ("foot." + k, rest)
+                for j in (-1, 1):
+                    pf.box(
+                        "Side web",
+                        (0.007, 0.043, 0.093),
+                        (0.006 * sign + j * 0.055, -0.102, -0.025),
+                        mat="accent",
+                        parent=root,
                     )
-                    pf.place_frame_bar(
-                        "Heel sling",
-                        (0.028 * sign, 0, 0.087),
-                        (0, 0, 0.124),
-                        0.012,
-                        "frame_mid",
-                        root,
-                    )
+                self.cradles[k] = [
+                    self.rod("Suspension loop", 0.006, "frame_mid") for _ in range(4)
+                ]
                 surface = None
             else:
                 surface = pf.cyl(
@@ -120,8 +130,16 @@ class Sling(Rig):
                         parent=root,
                     )
                     pf.place_frame_bar(
-                        "Sling end",
+                        "Sling tab",
                         (0.078 * sign, 0, 0),
+                        (0.078 * sign, 0, 0.049),
+                        0.007,
+                        "frame_mid",
+                        root,
+                    )
+                    pf.place_frame_bar(
+                        "Sling end",
+                        (0.078 * sign, 0, 0.049),
                         (0, 0, 0.145),
                         0.009,
                         "frame_mid",
@@ -153,10 +171,56 @@ class Sling(Rig):
         if y.length < 0.02:
             raise ValueError("Strap has no transverse axis")
         z = x.cross(y).normalized()
+        if self.rings and self.action in (
+            "hold",
+            "L",
+            "dip",
+            "ring_push",
+            "ring_plank",
+            "muscle",
+        ):
+            # Ring support requires canting the top out past the forearm.
+            outward = X if k == "L" else -X
+            if self.action == "muscle":
+                outward = outward * ease(135 - self.hand_angle, 0, 132)
+            normal = z + outward * (1.293 if self.action == "dip" else 0.63)
+            y = normal.cross(x).normalized()
+            z = x.cross(y).normalized()
+        if self.action in ("press", "clock", "one_leg", "fly", "extension"):
+            # The strap returns over the back of the hand, clear of the ulna.
+            swing = radians(
+                (52 if self.action != "extension" else 34) * (1 if k == "L" else -1)
+            )
+            y, z = y * cos(swing) + z * sin(swing), z * cos(swing) - y * sin(swing)
         root.location = point
         root.rotation_quaternion = Matrix((x, y, z)).transposed().to_quaternion()
         h = 0.214 if self.rings else 0.124 if self.kind_of_end == "foot" else 0.145
         base = point + h * z
+        self.web(k, base, pin)
+
+    def stirrup(self, k, s):
+        foot = "foot." + k
+        frame = (
+            self.rig.matrix_world.to_3x3()
+            @ self.p.pose[foot].matrix.to_3x3()
+            @ self.rig.data.bones[foot].matrix_local.to_3x3().inverted()
+        )
+        root = self.handles[k]
+        root.location = ankle = self.joint("foot", k)
+        root.rotation_quaternion = frame.to_quaternion()
+        centre = ankle + frame @ Vector((0.006 * s, -0.102, -0.026))
+        fore = (
+            -1 if getattr(self, "supine", False) or getattr(self, "side", False) else 1
+        )
+        base = centre + Vector((0, 0.102 * fore, 0.306))
+        for i, j in enumerate((-1, 1)):
+            a = centre + frame @ Vector((0.055 * j, 0, 0.039))
+            b = base + Vector((0.08 * j, 0, -0.082))
+            line(self.cradles[k][2 * i], a, b)
+            line(self.cradles[k][2 * i + 1], b, base)
+        self.web(k, base, self.starts[k])
+
+    def web(self, k, base, pin):
         for o, lo, hi in zip(self.leads[k], (0, 0.187, 0.814), (0.188, 0.815, 1.0)):
             a = base.lerp(pin, lo)
             b = base.lerp(pin, hi)
@@ -208,7 +272,9 @@ class Lean(Sling):
             if a == "rollout":
                 self.pin_y = -1.137
             self.free_feet()
-            self.pf.pad("Knee mat", (0.617, 0.821, 0.016), (0, 0.189, -0.008))
+            pad = self.pf.pad("Knee mat", (0.641, 0.435, 0.037), (0, 0.032, 0.0185))
+            for k, _ in SIDES:
+                self.extra_contacts["knee." + k] = ("leg." + k, pad)
         if self.alternating:
             self.poses = (1, 23, 68)
         if self.params.get("end_start"):
@@ -226,12 +292,13 @@ class Lean(Sling):
         if a in ("press", "one_leg", "clock", "fly"):
             open_arm = a == "fly" or a == "clock" and s * u > 0
             if open_arm:
-                upper = rot(s * 81 * r, "Z") @ unit(0.062 * s, -1, 0.09)
-                fore = rot(s * 67 * r, "Z") @ unit(-0.112 * s, -1, 0.138)
+                fore = rot(s * 67 * r, "Z") @ unit(0, -1, -0.04)
+                upper = rot(s * 81 * r, "Z") @ unit(0.075 * s, -1, 0.112)
+                axis = rot(s * 67 * r, "Z") @ (s * X)
             else:
                 upper = upper.lerp(unit(0.749 * s, 0.227, -0.774), r)
-                fore = fore.lerp(unit(-0.235 * s, -1, 0.051), r)
-                grip = "pronated"
+                fore = fore.lerp(unit(0.094 * s, -1, 0.176), r)
+                axis = unit(s, 0, -0.473 * r)
         elif a in ("curl", "supine", "reverse", "side_curl"):
             grip = "pronated" if a == "reverse" else "supinated"
             upper = unit(0.15 * s, -1, 0.124)
@@ -262,7 +329,7 @@ class Lean(Sling):
                 "T": unit(s, -0.063, 0.03),
                 "Y": unit(0.782 * s, -0.079, 1),
                 "I": unit(0.113 * s, -0.151, 1),
-                "split": unit(s * 0.374, -0.178, sign * (1 if u >= 0 else -1)),
+                "split": unit(s * 0.436, -0.473, sign * (1 if u >= 0 else -1)),
             }[a]
             upper = upper.lerp(end, r)
             fore = fore.lerp(end - 0.182 * Y, r)
@@ -292,7 +359,7 @@ class Lean(Sling):
         if self.side_curl:
             self.basis = rot(-29 + 19 * r, "Y")
             self.trunk(
-                (-0.367 + 0.245 * r, 0.027, 0.765 + 0.079 * r), roll=-29 + 19 * r
+                (-0.350 + 0.228 * r, 0.027, 0.683 + 0.138 * r), roll=-29 + 19 * r
             )
             self.feet(self.ankles, {})
             return
@@ -333,13 +400,16 @@ class Lean(Sling):
         )
         if self.kneel:
             self.feet(
-                {k: Vector((s * 0.159, 0.377, 0.09)) for k, s in SIDES},
+                {k: Vector((s * 0.159, 0.377, 0.104)) for k, s in SIDES},
                 {"L": 132, "R": 132},
             )
         else:
             feet = {k: b.copy() for k, b in self.ankles.items()}
             if a == "one_leg":
-                feet["R"] += Vector((-0.023, 0.268, 0.183))
+                feet["R"] = (
+                    self.joint("upperleg01", "R")
+                    + rot(pitch + 13) @ unit(-0.102, 0, -1) * 0.787
+                )
             self.feet(feet, {"R": 42} if a == "one_leg" else {}, 0.121, 0.117)
 
     def arms(self, u):
@@ -347,11 +417,15 @@ class Lean(Sling):
         for k, s in SIDES:
             if k not in self.handles:
                 if self.action == "open":
-                    f = rot(-121 * (1 - abs(t)), "Z") @ (-Y)
-                    self.p.pose_arm_relaxed(
+                    plane = self.basis @ rot(-114 * (1 - abs(t)), "Z")
+                    f = plane @ (-Y)
+                    self.palm(
                         k,
-                        self.joint("upperarm01", k) + self.basis @ f * 0.477,
-                        unit(-1, 0.3, -0.716),
+                        self.joint("upperarm01", k) + f * 0.469,
+                        plane @ unit(-0.287, 0.04, -1),
+                        f,
+                        plane @ X,
+                        True,
                     )
                 elif self.push:
                     self.loose(k, s, "forward")
@@ -395,7 +469,7 @@ class Assisted(Sling):
             feet = {k: v.copy() for k, v in self.ankles.items()}
             if a == "plane":
                 feet["R"] = (
-                    self.joint("upperleg01", "R") + rot(21 + 62 * d) @ (-Z) * 0.793
+                    self.joint("upperleg01", "R") + rot(24 + 58 * d) @ (-Z) * 0.771
                 )
             self.feet(feet, {"R": 23 + 58 * d} if a == "plane" else {})
         elif a in ("single", "pistol"):
@@ -421,9 +495,9 @@ class Assisted(Sling):
             squat = ease(u, 0.265, 1)
             self.trunk(
                 (
-                    0.323 * step + 0.269 * squat,
+                    0.297 * step + 0.231 * squat,
                     0.027 + 0.131 * squat,
-                    0.855 - 0.082 * step - 0.181 * squat,
+                    0.855 - 0.102 * step - 0.193 * squat,
                 ),
                 21 * squat,
             )
@@ -454,13 +528,13 @@ class Assisted(Sling):
             self.feet(
                 {
                     "L": self.ankles["L"],
-                    "R": Vector((-0.133, 0.493 + 0.239 * d, 0.311 - 0.138 * d)),
+                    "R": Vector((-0.133, 0.493 + 0.239 * d, 0.326 - 0.122 * d)),
                 },
                 {"R": 111 - 21 * d},
             )
         elif a == "rotate_core":
             self.trunk(
-                (-0.209 + 0.196 * u, 0.033, 0.814 + 0.038 * u),
+                (-0.186 + 0.163 * u, 0.033, 0.798 + 0.038 * u),
                 roll=-16 + 15 * u,
                 yaw=13 * u,
                 twist=38 * u,
@@ -471,17 +545,17 @@ class Assisted(Sling):
 
     def arms(self, u):
         if self.action == "rear":
-            self.strap("R", self.joint("foot", "R") + Vector((0, 0.061, -0.049)), X)
+            self.stirrup("R", -1)
             for k, s in SIDES:
                 self.loose(k, s, "hips")
             return
         d = self.motion
         for k, s in SIDES:
             if self.action == "rotate_core":
-                m = rot(5 + 57 * u, "Z")
+                m = rot(4 + 48 * u, "Z")
                 direction = m @ (-Y)
-                point = self.shoulders() + direction * 0.487 + m @ X * (s * 0.074)
-                self.latch(k, point, m @ (s * X), direction, unit(s, 0.1, -1))
+                point = self.shoulders() + direction * 0.457 + m @ X * (s * 0.096)
+                self.latch(k, point, m @ (s * X), direction, m @ unit(s, 0.19, -0.793))
                 continue
             sh = self.joint("upperarm01", k)
             reach = 0.332 + 0.208 * d
@@ -489,15 +563,17 @@ class Assisted(Sling):
                 reach = 0.525
             if self.action == "row_squat":
                 reach = 0.248 + 0.288 * d
-            (self.starts[k] - sh)
-            aim = unit(
-                -0.065 * s,
-                -1,
-                (-0.706 if self.action != "row_squat" else -0.452) + d * 1.549,
-            )
+            lift = -0.371 + 0.931 * d
+            if self.action in ("hinge", "plane"):
+                lift = -0.53 + 0.419 * d
+            elif self.action in ("single", "pistol"):
+                lift = -0.44 + 0.743 * d
+            elif self.action == "row_squat":
+                lift = -0.243 + 0.814 * d
+            aim = unit(0.056 * s, -1, lift)
             point = sh + aim * reach
             self.latch(
-                k, point, unit(0, -aim.z, aim.y), aim, unit(s * 0.181, 0.518, -1)
+                k, point, unit(0, -aim.z, aim.y), aim, unit(s * 0.648, 0.518, -1)
             )
 
 
@@ -533,13 +609,26 @@ class MatWork(Sling):
         self.height = 1.677
         if a in ("atomic", "burpee"):
             self.balanced = "circuit"
-            self.poses = (1, 22, 61) if a == "atomic" else (1, 38, 74)
+            self.poses = (1, 22, 61) if a == "atomic" else (1, 39, 81)
+            if a == "burpee":
+                self.height = 2.18
         if self.hanging_hands:
             self.spread = 0.341
             self.height = 1.43
         if not self.hanging_hands:
             for k, s in SIDES:
                 spread_hand(self.p, k, s)
+            if a not in ("burpee", "wall", "adduct"):
+                self.ground_contacts = (
+                    ["fore.R"]
+                    if self.side
+                    else ["fore.L", "fore.R"]
+                    if self.saw
+                    else ["hand.L", "hand.R"]
+                )
+        elif self.rings:
+            self.level = 0.192
+            self.ground_contacts = ["foot.L", "foot.R"]
 
     def phases(self, u):
         a = self.action
@@ -552,7 +641,7 @@ class MatWork(Sling):
         elif a == "ring_plank":
             dip = 0.176 * (1 - u)
         elif a == "saw":
-            saw = 0.172 * u
+            saw = 0.137 * u
         elif a == "tuck":
             tuck = u
         elif a == "pike":
@@ -561,13 +650,13 @@ class MatWork(Sling):
             fold = 1.26
             dip = 0.632 * u
         elif a == "atomic":
-            dip = window(u, 0, 0.201, 0.243, 0.443)
+            dip = 0.912 * window(u, 0, 0.201, 0.243, 0.443)
             tuck = window(u, 0.486, 0.684, 0.75, 0.991)
         elif a == "burpee":
-            self.flow = window(u, 0.117, 0.34, 0.53, 0.751)
-            self.crouch = window(u, 0, 0.183, 0.681, 0.817)
-            self.lift = bell_curve((u - 0.817) / 0.161)
-            dip = window(u, 0.348, 0.414, 0.446, 0.525)
+            self.flow = window(u, 0.184, 0.34, 0.511, 0.668)
+            self.crouch = window(u, 0, 0.185, 0.662, 0.826)
+            self.lift = bell_curve(ease(u, 0.826, 0.996))
+            dip = 0.926 * window(u, 0.342, 0.423, 0.435, 0.509)
         return dip, tuck, fold, saw
 
     def place(self, u):
@@ -576,7 +665,7 @@ class MatWork(Sling):
             return
         if self.side:
             self.trunk((0, 0, 0), -87, -90, side=-17 * (1 - u))
-            self.rig.location += Vector((0, 0.276, 0.288)) - self.joint(
+            self.rig.location += Vector((0, 0.276, 0.273)) - self.joint(
                 "upperarm01", "R"
             )
             update()
@@ -590,27 +679,46 @@ class MatWork(Sling):
                 )
                 self.ankle_targets[k] = b
                 bent_leg(self.p, k, b, unit(-1, -0.054, 0.083), -69, 0.078)
+                from lateral_floor import tilt_sole
+
+                tilt_sole(self, k, rot(-46, "Y"))
             return
         from math import asin, degrees
 
         dip, tuck, fold, saw = self.phases(u)
-        z = 0.534 - (0.366 if self.hanging_hands else 0.313) * dip + self.hand_level
+        z = (
+            (0.534 if self.hanging_hands else 0.5)
+            - (0.366 if self.hanging_hands else 0.255) * dip
+            + self.hand_level
+        )
+        if self.action == "ball_push":
+            z = 0.998 - 0.241 * dip
         if self.saw:
-            z = 0.288 - 0.054 * u
+            z = 0.279 - 0.037 * u + 0.011 * bell_curve(u)
         if self.action == "inverted":
-            z -= 0.012 * dip
-        if self.action == "burpee" and self.flow < 1:
-            self.burpee(u)
+            z = 0.488 - 0.216 * dip
+        if self.action == "burpee":
+            self.burpee(dip)
             return
         angle = (
             90
             - degrees(asin(max(-0.8, min(0.8, (z - self.level) / 1.279))))
             + 59 * fold
-            + 15 * tuck
+            + 7 * tuck
         )
         self.trunk((0, 0, 0), angle, head=-13, flex=15 * tuck)
         self.rig.location += (
-            Vector((0, -0.318 - 0.089 * dip + saw - 0.104 * fold, z)) - self.shoulders()
+            Vector(
+                (
+                    0,
+                    -0.318
+                    + (0.052 if getattr(self, "rolling", False) else -0.089) * dip
+                    + saw
+                    - 0.104 * fold,
+                    z,
+                )
+            )
+            - self.shoulders()
         )
         update()
         self.ankle_targets = {}
@@ -618,10 +726,8 @@ class MatWork(Sling):
             h = self.joint("upperleg01", k)
             x = (0.103 if self.hanging_hands else 0.116) * s
             z = self.level + 0.179 * bell_curve(tuck) + 0.117 * fold
-            if self.action == "burpee" and s > 0:
-                z = 0.163
             free_span = sqrt(max(0.028, 0.805**2 - (h.z - z) ** 2 - (h.x - x) ** 2))
-            target = Vector((x, h.y + free_span * (1 - 0.843 * tuck), z))
+            target = Vector((x, h.y + free_span * (1 - 0.763 * tuck), z))
             self.ankle_targets[k] = target
             bent_leg(
                 self.p,
@@ -632,31 +738,47 @@ class MatWork(Sling):
                 0.051,
             )
 
-    def burpee(self, u):
-        weight = self.flow
-        jump = self.lift
+    def burpee(self, dip):
+        step = self.flow
         low = self.crouch
-        upright = Vector(
-            (0.052, -0.261 + 0.175 * low, 0.849 - 0.412 * low + 0.206 * jump)
+        jump = self.lift
+        pitch = 5 + low * 27 + step * (48 + 12 * dip) + 15 * bell_curve(step)
+        self.trunk((0, 0, 0), pitch, flex=low * (1 - step) * 61, head=-16 * low)
+        center = Vector((0.049, -0.074, 1.264 + 0.15 * jump)).lerp(
+            Vector((0, -0.316 - 0.084 * dip, 0.505 - 0.264 * dip)), low
         )
-        self.trunk(
-            upright.lerp(Vector((0, 0.137, 0.477)), weight),
-            53 * low + 8 + 29 * weight,
-            head=-15 * low,
-        )
-        back = Vector((-0.134, 0.349 + 0.426 * weight, 0.339 + 0.104 * jump))
-        step = Vector(
-            (
-                0.135,
-                -0.32 + 1.066 * weight,
-                0.067 + 0.095 * weight + 0.25 * jump + 0.161 * bell_curve(weight),
-            )
-        )
-        self.feet(
-            {"L": step, "R": back},
-            {"L": 69 * weight + 12 * jump, "R": 86 + 24 * low},
-            0.213,
-        )
+        self.rig.location += center - self.shoulders()
+        update()
+        self.ground_contacts = []
+        self.ankle_targets = {}
+        for k, s in SIDES:
+            hip = self.joint("upperleg01", k)
+            x = 0.119 * s
+            z = 0.312 if s < 0 else 0.192
+            length = sqrt(max(0.1, 0.806**2 - (z - hip.z) ** 2 - (x - hip.x) ** 2))
+            target = Vector((x, hip.y + length, z))
+            if s > 0:
+                start = Vector((0.129, -0.116, 0.067 + 0.191 * jump))
+                tilt = 77 * step + 13 * jump
+            else:
+                start = Vector((-0.149, 0.473, 0.317 + 0.107 * jump))
+                tilt = 98 - 18 * step
+            ankle = start.lerp(target, step)
+            if s > 0:
+                ankle.z += 0.073 * bell_curve(step)
+            pole = unit(0.24 * s, -1 + 0.847 * step, -0.14 - 0.86 * step)
+            bent_leg(self.p, k, ankle, pole, tilt, 0.067)
+            self.ankle_targets[k] = ankle
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        if self.action != "burpee":
+            return
+        self.phases(u)
+        if self.crouch >= 0.999:
+            for k in ("hand.L", "hand.R"):
+                contact["palm support " + k] = abs(1000 * float(p[ids[k], 2].min()))
+        if self.lift == 0 and self.flow in (0, 1):
+            contact["takeoff"] = abs(1000 * float(p[ids["foot.L"], 2].min()))
 
     def back(self, u):
         bridge = self.action == "bridge"
@@ -664,8 +786,8 @@ class MatWork(Sling):
             pitch = -106 - 25 * u if not bridge else -90 - 33 * u
         else:
             pitch = -111 - 21 * u if not bridge else -90 - 39 * u
-        self.trunk((0, 0, 0), pitch, head=18)
-        self.rig.location += Vector((0, 0.507, 0.112)) - self.shoulders()
+        self.trunk((0, 0, 0), pitch, flex=-90 - pitch, head=-1)
+        self.rig.location += Vector((0, 0.507, 0.106)) - self.shoulders()
         update()
         self.ankle_targets = {}
         for k, s in SIDES:
@@ -698,18 +820,18 @@ class MatWork(Sling):
             elif self.supine:
                 self.palm(
                     k,
-                    (s * 0.331, 0.079, 0.056),
-                    unit(s, 0.076, -1),
-                    unit(0.183 * s, -1, -0.125),
+                    (s * 0.345, 0.069, 0.027),
+                    unit(s, 0.076, -0.152),
+                    unit(0.183 * s, -1, -0.032),
                     -Z,
                     True,
                 )
             elif self.saw:
                 self.palm(
                     k,
-                    (s * 0.194, -0.561, 0.057),
+                    (s * 0.203, -0.546, 0.031),
                     unit(s * 0.114, 0.246, -1),
-                    unit(-s * 0.104, -1, -0.102),
+                    unit(-s * 0.104, -1, -0.054),
                     -Z,
                     True,
                 )
@@ -718,15 +840,17 @@ class MatWork(Sling):
             else:
                 airborne = 0
                 shift = Vector((0, 0, 0))
-                point = Vector((s * 0.231, -0.328, 0.062))
+                point = Vector((s * 0.231, -0.328, 0.029))
                 if self.action == "burpee":
-                    airborne = 1 - window(u, 0.032, 0.209, 0.648, 0.827)
+                    airborne = 1 - self.crouch
                     sh = self.joint("upperarm01", k)
                     shift = (
-                        sh + rot(-9 - 143 * self.lift) @ unit(s * 0.284, 0, -1) * 0.456
+                        sh + rot(-7 - 82 * self.lift) @ unit(0.184 * s, 0, -1) * 0.451
                     )
                     point = point.lerp(shift, airborne)
-                m = rot(67 * airborne - 138 * self.lift * airborne) @ flat_frame(s)
+                    off = point - sh
+                    point = sh + off.normalized() * min(off.length, 0.478)
+                m = rot((71 - 79 * self.lift) * airborne) @ flat_frame(s)
                 self.palm(
                     k, point, unit(s * 0.787, 1, -0.037), m @ (-Y), m @ (-Z), True
                 )
@@ -738,9 +862,7 @@ class MatWork(Sling):
 
     def support(self, k, s, u):
         if not self.hanging_hands and k in self.handles:
-            ankle = self.joint("foot", k)
-            point = ankle + Vector((0, -0.04 if self.supine else 0.041, -0.057))
-            self.strap(k, point, X)
+            self.stirrup(k, s)
 
 
 class Rings(Sling):
@@ -749,13 +871,22 @@ class Rings(Sling):
     def initialize(self):
         self.pin_y = 0
         self.height = 2.524
-        self.spread = 0.346
+        self.spread = 0.465 if self.action == "dip" else 0.346
         self.free_feet()
         a = self.action
         self.ring_h = 2.146 if a in ("hang", "muscle") else 1.01 if a == "L" else 1.297
         if a == "muscle":
             self.height = 3.236
-            self.poses = (1, 21, 38)
+            self.poses = (1, 23, 44)
+
+            # Preserve a short hold but spend more time in the transition.
+            def phase(f):
+                d = min(f, 89 - f, 42)
+                a = min(d, 42 - d)
+                edge = (a * a / 6 if a < 3 else a - 1.5) / 39
+                return edge if d <= 21 else 1 - edge
+
+            self.balanced = tuple(phase(i) for i in range(90))
 
     def place(self, u):
         a = self.action
@@ -764,10 +895,10 @@ class Rings(Sling):
                 u,
                 [
                     (0, Vector((0, 0.047, -0.531))),
-                    (0.322, Vector((0, 0.142, -0.203))),
-                    (0.493, Vector((0, 0.192, 0.019))),
-                    (0.657, Vector((0, -0.04, 0.172))),
-                    (0.78, Vector((0, -0.111, 0.277))),
+                    (0.322, Vector((0, 0.244, -0.203))),
+                    (0.493, Vector((0, 0.306, 0.034))),
+                    (0.657, Vector((0, 0.053, 0.304))),
+                    (0.78, Vector((0, -0.132, 0.367))),
                     (1, Vector((0, 0, 0.539))),
                 ],
             )
@@ -777,7 +908,7 @@ class Rings(Sling):
             raise_arm = 11 - 19 * ease(u, 0.131, 0.895)
             flex = 10 + 15 * window(u, 0.236, 0.472, 0.535, 0.884)
             bend = 14 + 24 * window(u, 0.269, 0.47, 0.64, 0.965)
-            self.hand_angle = 174 - 168 * ease(u, 0.282, 0.598)
+            self.hand_angle = 174 - 168 * ease(u, 0.128, 0.741)
         elif a == "hang":
             pitch = 1
             raise_arm = 14 - 7 * u
@@ -786,7 +917,7 @@ class Rings(Sling):
             self.hand_angle = 174
         else:
             d = u if a == "dip" else 0.217 * (1 - u) if a == "hold" else 0
-            relative = Vector((0, -0.151 * d, 0.529 - 0.412 * d))
+            relative = Vector((0, -0.221 * d, 0.529 - 0.339 * d))
             pitch = 3 + 23 * d
             raise_arm = -7 + 10 * d
             flex = 5 + 84 * u if a == "L" else 3
@@ -815,8 +946,12 @@ class Rings(Sling):
             point = Vector((s * 0.287, 0, self.ring_h))
             f = rot(-self.hand_angle) @ (-Z)
             # The wrist turns under the ring during the transition.
-            axis = unit(0.386 * s, cos(radians(self.hand_angle)), 0)
-            self.latch(k, point, axis, f, unit(s * 0.564, 1, -0.42))
+            axis = unit(
+                (0.722 if self.action == "muscle" else 0.386) * s,
+                cos(radians(self.hand_angle)),
+                0,
+            )
+            self.latch(k, point, axis, f, unit(s * 0.793, 1, 0.027))
 
 
 PATTERNS.update(mat=MatWork, rings=Rings)

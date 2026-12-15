@@ -110,9 +110,9 @@ class BellRig(Rig):
 
     def cup(self, center, aim, pole, loop):
         root = self.tools["C"]
-        along(root, center + 0.169 * loop, X, -loop)
+        along(root, center + 0.169 * loop, loop.cross(X).normalized(), -loop)
         for k, s in SIDES:
-            wrist = center + 0.123 * s * X - 0.104 * aim
+            wrist = center + 0.141 * s * X - 0.103 * aim
             self.palm(
                 k,
                 wrist,
@@ -142,7 +142,7 @@ class BellRig(Rig):
         upper = track(
             amt,
             [
-                (0, unit(0.267 * s, -0.526, -1)),
+                (0, unit(0.331 * s, -0.621, -1)),
                 (0.43, unit(0.836 * s, -0.615, -0.074)),
                 (1, unit(0.235 * s, -0.062, 1)),
             ],
@@ -150,13 +150,13 @@ class BellRig(Rig):
         fore = track(
             amt,
             [
-                (0, unit(-0.311 * s, -0.20, 1)),
+                (0, unit(-0.226 * s, -0.226, 1)),
                 (0.43, unit(-0.235 * s, -0.08, 1)),
                 (1, unit(-0.081 * s, -0.091, 1)),
             ],
         )
         axis = unit(0.34 * s + 0.613 * s * amt, -1 + 0.742 * amt, 0.04)
-        direction = unit(s * 0.931, 0.42 + 0.751 * amt, -0.914)
+        direction = unit(s * 0.931, 0.42 + 0.751 * amt, -0.328 - 0.522 * amt)
         if upside:
             direction = Z
             axis = unit(0.255 * s, -1, 0)
@@ -247,45 +247,50 @@ class Hinge(BellRig):
         d = 1 - u if self.floor else u
         self.depth = d
         sumo = self.action == "sumo"
-        tilt = 42 if sumo else 58 if self.floor else 86 if self.h else 74
+        tilt = 42 if sumo else 58 if self.floor else 84 if self.h else 72
         pitch = tilt * d
-        y = 0.025 + (0.194 if sumo else 0.282 if self.floor else 0.221) * d
+        y = 0.025 + (0.216 if sumo else 0.292 if self.floor else 0.241) * d
         h = (0.836 if sumo else 0.858) + self.h
         if self.floor:
-            h -= d * (0.308 if sumo else 0.224)
+            h -= d * (0.348 if sumo else 0.261)
         else:
-            h -= (0.205 if self.h else 0.115) * d
+            h -= (0.165 if self.h else 0.102) * d
         x = 0.076 * d if self.one else 0
-        self.trunk((x, y, h), pitch, head=-pitch * 0.203)
+        flex = d * (18 if sumo else 10 if self.floor else 22 if self.h else 4)
+        self.trunk((x, y, h), pitch - flex, flex=flex, head=-pitch * 0.203)
         if self.one:
             hip = self.joint("upperleg01", "R")
-            a = hip + rot(15 + 0.89 * pitch) @ unit(-0.053, 0, -1) * 0.791
+            a = hip + rot(16 + 0.811 * pitch) @ unit(-0.053, 0, -1) * 0.769
             self.feet({"L": self.ankles["L"], "R": a}, {"R": pitch + 18}, 0.112)
         else:
             self.feet(
                 self.ankles,
                 {"R": 42} if self.action == "kick" else {},
-                1.24 if sumo else 0.244,
+                0.846 if sumo else 0.301,
                 0.759 if sumo else 0.131,
             )
 
     def arms(self, u):
         if self.common:
             sh = self.shoulders()
-            z = sh.z - 0.511
+            z = sh.z - 0.469 - 0.023 * self.depth
             if self.floor:
-                z = z + (0.262 - z) * self.depth**4
-            pos = Vector((0, sh.y - 0.164 + 0.139 * self.depth, z))
-            self.shared_pose(pos, X, -Z, unit(0, -0.26, -1), (0.082, 1, 0.15))
+                z = z + (0.26 - z) * self.depth**22
+            pos = Vector((0, sh.y - 0.162 + 0.108 * self.depth, z))
+            self.shared_pose(pos, X, -Z, unit(0, -0.26, -1), (1.43, 0.34, 0.1))
         else:
             for k, s in SIDES:
                 if k in self.tools:
-                    arm = 0.187 if self.grasp == "pair" else -0.30
+                    arm = 0.226 if self.grasp == "pair" else 0.18
                     self.hand(
                         k,
                         s,
-                        (arm * s, -0.174 + 0.152 * self.depth, -1),
-                        (0.055 * s, -0.256 + 0.211 * self.depth, -1),
+                        (arm * s, -0.313 + 0.249 * self.depth, -1),
+                        (
+                            (0.037 if self.grasp == "pair" else -0.35) * s,
+                            -0.401 + 0.372 * self.depth,
+                            -1,
+                        ),
                     )
                 else:
                     self.balance(k, s)
@@ -297,13 +302,14 @@ class Split(BellRig):
         if self.high:
             self.rear = self.bench(0.574, 0.394, 0.688, 0.284)
             self.ankles["L"].y = -0.274
-            self.ankles["R"] = Vector((-0.129, 0.415, 0.465))
+            self.ankles["R"] = Vector((-0.129, 0.415, 0.543))
             self.foot_floor["R"] = None
+            self.extra_contacts["instep"] = ("foot.R", self.rear)
             if self.action == "assist":
                 pole = self.pf.cyl(
-                    "Guide pole", 0.017, 1.407, (-0.404, -0.361, 0.703), mat="steel"
+                    "Guide pole", RADIUS, 1.407, (-0.404, -0.361, 0.703), mat="steel"
                 )
-                self.grip("R", pole, radius=0.017)
+                self.grip("R", pole)
                 self.pf.box("Pole foot", (0.273, 0.282, 0.036), (-0.404, -0.361, 0.018))
         else:
             self.free_feet()
@@ -319,6 +325,7 @@ class Split(BellRig):
                 (0.036, -0.069 + 0.077 * u, 0.828 - 0.306 * u), 9 + 12 * u, head=-6 * u
             )
             self.feet(self.ankles, {"R": 113}, 0.104)
+            bent_leg(self.p, "R", self.ankles["R"], unit(-0.084, -0.38, -1), 113, 0.105)
         elif self.action == "walk":
             # Half strides pass directly through the next step. The floor
             # stays horizontal while the camera tracks the pelvis.
@@ -346,7 +353,7 @@ class Split(BellRig):
             self.trunk((0, 0.009, 0.855 - 0.341 * d - 0.046 * span / 0.335), 9 * d)
             self.feet(a, angles)
         else:
-            angle = 35 * ease(u, 0.72, 0.98) if self.action == "turn" else 0
+            angle = 31 * ease(u, 0.72, 0.98) if self.action == "turn" else 0
             self.step_back(
                 u if not angle else 1,
                 0.338 if self.action == "curtsy" else 0,
@@ -370,8 +377,13 @@ class Split(BellRig):
 class Row(BellRig):
     def initialize(self):
         if self.action == "bench":
-            self.bench(-0.403, 0.471, 0.279, 0.874, -0.253)
+            self.extra_contacts["bench support"] = (
+                "hand.R",
+                self.bench(-0.523, 0.471, 0.248, 0.773, -0.385),
+            )
         if self.action == "chest":
+            for v in self.ankles.values():
+                v.y = 0.079
             self.place(0)
             self.chest_pad = self.gear.chest_bench(
                 self.shoulders() + Vector((0, -0.011, -0.17)), 46
@@ -384,21 +396,26 @@ class Row(BellRig):
         b = self.action == "bench"
         supported = self.action == "leg"
         pitch = (
-            67
+            45
             if g
-            else 79
+            else 74
             if b or self.action == "rear"
             else 46
             if self.action == "chest"
             else 49
         )
         self.trunk(
-            (0, 0.207 if g else 0.146, 0.637 if g else 0.752), pitch, head=-pitch * 0.18
+            (0, 0.159 if g else 0.146, 0.657 if g else 0.752),
+            pitch,
+            head=-pitch * 0.18,
+            flex=24 if g else 0,
         )
         if b or supported:
             self.ankles["L"].y = 0.315
-            self.ankles["R"].y = -0.185 if b else -0.312
-        self.feet(self.ankles, {}, 0.78 if g else 0.12, 0.37 if g else 0.12)
+            self.ankles["R"].y = -0.131 if b else -0.312
+            if b:
+                self.ankles["R"].x = -0.115
+        self.feet(self.ankles, {}, 01.17 if g else 0.12, 0.37 if g else 0.12)
         for k, s in SIDES:
             self.p.set_clavicle(
                 k, 0, 7 - 16 * (max(u * s, 0) if self.alternating else u)
@@ -409,8 +426,8 @@ class Row(BellRig):
             if self.action == "bench":
                 self.palm(
                     k,
-                    (-0.271, -0.399, 0.517),
-                    unit(-0.25, 1, 0),
+                    (-0.365, -0.495, 0.52),
+                    unit(-0.784, 0.58, 0.172),
                     unit(0, -1, -0.17),
                     -Z,
                     True,
@@ -428,15 +445,21 @@ class Row(BellRig):
             return
         g = self.action == "gorilla"
         rear = self.action == "rear"
-        arm = unit(s * (-0.207 if g else 0.189), 0.018, -1).lerp(
+        if g:
+            pos = Vector(
+                (s * (0.115 + 0.028 * u), -0.336 + 0.075 * u, 0.259 + 0.315 * u)
+            )
+            axis = unit(0.15 * s, 1, 0)
+            self.attach(k, pos, axis, -Z, unit(0.895 * s, 1, 0.186))
+            along(self.tools[k], pos, axis, -Z)
+            return
+        arm = unit(s * 0.189, 0.018, -1).lerp(
             unit(
                 s * (1 if rear else 0.27), 0.262 if rear else 1, 0.46 if rear else 0.277
             ),
             u,
         )
-        fore = unit(s * (-0.075 if g else 0.07), -0.153, -1).lerp(
-            unit(0.174 * s, -0.197, -1), u
-        )
+        fore = unit(s * 0.07, -0.153, -1).lerp(unit(0.174 * s, -0.197, -1), u)
         self.hand(k, s, arm, fore)
 
 
@@ -485,19 +508,19 @@ class Plank(BellRig):
 
         if self.transfer:
             t = 2 * u % 1
-            self.jump = bell_curve((t - 0.56) / 0.381)
-            self.shift = (2 * ease(t, 0.588, 0.913) - 1) * (1 if u < 0.5 else -1)
+            self.jump = sqrt(bell_curve((t - 0.555) / 0.383))
+            self.shift = (2 * ease(t, 0.566, 0.938) - 1) * (1 if u < 0.5 else -1)
             self.dip = window(t, 0.007, 0.237, 0.337, 0.555) + 0.17 * window(
                 t, 0.907, 0.943, 0.953, 1
             )
-            z = 0.494 - 0.161 * self.dip + 0.273 * self.jump
-            x = 0.248 * self.shift
-            roll = -23 * self.shift * (1 - self.jump)
+            z = 0.606 - 0.103 * self.dip + 0.236 * self.jump
+            x = 0.226 * self.shift
+            roll = 32 * self.shift * (1 - self.jump)
         else:
             z = 0.788
-            x = -0.037 * u
-            roll = 6 * u
-        theta = degrees(asin((z - 0.154) / 1.292))
+            x = 0.021 * u
+            roll = -3 * u
+        theta = degrees(asin((z - 0.192) / 1.292))
         self.trunk((0, 0, 0), 90 - theta, roll=roll, head=-14)
         self.rig.location += Vector((x, -0.334, z)) - self.shoulders()
         update()
@@ -508,8 +531,8 @@ class Plank(BellRig):
             target = Vector(
                 (
                     s * 0.257,
-                    hip.y + sqrt(max(0.2, 0.805**2 - dx**2 - (hip.z - 0.159) ** 2)),
-                    0.159,
+                    hip.y + sqrt(max(0.2, 0.805**2 - dx**2 - (hip.z - 0.192) ** 2)),
+                    0.192,
                 )
             )
             self.ankle_targets[k] = target
@@ -521,16 +544,21 @@ class Plank(BellRig):
             from rigging import palm_rotation, solve
 
             w = 0.5 * (1 - self.shift * s)
-            curl = ease(w, 0.54, 0.96)
+            curl = ease(w, 0.117, 0.887)
             for bone, opened, closed in self.curls[k]:
-                bone.rotation_quaternion = opened.slerp(closed, curl)
+                bone.rotation_quaternion = opened.slerp(
+                    closed, curl * (1 - 0.77 * ease(self.jump, 0.065, 0.453))
+                )
             grip = palm_rotation(self.rig, k, Y, -Z, s)
             palm = flat_frame(s) @ palm_rotation(self.rig, k, s * X, -Y, s)
             wrist = (
                 (self.anchor - grip @ self.grip_offsets[k]) * w
-                + Vector((s * 0.496, -0.352, 0.064)) * (1 - w)
-                + Z * (0.237 * self.jump)
+                + Vector((s * 0.452, -0.352, 0.029)) * (1 - w)
+                + Z * (0.268 * self.jump)
             )
+            sh = self.joint("upperarm01", k)
+            delta = wrist - sh
+            wrist = sh + delta.normalized() * min(delta.length, 0.478)
             turn = palm.to_quaternion().slerp(grip.to_quaternion(), curl)
             solve(self.p, k, wrist, turn.to_matrix(), unit(0.59 * s, 1, 0))
             if k not in self.goals:
@@ -541,8 +569,26 @@ class Plank(BellRig):
             return
         pos = Vector((s * (0.236 + 0.025 * u), -0.342 + 0.203 * u, 0.259 + 0.313 * u))
         axis = unit(0.19 * s, 1, 0)
-        self.attach(k, pos, axis, -Z, unit(0.41 * s, 1, 0.13))
+        self.attach(k, pos, axis, -Z, unit(0.863 * s, 1, 0.133))
         along(self.tools[k], pos, axis, -Z)
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        from qa_check import signed
+
+        for k, s in SIDES:
+            contact["toe." + k] = abs(1000 * float(p[ids["foot." + k], 2].min()))
+            if self.transfer:
+                t = 2 * u % 1
+                if 0.555 < t < 0.938:
+                    continue
+                shift = (2 * ease(t, 0.566, 0.938) - 1) * (1 if u < 0.5 else -1)
+                hand = p[ids["hand." + k]]
+                if shift * s < 0:
+                    contact["catch." + k] = 1000 * abs(
+                        float(signed(hand, self.crown).min())
+                    )
+                else:
+                    contact["plant." + k] = 1000 * abs(float(hand[:, 2].min()))
 
 
 class Press(BellRig):
@@ -571,7 +617,7 @@ class Press(BellRig):
             self.lift = window(u, 0.315, 0.535, 0.618, 0.91)
         elif self.lunge:
             self.step_back((-1 if self.action == "same" else 1) * ease(u, 0.005, 0.568))
-            self.lift = ease(u, 0.532, 0.997)
+            self.lift = ease(u, 0.462, 0.999)
         else:
             self.lift = u
             if self.seated:
@@ -601,7 +647,10 @@ class Recline(BellRig):
         self.incline = a == "incline"
         self.high = a in ("bench", "incline", "bench_arc", "skull")
         if self.thrust:
-            self.bench(0.146, 0.382, 0.932, 0.288)
+            self.extra_contacts["scapula"] = (
+                "trunk",
+                self.bench(0.236, 0.382, 0.932, 0.288),
+            )
         elif self.incline:
             self.bench(-0.053, 0.414, 0.296, 0.295)
             self.pf.pad(
@@ -611,7 +660,10 @@ class Recline(BellRig):
                 "Incline brace", (0, 0.045, 0.126), (0, 0.506, 0.638), 0.033
             )
         elif self.high:
-            self.bench(0.182, 0.432, 0.286, 1.202)
+            self.extra_contacts["bench support"] = (
+                "trunk",
+                self.bench(0.301, 0.432, 0.284, 0.973),
+            )
         for k, s in SIDES:
             y = (
                 -0.79
@@ -637,8 +689,13 @@ class Recline(BellRig):
     def place(self, u):
         if self.thrust or self.bridge:
             angle = 36 if self.bridge else 47 - 46 * u
-            h = 0.473 if self.thrust else 0.098
-            self.trunk((0, 0, 0), -90 + angle if self.thrust else -90 - angle, head=18)
+            h = 0.491 - 0.028 * u if self.thrust else 0.106
+            self.trunk(
+                (0, 0, 0),
+                -90 + angle if self.thrust else -90 - angle,
+                head=17 if self.thrust else -1,
+                flex=0 if self.thrust else angle,
+            )
             self.rig.location += (
                 Vector((0, 0.056 if self.thrust else 0.325, h)) - self.shoulders()
             )
@@ -653,8 +710,26 @@ class Recline(BellRig):
 
     def arms(self, u):
         if self.thrust:
-            pos = self.center("upperleg01") + Vector((0, -0.021, 0.312))
-            self.shared_pose(pos, X, -Z, unit(0, -1, -0.035), (0.725, -0.4, -1))
+            if "hip load" not in self.extra_contacts:
+                self.extra_contacts["hip load"] = (
+                    "trunk",
+                    next(
+                        o
+                        for o in self.tools["C"].children
+                        if o.name.startswith("Cast iron")
+                    ),
+                )
+            pos = self.center("upperleg01") + Vector(
+                (
+                    0,
+                    -0.036,
+                    0.441
+                    - 0.063 * u
+                    - 0.009 * bell_curve(u)
+                    + 0.005 * max(0, 1 - 4 * u) ** 2,
+                )
+            )
+            self.shared_pose(pos, X, -Z, unit(0, -1, -0.341), (1, -0.254, -0.358))
         elif self.action in ("floor_arc", "bench_arc"):
             a = radians(88 * u)
             f = unit(0, sin(a), cos(a))
@@ -662,7 +737,7 @@ class Recline(BellRig):
                 self.shoulders() + 0.553 * f + 0.012 * Z, f, unit(0.96, 0.22, -0.27), f
             )
         elif self.action == "skull":
-            a = radians(13 + 96 * u)
+            a = radians(12 + 80 * u)
             upper = unit(0, 0.31, 1)
             fore = unit(0, sin(a), cos(a))
             self.cup(
@@ -679,19 +754,19 @@ class Recline(BellRig):
             shoulder = self.joint("upperarm01", k)
             self.palm(
                 k,
-                Vector((s * 0.533, shoulder.y - 0.315, 0.054)),
-                unit(0, -0.18, -1),
-                unit(0.538 * s, -1, -0.19),
+                Vector((s * 0.572, shoulder.y - 0.289, 0.042)),
+                unit(s, -0.04, -0.625),
+                unit(0.446 * s, -1, -0.057),
                 -Z,
                 True,
             )
             return
         narrow = self.action == "squeeze"
         if narrow:
-            pos = self.shoulders() + Vector((s * 0.105, -0.077, 0.289 + 0.224 * u))
+            pos = self.shoulders() + Vector((s * 0.236, -0.082, 0.326 + 0.217 * u))
             axis = -Y
             self.attach(k, pos, axis, Z, unit(0.547 * s, -1, -0.22))
-            along(self.tools[k], pos, axis, unit(-0.089 * s, 0, -1))
+            along(self.tools[k], pos, axis, unit(-1 * s, 0, -0.531))
             return
         arm = unit(0.755 * s, -0.739, -0.179 if not self.high else -0.434)
         if self.incline:
@@ -746,7 +821,13 @@ class Accessory(BellRig):
             tilt = -13 + 52 * u
             h = rise(tilt)
             pos = {
-                k: Vector((s * 0.139, -0.039 - 0.069 * sin(radians(tilt)), 0.192 + h))
+                k: Vector(
+                    (
+                        s * 0.139,
+                        -0.039 - 0.069 * sin(radians(tilt)),
+                        0.192 + h + 0.016 * max(0, 1 - u / 0.31),
+                    )
+                )
                 for k, s in SIDES
             }
             self.trunk((0, 0.012 - 0.059 * sin(radians(tilt)), 0.986 + h))
@@ -757,12 +838,12 @@ class Accessory(BellRig):
             feet = {k: Vector((s * 0.152, -0.477, 0.406)) for k, s in SIDES}
             self.feet(feet, {"L": tilt}, 0.14, 0.081)
             pos = feet["L"] + rot(0.081 * 180 / pi, "Z") @ rot(tilt) @ Vector(
-                (0, -0.128, 0.011)
+                (0, -0.125, -0.012)
             )
             along(self.shoe, pos, X, -Z)
         elif a in ("wrist", "reverse", "focus"):
             focus = a == "focus"
-            self.trunk((0, 0, 0.554), 35 if focus else 29, head=-13)
+            self.trunk((0, 0, 0.562 if focus else 0.554), 35 if focus else 29, head=-13)
             self.feet(
                 self.ankles, {}, 0.755 if focus else 0.259, 0.481 if focus else 0.121
             )
@@ -779,20 +860,22 @@ class Accessory(BellRig):
         sh = self.shoulders()
         if self.action == "svend":
             self.cup(
-                sh - 0.018 * Z - (0.269 + 0.301 * u) * Y, -Y, unit(0.73, 0.13, -1), Z
+                sh - 0.018 * Z - (0.278 + 0.281 * u) * Y, -Y, unit(0.73, 0.13, -1), Z
             )
         elif self.action == "raise":
-            f = rot(-18 - 75 * u) @ (-Z)
-            self.shared_pose(sh + 0.526 * f, X, -Z, f, (0.37, 0.73, -0.71))
+            f = rot(-26 - 67 * u) @ (-Z)
+            self.shared_pose(sh + 0.502 * f, X, -Z, f, (1, 0.417, -0.45))
         elif self.action == "goblet":
-            f = rot(-17 - 127 * u) @ (-Z)
-            pos = sh + Vector((0, -0.117, -0.167)) + 0.302 * f
-            self.shared_pose(pos, X, -Z, unit(0, -1, -0.17 + 0.61 * u), (0.28, 0.5, -1))
+            f = rot(-24 - 103 * u) @ (-Z)
+            pos = sh + Vector((0, -0.125, -0.106)) + 0.241 * f
+            self.shared_pose(
+                pos, X, -Z, unit(0, -1, -0.17 + 0.61 * u), (0.781, 0.421, -0.65)
+            )
         elif self.action == "extend":
-            a = radians(8 + 123 * u)
+            a = radians(21 + 88 * u)
             f = unit(0, sin(a), cos(a))
-            pos = sh + unit(0, 0.32, 1) * 0.216 + f * 0.328
-            self.cup(pos, f, unit(0.52, -0.15, 1), unit(0, 0.92, 0.44))
+            pos = sh + unit(0, 0.212, 1) * 0.212 + f * 0.329
+            self.cup(pos, f, unit(0.95, -0.17, 0.732), unit(0, 0.92, 0.44))
         elif self.action == "toe":
             for k, s in SIDES:
                 self.loose(k, s, "hips")
@@ -820,11 +903,11 @@ class Accessory(BellRig):
         if a in ("supinated", "turning", "hammer", "focus"):
             inner = a == "focus"
             arm = unit(
-                0.21 * s if not inner else 0.14, -0.096 if not inner else -0.435, -1
+                0.256 * s if not inner else 0.14, -0.184 if not inner else -0.435, -1
             )
-            fore = rot(-12 - 127 * u) @ unit(-0.14 * s, -0.045, -1)
+            fore = rot(-22 - 104 * u) @ unit(-0.017 * s, -0.054, -1)
             if inner:
-                fore.x -= 0.386
+                fore.x -= 0.334
             grip = "neutral" if a == "hammer" else "supinated"
             axis = None
             if a == "turning":
@@ -846,7 +929,7 @@ class Accessory(BellRig):
             self.hand(
                 k,
                 s,
-                (0.199 * s, 1, 0.031),
+                (0.544 * s, 1, 0.047),
                 rot(78 * u) @ (-Z),
                 axis=unit(s, 0.315, -0.032),
                 bottom=unit(0.35 * s, 0.025, -1),
@@ -878,6 +961,9 @@ class Ballistic(BellRig):
         self.snatch = self.action == "snatch"
         self.press = self.action == "clean_press"
         self.dead = self.action == "dead"
+        if not self.jerk and not self.high:
+            for k, s in SIDES:
+                self.ankles[k].x = s * (0.246 if self.grasp == "pair" else 0.226)
         if self.jerk:
             self.balanced = "circuit"
             self.poses = (1, 36, 58)
@@ -886,12 +972,31 @@ class Ballistic(BellRig):
         elif not self.high:
             # Give the change in direction at the back of the arc its own beat.
             self.poses = (1, 14, 38)
+            if self.press:
+                self.balanced = tuple(
+                    track(
+                        min(i, 89 - i),
+                        [
+                            (0, 0.0),
+                            (7, 0.171),
+                            (14, 0.359),
+                            (22, 0.524),
+                            (27, 0.628),
+                            (30, 0.716),
+                            (38, 0.88),
+                            (43, 1.0),
+                            (44, 1.0),
+                        ],
+                    )
+                    for i in range(90)
+                )
+                self.poses = (1, 28, 44)
 
     def place(self, u):
         if self.jerk:
             dip = window(u, 0.0, 0.137, 0.154, 0.26)
             catch = window(u, 0.24, 0.371, 0.428, 0.618)
-            self.throw = window(u, 0.205, 0.365, 0.643, 0.914)
+            self.throw = window(u, 0.184, 0.384, 0.623, 0.91)
             if self.action == "split_jerk":
                 step = window(u, 0.224, 0.355, 0.456, 0.712)
                 front = step - 0.43 * window(u, 0.45, 0.535, 0.552, 0.615)
@@ -928,39 +1033,53 @@ class Ballistic(BellRig):
             d = 1 - ease(u, 0.005, 0.68)
             self.throw = ease(u, 0.535, 0.983)
             self.trunk(
-                (0, 0.024 + 0.187 * d, 0.828 - 0.272 * d),
-                44 * d,
+                (0, 0.024 + 0.187 * d, 0.828 - 0.30 * d),
+                26 * d,
+                flex=29 * d,
                 head=-11 * d,
                 shrug=14 * self.throw,
             )
             self.feet(self.ankles, {}, 1.26, 0.79)
             return
         self.t = t = min(1, u / (0.626 if self.press else 1))
-        self.throw = ease(u, 0.681, 0.988) if self.press else 0
+        self.throw = max(0, (u - 0.628) / 0.372) if self.press else 0
         self.hike = 0 if self.dead else window(t, 0.005, 0.231, 0.265, 0.472)
         self.unfold = ease(t, 0.024 if self.dead else 0.264, 0.614)
         self.lift = ease(t, 0.29, 0.969)
         d = 1 - self.unfold
         self.trunk(
-            (0, 0.022 + 0.24 * d, 0.847 - 0.218 * d + 0.112 * self.hike),
-            d * (55 + 9 * self.hike),
+            (
+                0,
+                0.022 + 0.164 * d,
+                0.847
+                - 0.243 * d
+                + 0.12 * self.hike
+                - (0.068 if self.swing else 0.018 if self.grasp == "L" else 0)
+                * d
+                * (1 - self.hike)
+                * max(0, 1 - 3 * t),
+            ),
+            d * (38 + 17 * self.hike),
+            flex=(26 - 6 * self.hike) * d,
             head=-10 * d,
             shrug=0 if self.swing else 10 * window(t, 0.382, 0.593, 0.691, 0.874),
         )
-        self.feet(self.ankles, {}, 0.625, 0.356)
+        self.feet(self.ankles, {}, 0.888, 0.3)
 
     def arms(self, u):
         if self.high:
             sh = self.shoulders()
             t = self.throw
-            pos = sh + Vector((0, -0.139 - 0.076 * t, -0.512 + 0.509 * t))
-            pos.z += (0.262 - pos.z) * (1 - ease(u, 0, 0.24))
+            pos = sh + Vector(
+                (0, -0.143 - 0.118 * t - 0.052 * bell_curve(u), -0.455 + 0.461 * t)
+            )
+            pos.z += (0.259 - pos.z) * (1 - ease(u, 0, 0.183))
             self.shared_pose(
                 pos,
                 X,
                 -Z,
                 unit(0, -0.236 - 0.412 * t, -1),
-                (0.518 + 1.02 * t, 1 - 0.85 * t, 0.19 + 0.167 * t),
+                (1 + 0.51 * t, 0.106, 0.027 + 0.34 * t),
             )
         elif self.jerk:
             for k, s in SIDES:
@@ -971,11 +1090,14 @@ class Ballistic(BellRig):
                 self.t, [(0, -22), (0.228, 36), (0.465, -2), (0.813, -76), (1, -92)]
             )
             f = rot(a) @ (-Z)
-            down = rot(a + 8 * self.lift) @ (-Z)
+            down = rot((a + 8 * self.lift) * ease(self.t, 0, 0.14)) @ (-Z)
             if self.common:
-                self.shared_pose(sh + f * 0.522, X, down, f, (0.364, 0.817, -0.11))
+                self.shared_pose(sh + f * 0.504, X, down, f, (1, 0.312, 0.023))
             else:
-                self.hand("L", 1, f - 0.242 * X, f - 0.162 * X, axis=X, bottom=down)
+                self.attach(
+                    "L", sh + f * 0.504 + 0.049 * X, X, f, unit(1, 0.432, 0.031)
+                )
+                along(self.tools["L"], sh + f * 0.504 + 0.049 * X, X, down)
                 self.balance("R", -1)
         else:
             super().arms(u)
@@ -988,8 +1110,9 @@ class Ballistic(BellRig):
         if self.throw > 0 or (t >= 0.999 and not self.snatch):
             self.rack(k, s, self.throw)
             return
-        reach = 0.18 if self.grasp == "pair" else 0.344
-        hang = unit(-reach * s, 0.664 * self.hike - 0.128, -1)
+        reach = 0.50 if self.grasp == "pair" else 0.705
+        hang = unit(0.184 * s, 0.471 * self.hike + 0.039, -1)
+        scoop = unit(-reach * s, 0.79 * self.hike - 0.291, -1)
         lead = unit(0.604 * s, -0.422, -0.726)
         a = track(
             t,
@@ -998,17 +1121,17 @@ class Ballistic(BellRig):
                 (0.361, hang),
                 (0.596, lead),
                 (0.763, unit(0.691 * s, -0.741, -0.189)),
-                (1, unit(0.267 * s, -0.526, -1)),
+                (1, unit(0.331 * s, -0.621, -1)),
             ],
         )
         f = track(
             t,
             [
-                (0, hang),
-                (0.389, hang),
+                (0, scoop),
+                (0.389, scoop),
                 (0.586, unit(-0.237 * s, -0.673, -0.712)),
                 (0.739, unit(-0.32 * s, -0.922, 0.259)),
-                (1, unit(-0.311 * s, -0.20, 1)),
+                (1, unit(-0.226 * s, -0.226, 1)),
             ],
         )
         axis = track(
@@ -1025,9 +1148,10 @@ class Ballistic(BellRig):
             [
                 (0, unit(0, 0.577 * self.hike, -1)),
                 (0.405, unit(0, 0.577 * self.hike, -1)),
-                (0.633, unit(0.471 * s, -0.827, -0.644)),
-                (0.822, unit(0.877 * s, -0.288, 0.436)),
-                (1, unit(s * 0.931, 0.42, -0.914)),
+                (0.574, unit(0.16 * s, -0.784, -0.79)),
+                (0.717, unit(0.497 * s, -0.496, 1)),
+                (0.81, unit(0.875 * s, -0.078, 0.696)),
+                (1, unit(0.931 * s, 0.42, -0.328)),
             ],
         )
         if self.snatch:
@@ -1053,17 +1177,18 @@ class Core(BellRig):
         if self.action == "twist":
             self.rotation = sin(2 * pi * u)
             self.trunk(
-                (0, 0, 0.134),
+                (0, 0, 0.042),
                 -49,
                 yaw=6 * self.rotation,
                 twist=37 * self.rotation,
                 head=12,
                 flex=6,
             )
-            self.feet(
-                {k: Vector((s * 0.115, -0.591, 0.096)) for k, s in SIDES},
-                {"R": -18, "L": -18},
-            )
+            self.ankle_targets = {}
+            for k, s in SIDES:
+                b = Vector((s * 0.126, -0.595, 0.075))
+                self.ankle_targets[k] = b
+                bent_leg(self.p, k, b, unit(0.136 * s, -0.086, 1), -18, 0.075)
         else:
             self.trunk(
                 (0.123 * u, 0.024 + 0.113 * u, 0.833 - 0.097 * u),
@@ -1088,12 +1213,24 @@ class Core(BellRig):
     def arms(self, u):
         if self.action == "twist":
             w = self.rotation
-            self.cup(
-                Vector((0.355 * w, -0.086 + 0.105 * w * w, 0.482 - 0.307 * w * w)),
-                unit(0.71 * w, -1, -0.328),
-                unit(0.633, 0.231, -0.844),
-                Z,
+            axis = rot(33 * w, "Z") @ X
+            aim = axis.cross(Z).normalized()
+            center = (
+                self.shoulders()
+                + aim * 0.405
+                + Z * (0.109 - 0.115 * w * w)
+                + X * (0.041 * w)
             )
+            along(self.tools["C"], center + 0.169 * Z, aim, -Z)
+            for k, s in SIDES:
+                self.palm(
+                    k,
+                    center + 0.141 * s * axis - 0.103 * aim,
+                    1.11 * s * axis + 0.107 * aim - 0.348 * Z,
+                    aim - 0.25 * s * axis,
+                    -s * axis,
+                    True,
+                )
         else:
             self.rack("L", 1, 1)
             sh = self.joint("upperarm01", "R")
@@ -1121,11 +1258,13 @@ class Rise(BellRig):
                 min(i, 89 - i),
                 [
                     (0, 0.0),
-                    (11, 0.263),
-                    (17, 0.367),
-                    (26, 0.556),
-                    (33, 0.751),
-                    (43, 1.0),
+                    (9, 0.234 if self.action == "locked" else 0.162),
+                    (16, 0.384 if self.action == "locked" else 0.379),
+                    (22, 0.511 if self.action == "locked" else 0.557),
+                    (26, 0.575 if self.action == "locked" else 0.642),
+                    (31, 0.644 if self.action == "locked" else 0.717),
+                    (36, 0.755 if self.action == "locked" else 0.813),
+                    (43, 0.997),
                     (44, 1.0),
                 ],
             )
@@ -1134,7 +1273,7 @@ class Rise(BellRig):
         spread_hand(self.p, "R", -1)
 
     def place(self, u):
-        t = u if self.action == "locked" else max(0, (u - 0.139) / 0.861)
+        t = u if self.action == "locked" else max(0, (u - 0.16) / 0.84)
         roll = ease(t, 0, 0.276)
         hip = ease(t, 0.258, 0.446)
         sweep = ease(t, 0.353, 0.704)
@@ -1142,24 +1281,24 @@ class Rise(BellRig):
         stand = ease(t, 0.748, 0.982)
         step = ease(t, 0.834, 1)
         self.prop = roll
-        self.release = ease(t, 0.526, 0.744)
-        self.fold = 1 - ease(u, 0, 0.14) if self.action == "close" else 0
+        self.release = ease(t, 0.527, 0.759)
+        self.fold = 1 - min(1, u / 0.162) if self.action == "close" else 0
         self.trunk(
             (
                 -0.089 * roll + 0.107 * kneel,
                 0.016 - 0.343 * stand - 0.035 * step,
-                0.112
-                + 0.056 * roll
-                + 0.199 * hip
-                + 0.127 * kneel
-                + 0.359 * stand
-                + 0.041 * bell_curve((t - 0.492) / 0.25),
+                0.034
+                + 0.069 * roll
+                + 0.229 * hip
+                + 0.086 * kneel
+                + 0.435 * stand
+                + 0.078 * bell_curve((t - 0.455) / 0.3),
             ),
             -90 + 62 * roll + 28 * kneel,
             -23 * (roll - kneel) - 19 * (hip - kneel),
             head=10 - 14 * roll + 4 * stand,
             twist=-15 * (roll - kneel),
-            side=-30 * (hip - kneel),
+            side=16 * (hip - kneel),
         )
         a = self.ankles["L"]
         bent_leg(
@@ -1174,39 +1313,50 @@ class Rise(BellRig):
             (
                 -0.166 - 0.29 * sin(pi * sweep),
                 -0.769 + 1.147 * sweep - 0.753 * step,
-                0.085
-                + 0.071 * roll
-                - 0.089 * step
-                + 0.055 * sin(pi * sweep)
+                0.075
+                + 0.037 * hip
+                + 0.062 * sweep
+                - 0.107 * step
+                + 0.023 * sin(pi * sweep)
                 + 0.153 * sin(pi * step),
             )
         )
         h = self.joint("upperleg01", "R")
         knee = unit(-0.126, b.z - h.z, h.y - b.y)
         pole = knee.lerp(
-            unit(-0.297, -1, 0.25 - 0.814 * ease(t, 0.47, 0.68)),
+            unit(-0.47, -1, 0.224 - 0.789 * ease(t, 0.41, 0.682)),
             window(t, 0.344, 0.462, 0.564, 0.686),
         )
         bent_leg(self.p, "R", b, pole, -55 * (1 - roll) + 45 * (sweep - step))
-        self.ankle_targets = {"R": self.joint("foot", "R")}
+        self.ankle_targets = {"R": b}
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        t = u if self.action == "locked" else max(0, (u - 0.16) / 0.84)
+        if t < 0.517:
+            contact["palm support"] = 1000 * abs(float(p[ids["hand.R"], 2].min()))
+        if t < 0.022:
+            contact["back"] = 1000 * abs(float(p[ids["trunk"], 2].min()))
+        if 0.744 < t < 0.757:
+            contact["knee"] = 1000 * abs(float(p[ids["leg.R"], 2].min()))
 
     def arms(self, u):
         self.hand(
             "L",
             1,
-            unit(0.116, -0.11, 1).lerp(unit(0.521, -0.87, -0.208), self.fold),
+            unit(0.116, -0.11, 1).slerp(unit(0.521, -0.87, -0.208), self.fold),
             unit(-0.064, 0, 1),
             axis=unit(0.72, -0.86, 0),
             bottom=unit(1, 0.753, -1),
         )
         sh = self.joint("upperarm01", "R")
-        point = Vector((-0.593, 0.241, 0.061))
-        direction = (point - sh).lerp(Vector((-0.186, -0.062, -0.409)), self.release)
+        point = Vector((-0.568, 0.248, 0.029))
+        direction = (point - sh).lerp(Vector((-0.194, -0.055, -0.418)), self.release)
         wrist = sh + direction.normalized() * min(0.482, direction.length)
+        wrist.z = max(wrist.z, 0.029 + 0.164 * sin(self.release * pi))
         self.palm(
             "R",
             wrist,
-            unit(-0.623, 0.87, -0.514),
+            unit(-0.623, 0.87, -0.163 - 0.317 * self.prop),
             rot(15 + 67 * self.release) @ (-Y),
             rot(15 + 67 * self.release) @ (-Z),
             True,

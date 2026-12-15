@@ -117,11 +117,14 @@ class Rig(FreeBody):
     def fk(self, side, s, arm, fore, grip="neutral", aim=None, axis=None):
         arm = direction(arm)
         fore = direction(fore)
-        wrist = (
-            self.joint("upperarm01", side)
-            + arm * self.p.upper_arm_len
-            + fore * self.p.lower_arm_len
-        )
+        # Keep the same small extension reserve as the two-bone solver.
+        # With two nearly collinear vectors the elbow would otherwise stop
+        # before the grip and a Copy Transforms wrist would stretch the ulna.
+        reach = arm * self.p.upper_arm_len + fore * self.p.lower_arm_len
+        radius = self.p.upper_arm_len + self.p.lower_arm_len - 0.002
+        if reach.length > radius:
+            reach = reach.normalized() * radius
+        wrist = self.joint("upperarm01", side) + reach
         f = direction(aim) if aim is not None else fore
         if axis is None:
             axis = grip_axis(f, grip, s)

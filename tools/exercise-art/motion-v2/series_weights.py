@@ -22,33 +22,38 @@ class HighPull(Pull):
 
     def setup(self):
         super().setup()
-        self.half = 0.116 if self.sumo else 0.252
+        self.half = 0.137 if self.sumo else 0.252
+
+    def symmetric(self, upper, fore, flare):
+        return super().symmetric(upper, fore, max(0.088, flare))
 
     def sample(self, u):
         # Let hip and knee extension lead the high pull.
         for side, s in SIDES:
             self.p.set_clavicle(side, 0, 0)
-        objects = super().sample(ease(u, 0, 0.69))
-        t = ease(u, 0.53, 0.993)
+        objects = super().sample(ease(u, 0, 0.60))
+        t = ease(u, 0.45, 0.994)
         if not t:
             return objects
+        start = {}
+        for side, s in SIDES:
+            origin = self.joint("upperarm01", side)
+            reach = (self.joint("wrist", side) - origin).normalized()
+            radial = self.joint("lowerarm01", side) - origin
+            start[side] = (radial - reach * radial.dot(reach)).normalized()
         for side, s in SIDES:
             self.p.set_clavicle(side, 13 * t, 1 * t)
         update()
         sh = (self.joint("upperarm01", "L") + self.joint("upperarm01", "R")) * 0.5
         self.bar.location = self.bar.location.lerp(
-            sh + Vector((0, -0.217, 0.014 if self.sumo else -0.112)), t
+            sh + Vector((0, -0.249, -0.026 if self.sumo else -0.129)), t
         )
         for side, s in SIDES:
             self.reach(
                 side,
                 self.axis(side),
                 lean(-21 - 38 * t),
-                unit(
-                    s * (0.25 + 0.82 * t),
-                    1 - 0.77 * t,
-                    (0.62 if self.sumo else 0.43) * t,
-                ),
+                start[side].lerp(unit(s, 0.16, 0.67 if self.sumo else 0.43), t),
             )
         return objects
 
@@ -62,7 +67,7 @@ class HangClean(UpperDumbbells):
 
     def place(self, u):
         dip = window(u, 0, 0.251, 0.283, 0.532)
-        catch = window(u, 0.61, 0.748, 0.8, 0.989)
+        catch = window(u, 0.58, 0.801, 0.831, 0.999)
         self.p.set_pelvis(
             (
                 0,
@@ -79,16 +84,18 @@ class HangClean(UpperDumbbells):
             )
 
     def arm_path(self, side, s, u):
-        lead = ease(u, 0.346, 0.515)
-        flip = ease(u, 0.512, 0.613)
-        receive = ease(u, 0.586, 0.738)
+        lead = ease(u, 0.205, 0.46)
+        flip = ease(u, 0.353, 0.768)
+        receive = ease(u, 0.707, 0.976)
         arm = unit(0.43 * s, -0.085, -1).lerp(unit(0.94 * s, -0.36, -0.17), lead)
         arm = arm.lerp(unit(0.85 * s, -0.63, -0.25), flip).lerp(
             unit(0.35 * s, -0.76, -0.78), receive
         )
         fore = unit(0.04 * s, -0.119, -1).lerp(unit(-0.45 * s, -0.465, -0.70), lead)
-        fore = fore.lerp(unit(-0.413 * s, -0.49, 0.60), flip).lerp(
-            unit(-0.09 * s, -0.043, 1), receive
+        fore = (
+            fore.normalized()
+            .slerp(unit(-0.413 * s, -0.49, 0.60), flip)
+            .lerp(unit(-0.09 * s, -0.043, 1), receive)
         )
         return arm.normalized(), fore.normalized()
 
@@ -125,7 +132,11 @@ class Jump(FreeBody):
             land = window(u, 0.49, 0.569, 0.59, 0.724)
             board = window(u, 0.672, 0.79, 0.82, 0.923)
             dip = 0.06 + 0.89 * rebound + 0.78 * land + 0.23 * board
-            z = self.h * (1 - drop * drop + ease(u, 0.742, 0.91)) + 0.317 * air
+            z = (
+                self.h * (1 - drop * drop + ease(u, 0.742, 0.91))
+                + 0.317 * air
+                - 0.082 * arc(u, 0.123, 0.284)
+            )
             y = 0.358 - 0.605 * ease(u, 0.077, 0.279) + 0.605 * ret
             self.p.set_pelvis(
                 (0, y + 0.043 + 0.121 * dip, 0.851 + z - 0.191 * dip),
@@ -158,13 +169,13 @@ class Jump(FreeBody):
                 a[side] = Vector(
                     (s * 0.151, 0.358 - 0.605 * step + 0.605 * back, 0.067 + h)
                 )
-                tilt[side] = 18 * air + 11 * board
+                tilt[side] = 18 * air
             self.feet(a, tilt)
             self.angle = (
                 8
                 + 36 * off
-                - 95 * rebound
-                + 111 * window(u, 0.304, 0.385, 0.467, 0.551)
+                - 51 * window(u, 0.187, 0.292, 0.302, 0.392)
+                + 72 * window(u, 0.31, 0.427, 0.467, 0.577)
                 - 41 * land
                 - 36 * ret
             )
@@ -191,7 +202,7 @@ class Jump(FreeBody):
                 },
                 dict.fromkeys(self.fixed, 17 * jump),
             )
-            self.angle = 21 - 63 * dip + 79 * jump
+            self.angle = 21 - 54 * dip + 62 * jump
 
     def arms(self, u):
         for side, s in SIDES:
@@ -279,7 +290,7 @@ class Towel(Rack):
         if self.row:
             a = radians(31 - 22 * u)
             self.p.set_pelvis(
-                (0, 0.009 + 0.785 * sin(a), 0.072 + 0.789 * cos(a)),
+                (0, -0.004 + 0.78 * sin(a), 0.072 + 0.781 * cos(a)),
                 pitch_deg=-31 + 22 * u,
             )
             self.p.set_spine()
@@ -289,7 +300,7 @@ class Towel(Rack):
             update()
             for side, s in SIDES:
                 sh = self.joint("upperarm01", side)
-                pos = sh + Vector((s * 0.047, -0.507 + 0.328 * u, 0.106 - 0.123 * u))
+                pos = sh + Vector((s * 0.047, -0.507 + 0.284 * u, 0.106 - 0.123 * u))
                 top = Vector((s * 0.132, -0.472, 2.101))
                 direction = (pos - top).normalized()
                 o = self.straps[side]

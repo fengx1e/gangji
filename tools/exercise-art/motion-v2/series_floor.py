@@ -81,29 +81,42 @@ class Copenhagen(Lateral):
         for side, s in SIDES:
             spread_hand(self.p, side, s)
         self.place(1)
-        h = float(patch(self, "leg.L")[:, 2].min())
+        h = 0.4716
         self.bench = self.pf.pad(
-            "Adductor support", (0.42, 0.285, 0.069), (0, -0.622, h - 0.0355)
+            "Adductor support", (0.343, 0.216, 0.069), (0.056, -0.657, h - 0.0345)
         )
-        self.pf.box("Post", (0.08, 0.10, h - 0.069), (0, -0.622, (h - 0.069) / 2))
-        self.pf.box("Base", (0.476, 0.274, 0.043), (0, -0.622, 0.0215))
+        self.pf.box("Post", (0.072, 0.10, h - 0.069), (0.117, -0.655, (h - 0.069) / 2))
+        self.pf.box("Base", (0.315, 0.265, 0.041), (0.076, -0.655, 0.0205))
         self.extra_contacts = {"inner calf": ("leg.L", self.bench)}
 
     def place(self, u):
-        # The upper calf rests across the *front* of a narrow bench.
-        self.p.set_pelvis((0, 0, 0.245), pitch_deg=-90, roll_deg=-90)
+        self.p.set_pelvis((0, 0, 0.48), pitch_deg=-90, roll_deg=-90)
+        self.rig.rotation_quaternion = (
+            rot(12 * (1 - u)).to_quaternion() @ self.rig.rotation_quaternion
+        )
+        update()
         self.p.set_spine()
+        self.rig.location += Vector((-0.071, 0.426, 0.276)) - self.joint(
+            "upperarm01", "R"
+        )
+        update()
         self.ankle_targets = {}
         for side, s in SIDES:
-            self.joint("upperleg01", side)
             a = (
-                Vector((-0.026, -0.779, 0.344))
+                Vector((-0.026, -0.779, 0.502))
                 if s > 0
-                else Vector((-0.268, -0.734, 0.057 + 0.173 * u))
+                else Vector((-0.131, -0.702, 0.113 + 0.208 * u))
             )
-            bent_leg(self.p, side, a, unit(-1, 0, 0.28), -82, 0.025)
+            bent_leg(self.p, side, a, unit(-1, 0, 0.18), -82, 0.025)
             tilt_sole(self, side, rot(-90, "Y"))
             self.ankle_targets[side] = a
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        # The pad separates the feet. Check the load-bearing and free sides.
+        contact["elbow support"] = 1000 * abs(float(p[ids["fore.R"], 2].min()))
+        for r in ("foot", "leg"):
+            pen[r + " pair"] = 1000 * patches[r + ".L"].overlap(patches[r + ".R"])
+        pen["unloaded foot"] = max(0, 8 - 1000 * float(p[ids["foot.R"], 2].min()))
 
 
 class Chin(FreeBody):
@@ -133,16 +146,26 @@ class Book(FreeBody):
         self.place(0)
         self.h += 0.003 - float(patch(self, "leg.R")[:, 2].min())
         self.skin_patches = ("leg.L", "leg.R")
+        if self.params.get("pillow"):
+            pillow = self.pf.pad(
+                "Head rest", (0.299, 0.196, 0.23), (-0.084, 0.689, 0.115)
+            )
+            self.extra_contacts = {"head support": ("head", pillow)}
 
     def place(self, u):
         # Side-lying with both knees stacked. Rotate the upper spine alone.
         self.p.set_pelvis((0, 0, self.h), pitch_deg=-90, roll_deg=-90)
         self.p.set_spine(
             twist_z_deg=0,
-            side_y_deg=-17 * (1 - u),
+            side_y_deg=-22 * (1 - u),
             head_pitch_deg=8,
             head_yaw_deg=-49 * u,
         )
+        for name in ("neck01", "neck02", "neck03", "head"):
+            bone = self.p.pose[name]
+            bone.rotation_quaternion = (
+                bone.rotation_quaternion @ rot(9.25 * (1 - u), "Z").to_quaternion()
+            )
         for i in range(1, 6):
             p = self.p.pose["spine0" + str(i)]
             p.rotation_quaternion = (
@@ -160,19 +183,24 @@ class Book(FreeBody):
     def arms(self, u):
         for side, s in SIDES:
             sh = self.joint("upperarm01", side)
-            angle = radians(243 * u - 51) if s > 0 else 0
+            angle = radians(223 * u - 21) if s > 0 else 0
             direction = unit(-cos(angle), 0.12 * (1 - u), sin(angle))
             if s < 0:
-                target = Vector((-0.396, 0.427, 0.0274))
+                target = Vector(
+                    (-0.507 - 0.135 * u, 0.405 + 0.022 * u, 0.041 + 0.19 * (1 - u) ** 3)
+                )
                 self.palm(
-                    side, target, unit(0, 1, -0.13), unit(-1, 0, 0), unit(0, 0, 1), True
+                    side, target, unit(0, 1, 0.043), unit(-1, 0, 0), unit(0, 0, 1), True
                 )
             else:
-                self.p.pose_arm_relaxed(
+                f = min(1, u * 4)
+                self.palm(
                     side,
-                    sh + direction * 0.476,
-                    unit(0, 1, 0),
-                    unit(-sin(angle), 0, -cos(angle)),
+                    sh + direction * 0.469,
+                    unit(0, -1, 0.1),
+                    unit(-1, 0, -0.04).lerp(direction, f),
+                    unit(0, 0, -1).lerp(unit(-sin(angle), 0, -cos(angle)), f),
+                    True,
                 )
 
 
@@ -181,6 +209,7 @@ def adapt(scene, pose, body, ex, design):
     # and time curve always come from the exercise being rendered.
     from bar_land import Landmine
     from bar_legs import BarSquat
+    from bar_special import SpecialSquat
     from bench_hold import Dip
     from dynamic_press import Inverted
     from floor_balance import Quad
@@ -194,6 +223,7 @@ def adapt(scene, pose, body, ex, design):
     known = (
         Landmine,
         BarSquat,
+        SpecialSquat,
         Dip,
         Inverted,
         Quad,
@@ -256,7 +286,7 @@ class StandingCurl(FreeBody):
         self.foot_floor["L"] = None
         self.ankles["R"].x = -0.094
         self.bar = self.pf.cyl(
-            "Brace", 0.018, 0.73, (0, -0.477, 1.122), (0, 90, 0), mat="grip"
+            "Brace", 0.014, 0.73, (0, -0.477, 1.122), (0, 90, 0), mat="grip"
         )
         for sign in (-1, 1):
             self.pf.box("Upright", (0.04, 0.05, 1.14), (0.351 * sign, -0.477, 0.57))
@@ -272,7 +302,7 @@ class StandingCurl(FreeBody):
         self.p.set_pelvis((-0.076, 0.018, 0.858), pitch_deg=5)
         self.p.set_spine(head_pitch_deg=-4)
         hip = self.joint("upperleg01", "L")
-        a = radians(17 + 102 * u)
+        a = radians(23 + 96 * u)
         self.ankle_targets = {
             "L": hip
             + Vector(
@@ -283,9 +313,7 @@ class StandingCurl(FreeBody):
                 )
             )
         }
-        bent_leg(
-            self.p, "L", self.ankle_targets["L"], unit(0.08, -1, -0.1), 12 + 78 * u
-        )
+        bent_leg(self.p, "L", self.ankle_targets["L"], unit(0.08, -1, -0.1), 3 + 83 * u)
         bent_leg(self.p, "R", self.ankles["R"], unit(-0.08, -1, 0), 0)
         update()
 

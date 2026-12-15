@@ -77,6 +77,7 @@ class Handles(Rig):
     def configure(self):
         elastic(self.pf)
         self.sticks = {}
+        self.webbing = {}
         self.ties = {}
         self.extra = {}
         self.one = self.params.get("one", False)
@@ -112,7 +113,7 @@ class Handles(Rig):
                 "down": (0, -1.116, 2.177),
                 "chop": (-1.109, -0.339, 1.118),
                 "pallof": (-1.131, -0.315, 1.137),
-                "rotate": (-0.932, -0.303, 1.072),
+                "rotate": (-0.932, -0.486, 1.072),
                 "internal": (0.919, -0.34, 1.082),
             }
             self.pin = eyelet(self.pf, *where[a])
@@ -127,11 +128,19 @@ class Handles(Rig):
             if self.one and s < 0:
                 continue
             handle = self.sticks[k] = self.move(
-                self.pf.cyl("Band grip", RADIUS, 0.125, mat="grip")
+                self.pf.cyl(
+                    "Band grip", RADIUS, 0.142 if self.common else 0.159, mat="grip"
+                )
             )
             self.grip(k, handle)
-            if not self.across:
-                self.ties[k] = self.rod("Elastic cord", 0.011, "elastic")
+            if not self.across and not (self.common and s > 0):
+                self.ties[k] = self.rod(
+                    "Elastic cord", 0.005 if a == "through" else 0.007, "elastic"
+                )
+                if not self.common and a not in ("morning", "through"):
+                    self.webbing[k] = [
+                        self.rod("Handle loop", 0.0045, "grip") for i in range(4)
+                    ]
             if a == "morning":
                 self.extra[k] = [
                     self.rod("Shoulder loop", 0.012, "elastic") for i in range(2)
@@ -145,11 +154,11 @@ class Handles(Rig):
             self.trunk(
                 (0, 0.019 + 0.217 * d, 0.857 - 0.13 * d), tilt, head=-0.23 * tilt
             )
-            self.feet(self.ankles, {}, 0.286 if a == "through" else 0.12)
+            self.feet(self.ankles, {}, 0.578 if a == "through" else 0.12)
         elif a == "kneel":
-            self.trunk((0, 0.055, 0.467), -6, shrug=9 - 14 * u)
+            self.trunk((0, 0.055, 0.48), -6, shrug=9 - 14 * u)
             self.feet(
-                {k: Vector((s * 0.148, 0.413, 0.092)) for k, s in SIDES},
+                {k: Vector((s * 0.148, 0.413, 0.104)) for k, s in SIDES},
                 {"L": 131, "R": 131},
             )
         elif a == "sit":
@@ -190,18 +199,24 @@ class Handles(Rig):
             )
             self.feet(self.ankles, {})
 
+    def correct_fold(self, body, pose, u, delta):
+        if self.action in ("rotate", "internal"):
+            from cable_fold import arm_rest
+
+            arm_rest(self, body, pose, delta)
+
     def limb(self, k, s, u):
         a = self.action
         if a == "curl":
             return self.fk(
                 k,
                 s,
-                (s * 0.197, -0.031, -1),
-                rot(-11 - 128 * u) @ (-Z) - 0.096 * s * X,
+                (s * 0.291, -0.078, -1),
+                rot(-12 - 114 * u) @ (-Z) - 0.04 * s * X,
                 "supinated",
             )
         if a == "lateral":
-            f = rot((-10 - 80 * u) * s, "Y") @ (-Z)
+            f = rot((-16 - 74 * u) * s, "Y") @ (-Z)
             return self.fk(k, s, f - 0.075 * Y, f - 0.261 * Y, axis=Y)
         if a == "overhead":
             return self.fk(
@@ -224,14 +239,17 @@ class Handles(Rig):
                 "pronated",
             )
         if a == "morning":
-            pos = self.shoulders() + rot(59 * u) @ Vector((s * 0.15, -0.181, -0.109))
+            pos = self.shoulders() + rot(59 * u) @ Vector((s * 0.221, -0.185, -0.109))
             axis = unit(-0.062 * s, 0.24, -1)
             return self.attach(
                 k, pos, axis, unit(0.04 * s, -1, 0.2), unit(s * 0.8, 0.37, -1)
             ), axis
         if a == "through":
-            r = unit(-s * 0.268, 0.589 - 0.817 * u, -1)
-            return self.fk(k, s, r, r - 0.168 * Y, axis=s * X)
+            point = self.shoulders() + Vector(
+                (s * 0.049, 0.211 - 0.451 * u, -0.413 - 0.06 * sin(pi * u))
+            )
+            axis = unit(0, 1, -0.126)
+            return self.attach(k, point, axis, -Z, unit(s, 0.436, 0.05)), axis
         if a == "row":
             arm = rot(-82 + 125 * u) @ (-Z) + 0.31 * s * X
             fore = unit(0.068 * s, -1, 0.14 - 0.447 * u)
@@ -246,24 +264,28 @@ class Handles(Rig):
             return self.fk(k, s, arm, fore, "pronated")
         if a in ("pullover", "down"):
             f = rot(-136 + 123 * u) @ (-Z)
-            return self.fk(k, s, f + 0.062 * s * X, rot(-7) @ f, "pronated")
+            return self.fk(k, s, f + 0.213 * s * X, rot(-7) @ f, "pronated")
         if a in ("rotate", "internal"):
-            f = rot(41 - 96 * u if a == "internal" else -43 + 103 * u, "Z") @ (-Y)
-            return self.fk(k, s, (0.159 * s, 0.001, -1), f)
+            ang = radians(41 - 96 * u if a == "internal" else -41 + 98 * u)
+            arm = unit(-0.094, -0.152, -1)
+            fore = unit(sin(ang), -cos(ang), -0.094 * sin(ang) + 0.152 * cos(ang))
+            return self.fk(k, s, arm, fore, axis=-Z)
         if a == "apart":
             arm = rot(s * (3 + 70 * u), "Z") @ (-Y)
             fore = rot(s * (-1 + 69 * u), "Z") @ (-Y)
             return self.fk(k, s, arm - 0.078 * Z, fore + 0.043 * Z, axis=s * X)
         if self.common:
-            axis = rot(-56 + 112 * u if a == "chop" else 0, "Z") @ X
+            axis = rot(-44 + 88 * u if a == "chop" else 0, "Z") @ X
             f = axis.cross(Z)
             pos = (
                 self.shoulders()
-                + (f * (0.506 if a == "chop" else 0.232 + 0.284 * u))
+                + (f * (0.462 if a == "chop" else 0.232 + 0.284 * u))
                 - 0.065 * Z
                 + 0.071 * s * axis
             )
-            return self.attach(k, pos, axis * s, f, unit(0.48 * s, 0.171, -1)), axis * s
+            return self.attach(
+                k, pos, axis * s, f, unit(0.968 * s, 0.181, -1)
+            ), axis * s
         raise ValueError(a)
 
     def arms(self, u):
@@ -283,14 +305,36 @@ class Handles(Rig):
             if self.grounded:
                 pin = Vector((s * (self.width + 0.065), -0.094, 0.012))
             else:
-                pin = self.pin + Vector((s * 0.028, 0, 0))
-            line(self.ties[k], pin, point)
-            if self.action == "morning":
-                sh = self.shoulders() + rot(59 * u) @ Vector((s * 0.123, -0.069, 0.078))
-                back = self.shoulders() + rot(59 * u) @ Vector(
-                    (s * 0.108, 0.107, 0.044)
+                pin = self.pin + Vector(
+                    (s * (0.005 if self.action == "through" else 0.028), 0, 0.0)
                 )
-                line(self.extra[k][0], point, sh)
+            if self.common:
+                if s < 0:
+                    line(self.ties[k], pin, point + axis * 0.07)
+                continue
+            if k in self.webbing:
+                pull = (pin - point).normalized()
+                f = pull - axis * pull.dot(axis)
+                if self.action == "overhead":
+                    f -= 0.471 * Y
+                if f.length < 0.01:
+                    f = axis.orthogonal()
+                f.normalize()
+                ring = point + f * 0.133
+                for j, sign in enumerate((-1, 1)):
+                    end = point + axis * (0.076 * sign)
+                    bend = end + f * 0.055
+                    line(self.webbing[k][j * 2], end, bend)
+                    line(self.webbing[k][j * 2 + 1], bend, ring)
+            else:
+                ring = point + axis * 0.076
+            line(self.ties[k], pin, ring)
+            if self.action == "morning":
+                sh = self.shoulders() + rot(59 * u) @ Vector((s * 0.155, -0.069, 0.10))
+                back = self.shoulders() + rot(59 * u) @ Vector(
+                    (s * 0.108, 0.107, 0.067)
+                )
+                line(self.extra[k][0], point - axis * 0.076, sh)
                 line(self.extra[k][1], sh, back)
         if self.across:
             line(self.return_band, hands["L"], hands["R"])
@@ -320,12 +364,16 @@ class Legs(Rig):
             for foot in self.ankles.values():
                 foot.y = -0.414
         if a == "thrust":
-            self.bench(0.154, 0.373, 0.881, 0.299)
+            bench = self.bench(0.2845, 0.419, 0.881, 0.299)
+            self.extra_contacts["bench support"] = ("trunk", bench)
             for foot in self.ankles.values():
                 foot.y = -0.785
         if a == "kneel":
             self.free_feet()
             self.pin = eyelet(self.pf, 0, 1.177, 0.301, 0.583)
+            pad = self.pf.pad("Knee mat", (0.697, 0.405, 0.045), (0, 0.043, 0.0225))
+            for k, s in SIDES:
+                self.extra_contacts["knee support." + k] = ("leg." + k, pad)
             self.belt = Belt(self.pf, 8, 0.062)
             self.moving.extend(self.belt.parts)
         if a in ("side", "monster", "sumo"):
@@ -337,35 +385,38 @@ class Legs(Rig):
             self.posture = "hips"
             self.ankles["R"].x = -0.091
         if a == "in":
-            self.pf.cyl("Brace", 0.021, 1.223, (-0.461, -0.169, 0.614), mat="steel")
-            self.pf.box("Base", (0.219, 0.282, 0.042), (-0.461, -0.169, 0.021))
+            post = self.pf.cyl(
+                "Brace", RADIUS, 1.223, (-0.523, -0.301, 0.614), mat="steel"
+            )
+            self.grip("R", post)
+            self.pf.box("Base", (0.219, 0.282, 0.042), (-0.523, -0.301, 0.021))
         if a in ("curl", "in", "prone", "knee", "toe", "mobilize"):
             x, y, z, h = {
                 "in": (1.197, -0.233, 0.178, 0.471),
                 "prone": (0, 1.49, 0.144, 0.41),
-                "curl": (0.149, -0.689, 0.138, 1.262),
+                "curl": (0.149, -0.578, 0.138, 0.966),
                 "knee": (0.141, -0.899, 0.464, 0.651),
                 "toe": (0, -1.451, 0.119, 0.388),
                 "mobilize": (0.321, 0.837, 0.094, 0.264),
             }[a]
             self.pin = eyelet(self.pf, x, y, z, h)
+            if a == "curl":
+                brace = self.pf.cyl(
+                    "Brace", RADIUS, 0.286, (x, y, h + 0.141), mat="grip"
+                )
+                self.grip("L", brace)
             self.strings = {}
             self.cuffs = {}
             for k, s in SIDES:
                 if k == "R" and a not in ("prone", "toe"):
                     continue
-                self.strings[k] = self.rod("Elastic lead", 0.012, "elastic")
-                self.cuffs[k] = self.move(
-                    self.pf.cyl(
-                        "Ankle loop" if a != "knee" else "Knee loop",
-                        0.051 if a != "knee" else 0.076,
-                        0.064,
-                        mat="elastic",
-                    )
-                )
+                self.strings[k] = self.rod("Elastic lead", 0.007, "elastic")
+                self.cuffs[k] = Belt(self.pf, 12, 0.043 if a != "toe" else 0.036)
+                self.moving.extend(self.cuffs[k].parts)
             if a == "prone":
                 self.free_feet()
-                self.bench(-0.278, 0.496, 0.394, 1.193)
+                pad = self.bench(-0.278, 0.496, 0.331, 1.193)
+                self.extra_contacts["hip support"] = ("trunk", pad)
             if a in ("toe", "mobilize"):
                 self.free_feet()
                 self.balanced = tuple(window(t, 0, 18, 22, 89) for t in range(90))
@@ -385,11 +436,13 @@ class Legs(Rig):
             self.feet(self.ankles, {}, 0.042 + 0.719 * u, 0.144)
         elif a == "thrust":
             self.trunk((0, 0, 0), -43 - 46 * u, head=18)
-            self.rig.location += Vector((0, 0.058, 0.469)) - self.shoulders()
+            self.rig.location += (
+                Vector((0, 0.058, 0.469 + 0.006 * sin(pi * u))) - self.shoulders()
+            )
             update()
             self.feet(self.ankles, {}, 0.30 + 0.181 * u, 0.167)
         elif a == "kneel":
-            angle = radians(67 * (1 - u))
+            angle = radians(38 * (1 - u))
             self.trunk(
                 (0, 0.046 + 0.39 * sin(angle), 0.076 + 0.387 * cos(angle)),
                 12 * (1 - u),
@@ -444,15 +497,18 @@ class Legs(Rig):
                 21 if sumo else 16,
                 head=-8,
             )
-            self.feet(pos, {}, 0.834 if sumo else 0.258, 0.49 if sumo else 0.094)
+            self.feet(pos, {}, 0.789 if sumo else 0.258, 0.49 if sumo else 0.094)
         elif a in ("in", "out", "curl"):
-            self.trunk((-0.058, 0.017, 0.838), 5 if a == "curl" else 0)
+            self.trunk(
+                (-0.058, 0.017, 0.856 if a == "curl" else 0.838),
+                5 if a == "curl" else 0,
+            )
             h = self.joint("upperleg01", "L")
             if a == "curl":
                 left = (
-                    h + Vector((0.027, 0.038, -0.394)) + rot(6 + 103 * u) @ (-Z) * 0.409
+                    h + Vector((0.045, 0.027, -0.389)) + rot(24 + 95 * u) @ (-Z) * 0.406
                 )
-                angle = 8 + 87 * u
+                angle = 4 + 86 * u
             else:
                 left = (
                     h
@@ -478,7 +534,7 @@ class Legs(Rig):
             self.trunk((0, -0.016, 0.816 + 0.039 * u), 8 - 5 * u)
             self.feet(self.ankles, {"L": 10}, 0.085)
         elif a == "prone":
-            self.trunk((0, 0, 0.614), 88, head=-16)
+            self.trunk((0, 0, 0.682), 86.6, head=-16)
             self.ankle_targets = {}
             for k, s in SIDES:
                 h = self.joint("upperleg01", k)
@@ -486,9 +542,10 @@ class Legs(Rig):
                 self.ankle_targets[k] = b
                 bent_leg(self.p, k, b, unit(0.024 * s, 0.013, -1), 99 + 88 * u)
         elif a == "toe":
-            self.trunk((0, 0, 0.122), -14)
+            self.trunk((0, 0, 0.053), -14)
+            self.ground_contacts = ["trunk", "hand.L", "hand.R"]
             self.feet(
-                {k: Vector((s * 0.146, -0.82, 0.086)) for k, s in SIDES},
+                {k: Vector((s * 0.146, -0.835, 0.076)) for k, s in SIDES},
                 {"L": -43 - 43 * u, "R": -43 - 43 * u},
             )
         else:
@@ -501,15 +558,25 @@ class Legs(Rig):
                 b = self.joint("lowerleg01", k)
                 axis = (b - h).normalized()
                 pos = h.lerp(b, 0.158)
+                radius = 0.049
                 if a == "knee":
                     pos = b
+                    radius = 0.074
                 if a == "toe":
                     axis = rot(-43 - 43 * u) @ (-Y)
-                    pos = h + axis * 0.115
-                cuff.rotation_mode = "QUATERNION"
-                cuff.rotation_quaternion = Z.rotation_difference(axis)
-                cuff.location = pos
-                line(self.strings[k], pos, self.pin)
+                    pos = h + axis * 0.122
+                    radius = 0.07
+                f = (self.pin - pos).normalized()
+                if a == "prone":
+                    f -= X * (1.134 if k == "L" else -1.134)
+                r = (f - axis * f.dot(axis)).normalized()
+                j = axis.cross(r)
+                path = [
+                    pos + radius * (cos(i * pi / 6) * r + sin(i * pi / 6) * j)
+                    for i in range(12)
+                ]
+                cuff.draw(path + path[:1], axis)
+                line(self.strings[k], path[0], self.pin)
 
     def arms(self, u):
         if self.action in ("toe", "prone", "curl", "in"):
@@ -517,7 +584,7 @@ class Legs(Rig):
                 if self.action == "prone":
                     self.palm(
                         k,
-                        (s * 0.206, -0.647, 0.441),
+                        (s * 0.241, -0.786, 0.482),
                         unit(s, 0, 0.4),
                         unit(0.13 * s, 0.05, -1),
                         unit(-s, 0.03, 0),
@@ -526,29 +593,27 @@ class Legs(Rig):
                 elif self.action == "toe":
                     self.palm(
                         k,
-                        (s * 0.267, 0.216, 0.065),
+                        (s * 0.313, 0.161, 0.048),
                         unit(s, 1, 0),
                         unit(s * 0.279, 1, -0.13),
                         -Z,
                         True,
                     )
                 elif self.action == "curl" and s > 0:
-                    self.palm(
+                    self.attach(
                         k,
-                        (0.14, -0.61, 1.207),
-                        unit(s, 0, -1),
-                        unit(0, -1, 0.521),
+                        (0.149, -0.578, 1.146),
                         -Z,
-                        True,
+                        unit(0, -1, -0.063),
+                        unit(0.56, 0.035, -1),
                     )
                 elif self.action == "in" and s < 0:
-                    self.palm(
+                    self.attach(
                         k,
-                        (-0.439, -0.166, 1.106),
-                        unit(-1, 0.755, -0.205),
-                        unit(0, -1, 0.15),
-                        unit(-1, 0, 0),
-                        True,
+                        (-0.523, -0.301, 1.115),
+                        -Z,
+                        unit(-0.57, -1, 0.01),
+                        unit(-0.932, 0.5, -1),
                     )
                 else:
                     self.loose(k, s, "hips")

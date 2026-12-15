@@ -93,7 +93,7 @@ class Load(Rig):
             self.half = r
             self.disk = plate(pf, self.load, r)
             if a == "pinch":
-                plate(pf, self.load, r, 0.031)
+                plate(pf, self.load, r, -0.027)
                 self.pair = False
             if a == "neck":
                 pf.pad(
@@ -105,18 +105,24 @@ class Load(Rig):
             if a == "step":
                 self.free_feet()
             if a in ("arc", "neck"):
-                self.bench(-0.013 if a == "neck" else 0.146, 0.434, 0.312, 1.013)
+                end = 0.497 if a == "neck" else 0.776
+                self.extra_contacts["back on pad"] = (
+                    "trunk",
+                    self.bench((end - 0.102) * 0.5, 0.434, 0.292, end + 0.102),
+                )
                 for k, s in SIDES:
                     self.ankles[k] = Vector((s * 0.234, -0.535, 0.067))
             if a == "wall":
                 self.free_feet()
-                pf.box(
+                self.wall = pf.box(
                     "Foot wall",
                     (0.822, 0.061, 0.782),
-                    (0, -0.706, 0.391),
+                    (0, -0.539, 0.391),
                     mat="frame_mid",
                 )
             for k, s in SIDES:
+                if a == "wall":
+                    self.extra_contacts["feet on wall." + k] = ("foot." + k, self.wall)
                 if a == "pinch" and s < 0:
                     continue
                 if a != "press":
@@ -148,11 +154,11 @@ class Load(Rig):
                 parent=self.load,
             )
             for k, s in SIDES:
-                x = s * 0.105
+                x = s * 0.128
                 surface = pf.cyl(
                     "Carry handle",
                     RADIUS,
-                    0.109,
+                    0.128,
                     (x, 0, 0),
                     (0, 90, 0),
                     mat="grip",
@@ -161,8 +167,8 @@ class Load(Rig):
                 for sign in (-1, 1):
                     pf.box(
                         "Bag strap",
-                        (0.022, 0.018, 0.138),
-                        (x + sign * 0.048, 0, -0.065),
+                        (0.013, 0.015, 0.138),
+                        (x + sign * 0.057, 0, -0.065),
                         mat="accent",
                         parent=self.load,
                     )
@@ -171,10 +177,11 @@ class Load(Rig):
             self.free_feet()
             self.balanced = "circuit"
             self.poses = (1, 29, 54)
-            pf.cyl(
+            self.ends = {}
+            self.bag = pf.cyl(
                 "Sandbag",
-                0.139,
-                0.443,
+                0.132,
+                0.328,
                 (0, 0, 0),
                 (0, 90, 0),
                 mat="pad",
@@ -182,20 +189,20 @@ class Load(Rig):
                 bevel=0.031,
             )
             for k, s in SIDES:
-                pf.cyl(
+                self.ends[k] = pf.cyl(
                     "End",
-                    0.121,
-                    0.036,
-                    (s * 0.217, 0, 0),
+                    0.118,
+                    0.024,
+                    (s * 0.161, 0, 0),
                     (0, 90, 0),
                     mat="frame_mid",
                     parent=self.load,
                 )
                 pf.cyl(
                     "Webbing",
-                    0.141,
+                    0.134,
                     0.042,
-                    (s * 0.136, 0, 0),
+                    (s * 0.116, 0, 0),
                     (0, 90, 0),
                     mat="accent",
                     parent=self.load,
@@ -212,7 +219,7 @@ class Load(Rig):
         elif a == "roller":
             self.pf.cyl(
                 "Wrist roller",
-                0.019,
+                0.0125,
                 0.558,
                 (0, 0, 0),
                 (0, 90, 0),
@@ -222,14 +229,14 @@ class Load(Rig):
             for k, s in SIDES:
                 o = pf.cyl(
                     "Foam handle",
-                    0.022,
+                    RADIUS,
                     0.149,
                     (s * 0.192, 0, 0),
                     (0, 90, 0),
                     mat="grip",
                     parent=self.load,
                 )
-                self.grip(k, o, self.load, radius=0.022)
+                self.grip(k, o, self.load)
             self.weight = self.move(pf.empty("Roller load"))
             plate(pf, self.weight, 0.099)
             self.lead = self.rod("Roller cord", 0.005, "accent")
@@ -250,40 +257,65 @@ class Load(Rig):
         if a == "step":
             self.step_back(u, forward=True)
         elif a == "wall":
-            self.trunk((0, 0, 0.104 + 0.027 * u), -90 + 7 * u, flex=28 * u, head=17 * u)
-            self.feet(
-                {k: Vector((s * 0.156, -0.603, 0.484)) for k, s in SIDES},
-                {"L": -85, "R": -85},
-            )
+            self.trunk((0, 0, 0.034), -90 + 7 * u, flex=28 * u, head=17 * u)
+            self.ankle_targets = {}
+            for k, s in SIDES:
+                ankle = Vector((s * 0.156, -0.443, 0.448))
+                self.ankle_targets[k] = ankle
+                bent_leg(self.p, k, ankle, unit(0.097 * s, 0.035, 1), -90, 0.032)
         elif a in ("arc", "neck"):
-            self.trunk((0, 0, 0.542), -90, head=-14 + 46 * u if a == "neck" else 5)
+            self.trunk((0, 0, 0.467), -90, head=-14 + 46 * u if a == "neck" else 5)
             self.feet(self.ankles, {})
         elif a == "pinch":
             d = 1 - u
-            self.trunk((0, 0.023 + 0.249 * d, 0.854 - 0.249 * d), 58 * d, head=-13 * d)
+            self.trunk((0, 0.023 + 0.249 * d, 0.854 - 0.238 * d), 54 * d, head=-13 * d)
             self.feet(self.ankles, {})
         elif a == "sand":
-            if u < 0.284 or u > 0.744:
-                d = 1 - ease(u, 0, 0.284) + ease(u, 0.744, 1)
-                self.trunk(
-                    (0, 0.012 + 0.146 * d, 0.819 - 0.422 * d), 36 * d, head=-14 * d
+            d = self.squatting = 1 - window(u, 0, 0.273, 0.735, 1)
+            stride = window(u, 0.194, 0.308, 0.706, 0.821)
+            phase = (u - 0.257) / 0.516
+            ankles = {}
+            tilts = {}
+            for k, s in SIDES:
+                q = (phase + (0.5 if s < 0 else 0)) % 1
+                y = 0.353 * (2 * q - 0.5 - ease(q, 0.51, 0.971)) * stride
+                lift = max(0, -sin(q * 2 * pi)) * stride
+                ankles[k] = Vector(
+                    (s * (0.245 - 0.102 * stride), y - 0.049, 0.067 + 0.107 * lift)
                 )
-                self.feet(self.ankles, {}, 0.594, 0.207)
-            else:
-                self.gait((u - 0.284) / 0.46, 0.404, 0.166, 0.052, 5, 3)
+                tilts[k] = 23 * lift
+            self.trunk(
+                (
+                    0.027 * stride * sin(2 * pi * phase),
+                    0.014 + 0.117 * d,
+                    0.812 - 0.398 * d - 0.025 * stride * cos(4 * pi * phase),
+                ),
+                4 + 21 * d,
+                flex=59 * d,
+                head=-16 * d,
+            )
+            self.feet(ankles, tilts, 0.103 + 0.573 * d, 0.167)
         elif a == "bag_row":
             self.trunk((0, 0.179, 0.755), 53, head=-14)
             self.feet(self.ankles, {})
         elif a == "isometric":
-            self.trunk((0, 0, 0.137), 6, head=7)
-            self.feet(
-                {
-                    "L": Vector((0.143, -0.823, 0.087)),
-                    "R": Vector((-0.191, -0.548, 0.074)),
-                },
-                {"L": -77},
-                0.372,
-            )
+            self.trunk((0, 0, 0.089), -6, flex=13, head=10)
+            self.ankle_targets = {}
+            for k, s in SIDES:
+                ankle = (
+                    Vector((0.067, -0.843, 0.079))
+                    if s > 0
+                    else Vector((-0.311, -0.714, 0.067))
+                )
+                self.ankle_targets[k] = ankle
+                bent_leg(
+                    self.p,
+                    k,
+                    ankle,
+                    unit(0.215 * s, -0.143, 1),
+                    -72 if s > 0 else -13,
+                    0.058,
+                )
         else:
             self.stand()
 
@@ -311,62 +343,71 @@ class Load(Rig):
             self.weight.location = pos - Z * (0.934 - 0.779 * u)
             line(self.lead, pos, self.weight.location)
             for k, s in SIDES:
-                f = rot(31 * sin(7 * pi * u) * s) @ (-Y)
+                f = rot(23 * sin(6 * pi * u) * s) @ (-Y)
                 self.attach(k, pos + 0.192 * s * X, s * X, f, unit(s * 0.27, 0.15, -1))
             return
         if a == "isometric":
-            toe = self.joint("foot", "L") + Vector((0, -0.085, 0.096))
+            toe = self.joint("foot", "L") + Vector((0, -0.127, 0.091))
             for k, s in SIDES:
                 point = sh + Vector(
-                    (0.083 + s * 0.136, -0.413 + 0.147 * u, -0.381 + 0.187 * u)
+                    (0.052 + s * 0.184, -0.318 + 0.057 * u, -0.185 + 0.099 * u)
                 )
                 base = toe + 0.064 * s * X
                 direction = (base - point).normalized()
                 line(self.ties[k], base, point - 0.058 * direction)
                 self.attach(
-                    k, point, direction, unit(0, -1, 0.844), unit(s * 0.481, 0.09, -1)
+                    k, point, direction, unit(0, -0.516, 1), unit(s * 0.513, 0.62, -1)
                 )
             line(self.under, toe - 0.064 * X, toe + 0.064 * X)
             return
         if a in ("bag_curl", "bag_row"):
             if a == "bag_curl":
-                f = rot(-22 - 109 * u) @ (-Z)
-                pos = sh + Vector((0, -0.154, -0.183)) + f * 0.303
+                f = rot(-24 - 94 * u) @ (-Z)
+                pos = sh + Vector((0, -0.118 - 0.052 * u, -0.184)) + f * 0.303
             else:
-                pos = sh + Vector((0, -0.046 + 0.139 * u, -0.502 + 0.309 * u))
+                pos = sh + Vector((0, -0.169 + 0.028 * u, -0.502 + 0.283 * u))
                 f = unit(0, -0.161, -1)
             self.load.location = pos
             for k, s in SIDES:
                 self.attach(
                     k,
-                    pos + 0.105 * s * X,
+                    pos + 0.128 * s * X,
                     (-s if a == "bag_curl" else s) * X,
                     f,
-                    unit(0.29 * s, 1, -0.643 if a == "bag_curl" else 0.138),
+                    unit(1 * s, 0.477, -0.635)
+                    if a == "bag_curl"
+                    else unit(0.974 * s, 0.84, 0.348),
                 )
             return
         if a == "sand":
-            d = 1 - ease(u, 0, 0.271) + ease(u, 0.762, 1)
-            pos = sh + Vector((0, -0.236 + 0.093 * d, -0.194 - 0.272 * d))
+            d = self.squatting
+            pos = sh + Vector((0, -0.244 + 0.119 * d, -0.179 - 0.234 * d))
             self.load.location = pos
             for k, s in SIDES:
                 self.palm(
                     k,
-                    pos + Vector((0.181 * s, -0.062, -0.114)),
-                    unit(0.74 * s, 0.28, -1),
-                    unit(-s, -0.34, 0.07),
-                    Z,
+                    pos
+                    + Vector(
+                        (
+                            (0.241 + 0.025 * d + 0.008 * bell_curve(d)) * s,
+                            -0.056,
+                            -0.034 + 0.094 * d,
+                        )
+                    ),
+                    unit(1 * s, 0.218, -0.89),
+                    unit(-0.34 * s, 0.067, -1),
+                    -s * X,
                     True,
                 )
             return
         if a == "press":
-            pos = sh + Vector((0, -0.248 - 0.285 * u, -0.066))
+            pos = sh + Vector((0, -0.326 - 0.192 * u, -0.056))
             self.load.rotation_quaternion = rot(90, "Y").to_quaternion()
             self.load.location = pos
             for k, s in SIDES:
                 self.palm(
                     k,
-                    pos + Vector((s * 0.067, 0.068, -0.013)),
+                    pos + Vector((s * 0.049, 0.068, -0.013)),
                     unit(0.592 * s, 0.169, -1),
                     -Y,
                     -s * X,
@@ -374,7 +415,7 @@ class Load(Rig):
                 )
             return
         if a == "raise":
-            f = rot(-22 - 83 * u) @ (-Z)
+            f = rot(-33 - 72 * u) @ (-Z)
             pos = sh + 0.548 * f
         elif a == "arc":
             f = rot(-86 * u) @ Z
@@ -385,22 +426,37 @@ class Load(Rig):
             pos = self.joint("head") + m @ Vector((0, 0.09, 0.141))
         elif a == "wall":
             f = rot(7 + 21 * u) @ Z
-            pos = sh + Vector((0, -0.093, 0.173))
+            pos = sh + Vector((0, -0.117, 0.293))
         else:
             f = -Y
             pos = sh + Vector((0, -0.197, -0.119))
         self.load.location = pos
         self.load.rotation_quaternion = Z.rotation_difference(f)
         for k, s in SIDES:
-            aim = f if a != "neck" else unit(0.02 * s, 0.852, 0.542)
+            aim = f if a != "neck" else m @ unit(0.003 * s, 0.834, 0.567)
             self.palm(
                 k,
-                pos + X * (self.half + 0.019) * s - 0.079 * aim,
-                unit(0.918 * s, -0.125, -1),
+                pos
+                + X * (self.half + (0.036 if a == "neck" else 0.019)) * s
+                - 0.079 * aim,
+                unit(1 * s, -0.117, -0.015 if a == "neck" else -1),
                 aim - 0.172 * s * X,
                 -s * X,
                 True,
             )
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        if self.action == "sand":
+            from qa_check import signed
+
+            for k, _ in SIDES:
+                hand = p[ids["hand." + k]]
+                contact["wrap." + k] = 1000 * abs(
+                    min(
+                        float(signed(hand, obj).min())
+                        for obj in (self.bag, self.ends[k])
+                    )
+                )
 
 
 class Sliding(MatWork):
@@ -413,6 +469,19 @@ class Sliding(MatWork):
         if self.ball:
             self.r = 0.279
             self.sphere, self.skin = ball(self.pf, self, self.r, "frame")
+            if a == "wall":
+                self.extra_contacts["back support"] = ("trunk", self.skin)
+            else:
+                for k, _ in SIDES:
+                    area = "hand" if self.hanging_hands else "foot"
+                    self.extra_contacts["ball contact." + k] = (
+                        area + "." + k,
+                        self.skin,
+                    )
+            if self.hanging_hands:
+                self.level = 0.192
+                self.ground_contacts = ["foot.L", "foot.R"]
+            self.rolling = a in ("tuck", "push", "pike")
         else:
             if self.params.get("towel"):
                 self.towel = self.move(
@@ -427,14 +496,14 @@ class Sliding(MatWork):
                 }
         if a == "wall":
             self.pf.box(
-                "Back wall", (0.865, 0.045, 1.573), (0, 0.707, 0.786), mat="frame_mid"
+                "Back wall", (0.865, 0.045, 1.573), (0, 0.639, 0.786), mat="frame_mid"
             )
             for v in self.ankles.values():
-                v.y = -0.433
+                v.y = -0.36
 
     def place(self, u):
         if self.action == "wall":
-            self.trunk((0, 0.013, 0.785 - 0.323 * u), -3)
+            self.trunk((0, 0.013 + 0.009 * u, 0.785 - 0.323 * u), -3)
             self.feet(self.ankles, {}, 0.216)
         elif self.action == "adduct":
             self.trunk((0.044, 0.035, 0.458 - 0.159 * u), 11 + 14 * u, head=-6)
@@ -448,22 +517,24 @@ class Sliding(MatWork):
             )
         else:
             super().place(u)
-            if self.ball and self.action == "tuck":
-                # Roll the sphere from the distal shin to the top of the foot.
-                # The knee stays in front of the ball as it closes.
+            if self.ball and self.rolling:
+                # Support the instep. Plantar flexion follows the rolling
+                # surface as the knees fold or the pelvis rises.
                 for k, s in SIDES:
                     hip = self.joint("upperleg01", k)
-                    knee = hip + rot(3 - 109 * u) @ Y * 0.393
-                    z = 0.619 + 0.068 * u
-                    ankle = Vector(
-                        (
-                            s * 0.107,
-                            knee.y + sqrt(max(0.027, 0.413**2 - (z - knee.z) ** 2)),
-                            z,
-                        )
-                    )
-                    bent_leg(self.p, k, ankle, unit(0.034 * s, -0.061, -1), 76 + 47 * u)
+                    h = 0.609
+                    reach = sqrt(0.804**2 - (hip.z - h) ** 2)
+                    tuck = u if self.action == "tuck" else 0
+                    ankle = Vector((s * 0.116, hip.y + reach * (1 - 0.55 * tuck), h))
                     self.ankle_targets[k] = ankle
+                    bent_leg(
+                        self.p,
+                        k,
+                        ankle,
+                        unit(0.119 * s, -0.12, -1),
+                        142 - 24 * tuck,
+                        0.037,
+                    )
             if self.action == "curl" and not self.ball and not hasattr(self, "towel"):
                 hip = self.joint("upperleg01", "R")
                 end = hip + unit(-0.04, -0.516, 0.531) * 0.798
@@ -471,24 +542,15 @@ class Sliding(MatWork):
                 bent_leg(self.p, "R", end, unit(0, 0.49, 0.42), -70)
         if self.ball:
             if self.action == "wall":
-                pos = Vector((0, 0.407, 1.158 - 0.214 * u))
+                pos = Vector((0, 0.339, 1.158 - 0.214 * u))
             elif self.hanging_hands:
                 pos = Vector((0, -0.364, self.r))
             else:
                 a = self.center("foot")
-                pos = Vector(
-                    (
-                        0,
-                        a.y
-                        + (
-                            -0.021
-                            if self.supine
-                            else -0.116
-                            + (0.245 if self.action == "tuck" else 0.094) * u
-                        ),
-                        self.r,
-                    )
-                )
+                y = a.y - 0.073
+                if self.rolling:
+                    y = 1.153 if self.action == "push" else self.roll_to_contact(a.y)
+                pos = Vector((0, y, self.r))
             self.sphere.location = pos
             turn = (pos.z - 1.16) / self.r if self.action == "wall" else -pos.y / self.r
             self.sphere.rotation_quaternion = rot(turn * 180 / pi).to_quaternion()
@@ -498,8 +560,34 @@ class Sliding(MatWork):
             for k, o in self.discs.items():
                 ankle = self.joint("foot", k)
                 o.location = Vector(
-                    (ankle.x, ankle.y - (0.142 if self.saw else 0), 0.011)
+                    (ankle.x, ankle.y + (0.001 if self.saw else 0.018), 0.011)
                 )
+
+    def roll_to_contact(self, y):
+        """Find the last point of tangency between the instep and a ground ball."""
+        import numpy as np
+        from qa_check import geometry
+        from studio import update
+
+        mask = self.body.modifiers["Hide helpers"]
+        hidden = mask.show_viewport
+        if not hidden:
+            mask.show_viewport = True
+            update()
+        try:
+            _, points = geometry(self.body)
+        finally:
+            if not hidden:
+                mask.show_viewport = False
+                update()
+        x, front, z = points.T
+        dz = z - self.r
+        radius = self.r + 0.001
+        cross = radius**2 - x * x - dz * dz
+        eligible = (front > y - 0.174) & (cross > 0)
+        if not eligible.any():
+            return y + 0.129
+        return float(np.max(front[eligible] + np.sqrt(cross[eligible])))
 
     def arms(self, u):
         if self.action in ("wall", "adduct"):
@@ -509,7 +597,7 @@ class Sliding(MatWork):
             super().arms(u)
 
     def on_hand(self, k, s, u):
-        wrist = self.sphere.location + Vector((s * 0.187, 0.054, 0.258))
+        wrist = self.sphere.location + Vector((s * 0.184, 0.054, 0.247))
         self.palm(
             k,
             wrist,
@@ -538,19 +626,23 @@ class Throw(Rig):
         for k, s in SIDES:
             cradle(self.p, k, 0.265)
         a = self.action
+        if a == "wallball":
+            self.poses = (1, 18, 45)
         if a == "slam":
+            for s in self.ankles.values():
+                s.x *= 1.47
             self.poses = (1, 33, 60)
             return
         lateral = a == "side"
         height = 2.83 if a == "wallball" else 2.09
         self.face = Vector((1.704, 0, 0)) if lateral else Vector((0, -1.31, 0))
         at = (
-            Vector((1.581, -0.26, 1.311))
+            Vector((1.516, -0.29, 1.311))
             if lateral
             else Vector(
                 (
                     0,
-                    -1.188,
+                    -1.122,
                     2.467 if a == "wallball" else 1.67 if a == "overhead" else 1.32,
                 )
             )
@@ -566,7 +658,7 @@ class Throw(Rig):
             "Wall target",
             0.231,
             0.016,
-            at + (0.083 * X if lateral else -0.083 * Y),
+            at + (0.15 * X if lateral else -0.15 * Y),
             (0, 90, 0) if lateral else (90, 0, 0),
             mat="accent",
         )
@@ -580,8 +672,13 @@ class Throw(Rig):
         self.reach = r = window(u, 0.212, 0.364, 0.644, 0.853)
         if a == "slam":
             self.low = d = 1 - window(u, 0.0, 0.273, 0.527, 0.724)
-            self.trunk((0, 0.021 + 0.208 * d, 0.856 - 0.361 * d), 58 * d, head=-15 * d)
-            self.feet(self.ankles, {}, 0.686, 0.352)
+            self.trunk(
+                (0, 0.021 + 0.109 * d, 0.846 - 0.443 * d),
+                25 * d,
+                flex=49 * d,
+                head=-15 * d,
+            )
+            self.feet(self.ankles, {}, 0.63, 0.257)
         elif a == "wallball":
             self.squat(wind + 0.223 * window(u, 0.628, 0.767, 0.782, 0.966), tilt=17)
         elif a == "side":
@@ -606,8 +703,6 @@ class Throw(Rig):
         r = self.reach
         if a == "slam":
             start = Vector((0, -0.447, self.r))
-            ease(u, 0.0, 0.339)
-            ease(u, 0.431, 0.626)
             pitch = track(
                 u,
                 [
@@ -622,8 +717,11 @@ class Throw(Rig):
                 ],
             )
             f = rot(pitch) @ (-Z)
-            target = sh + f * 0.551
+            target = sh + f * 0.548
             target = target.lerp(start, 1 - window(u, 0.0, 0.138, 0.57, 0.743))
+            offset = target - sh
+            if offset.length > 0.558:
+                target = sh + offset.normalized() * 0.558
             center = target.copy()
             if u >= 0.546:
                 d = min(1, (u - 0.546) / 0.122)
@@ -638,16 +736,16 @@ class Throw(Rig):
                 target = sh + f * 0.539
                 axis = X
             elif a == "side":
-                f = rot(14 - 64 * w + 46 * r, "Z") @ (-Y)
-                axis = rot(14 - 64 * w + 46 * r, "Z") @ X
+                f = rot(3 - 52 * w + 52 * r, "Z") @ (-Y)
+                axis = rot(3 - 52 * w + 52 * r, "Z") @ X
                 target = (
-                    sh + f * (0.362 + 0.142 * r) - Z * (0.138 + 0.113 * w - 0.103 * r)
+                    sh + f * (0.389 + 0.108 * r) - Z * (0.138 + 0.113 * w - 0.103 * r)
                 )
             else:
                 f = unit(0, -1, 1.724 * r if a == "wallball" else 0.092)
                 axis = X
                 target = (
-                    sh + f * (0.287 - 0.053 * w + 0.256 * r) - Z * (0.061 * (1 - r))
+                    sh + f * (0.317 - 0.035 * w + 0.227 * r) - Z * (0.061 * (1 - r))
                 )
             center = target.copy()
             if 0.364 < u < 0.644:
@@ -660,10 +758,34 @@ class Throw(Rig):
         self.ball.location = center
         self.ball.rotation_quaternion = rot(-115 * self.reach).to_quaternion()
         for k, s in SIDES:
-            wrist = target + axis * s * 0.141 - f * 0.096
-            self.palm(
-                k, wrist, unit(s, 0.28, -0.694), f - 0.39 * s * axis, -axis * s, True
+            loose = min(1, (center - target).length / 0.092)
+            wrist = (
+                target
+                + axis * s * (0.197 + (0.081 if a == "side" else 0.017) * loose)
+                - f * 0.088
             )
+            self.palm(
+                k,
+                wrist,
+                axis * s - f * 0.15 - Z * 0.61,
+                f + 0.045 * s * axis,
+                -axis * s,
+                True,
+            )
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        held = (
+            (u < 0.546 or u > 0.765)
+            if self.action == "slam"
+            else (u <= 0.364 or u >= 0.644)
+        )
+        if held:
+            from qa_check import signed
+
+            for k, _ in SIDES:
+                contact["catch." + k] = abs(
+                    float(signed(p[ids["hand." + k]], self.skin).min()) * 1000
+                )
 
 
 def sled(rig):
@@ -699,7 +821,7 @@ def sled(rig):
         if rig.action == "push":
             pf.cyl(
                 "Upright",
-                0.019,
+                0.012,
                 1.022,
                 (s * 0.254, 0.283, 0.612),
                 mat="steel",
@@ -707,13 +829,13 @@ def sled(rig):
             )
             handle = pf.cyl(
                 "Sled handle",
-                0.021,
+                RADIUS,
                 0.293,
                 (s * 0.254, 0.283, 0.972),
                 mat="grip",
                 parent=carrier,
             )
-            rig.grip(k, handle, carrier, radius=0.021)
+            rig.grip(k, handle, carrier)
     return carrier
 
 
@@ -743,10 +865,10 @@ class Traverse(Rig):
                 )
         if a == "climb":
             self.rope = self.pf.cyl(
-                "Climbing rope", 0.018, 2.631, (0, -0.266, 1.32), mat="accent"
+                "Climbing rope", RADIUS, 2.631, (0, -0.266, 1.32), mat="accent"
             )
             for k, s in SIDES:
-                self.grip(k, self.rope, radius=0.018)
+                self.grip(k, self.rope)
         if a in ("pull", "tow", "wave"):
             if a == "wave":
                 self.pf.box("Rope anchor", (0.31, 0.22, 0.132), (0, -2.06, 0.066))
@@ -755,13 +877,13 @@ class Traverse(Rig):
                 self.ties[k] = [
                     self.rod(
                         "Rope section",
-                        0.021 if a == "wave" else 0.014,
+                        (0.014 if not i else 0.021) if a == "wave" else 0.014,
                         "frame_mid" if a == "wave" else "accent",
                     )
-                    for _ in range(14 if a == "wave" else 1)
+                    for i in range(14 if a == "wave" else 1)
                 ]
-                grip = self.move(self.pf.cyl("Rope end", 0.017, 0.156, mat="grip"))
-                self.grip(k, grip, radius=0.017)
+                grip = self.move(self.pf.cyl("Rope end", RADIUS, 0.156, mat="grip"))
+                self.grip(k, grip)
         if a == "pull":
             self.poses = (1, 21, 43)
 
@@ -775,22 +897,31 @@ class Traverse(Rig):
             for k, s in SIDES:
                 t = (u + (0.5 if s < 0 else 0)) % 1
                 lift = sin(pi * max(0, t * 2 - 1))
-                y = 0.195 + 0.641 * (2 * t - 0.54 - ease(t, 0.508, 0.966))
-                feet[k] = Vector((s * 0.144, y, 0.121 + 0.062 * t + 0.158 * lift))
-                tilts[k] = 28 + 45 * t - 49 * ease(t, 0.739, 1)
+                y = 0.071 + 0.43 * (2 * t - 0.54 - ease(t, 0.508, 0.966))
+                tilts[k] = 19 + 65 * t - 65 * ease(t, 0.702, 1)
+                h = (
+                    min(
+                        0.067
+                        + 0.157 * sin(tilts[k] * pi / 180)
+                        - 0.015 * sin(tilts[k] * pi / 180) ** 2,
+                        0.19,
+                    )
+                    + 0.092 * lift
+                )
+                feet[k] = Vector((s * 0.144, y, h))
             self.feet(feet, tilts, 0.096, 0.075)
         elif a == "climb":
             t = 2 * u % 1
             flex = window(t, 0, 0.339, 0.483, 1)
             self.trunk(
-                (0, 0.026, 0.671 + 0.431 * ease(u, 0, 0.81) - 0.431 * ease(u, 0.82, 1)),
+                (0, 0.026, 0.85 + 0.428 * window(u, 0, 0.514, 0.562, 1)),
                 -7,
                 head=-12,
             )
             self.feet(
                 {
                     k: self.joint("upperleg01", k)
-                    + Vector((-s * 0.062, -0.233, -0.699 + 0.358 * flex + 0.079 * s))
+                    + Vector((-s * 0.063, -0.234, -0.703 + 0.341 * flex + 0.038 * s))
                     for k, s in SIDES
                 },
                 {"L": 17, "R": -19},
@@ -819,9 +950,9 @@ class Traverse(Rig):
                 continue
             if a == "climb":
                 sh = self.joint("upperarm01", k)
-                pos = Vector((0, -0.266, sh.z + 0.223 + s * 0.158 * cos(4 * pi * u)))
+                pos = Vector((0, -0.266, sh.z + 0.238 + s * 0.116 * cos(4 * pi * u)))
                 self.attach(
-                    k, pos, -Z, unit(-s * 0.38, -1, 0.733), unit(0.584 * s, 0.318, -1)
+                    k, pos, -Z, unit(-s * 0.38, -1, 0.733), unit(1 * s, 0.237, -0.272)
                 )
                 continue
             if a == "wave":
@@ -847,7 +978,7 @@ class Traverse(Rig):
             grip.location = point
             grip.rotation_mode = "QUATERNION"
             grip.rotation_quaternion = Z.rotation_difference(axis)
-            p = point
+            p = point + axis * 0.076
             for i, o in enumerate(self.ties[k], 1):
                 q = i / len(self.ties[k])
                 nxt = point.lerp(end, q)
@@ -861,6 +992,14 @@ class Traverse(Rig):
                     )
                 line(o, p, nxt)
                 p = nxt
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        if self.action == "push":
+            for k, s in SIDES:
+                if (u + (0.5 if s < 0 else 0)) % 1 <= 0.5:
+                    contact["takeoff." + k] = abs(
+                        1000 * float(p[ids["foot." + k], 2].min())
+                    )
 
 
 PATTERNS.update(throw=Throw, rope=Traverse)
@@ -903,7 +1042,7 @@ class Tire(Rig):
         self.swing = self.action == "swing"
         pf = self.pf
         if self.swing:
-            self.tire.location = (0, -0.911, 0.137)
+            self.tire.location = (0, -1.485, 0.135)
             self.poses = (1, 25, 46)
             self.mallet = self.move(pf.empty("Rubber training mallet"))
             self.mallet.rotation_mode = "QUATERNION"
@@ -942,101 +1081,129 @@ class Tire(Rig):
             self.trunk(
                 (0, 0.219 - 0.175 * self.up, 0.602 + 0.234 * self.up),
                 51 - 48 * self.up,
-                yaw=self.s * 12 * self.up,
-                twist=self.s * 19 * self.up,
+                yaw=self.s * 8 * self.up,
+                twist=self.s * 11 * self.up,
                 head=-11 * (1 - self.up),
             )
             self.feet(self.ankles, {}, 0.463, 0.234)
             return
-        # Track forward with the athlete. The next repetition begins with
-        # the same relative tire position after the follow-through.
-        self.angle = q = track(
+        # Support the tread on its far edge. As the centre crosses
+        # the pivot, track the athlete walking to the other face.
+        q = self.angle = track(
             u,
             [
-                (0, 0.0),
-                (0.067, 0.033),
-                (0.284, 0.79),
-                (0.451, 1.312),
-                (0.636, 1.889),
-                (0.773, pi),
-                (0.85, pi),
-                (1, pi),
+                (0, 0.119),
+                (0.047, 0.125),
+                (0.275, 0.737),
+                (0.46, 1.286),
+                (0.603, 1.72),
+                (0.772, pi - 0.079),
+                (0.852, pi + 0.119),
+                (1, pi + 0.119),
             ],
         )
-        self.progress = p = ease(u, 0.243, 0.99)
+        advance = ease(u, 0.192, 0.743)
         self.tire.location = Vector(
             (
                 0,
-                -1.246 + 0.526 * cos(q) + 1.052 * p,
-                0.134 * abs(cos(q)) + 0.539 * sin(q),
+                -1.005 - 0.545 * (cos(0.119) - cos(q)) + 1.09 * cos(0.119) * advance,
+                0.135 * abs(cos(q)) + 0.552 * abs(sin(q)),
             )
         )
         self.tire.rotation_quaternion = rot(q * 180 / pi).to_quaternion()
-        self.sink = d = 1 - window(u, 0.042, 0.409, 0.822, 1)
-        self.trunk((0, 0.056 + 0.148 * d, 0.809 - 0.344 * d), 19 + 39 * d, head=-18 * d)
+        d = 1 - window(u, 0.025, 0.407, 0.768, 0.998)
+        self.sink = d
+        self.trunk(
+            (0, -0.055 + 0.199 * d, 0.777 - 0.405 * d),
+            17 + 8 * d,
+            flex=58 * d,
+            head=-34 * d,
+        )
         ankles = {}
         for k, s in SIDES:
-            sweep = 0.439 * window(
+            step = window(
                 u,
-                0.21 if s > 0 else 0.466,
-                0.427 if s > 0 else 0.691,
-                0.521 if s > 0 else 0.751,
-                0.781 if s > 0 else 0.996,
+                0.24 if s > 0 else 0.41,
+                0.44 if s > 0 else 0.61,
+                0.525 if s > 0 else 0.72,
+                0.735 if s > 0 else 0.914,
             )
             ankles[k] = Vector(
-                (
-                    s * 0.197,
-                    -0.034 - 0.46 * sweep,
-                    0.067 + 0.073 * abs(sin(2 * pi * sweep)),
-                )
+                (s * 0.224, -0.027 - 0.133 * step, 0.067 + 0.068 * bell_curve(step))
             )
-        self.feet(ankles, {}, 0.412, 0.236)
+        self.feet(ankles, {}, 0.601, 0.242)
 
     def arms(self, u):
         if self.swing:
             sign = self.s
-            t = u * 2 % 1
             sh = self.shoulders()
-            arc = rot(-self.up * sign * 21, "Z") @ rot(-66 - 105 * self.up) @ (-Z)
+            r = self.up
+            basis = rot(11 * sign * r, "Z") @ rot(-66 - 96 * r)
+            arc = basis @ (-Z)
             pos = sh + Vector(
-                (
-                    sign * 0.281 * self.up,
-                    -0.251 + 0.167 * self.up,
-                    -0.427 + 0.496 * self.up,
-                )
+                (0.091 * sign * r, -0.307 - 0.009 * r, -0.194 + 0.246 * r)
             )
-            pos.z += 0.319 * (1 - self.up) - 0.079 * self.up
             self.mallet.location = pos
             self.mallet.rotation_quaternion = Z.rotation_difference(arc)
             for k, s in SIDES:
-                off = s * 0.073 + 0.189 * self.up * (s > 0)
+                off = s * 0.071 + 0.057 * r * (s > 0)
                 point = pos + arc * off
                 self.attach(
                     k,
                     point,
                     -arc,
-                    unit(-s * 0.298, -0.825, 0.267),
-                    unit(0.763 * s, 0.357, -1),
+                    basis @ unit(-0.173 * s, 1, 0),
+                    unit(1 * s, -0.074, -0.527),
                 )
             return
-        contact = self.tire.location + self.tire.rotation_quaternion @ Vector(
-            (0, 0.469, -0.085)
-        )
-        released = window(u, 0.461, 0.696, 0.811, 0.994)
+        turn = window(u, 0.292, 0.512, 0.68, 0.885)
+        release = window(u, 0.521, 0.667, 0.91, 0.998)
+        q = self.angle if u < 0.713 else self.angle - pi
+        basis = rot(q * 180 / pi)
         for k, s in SIDES:
             sh = self.joint("upperarm01", k)
-            point = contact + s * 0.197 * X
+            rim = Vector(
+                (
+                    0.192 * s,
+                    0.553 - 0.159 * turn,
+                    -0.19
+                    - 0.011 * turn
+                    - 0.011 * bell_curve(turn)
+                    + 0.008 * window(turn, 0.342, 0.499, 0.783, 0.957),
+                )
+            )
+            contact = self.tire.location + basis @ rim
+            retract = window(u, 0.493, 0.647, 0.866, 0.96)
+            recovery = ease(u, 0.627, 0.87)
+            away = sh + unit(0.34 * s, -0.441 + 0.424 * recovery, -0.72) * 0.438
+            point = contact.lerp(away, release)
+            point.y += 0.063 * retract * (1 - recovery)
             delta = point - sh
-            wrist = sh + delta.normalized() * min(0.479, delta.length)
-            wrist = wrist.lerp(sh + unit(0.365 * s, -0.883, -0.379) * 0.438, released)
-            t = ease(u, 0.288, 0.53)
-            self.palm(
-                k,
-                wrist,
-                unit(0.623 * s, 0.726, -1),
-                unit(0.086 * s, -1 + 0.75 * t, 0.056 + 0.893 * t),
-                unit(0, -t, 1 - t),
-                True,
+            wrist = sh + delta.normalized() * min(0.478, delta.length)
+            world = rot(min(q, 1.56) * 180 / pi) @ rot(s * 109 * turn, "Z")
+            if u > 0.556:
+                a = rot(1.56 * 180 / pi) @ rot(109 * s, "Z")
+                b = rot(0.119 * 180 / pi)
+                world = (
+                    a.to_quaternion()
+                    .slerp(b.to_quaternion(), ease(u, 0.556, 0.881))
+                    .to_matrix()
+                )
+            direction = world @ (-Y)
+            normal = world @ Z
+            self.palm(k, wrist, unit(1 * s, 0.276, -0.365), direction, normal, True)
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        # Measure both hands against the individual tread blocks, including
+        # the handover from supporting underneath to pushing the sidewall.
+        if self.swing or u > 0.505:
+            return
+        from qa_check import signed
+
+        for k, _ in SIDES:
+            skin = p[ids["hand." + k]]
+            contact["rim." + k] = abs(
+                1000 * min(float(signed(skin, obj).min()) for obj in self.tire.children)
             )
 
 
