@@ -1,0 +1,149 @@
+"""Press stations. The pivot-to-grip vector defines the initial direction of travel."""
+
+from math import pi
+
+from geometry import beam, box, chrome, cross, gun, path, satin, sides, steel, turn
+from hardware import bolt, chassis, grip, loaded, pad, pivot, seatpost
+from machines import brace, drive, peg, stack, tower
+
+
+def pressing_seat(x=0.163, back=0.19, z=0.493):
+    seatpost(x, z)
+    x0 = x + 0.18
+    x1 = x0 + back
+    pad((x0, 0, z + 0.091), (x1, 0, z + 0.851), 0.313, 0.105)
+    beam((x0 + 0.062, 0, 0.075), (x0 + 0.062, 0, z + 0.167), 0.085, 0.087)
+    beam((x0 + 0.073, 0, z + 0.091), (x1 + 0.073, 0, z + 0.814), 0.083, 0.08)
+    bolt(x0 + 0.073, -0.045, z + 0.118)
+
+
+def press_model(style, stacked):
+    # Pivot X,Z and grip X,Z. For the same user facing -X, the tangent differs by model.
+    px, pz, gx, gz, bk = {
+        "level": (-0.143, 1.923, -0.193, 1.034, 0.101),
+        "incline": (0.409, 1.973, -0.215, 1.133, 0.327),
+        "decline": (-0.566, 1.952, -0.209, 1.012, 0.063),
+        "shoulder": (0.56, 1.485, -0.174, 1.269, 0.152),
+    }[style]
+    shoulder = style == "shoulder"
+    incline = style == "incline"
+    slope = (px - gx) / (pz - gz)
+    assert {
+        "level": abs(slope) < 0.15,
+        "incline": 0.5 < slope < 1,
+        "decline": slope < -0.25,
+        "shoulder": slope > 2.6,
+    }[style]
+    chassis(-0.641, 0.755, 1.359, 1.295)
+    pressing_seat(0.109, bk, 0.499)
+    for a in sides:
+        y = a * 0.491
+        box((0.052, y, 0.066), (1.412, 0.099, 0.083))
+        if style == "decline":
+            path([(0.709, y, 0.067), (0.675, y, 1.32), (0.267, y, pz), (px, y, pz)], 0.087, 0.095)
+            brace(0.64, 1.245, px + 0.047, pz, y)
+            brace(0.309, 0.066, 0.678, 0.681, y)
+        elif incline:
+            path([(0.659, y, 0.074), (0.637, y, 1.513), (px, y, pz)], 0.085, 0.104)
+            brace(-0.268, 0.074, 0.579, 1.618, y)
+        elif shoulder:
+            path([(0.559, y, 0.06), (0.644, y, 1.107), (px, y, pz)], 0.085, 0.108)
+            brace(-0.151, 0.074, 0.633, 1.129, y)
+        else:
+            path([(0.661, y, 0.073), (0.434, y, 1.443), (px, y, pz)], 0.088, 0.104)
+            brace(-0.374, 0.067, 0.406, 1.44, y)
+        pivot(px, y, pz, 0.179, 0.071)
+        ay = a * 0.411
+        midx = px + (gx - px) * 0.57
+        midz = pz + (gz - pz) * 0.57
+        bend = -0.106 if not shoulder else 0
+        arm = [(px, ay, pz), (midx + bend, ay, midz + (0.119 if shoulder else 0.01)), (gx, ay, gz)]
+        path(arm, 0.066, 0.076, satin, 0.011, "Press arm")
+        bolt(gx, ay + a * 0.035, gz)
+        cross(gx, 0.324 * a, gz, 0.191, 0.016, satin, n="Handle spindle")
+        grip((gx, a * 0.373, gz), (gx - 0.012, 0.206 * a, gz))
+        if shoulder:
+            grip((gx, 0.391 * a, gz), (gx - 0.147, 0.391 * a, gz - 0.018))
+        else:
+            grip((gx - 0.012, 0.211 * a, gz), (gx - 0.042, 0.211 * a, gz + 0.117))
+        if stacked:
+            if incline or style == "decline":
+                # Independent stacks behind the arm bearings.
+                X = 0.773
+                Y = 0.736 * a
+                with turn((X, Y, 0), (0, 0, 1), -pi / 2):
+                    stack(X, Y, 1.854)
+                beam((X, Y, 0.076), (0.698, y, 0.071), 0.086, 0.083)
+                drive(px, 0.603 * a, pz, px, 0.458 * a, 0.106)
+                box(((X + px) / 2, 0.604 * a, 0.079), (X - px + 0.06, 0.096, 0.083), n="Return channel")
+            elif a == 1:
+                tower(0.118, 0.794, 1.737)
+                drive(px, 0.584 * a, pz, 0.168, 0.463 * a, 0.114)
+        else:
+            # The loaded end rises through the first part of the press.
+            lx = min(px - 0.305, midx - 0.136) if not shoulder else -0.103
+            lz = midz + 0.113 if not shoulder else gz + 0.294
+            assert lx < px
+            armX, _, armZ = arm[1]
+            mount = (armX, ay, armZ)
+            path([mount, (lx, ay, lz)], 0.074, 0.082, satin, 0.008, "Loading arm")
+            cross(lx, 0.511 * a, lz, 0.25, 0.032, gun)
+            loaded(lx, 0.642, lz, a, 1, 0.202)
+            for z in [0.36, 0.837]:
+                dx = 0.66
+                cross(dx, y + a * 0.167, z, 0.359, 0.025, chrome, "Storage peg")
+                link = {
+                    "level": 0.661 - 0.227 * (z - 0.073) / 1.37,
+                    "incline": 0.646,
+                    "decline": 0.678,
+                    "shoulder": 0.559 + 0.085 * (z - 0.06) / 1.047,
+                }[style]
+                if abs(dx - link) > 0.03:
+                    beam((link, y, z), (0.683, y, z), 0.073, 0.061)
+        for x in [-0.632, 0.743]:
+            bolt(x, y + a * 0.049, 0.073)
+    if stacked and not incline and style != "decline":
+        # A single stack couples both arms through a transverse axle.
+        cross(px, 0, pz, 0.956, 0.044, gun, "Link shaft")
+    elif not shoulder:
+        box((px + 0.052, 0, pz + 0.017), (0.069, 0.987, 0.064), steel, n="Crown")
+    cross_x = {"level": 0.536, "incline": 0.652, "decline": 0.69, "shoulder": 0.629}[style]
+    box((cross_x, 0, 0.856), (0.093, 1.028, 0.094), n="Rear crossmember")
+    if not shoulder:
+        # Low, rubber-faced initiation lever.
+        pivot(-0.116, 0, 0.169, 0.098, 0.043)
+        box((-0.119, 0, 0.115), (0.074, 0.076, 0.133))
+        beam((-0.116, 0, 0.17), (-0.391, 0, 0.224), 0.036, 0.051, satin)
+        peg(-0.394, 0, 0.224, 0.348)
+
+
+def press_plate():
+    press_model("level", False)
+
+
+def press_pin():
+    press_model("level", True)
+
+
+def upperpress_plate():
+    press_model("incline", False)
+
+
+def upperpress_pin():
+    press_model("incline", True)
+
+
+def lowerpress_plate():
+    press_model("decline", False)
+
+
+def lowerpress_pin():
+    press_model("decline", True)
+
+
+def shoulder_plate():
+    press_model("shoulder", False)
+
+
+def shoulder_pin():
+    press_model("shoulder", True)

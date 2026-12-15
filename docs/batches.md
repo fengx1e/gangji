@@ -67,7 +67,7 @@ Android 的 WebDAV 使用用户提供的已存在 HTTPS 目录，PUT 唯一文�
 ## 排程日历与器材对照
 
 - 「训练 → 排程与轮换」可点月份展开、收起月历，左右滑动切换周或月。固定星期点日期选择每周计划，轮换只显示已确定的下一练。改期时沿用同一日历，原有安排被替换前会显示提示。直接点完成保留当前轮换进度。
-- 「我的 → 我的健身房 → 编辑」可浏览 95 类器材。34 类配有 Wikimedia Commons 实拍（约 2.15 MiB），其余 61 类使用本地 AI 示意图。点「只看实拍」筛选，进入详情可放大并展开摄影署名。详见[器材结构复核](equipment-review.md)和[逐图许可](../android/src/main/assets/licenses/gear-photos.txt)。31 类支持登记配重，8 类展示整机实拍，5 类提供两种整机示意，其余 18 类展示一种整机示意。配重特写为通用示意。可参考同一类推肩机的[挂片结构](https://shop.lifefitness.com/products/hammer-strength-plate-loaded-iso-lateral-shoulder-press)和[插销配重结构](https://www.lifefitness.com/en-us/catalog/strength-training/selectorized/hammer-strength-select-shoulder-press)。
+- 「我的 → 我的健身房 → 编辑」可浏览 95 类器材的 Blender 双视角图。31 类可以分别查看挂片式与插片式整机，切换视角和放大图片不会修改已登记的配重。34 类另有 Wikimedia Commons 实拍，点「只看实拍」筛选。详见[器材结构复核](equipment-review.md)和[逐图许可](../android/src/main/assets/licenses/gear-photos.txt)。
 - 场地计数按内置动作 ID 去重。当前总表 1,068 个动作，未选器材时有 238 个无需专用器材的动作。仅哑铃 339 个，哑铃加平板凳 399 个，预览的街角健身房 632 个。多件器材必须齐全，选「不限场地」可查看自定义动作。Android 读取本地图片，鸿蒙及单文件预览将配图内嵌进样式，不新增网络请求。
 - 每个场地的可选 loading 字段按已选器械代码保留 plate、pin、both。旧场地未指定时仍按原规则筛选。动作总表中 12 个动作的编号、中文名或英文名明确指定配重方式，按场地排除不匹配的款式。未标明的动作不推断配重结构。勾选器材信息生成复盘提示词时会带入款式。
 - 结构复核将排程视图与排程读取放入 schedule.js，文件夹和课表仍在 planning.js。gear-art.js 维护示意图和配重特写，gear-photos.js 提供实拍和署名，gear-guide.js 维护识别提示，gyms.js 处理选择和过滤。Android 与鸿蒙共享 GymProfiles 校验和备份合并规则。运行 `node harmony/test/schedule-gym.cjs` 检查跨年改期、取消、冲突、轮换、窄屏和配重登记。设备端桌面组件仍需真机复核。
