@@ -3,10 +3,8 @@
 (function () {
   const LIST = window.EXERCISE_LIST || [];
   const LEGACY = window.LEGACY_EXERCISE_KEYS || {};
-  const ATTRIBUTION = window.EXERCISE_ATTRIBUTION || '© Gym visual — https://gymvisual.com/';
   const BY_KEY = Object.create(null);
   const bundledMotions = new Set(window.LaiyingdeMotions || JSON.parse(window.Strength?.motions?.() || '[]'));
-  let localMedia = new Set();
   let customMedia = {};
   /** The custom exercise whose picture or clip the phone is converting and saving, or ''. */
   let customMediaBusy = '';
@@ -374,11 +372,7 @@
     const ex = resolveEx(key);
     const own = ex && ex.custom ? customMedia[ex.k] : null;
     if (own) return customMediaHtml(own, ex.n, sizeClass);
-    // Imported media packs are numbered by the old ex_ ids; o is that id on the new entries.
-    const file = ex ? (ex.o || ex.k).replace(/^ex_/, '') + '.gif' : '';
-    const url = localMedia.has(file)
-      ? 'https://appassets.androidplatform.net/exercise-media/' + file
-      : bundledMotions.has(ex?.k) ? 'motions/' + ex.k + '.webp' : ex?.f;
+    const url = !ex?.custom && bundledMotions.has(ex?.k) ? 'motions/' + ex.k + '.webp' : '';
     if (!url) {
       return '<div class="gif-box gif-empty ' + sizeClass + '">' + (ex && ex.custom ? '<span>自定义</span>' : '—') + '</div>';
     }
@@ -1467,7 +1461,7 @@
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
       infoRow('数据存储', '训练与身体记录默认保存在本机。主动开启 ChatGPT 同步会上传不含昵称和健身房的备份。WebDAV 加密快照含昵称和身体资料。其他模型只接收你确认的提示词。照片不进入备份。') +
       infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +
-      infoRow('动作动图', bundledMotions.size ? mediaCountText() : ATTRIBUTION) +
+      infoRow('动作动图', mediaCountText()) +
       infoRow('人体图', 'react-native-body-highlighter · MIT · © 2022 ELABBASSI Hicham') + '</section>' +
       '<section class="card profile-card"><h2>手表</h2>' +
       '<p class="profile-note">首次使用或手表连不上时，先授权来硬的访问手表，再到小米运动健康确认手表在线。</p>' +
@@ -1478,10 +1472,6 @@
       '<p class="profile-note">仅限已配对且支持经典蓝牙的测试设备。先在来硬的腕上点「连接手机」，再选择手表。手机应用进程重启后恢复小米联动。</p>' +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="androidWatch">连接安卓表</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="xiaomiWatch">切回小米手表</button></div></section>' +
-      '<section class="card profile-card"><h2>动作动图</h2>' +
-      '<p class="profile-note" id="exercise-media-count">' + mediaCountText() + '</p>' +
-      '<p class="profile-note">带动图的安装包首次打开时自动保存动图；不带动图的安装包可以在这里导入 ZIP。动图存在本机，覆盖安装任一版本都会保留。</p>' +
-      '<button type="button" class="btn" data-act="bridge" data-cmd="importExerciseMedia">导入动图 ZIP</button></section>' +
       '<section class="card profile-card"><h2>数据备份</h2>' +
       '<p class="profile-note">把训练记录、计划、自定义动作、健身房和身体记录导出为一个 JSON 文件。恢复时只补充本机没有的记录，不会覆盖现有数据。</p>' +
       '<div class="profile-actions"><button type="button" class="btn" data-act="bridge" data-cmd="exportData">导出备份</button>' +
@@ -1506,10 +1496,7 @@
   }
 
   function mediaCountText() {
-    const sources = [];
-    if (bundledMotions.size) sources.push('内置 ' + bundledMotions.size + ' 张动图');
-    if (localMedia.size) sources.push('已导入 ' + localMedia.size + ' 张动图');
-    return sources.join(' · ') || '本机还没有动图';
+    return bundledMotions.size ? '内置 ' + bundledMotions.size + ' 项动作演示' : '此构建未包含动图';
   }
 
   /** Nickname with the body type beside it (the muscle maps draw a male or female figure). */
@@ -1980,7 +1967,7 @@
             muscleLabels(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
-              '<div style="font-size:11px;color:var(--dim);">' + esc(bundledMotions.has(ex.k) && !localMedia.has((ex.o || ex.k).replace(/^ex_/, '') + '.gif') ? '来硬的 · 动作演示预览，部分画面仍在校对' : ATTRIBUTION) + '</div>' +
+              (bundledMotions.has(ex.k) ? '<div style="font-size:11px;color:var(--dim);">来硬的 · 动作演示预览，部分画面仍在校对</div>' : '') +
             '</div>') +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
             (tips ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">注意事项</div>' + tips + '</div>' : '') +
@@ -3673,13 +3660,12 @@
     T.html('frame',frame,ui.model);
     const previousPersonal = ui.model.personal;
     const previousPhotos = JSON.stringify(ui.model.photos || []);
-    const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [],ui.model.personal?.tools?.muscles,ui.model.personal?.tools?.favorites, ui.model.exerciseMedia || []]);
+    const previousLibrary = JSON.stringify([ui.model.personal?.customExercises || [],ui.model.personal?.tools?.muscles,ui.model.personal?.tools?.favorites]);
     if (reference && reference.history !== frame.history) reference = null;
     ui.model = frame;
     syncCustom(frame.personal?.customExercises);
     if (PHOTOS) PHOTOS.sync();
     if (THEMES) THEMES.apply(frame.personal?.theme);
-    localMedia = new Set(frame.exerciseMedia || []);
     const previousCustomMedia = JSON.stringify(customMedia) + customMediaBusy;
     customMedia = frame.customMedia || {};
     customMediaBusy = frame.customMediaBusy || '';
@@ -3752,13 +3738,11 @@
       if (sync) sync.outerHTML = cloudSyncCard();
       const row = document.getElementById('cloud-sync-row');
       if (row) row.outerHTML = cloudSyncRow();
-      const media = document.getElementById('exercise-media-count');
-      if (media) media.textContent = mediaCountText();
       return;
     }
     // Nothing on the library page depends on the watch status: redrawing it would reset the list and restart GIFs.
     if (!gymChanged && ui.mode === 'tabs' && ui.tab === 'library' && !(INS && INS.active()) && wasActive === nowActive &&
-        previousLibrary === JSON.stringify([frame.personal?.customExercises || [],frame.personal?.tools?.muscles,frame.personal?.tools?.favorites, frame.exerciseMedia || []]) && !customMediaChanged) {
+        previousLibrary === JSON.stringify([frame.personal?.customExercises || [],frame.personal?.tools?.muscles,frame.personal?.tools?.favorites]) && !customMediaChanged) {
       renderRestBar();
       return;
     }

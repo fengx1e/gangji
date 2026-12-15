@@ -47,7 +47,6 @@ public final class MainActivity extends Activity {
     private static final int NEARBY = 10;
     private static final int NOTIFICATIONS = 11;
     private static final int EXPORT_LOG = 12;
-    private static final int IMPORT_MEDIA = 13;
     private static final int EXPORT_DATA = 14;
     private static final int IMPORT_DATA = 15;
     private static final int SAVE_IMAGE = 16;
@@ -71,8 +70,6 @@ public final class MainActivity extends Activity {
     private Training training;
     private PersonalData personal;
     private JSONObject app;
-    private ExerciseMedia exerciseMedia;
-    private List<String> mediaFiles = Collections.emptyList();
     private ProgressPhotos photos;
     private JSONArray photoList = new JSONArray();
     private CustomMedia customMedia;
@@ -93,13 +90,7 @@ public final class MainActivity extends Activity {
         training = Training.get(this);
         personal = new PersonalData(this);
         app = Backup.appInfo(this);
-        exerciseMedia = new ExerciseMedia(this);
-        mediaFiles = exerciseMedia.files();
-        exerciseMedia.installBundled(installed -> runOnUiThread(() -> {
-            if (isDestroyed() || installed == 0) return;
-            mediaFiles = exerciseMedia.files();
-            sendState();
-        }));
+        LegacyExerciseCleanup.start(getApplicationContext());
         photos = new ProgressPhotos(this);
         photoList = photos.list();
         customMedia = new CustomMedia(this);
@@ -117,7 +108,9 @@ public final class MainActivity extends Activity {
                 WebResourceResponse photo = photos.response(request.getUrl());
                 if (photo != null) return photo;
                 WebResourceResponse custom = customMedia.response(request.getUrl(), request.getRequestHeaders());
-                return custom != null ? custom : exerciseMedia.response(request.getUrl());
+                if (custom != null) return custom;
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", Collections.emptyMap(),
+                        new java.io.ByteArrayInputStream(new byte[0]));
             }
         });
         web.addJavascriptInterface(new Phone(), "Strength");
@@ -276,7 +269,7 @@ public final class MainActivity extends Activity {
         JSONArray history = new JSONArray();
         for (Workout record : training.store.history()) history.put(record.json());
         return Wire.object("templates", training.store.templates(), "history", history, "personal", personal.snapshot(),
-                "exerciseMedia", new JSONArray(mediaFiles), "photos", photoList, "customMedia", customMediaList, "customMediaBusy", customMediaBusy,
+                "photos", photoList, "customMedia", customMediaList, "customMediaBusy", customMediaBusy,
                 "debug", (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot(),
                 "watchFinished", training.watchFinished());
@@ -534,7 +527,6 @@ public final class MainActivity extends Activity {
                     toast("请在系统设置 → 应用管理中找到来硬的");
                 }
             }
-            case "importExerciseMedia" -> selectExerciseMedia();
             case "takePhoto" -> takePhoto();
             case "pickPhotos" -> pickPhotos();
             case "deletePhoto" -> {
@@ -866,31 +858,6 @@ public final class MainActivity extends Activity {
         }, "save-custom-media").start();
     }
 
-    @SuppressWarnings("deprecation")
-    private void selectExerciseMedia() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("*/*")
-                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed"});
-        startActivityForResult(intent, IMPORT_MEDIA);
-    }
-
-    private void importExerciseMedia(Uri uri) {
-        exerciseMedia.importZip(uri, error -> {
-            List<String> files = exerciseMedia.files();
-            runOnUiThread(() -> {
-                if (isDestroyed()) return;
-                mediaFiles = files;
-                sendState();
-                if (error != null) {
-                    training.log("动作动图导入中断 · " + error.getClass().getSimpleName());
-                    toast("导入中断 · 本机已保存 " + files.size() + " 张");
-                } else {
-                    toast("本机已保存 " + files.size() + " 张动图");
-                }
-            });
-        });
-    }
-
     private static final int WRITE_CSV=4301, READ_CSV=4302;
     private String pendingCsv;
     private void reply(String kind,String text){
@@ -1128,11 +1095,6 @@ public final class MainActivity extends Activity {
         Uri destination = data.getData();
         if (request == SAVE_IMAGE) {
             if (image != null) writeDocument(destination, image, "图片已保存", "保存图片失败", "save-image");
-            return;
-        }
-        if (request == IMPORT_MEDIA) {
-            toast("正在读取本地动图");
-            importExerciseMedia(destination);
             return;
         }
         if (request == EXPORT_DATA) { exportData(destination); return; }

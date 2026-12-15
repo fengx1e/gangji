@@ -17,6 +17,9 @@ async function check(browser, archive, snapshot) {
     execFileSync('tar',['-xf',resolve(archive),'-C',temp,prefix])
     const read = name => readFileSync(join(folder,name))
     const keys = JSON.parse(read('motions/index.json'))
+    assert.doesNotMatch(read('phone.js').toString(), /importExerciseMedia|exercise-media|localMedia|gymvisual/i)
+    assert.doesNotMatch(read('phone.html').toString(), /exercise-media/)
+    assert.doesNotMatch(read('catalog.js').toString(), /\.gif|gymvisual/i)
     assert.deepEqual(keys,snapshot.files.map(f => f.key))
     for (const file of snapshot.files) {
       assert.match(file.key,/^[a-z][a-z0-9_-]{0,63}$/)
@@ -37,15 +40,33 @@ async function check(browser, archive, snapshot) {
     }
     await page.goto(pathToFileURL(join(folder,'phone.html')).href)
     if (android) {
-      await page.evaluate(()=>strengthUpdate({app:{version:'test'},workout:null,personal:{name:'测试用户'},history:[],templates:[],photos:[]}))
+      // Even if an old host sends its entire GIF inventory, the catalog must use WebP.
+      await page.evaluate(()=>strengthUpdate({app:{version:'test'},workout:null,personal:{name:'测试用户'},
+        history:[],templates:[],photos:[],exerciseMedia:Object.keys(LEGACY_EXERCISE_KEYS)
+          .filter(key=>key.startsWith('ex_')).map(key=>key.slice(3)+'.gif')}))
     } else {
       await page.locator('[data-guide=exit]').click()
       assert.deepEqual(await page.evaluate(()=>window.LaiyingdeMotions),keys)
     }
     assert.deepEqual(await page.evaluate(()=>EXERCISE_LIST.map(e=>e.k)), keys)
     await page.locator('[data-tab=library]').click()
-    const item = page.locator('.lib-item[data-act=exDetail]').first()
-    const key = await item.getAttribute('data-key')
+    await page.evaluate(() => {
+      for (let i=0; i<EXERCISE_LIST.length; i++) {
+        const more = document.querySelector('#lib-right [data-act=loadMoreLib]')
+        if (!more) return
+        more.click()
+      }
+      throw Error('Could not load the full library')
+    })
+    const rows = await page.locator('.lib-item[data-act=exDetail]').evaluateAll(items =>
+      items.map(item=>[item.dataset.key, item.querySelector('img')?.getAttribute('src')]))
+    assert.deepEqual(rows.map(([id])=>id).sort(),[...keys].sort())
+    for (const [id,src] of rows) assert.equal(src,'motions/'+id+'.webp',id)
+    const key = await page.evaluate(()=>LEGACY_EXERCISE_KEYS.ex_0025)
+    assert.equal(key, 'barbell-bench-press')
+    await page.locator('#lib-search').fill('杠铃卧推')
+    const item = page.locator('.lib-item[data-act=exDetail][data-key="'+key+'"]')
+    await item.waitFor()
     const url = 'motions/'+key+'.webp'
     assert.equal(await item.locator('img').getAttribute('src'),url)
     await item.locator('img').evaluate(img=>img.decode())

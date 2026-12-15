@@ -16,7 +16,7 @@ export function packProject(root, assets) {
     'entry/src/main/resources/base/profile/main_pages.json',
     ...[...assets, 'phone.html', 'phone-local.css', 'host.js', 'core.js',
       'licenses/Apache-2.0.txt', 'licenses/core.txt', 'licenses/Gangji.txt',
-      'licenses/exercises-dataset.txt', 'licenses/movekit.txt',
+      'licenses/exercises-dataset.txt', 'licenses/movekit.txt', 'licenses/gear-photos.txt',
       'licenses/react-native-body-highlighter.txt'].map(name => phone + name)
   ];
   for (const path of entries.filter(name => name.endsWith('build-profile.json5'))) {

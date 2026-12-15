@@ -204,7 +204,7 @@ button {
   padding-top: 2px;
 }
 
-/* GIF Motion Thumbnails (180x180 Gym Visual white-bg GIFs framed cleanly on OLED dark UI) */
+/* Motion thumbnails */
 .gif-box {
   border-radius: 12px;
   background: var(--gif-bg);
