@@ -176,6 +176,8 @@ class SeriesTests(unittest.TestCase):
             dict(qa, passed=False),
             dict(qa, frames=qa["frames"][1:]),
             dict(qa, prop_loop_matrix_delta=0.1),
+            dict(qa, surface_loop_delta_m=3e-6),
+            dict(qa, surface_loop_delta_m=float("nan")),
         ):
             with self.assertRaises(ValueError):
                 series_verify.frames(item)

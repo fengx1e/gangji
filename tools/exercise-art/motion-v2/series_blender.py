@@ -252,7 +252,24 @@ def render(args):
 
     set_frame(1)
     initial = snapshot()
+    # Different evaluation histories can shift the final subdivision by
+    # floating point roundoff even when the driver and bones close exactly.
+    # Only reuse the first exposure after checking the evaluated skin too.
+    seam = (
+        not args.sample
+        and report["frames"][0]["surface_sha256"]
+        != report["frames"][-1]["surface_sha256"]
+    )
+    if seam:
+        first_surface = geometry(body)[1].copy()
     set_frame(90)
+    if seam:
+        surface_delta = float(
+            np.linalg.norm(geometry(body)[1] - first_surface, axis=1).max()
+        )
+        report["surface_loop_delta_m"] = surface_delta
+        if not np.isfinite(surface_delta) or surface_delta > 2e-6:
+            raise ValueError(f"Skin changes at the loop seam ({surface_delta} m)")
     diff = np.abs(snapshot() - initial)
     delta = float(np.max(diff, initial=0.0))
     report["prop_loop_matrix_delta"] = delta
@@ -274,7 +291,7 @@ def render(args):
             sig = (
                 side,
                 strength,
-                row["surface_sha256"] or f,
+                (report["frames"][0] if f == 90 else row)["surface_sha256"] or f,
                 transforms.round(5).tobytes(),
             )
             file = frames / f"{f:03d}.png"

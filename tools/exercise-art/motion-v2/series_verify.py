@@ -150,6 +150,8 @@ def frames(qa):
     require(qa["summary"]["loop_matrix_delta"] <= 1e-6, "Skeletal seam")
     if "prop_loop_matrix_delta" in qa:
         require(qa["prop_loop_matrix_delta"] <= 2e-5, "Equipment seam")
+    if "surface_loop_delta_m" in qa:
+        require(0 <= qa["surface_loop_delta_m"] <= 2e-6, "Skin seam")
     require(
         qa["passed"] is True and qa["violations"] == [],
         "Geometry issues in qa-report.json",
