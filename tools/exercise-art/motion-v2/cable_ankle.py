@@ -6,7 +6,7 @@ import numpy as np
 from batch_templates import bent_leg, unit
 from mathutils import Matrix, Vector
 from pulley_body import PulleyBody
-from qa_check import signed
+from qa_check import geometry, segmentation, signed
 from rigging import SIDES
 from studio import frame_camera, update
 from variants import patch
@@ -25,29 +25,20 @@ class Cuff(PulleyBody):
         return a + z * 0.069, Matrix((x, z.cross(x), z)).transposed()
 
     def construct(self):
-        origin, turn = self.frame()
         root = self.pf.empty("Ankle strap")
         root.rotation_mode = "QUATERNION"
         self.sleeve = root
         self.pieces = []
-        cloud = (
-            np.concatenate([patch(self, "leg.L"), patch(self, "foot.L")])
-            - np.array(origin)
-        ) @ np.array(turn)
-        band = cloud[
-            (np.abs(cloud[:, 2]) < 0.031)
-            & (np.linalg.norm(cloud[:, :2], axis=1) < 0.11)
-        ]
         facing = self.clasp()
-        for i in range(16):
-            a = facing + 2 * pi * i / 16
-            normal = unit(cos(a), sin(a), 0)
-            h = float(np.max(band @ normal)) + getattr(self, "clearance", 0)
+        self.angles = [facing + 2 * pi * i / 16 for i in range(16)]
+        self.directions = np.array([(cos(a), sin(a), 0.0) for a in self.angles])
+        self.fit_cache = {}
+        for i, a in enumerate(self.angles):
             self.pieces.append(
                 self.pf.box(
                     "Ankle band",
                     (0.012, 0.028, 0.058),
-                    normal * (h + 0.0088),
+                    (0, 0, 0),
                     (0, 0, degrees(a)),
                     mat="rubber",
                     bevel=0.003,
@@ -55,23 +46,68 @@ class Cuff(PulleyBody):
                 )
             )
             if i == 0:
-                self.pf.box(
+                self.ring = self.pf.box(
                     "D ring",
                     (0.021, 0.035, 0.029),
-                    normal * (h + 0.019),
+                    (0, 0, 0),
                     (0, 0, degrees(a)),
                     mat="steel",
                     parent=root,
                 )
-                eye = self.pf.empty("Ankle eye", normal * (h + 0.027), parent=root)
+                eye = self.pf.empty("Ankle eye", (0.009, 0, 0), parent=self.ring)
         self.connect("L", eye)
         self.rests()
 
+    def fit(self, u, center, turn):
+        # Follow the cross section of the actual skinned shin, including ankle flexion.
+        # Each padded face supports its tangent patch. The ring and cable eye move
+        # with the outermost fastening rather than being attached to the leg joint.
+        # PulleyBody first samples 11 poses before animation curves exist.
+        # Interpolate these samples while binding. The bake temporarily hides
+        # subdivision and the helper mask so it cannot measure the rendered skin.
+        if len(self.fit_cache) == 11:
+            i = min(9, max(0, int(u * 10)))
+            frac = u * 10 - i
+            return (1 - frac) * self.fit_cache[i] + frac * self.fit_cache[i + 1]
+        key = round(u * 10)
+        if key not in self.fit_cache:
+            sub = self.body.modifiers["Subdivision"]
+            previous, sub.levels = sub.levels, sub.render_levels
+            try:
+                mesh, pts = geometry(self.body)
+                groups, _ = segmentation(self.body, mesh)
+                near = np.concatenate([groups["leg.L"], groups["foot.L"]])
+                q = (pts[near] - np.array(center)) @ np.array(turn)
+                band = q[
+                    (np.abs(q[:, 2]) < 0.029)
+                    & (np.linalg.norm(q[:, :2], axis=1) < 0.11)
+                ]
+                h = np.max(band @ self.directions.T, axis=0)
+                # Centre each pad between its two neighbours' tangent planes.
+                shift = (np.roll(h, -1) - np.roll(h, 1)) / (2 * sin(2 * pi / len(h)))
+                t = np.column_stack(
+                    (
+                        -self.directions[:, 1],
+                        self.directions[:, 0],
+                        self.directions[:, 2],
+                    )
+                )
+                self.fit_cache[key] = (
+                    self.directions * (h[:, None] + 0.0065) + t * shift[:, None]
+                )
+            finally:
+                sub.levels = previous
+        return self.fit_cache[key]
+
     def locate(self, u, paths):
         center, turn = self.frame()
+        coords = self.fit(u, center, turn)
         self.sleeve.location = center
         self.sleeve.rotation_quaternion = turn.to_quaternion()
-        return [self.sleeve]
+        for piece, pos in zip(self.pieces, coords, strict=True):
+            piece.location = pos
+        self.ring.location = coords[0] + self.directions[0] * 0.014
+        return [self.sleeve, self.ring, *self.pieces]
 
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)
@@ -160,9 +196,6 @@ class Kick(Cuff):
     def config(self):
         super().config()
         self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
-        self.clearance = (
-            0.0044 if self.params.get("support") != "bench_knee" else 0.0018
-        )
         self.bench = self.params.get("support") == "bench_knee"
         if self.bench:
             self.foot_floor["R"] = None
