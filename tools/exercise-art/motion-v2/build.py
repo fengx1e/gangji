@@ -186,6 +186,7 @@ def teaching_clip(folder, key, report, steps=()):
         "lever_station",
         "smith_rack",
         "lower_lever",
+        "sled_station",
     ) and report["poses"] == [1, 13, 38]:
         peak, release, finish = 25, 55, 89
         durations = prescribed_seconds(steps)
@@ -313,6 +314,7 @@ def run(key, args, data=None):
             "lever_station",
             "smith_rack",
             "lower_lever",
+            "sled_station",
         )
         or ex.params.get("cycle") in ("sequence", "gait")
         or ex.motion

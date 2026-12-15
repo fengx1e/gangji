@@ -195,6 +195,108 @@ def lower_contacts(params):
     )
 
 
+def check_sled(params, rows):
+    """Require the relevant skin contacts, motion direction and real load drive."""
+    action = params["lower_variant"]
+    calf = params.get("foot_pivot") == "forefoot" or action == "plantarflexion"
+    single = params.get("limb_mode") == "unilateral"
+    active = "L" if single else "LR"
+    expected = {
+        tag + "." + s
+        for tag in ("grip_center", "grip_surface", "forearm length", "shin length")
+        for s in "LR"
+    }
+    drive = set()
+    if action == "sissy":
+        expected.update(tag + "." + s for tag in ("foot", "shin", "calf") for s in "LR")
+    elif action == "belt":
+        drive = {"central", "harness"}
+        expected.update(("foot.L", "foot.R", "belt.L", "belt.R"))
+    else:
+        drive = {"rocker.central" if action == "pendulum" else "carriage"}
+        if (
+            params.get("trajectory") == "linear_horizontal"
+            or params["resistance"] == "cable_stack"
+        ):
+            drive.add("central")
+        expected.update(tag + "." + s for tag in ("tread", "forefoot") for s in active)
+        if calf:
+            expected.update("metatarsal." + s for s in active)
+        else:
+            expected.update("heel." + s for s in active)
+        if single:
+            expected.update(("passive foot", "foot.R"))
+        expected.add("chest_pad")
+        if params["body_setup"] == "seated":
+            expected.add("pelvis / seat")
+        else:
+            expected.update(("shoulder.L", "shoulder.R"))
+            if params["support"] != "bench_chest":
+                expected.add("hips / support")
+    for row in rows:
+        frame = row["frame"]
+        contacts = row["contact_mm"]
+        lines = row.get("lines_mm") or {}
+        require(
+            expected.issubset(contacts),
+            f"Missing contact {expected - set(contacts)} frame {frame}",
+        )
+        require(
+            all(
+                0
+                <= contacts[k]
+                <= (
+                    1
+                    if k.startswith(
+                        ("grip_center", "passive foot", "shin length", "forearm length")
+                    )
+                    else 10
+                )
+                for k in expected
+            ),
+            f"Sled contact frame {frame}",
+        )
+        if calf:
+            for side in active:
+                require(
+                    contacts["metatarsal." + side] < 4
+                    and row["penetration_mm"].get("forefoot outside." + side) == 0
+                    and row["penetration_mm"].get("heel over tread." + side) == 0,
+                    f"Missing ball of foot support or heel clearance frame {frame}",
+                )
+        require(
+            set(lines) == drive and not row.get("cable_skin_hits"),
+            f"Unverified resistance frame {frame}",
+        )
+        if drive:
+            require(
+                all(0 <= x < 1 for x in lines.values())
+                and row["sync_mm"] == max(lines.values()),
+                f"Lost carriage frame {frame}",
+            )
+    for side in active:
+        angles = [r["joints"]["knee_" + side] for r in rows]
+        if calf:
+            require(
+                3 < min(angles) and max(angles) < 23 and max(angles) - min(angles) < 2,
+                "Calf press depends on knee extension",
+            )
+        elif action in ("pendulum", "belt", "hack"):
+            require(
+                3 < min(angles) < 24
+                and 92 < max(angles) < 136
+                and angles[0] < angles[37],
+                "Incorrect squat range",
+            )
+        elif action == "leg_press":
+            require(
+                3 < min(angles) < 23 and 80 < max(angles) < 137,
+                "Incomplete press or locked knee",
+            )
+            outward = params["trajectory"] == "linear_horizontal" and not single
+            require((angles[0] > angles[37]) == outward, "Reversed leg press sequence")
+
+
 def check_media(out, key, report):
     require(
         report["exercise"] == key
@@ -206,6 +308,8 @@ def check_media(out, key, report):
         "Incomplete full QA",
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
+    if report.get("asset_group") == "sled_station":
+        check_sled(report["params"], report["frames"])
     for row in report["frames"]:
         if report.get("asset_group") == "lower_lever":
             for label in lower_contacts(report["params"]):
