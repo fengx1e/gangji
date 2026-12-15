@@ -212,7 +212,7 @@ class Handles(Rig):
                 k,
                 s,
                 (s * 0.291, -0.078, -1),
-                rot(-12 - 114 * u) @ (-Z) - 0.04 * s * X,
+                rot(-14 - 98 * u) @ (-Z) - 0.035 * s * X,
                 "supinated",
             )
         if a == "lateral":
@@ -267,7 +267,7 @@ class Handles(Rig):
             return self.fk(k, s, f + 0.213 * s * X, rot(-7) @ f, "pronated")
         if a in ("rotate", "internal"):
             ang = radians(41 - 96 * u if a == "internal" else -41 + 98 * u)
-            arm = unit(-0.094, -0.152, -1)
+            arm = unit(-0.049 if a == "internal" else -0.094, -0.152, -1)
             fore = unit(sin(ang), -cos(ang), -0.094 * sin(ang) + 0.152 * cos(ang))
             return self.fk(k, s, arm, fore, axis=-Z)
         if a == "apart":
@@ -275,7 +275,7 @@ class Handles(Rig):
             fore = rot(s * (-1 + 69 * u), "Z") @ (-Y)
             return self.fk(k, s, arm - 0.078 * Z, fore + 0.043 * Z, axis=s * X)
         if self.common:
-            axis = rot(-44 + 88 * u if a == "chop" else 0, "Z") @ X
+            axis = rot(-37 + 74 * u if a == "chop" else 0, "Z") @ X
             f = axis.cross(Z)
             pos = (
                 self.shoulders()
@@ -284,7 +284,13 @@ class Handles(Rig):
                 + 0.071 * s * axis
             )
             return self.attach(
-                k, pos, axis * s, f, unit(0.968 * s, 0.181, -1)
+                k,
+                pos,
+                axis * s,
+                f,
+                unit(0.968 * s, 0.181, -1)
+                if a != "chop"
+                else 0.978 * s * axis - 0.882 * Z - 0.157 * f,
             ), axis * s
         raise ValueError(a)
 
@@ -522,11 +528,14 @@ class Legs(Rig):
                 angle = 0
             self.feet({"L": left, "R": self.ankles["R"]}, {"L": angle}, 0.041)
         elif a == "mobilize":
-            self.trunk((0, -0.078 - 0.239 * u, 0.473 - 0.095 * u), 6 + 11 * u)
+            self.trunk(
+                (0, -0.078 - 0.239 * u, 0.422 - 0.11 * u + 0.025 * bell_curve(u)),
+                6 + 11 * u,
+            )
             self.feet(
                 {
                     "L": Vector((0.161, -0.465, 0.067)),
-                    "R": Vector((-0.156, 0.306, 0.104)),
+                    "R": Vector((-0.156, 0.306, 0.112)),
                 },
                 {"R": 129},
             )
@@ -542,12 +551,13 @@ class Legs(Rig):
                 self.ankle_targets[k] = b
                 bent_leg(self.p, k, b, unit(0.024 * s, 0.013, -1), 99 + 88 * u)
         elif a == "toe":
-            self.trunk((0, 0, 0.053), -14)
+            self.trunk((0, 0, 0.072), -14)
             self.ground_contacts = ["trunk", "hand.L", "hand.R"]
-            self.feet(
-                {k: Vector((s * 0.146, -0.835, 0.076)) for k, s in SIDES},
-                {"L": -43 - 43 * u, "R": -43 - 43 * u},
-            )
+            self.ankle_targets = {}
+            for k, s in SIDES:
+                point = Vector((s * 0.146, -0.852, 0.076 - 0.016 * u**1.73))
+                bent_leg(self.p, k, point, Z, -43 - 43 * u, 0.061)
+                self.ankle_targets[k] = point
         else:
             raise ValueError(a)
         if a in ("squat", "seated", "thrust", "side", "monster", "sumo", "out"):

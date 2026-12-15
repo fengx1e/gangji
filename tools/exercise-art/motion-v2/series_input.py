@@ -53,6 +53,15 @@ def valid_design(design):
         type(design["hold"]) is not int or not 7 <= design["hold"] <= 37
     ):
         raise ValueError("Hold timing outside the loop")
+    if "poses" in design:
+        poses = design["poses"]
+        if not (
+            isinstance(poses, list)
+            and len(poses) == 3
+            and all(type(f) is int and 1 <= f <= 90 for f in poses)
+            and poses[0] < poses[1] < poses[2]
+        ):
+            raise ValueError("Expected three different sample frames in playback order")
     for name, v in design.get("params", {}).items():
         if v is None or v == "?":
             raise ValueError(f"Unresolved parameter {name}")

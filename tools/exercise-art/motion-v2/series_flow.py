@@ -1,14 +1,14 @@
 """Weight shifts, mat sequences and supported balances."""
 
-from math import cos, pi, sin
+from math import acos, atan2, cos, degrees, pi, radians, sin, sqrt
 
 from bar_power import ease, window
 from batch_templates import bent_leg, unit
-from freebody import rot, spread_hand
+from freebody import flat_frame, rot, spread_hand
 from mathutils import Vector
 from rigging import SIDES
 from series_mobility import Movement
-from series_rig import X, Y, Z, bell_curve, track
+from series_rig import X, Y, Z, track
 from studio import update
 
 
@@ -27,10 +27,12 @@ class Standing(Movement):
         self.ankle_targets = {}
         a = self.action
         if self.open:
-            angle = (-58 if a == "side_lunge" else -67 if a == "triangle" else 0) * u
-            shift = (-0.283 if a != "triangle" else 0.086) * u
-            h = 0.719 - (0.222 * u if a != "triangle" else 0.022 * u)
-            self.trunk((shift, 0.018, h), 5 * u, angle, head=4)
+            triangle = a == "triangle"
+            angle = (-19 if a == "side_lunge" else -34 if triangle else 0) * u
+            shift = (-0.249 if not triangle else 0.09) * u
+            h = 0.772 - 0.029 * u if triangle else 0.75 - 0.223 * u
+            side = (-46 if a == "side_lunge" else -39 if triangle else 0) * u
+            self.trunk((shift, 0.018, h), 5 * u, angle, side=-side, head=4)
             for k, s in SIDES:
                 point = Vector((s * 0.479, -0.04, 0.067))
                 bent_leg(
@@ -41,7 +43,8 @@ class Standing(Movement):
                     0,
                     1.489 if s < 0 else 0.093,
                 )
-                self.ankle_targets[k] = self.joint("foot", k)
+                self.spread(k, 0.32 if s < 0 else 0.74)
+                self.ankle_targets[k] = point
         elif self.stretch:
             lift = a != "warrior"
             self.trunk(
@@ -51,7 +54,9 @@ class Standing(Movement):
             )
             self.ankle_targets = {
                 "L": Vector((0.151, -0.56, 0.067)),
-                "R": Vector((-0.146, 0.413, 0.176 if lift else 0.067)),
+                "R": Vector(
+                    (-0.146, 0.413 if lift else 0.404, 0.176 if lift else 0.067)
+                ),
             }
             bent_leg(
                 self.p, "L", self.ankle_targets["L"], unit(0.024, -1, 0.241), 0, 0.04
@@ -78,14 +83,16 @@ class Standing(Movement):
             tilt = (
                 87 * u if a == "warrior_three" else 36 * u if a == "dancer" else 5 * u
             )
-            roll = -81 * u if half else 0
+            roll = -89 * u if half else 0
             height = 0.846 - (
                 0.193 * u
                 if eagle
-                else 0.128 * u
+                else -0.015 * u
                 if half
-                else 0.061 * u
-                if tilt > 9
+                else -0.028 * u
+                if a == "warrior_three"
+                else 0.097 * u
+                if a in ("warrior_three", "dancer")
                 else 0
             )
             self.trunk(
@@ -123,8 +130,8 @@ class Standing(Movement):
             elif a == "dancer":
                 self.line_leg(
                     "L",
-                    rot(9 + 53 * u) @ (-Z),
-                    rot(126 + 56 * u) @ (-Z),
+                    rot(20 + 38 * u) @ (-Z) + 0.324 * X,
+                    rot(156 + 39 * u) @ (-Z) + 0.130 * X,
                     112 + 61 * u,
                     extra=rot(58 + 49 * u) @ (-Y),
                 )
@@ -157,7 +164,7 @@ class Standing(Movement):
                 for k, s in SIDES:
                     self.brace(
                         k,
-                        self.shoulders() + 0.246 * front + 0.034 * s * axis - 0.116 * Z,
+                        self.shoulders() + 0.306 * front + 0.029 * s * axis - 0.151 * Z,
                         unit(s, 0.18, -0.6),
                         Z,
                         -axis * s,
@@ -165,36 +172,41 @@ class Standing(Movement):
             return
         for k, s in SIDES:
             if self.open:
-                f = rot(
-                    (-78 if a == "triangle" else -55 if a == "side_lunge" else 0) * u,
-                    "Y",
-                ) @ (s * X)
-                if a == "side_lunge" and s > 0:
-                    f = unit(1 - 1.947 * u, 0, 0.648 * u)
-                self.sweep(k, f, unit(0.091 * s, 0.92, -0.122))
+                tilt = (
+                    -82
+                    if a == "triangle"
+                    else (-149 if s > 0 else -66)
+                    if a == "side_lunge"
+                    else 0
+                ) * u
+                turn = rot(tilt, "Y")
+                self.sweep(
+                    k, turn @ (s * X), unit(0.091 * s, 0.92, -0.122), face=turn @ (-Z)
+                )
             elif a == "warrior_three":
                 self.sweep(k, -Y + 0.184 * s * X)
             elif a == "half":
-                if s < 0:
-                    self.brace(k, (-0.864, -0.11, 0.062), unit(-0.042, 0.36, -1))
-                else:
-                    self.sweep(k, unit(0.23, -0.1, 1))
+                turn = rot(-85 * u, "Y")
+                self.sweep(
+                    k, turn @ (s * X), unit(0.1 * s, 0.946, -0.083), face=turn @ (-Z)
+                )
             elif a == "dancer":
                 if s < 0:
                     self.sweep(k, unit(-0.144, -1, 1.021 - 0.817 * u))
                 else:
                     self.brace(
                         k,
-                        self.joint("foot", k) + 0.043 * X,
-                        unit(0.354, 0.652, -1),
-                        unit(0.021, 1, 0.16),
+                        self.joint("foot", k) + 0.038 * X + 0.067 * Z - 0.082 * Y,
+                        unit(1, 0.156, -0.475),
+                        unit(-0.191, 0.413, -1),
                         -X,
                     )
             elif a == "eagle":
                 self.brace(
                     k,
-                    self.shoulders() + Vector((-0.039 * s, -0.297, 0.031 + 0.088 * u)),
-                    unit(-s, -1, -0.165),
+                    self.shoulders()
+                    + Vector((-0.011 * s, -0.368, 0.04 + 0.033 * u + 0.023 * s)),
+                    unit(0.277 * s, -1, -0.495 + 0.214 * s),
                     unit(0.022 * s, -0.093, 1),
                     X * s,
                 )
@@ -216,7 +228,17 @@ class Ground(Movement):
             self.poses = (
                 (1, 15, 33) if a in ("circle", "hundred", "swim") else (1, 23, 68)
             )
-        if a in ("up", "swan", "front_pull", "back_pull", "side_bend", "side_kick"):
+        if a in (
+            "circle",
+            "stand",
+            "rollover",
+            "up",
+            "swan",
+            "front_pull",
+            "back_pull",
+            "side_bend",
+            "side_kick",
+        ):
             for k, s in SIDES:
                 spread_hand(self.p, k, s)
 
@@ -232,7 +254,7 @@ class Ground(Movement):
                 "hundred": -81,
                 "circle": -90,
                 "double": -77,
-                "baby": -90,
+                "baby": -110 - 20 * u,
             }[a]
             flex = (
                 24
@@ -241,13 +263,21 @@ class Ground(Movement):
                 if a == "roll_up"
                 else 16 * u
                 if a == "teaser"
+                else 26 + 24 * u
+                if a == "baby"
                 else 3
             )
             self.trunk(
                 (
                     0,
                     0,
-                    0.112 if a in ("circle", "hundred", "double", "baby") else 0.125,
+                    (0.073 + 0.045 * u)
+                    if a == "baby"
+                    else 0.063
+                    if a == "circle"
+                    else 0.112
+                    if a in ("hundred", "double")
+                    else 0.125,
                 ),
                 tilt,
                 flex=flex,
@@ -264,11 +294,12 @@ class Ground(Movement):
                 elif a == "baby":
                     self.line_leg(
                         k,
-                        unit(0.788 * s, 0.667, 0.846 - 0.616 * u),
-                        unit(0.063 * s, 0.176, 1),
+                        unit(0.553 * s, 0.474, 0.238 - 0.23 * u),
+                        unit(0.03 * s, 0.192, 1),
                         -81,
                         0.32,
                     )
+                    self.spread(k, 0.36)
                 elif a == "double":
                     f = rot(-37) @ (-Y)
                     self.line_leg(
@@ -289,37 +320,38 @@ class Ground(Movement):
                         k, v, v, -67 if angle < 0 else -89, extra=unit(0, 0.14, 1)
                     )
         elif a in ("stand", "rollover"):
-            self.trunk((0, 0, 0), -98 - 77 * u, flex=4 + 9 * u, head=8 + 47 * u)
-            self.rig.location += Vector((0, 0.326, 0.126)) - self.shoulders()
+            self.trunk((0, 0, 0), -104 - 65 * u, flex=14 + 37 * u, head=4 + 42 * u)
+            self.rig.location += Vector((0, 0.326, 0.105)) - self.shoulders()
             update()
             for k, s in SIDES:
-                angle = 62 + 31 * u if a == "stand" else 44 + 114 * u
+                angle = 65 + 27 * u if a == "stand" else 47 + 110 * u
                 f = rot(-angle) @ (-Y)
                 self.line_leg(k, f, f, 12 + 17 * u, extra=rot(-angle) @ Z)
         elif a == "camel":
             self.trunk(
-                (0, 0.012 - 0.07 * u, 0.469), -10 - 32 * u, flex=-35 * u, head=-21 * u
+                (0, 0.012 - 0.041 * u, 0.434), -4 - 41 * u, flex=-51 * u, head=-21 * u
             )
             self.feet(
-                {k: Vector((s * 0.163, 0.398, 0.081)) for k, s in SIDES},
+                {k: Vector((s * 0.163, 0.386, 0.048)) for k, s in SIDES},
                 {"L": 151, "R": 151},
             )
         elif a in ("up", "swan", "locust", "bow", "swim"):
             d = 0.8 if a == "swim" else u
-            pitch = 83 - (26 if a in ("up", "swan") else 14) * d
-            rise = 0.092 * d if a == "up" else 0
-            self.trunk(
-                (0, 0, 0.109 + rise),
-                pitch,
-                flex=(-50 if a == "up" else -31) * d,
-                head=-7 - 4 * d,
-            )
+            if a in ("up", "swan"):
+                pitch = 74 - 13 * d
+                rise = 0.195 + 0.009 * d if a == "up" else 0.195 + 0.017 * d
+                arch = -10 - (28 if a == "up" else 17) * d
+            else:
+                pitch = 82 - 14 * d
+                rise = (0.177 if a == "locust" else 0.17) - 0.013 * d
+                arch = -6 - 25 * d
+            self.trunk((0, 0, rise), pitch, flex=arch, head=-7 - 4 * d)
             for k, s in SIDES:
                 if a == "bow":
                     self.line_leg(
                         k,
-                        rot(6 + 19 * d) @ Y,
-                        rot(92 + 43 * d) @ Y,
+                        rot(11 + 20 * d) @ Y + 0.177 * s * X,
+                        rot(143 + 7 * d) @ Y + 0.194 * s * X,
                         141,
                         extra=unit(s * 0.124, 0.742, -0.746),
                     )
@@ -328,28 +360,49 @@ class Ground(Movement):
                     v = rot(angle) @ Y
                     self.line_leg(k, v, v, 164, extra=-Z)
                 else:
-                    point = Vector((s * 0.12, 0.78, 0.08))
-                    bent_leg(self.p, k, point, unit(s * 0.074, -0.13, -1), 153)
+                    hip = self.joint("upperleg01", k)
+                    tilt = 135 + 8 * d
+                    heel = toe_height(tilt)
+                    point = Vector(
+                        (s * 0.12, hip.y + sqrt(0.811**2 - (hip.z - heel) ** 2), heel)
+                    )
+                    bent_leg(self.p, k, point, unit(s * 0.074, -0.13, -1), tilt)
                     self.ankle_targets[k] = self.joint("foot", k)
         elif a == "side_bend":
-            self.trunk((0, 0, 0.151 + 0.307 * u), -47 - 37 * u, -90, side=13 * u)
+            from lateral_floor import tilt_sole
+
+            self.trunk((0, 0, 0), -90, -90)
+            self.rig.matrix_world = (
+                rot(31 - 9 * u) @ self.rig.matrix_world.to_3x3()
+            ).to_4x4()
+            self.rig.location = (
+                Vector((0, -0.082 * (1 - u), 0.186 + 0.252 * u))
+                - self.rig.matrix_world.to_3x3() @ self.p.bones["root"].head_local
+            )
+            update()
+            self.p.set_spine(side_y_deg=-8 * u)
             for k, s in SIDES:
-                self.joint("upperleg01", k)
-                b = Vector((0.088 * s, -0.407 - 0.261 * u, 0.084))
-                bent_leg(self.p, k, b, unit(-1, -0.172, 0.15 * s), -51)
-                self.ankle_targets[k] = self.joint("foot", k)
+                if s > 0:
+                    point = Vector((-0.133, -0.578, 0.051))
+                else:
+                    point = Vector((-0.027, -0.417 - 0.281 * u, 0.052))
+                bent_leg(
+                    self.p, k, point, unit(-1, 0.096, 0.116 + 0.047 * s), -83, 0.025
+                )
+                tilt_sole(self, k, rot(-90, "Y"))
+                self.ankle_targets[k] = point
         elif a in ("back_pull", "front_pull"):
             self.trunk(
-                (0, 0, 0.385 if a == "back_pull" else 0.424),
+                (0, 0, 0.298 if a == "back_pull" else 0.436),
                 -71 if a == "back_pull" else 74,
                 head=7 if a == "back_pull" else -9,
             )
             for k, s in SIDES:
                 up = max(0, s * self.swing)
                 if a == "back_pull":
-                    v = rot(20 - 56 * up) @ (-Y)
+                    v = rot(20 - 51 * up) @ (-Y)
                 else:
-                    v = rot(-16 + 47 * up) @ Y
+                    v = rot(-14 + 42 * up) @ Y
                 self.line_leg(
                     k,
                     v,
@@ -358,8 +411,8 @@ class Ground(Movement):
                     extra=Z if a == "back_pull" else -Z,
                 )
         elif a == "side_kick":
-            self.trunk((0.014, 0, 0.459), 6, 77)
-            self.ankle_targets["L"] = Vector((0.078, 0.417, 0.078))
+            self.trunk((0.014, 0, 0.54), 4, 77)
+            self.ankle_targets["L"] = Vector((0.069, 0.381, 0.073))
             bent_leg(self.p, "L", self.ankle_targets["L"], unit(0, 0, -1), 141)
             v = rot(34 * self.swing, "Z") @ (-X)
             self.line_leg("R", v, v, 13, 1.441, extra=-Y)
@@ -373,11 +426,17 @@ class Ground(Movement):
             if a in ("stand", "rollover", "circle"):
                 if a == "stand":
                     self.brace(
-                        k, (s * 0.141, 0.221, 0.279), unit(s * 0.093, -1, -1), -Y, -Z
+                        k,
+                        (s * 0.165, 0.23, 0.245 + 0.052 * u),
+                        unit(s * 0.967, -1, -1),
+                        unit(-s * 0.23, 0.16, 1),
+                        -Y,
                     )
                 else:
                     self.brace(
-                        k, (s * 0.25, -0.055, 0.052), unit(s * 0.346, -0.114, -1)
+                        k,
+                        (s * 0.349, -0.119 if a == "rollover" else -0.023, 0.029),
+                        unit(s * 0.839, -0.114, -0.077),
                     )
             elif a == "hundred":
                 self.sweep(
@@ -406,38 +465,63 @@ class Ground(Movement):
                     Y,
                 )
             elif a in ("bow", "camel"):
-                point = self.joint("foot", k) + 0.034 * s * X
-                self.brace(
-                    k, point, unit(s * 0.463, 0.247, -1), unit(0, 1, -0.109), -s * X
-                )
-            elif a in ("swan", "up"):
+                if a == "bow":
+                    point = self.joint("foot", k) + Vector(
+                        (s * 0.071, -0.101 + 0.092 * u, -0.023)
+                    )
+                else:
+                    belt = Vector((s * 0.183, 0.126, 0.556))
+                    heel = self.joint("foot", k) + Vector((s * 0.033, -0.104, 0.098))
+                    point = belt.lerp(heel, u) + 0.139 * s * sin(pi * u) * X
                 self.brace(
                     k,
-                    (s * 0.229, -0.293, 0.062),
-                    unit(0.326 * s, 1, 0.11),
-                    unit(0.113 * s, -1, -0.194),
+                    point,
+                    unit(s * 1.246, 0.066, -0.733)
+                    if a == "bow"
+                    else unit(s * 1.253, 0.752, -0.475),
+                    unit(-0.054 * s, 1, -0.281),
+                    -s * X,
+                )
+            elif a in ("swan", "up"):
+                flat = flat_frame(s, 5)
+                self.brace(
+                    k,
+                    (s * 0.29, -0.209, 0.028),
+                    unit(0.941 * s, 1, 0.09),
+                    flat @ (-Y),
+                    flat @ (-Z),
                 )
             elif a == "locust":
-                self.sweep(k, unit(0.173 * s, 1, -0.024 + 0.312 * u))
+                self.sweep(
+                    k, unit(0.389 * s, 1, -0.142 + 0.247 * u), unit(s * 0.525, 0.059, 1)
+                )
             elif a == "swim":
                 self.sweep(k, unit(0.206 * s, -1, -0.224 - 0.218 * s * sin(4 * pi * u)))
             elif a == "side_kick":
                 if s > 0:
-                    self.brace(k, (0.696, 0.06, 0.064), unit(s * 0.321, 0.683, -1))
+                    self.brace(k, (0.671, 0.001, 0.029), unit(s * 0.321, 0.683, -1))
                 else:
                     self.loose(k, s, "ears")
             elif a == "side_bend":
                 if s < 0:
+                    m = rot(-90, "Z") @ flat_frame(s, 0)
                     self.brace(
-                        k, (-0.107, 0.423, 0.061), unit(-0.725, 0.396, -0.031), -X, -Z
+                        k,
+                        (-0.203, 0.467, 0.028),
+                        unit(0.95, 0.373, 0.194),
+                        m @ (-Y),
+                        m @ (-Z),
                     )
                 else:
-                    self.sweep(k, unit(0.131, -0.23 + 1.07 * u, 1 - 0.771 * u))
+                    turn = rot(82 - 142 * u)
+                    self.sweep(
+                        k, turn @ Z - X * 0.162, unit(0.925, 0.012, -0.136), face=-X
+                    )
             elif a in ("front_pull", "back_pull"):
                 self.brace(
                     k,
-                    (s * 0.194, -0.409 if a == "front_pull" else 0.327, 0.067),
-                    unit(s, 0.52, -0.087),
+                    (s * 0.255, -0.416 if a == "front_pull" else 0.371, 0.028),
+                    unit(s, 0.684, -0.067),
                 )
             else:
                 raise ValueError(a)
@@ -451,6 +535,34 @@ def create(scene, pose, body, ex, design):
 PATTERNS = {"standing": Standing, "ground": Ground}
 
 
+def toe_height(tilt):
+    """Ankle height with the forefoot (or instep) touching the mat."""
+    spans = (
+        0.0666,
+        0.0935,
+        0.1198,
+        0.1427,
+        0.1618,
+        0.1764,
+        0.1864,
+        0.191,
+        0.1904,
+        0.1839,
+        0.172,
+        0.155,
+        0.1332,
+        0.1074,
+        0.0787,
+        0.0478,
+        0.0304,
+        0.0244,
+        0.019,
+    )
+    w = max(0, min(17.999, tilt / 10))
+    i = int(w)
+    return spans[i] + (spans[i + 1] - spans[i]) * (w - i)
+
+
 class Dog(Movement):
     def configure(self):
         self.free_feet()
@@ -458,7 +570,51 @@ class Dog(Movement):
             spread_hand(self.p, k, s)
         if self.action == "sun":
             self.balanced = "circuit"
-            self.poses = (7, 42, 62)
+            self.poses = (11, 41, 57)
+
+    def salute(self, u):
+        """Keep both palms planted from the step back to the final forward fold."""
+        t = u * 89
+        f = min(t, 89 - t)
+        rise = track(
+            f, [(0, 13), (3, 46), (10, 157), (13, 123), (19, 26), (22, 4), (26, 1)]
+        )
+        self.raise_arms = rise
+        self.plant = ease(f, 20, 25)
+        self.flatten = ease(f, 15, 24)
+        self.hands = -0.576
+        arm_height = 0.498
+        back = track(
+            t, [(0, 0), (24, 0), (27, 0.138), (35, 1), (56, 1), (63, 0.135), (65, 0)]
+        )
+        lift = sin(pi * back)
+        low = window(t, 35, 40, 41, 47)
+        up = window(t, 41, 47, 47, 54)
+        dog = window(t, 50, 56, 57, 64)
+        fold = track(f, [(0, 0), (9, 0), (14, 0.326), (20, 1), (22, 0.905), (25, 1)])
+        tilt = 72 * back + 69 * up - 59 * dog
+        heel = toe_height(tilt) + 0.122 * lift
+        pitch = (72 * fold) * (1 - back) + back * (82 + 9 * low - 21 * up + 44 * dog)
+        arch = 42 * fold * (1 - back) - 35 * up
+        head = -8 * back + 7 * dog - 8 * fold * (1 - back)
+        self.trunk((0, 0, 0), pitch, flex=arch, head=head)
+        root = self.rig.matrix_world @ self.p.pose["root"].head
+        free = Vector((0, -0.202 + 0.112 * fold, 0.863 - 0.152 * fold))
+        center = Vector(
+            (
+                0,
+                self.hands + 0.322 * dog - 0.052 * low - 0.027 * (1 - back),
+                arm_height - 0.161 * low - 0.127 * dog,
+            )
+        )
+        self.rig.location += (free - root).lerp(center - self.shoulders(), self.plant)
+        update()
+        for k, s in SIDES:
+            y = -0.204 + 0.801 * back - 0.091 * up - 0.039 * low + 0.032 * sin(pi * up)
+            point = Vector((s * 0.128, y, heel))
+            pole = unit(s * 0.115, -1 + 0.798 * back, -0.02 - 0.98 * back)
+            bent_leg(self.p, k, point, pole, tilt, 0.052)
+            self.ankle_targets[k] = point
 
     def place(self, u):
         a = self.action
@@ -469,141 +625,178 @@ class Dog(Movement):
         self.dog = 0
         if a == "crow":
             self.trunk(
-                (0, 0.094 - 0.113 * u, 0.564 + 0.091 * u),
-                91 + 11 * u,
-                flex=11,
-                head=-28,
+                (0, 0.161 - 0.113 * u, 0.574 + 0.092 * u),
+                53 + 14 * u,
+                flex=75,
+                head=-45,
             )
             for k, s in SIDES:
-                b = Vector((s * 0.138, 0.063 + 0.207 * u, 0.084 + 0.277 * u))
-                bent_leg(self.p, k, b, unit(0.616 * s, -1, -0.246), 42 + 37 * u)
+                lift = ease(u, 0.282 if s > 0 else 0.493, 0.8 if s > 0 else 0.966)
+                b = Vector((s * 0.119, 0.206, 0.189 + 0.139 * lift))
+                bent_leg(
+                    self.p, k, b, unit(0.468 * s, -1, -0.341), 63 + 58 * lift, 0.067
+                )
                 self.ankle_targets[k] = b
             return
         if a == "sun":
-            self.raise_arms = window(u, 0.0, 0.076, 0.106, 0.196) + window(
-                u, 0.846, 0.915, 0.937, 1
-            )
-            fold = window(u, 0.106, 0.192, 0.258, 0.349) + window(
-                u, 0.757, 0.816, 0.846, 0.925
-            )
-            self.rise = 1 - window(u, 0.117, 0.201, 0.846, 0.923)
-            plank = window(u, 0.238, 0.361, 0.721, 0.829)
-            low = window(u, 0.365, 0.432, 0.447, 0.517)
-            up = window(u, 0.455, 0.524, 0.549, 0.637)
-            dog = window(u, 0.568, 0.67, 0.711, 0.802)
-            h = (
-                0.856
-                - 0.082 * fold
-                - 0.437 * plank
-                - 0.223 * low
-                - 0.219 * up
-                + 0.272 * dog
-            )
-            y = 0.025 + 0.064 * fold - 0.209 * plank + 0.214 * dog
-            self.trunk(
-                (0, y, h),
-                121 * fold + 73 * plank + 17 * low - 11 * up + 57 * dog,
-                flex=15 * fold - 42 * up,
-                head=-13 * plank,
-            )
-            self.dog = dog
-            for k, s in SIDES:
-                d = window(
-                    u,
-                    0.22 if s > 0 else 0.249,
-                    0.308 if s > 0 else 0.365,
-                    0.749 if s > 0 else 0.716,
-                    0.834 if s > 0 else 0.808,
-                )
-                pos = Vector(
-                    (
-                        s * 0.132,
-                        0.64 * d,
-                        0.067 + 0.093 * d + 0.144 * bell_curve(d) - 0.082 * up,
-                    )
-                )
-                bent_leg(
-                    self.p, k, pos, unit(0.063 * s, -1, -0.684 * d), 67 * d + 89 * up
-                )
-                self.ankle_targets[k] = self.joint("foot", k)
+            self.salute(u)
             return
         quad = 1 - u if a in ("dog", "dolphin") else 0
-        up = ease(u, 0.474, 1) if a == "up_flow" else 0
-        active = (
-            1
-            if a in ("dog", "dolphin", "three")
-            else 1 - ease(u, 0, 0.58 if a == "up_flow" else 0.91)
-        )
-        dog = active * (1 - quad)
-        self.dog = dog
-        extra = u if a == "three" else 1 - u if a == "high_knee" else 0
-        knee = ease(u, 0.321, 1) if a in ("high_knee", "knee") else 0
+        up = ease(u, 0.534, 1) if a == "up_flow" else 0
         elbow = a == "dolphin"
-        z = 0.421 + 0.273 * dog + 0.05 * quad - 0.224 * up
-        y = -0.201 + 0.234 * dog + 0.094 * quad - 0.097 * up
-        angle = 73 + 55 * dog + 5 * quad - 11 * up
+        dog = (
+            u
+            if a in ("dog", "dolphin")
+            else 1
+            if a == "three"
+            else 1 - ease(u, 0, 0.534 if a == "up_flow" else 0.936)
+        )
+        draw = (
+            ease(u, 0.457 if a == "high_knee" else 0.214, 1)
+            if a in ("high_knee", "knee")
+            else 0
+        )
+        self.dog = dog
+        self.hands = -0.576
+        theta = 72 - 59 * dog + 69 * up - 15 * sin(pi * up)
+        heel = toe_height(theta)
+        anchor = 0.597 - 0.131 * elbow - (0.138 if elbow else 0.297) * quad - 0.098 * up
+        length = 0.472
+        alpha = radians(43 * dog)
+        sh = Vector((0, self.hands + length * sin(alpha), 0.028 + length * cos(alpha)))
         if elbow:
-            angle += 18
-        self.trunk((0, y, z), angle, head=-10 + 9 * dog, flex=7 * knee - 42 * up)
+            sh = Vector(
+                (
+                    0,
+                    self.hands + 0.107 * dog,
+                    0.051
+                    + sqrt(self.p.upper_arm_len**2 - (0.107 * dog) ** 2 - 0.050**2),
+                )
+            )
+        # The torso and the planted leg form a second two-link chain.
+        # Re-solve this triangle as the shoulders migrate over the wrists.
+        v = Vector((0, anchor, heel)) - sh
+        bones = self.p.bones
+        torso = bones["upperarm01.L"].head_local - bones["upperleg01.L"].head_local
+        torso.x = 0
+        rest = degrees(atan2(-torso.y, torso.z))
+        leg = 0.801
+        beta = atan2(v.z, v.y) + acos(
+            max(
+                -1,
+                min(
+                    1,
+                    (torso.length**2 + v.length_squared - leg**2)
+                    / (2 * torso.length * v.length),
+                ),
+            )
+        )
+        pitch = (90 + degrees(beta) - rest) * (1 - quad) + (109 if elbow else 82) * quad
+        pitch = pitch * (1 - up) + 61 * up
+        if draw:
+            pitch -= 12 * draw
+        self.trunk(
+            (0, 0, 0),
+            pitch,
+            head=-9 + 7 * dog - 39 * elbow * dog,
+            flex=14 * draw - 35 * up,
+        )
+        self.rig.location += sh - self.shoulders()
+        update()
         for k, s in SIDES:
-            if s > 0 and (extra or knee):
-                a1 = (
-                    track(u, [(0, -47), (1, 52)])
-                    if a == "three"
-                    else track(
-                        u,
-                        [(0, 52 if a == "high_knee" else -47), (0.387, -24), (1, -139)],
+            hip = self.joint("upperleg01", k)
+            if s > 0 and (draw or a in ("three", "high_knee")):
+                if a == "three":
+                    lift = u
+                elif a == "high_knee":
+                    lift = 1 - ease(u, 0, 0.445)
+                else:
+                    lift = 0
+                angle0 = atan2(heel - hip.z, anchor - hip.y)
+                angle = angle0 * (1 - draw - lift) + radians(44 * lift - 118 * draw)
+                if draw:
+                    # Keep the knee above the mat while crossing under the hip.
+                    bend = angle - 0.083
+                    knee = hip + self.p.upper_leg_len * unit(
+                        s * 0.104, cos(bend), sin(bend)
                     )
-                )
-                a2 = a1 + 4 + 123 * knee
-                self.line_leg(
-                    k,
-                    rot(a1) @ Y,
-                    rot(a2) @ Y,
-                    66 + 39 * knee + 63 * extra,
-                    extra=rot((a1 + a2) * 0.5) @ (-Z),
-                )
+                    rise = heel + 0.092 * sin(pi * draw) + 0.018 * draw - knee.z
+                    rise = min(
+                        self.p.lower_leg_len - 0.004,
+                        max(-self.p.lower_leg_len + 0.004, rise),
+                    )
+                    point = knee + Vector(
+                        (0, sqrt(self.p.lower_leg_len**2 - rise**2), rise)
+                    )
+                    bent_leg(self.p, k, point, knee - hip, theta + 17 * draw, 0.04)
+                    self.ankle_targets[k] = point
+                else:
+                    ray = rot(degrees(angle)) @ Y
+                    point = (
+                        hip
+                        + ray
+                        * (Vector((0, anchor, heel)) - Vector((0, hip.y, hip.z))).length
+                    )
+                    bent_leg(
+                        self.p,
+                        k,
+                        point,
+                        rot(degrees(angle)) @ (-Z),
+                        theta + 133 * lift,
+                        0.05,
+                    )
+                    self.ankle_targets[k] = point
             else:
-                b = Vector(
-                    (
-                        s * 0.129,
-                        0.519 - 0.226 * quad - 0.081 * up,
-                        0.157 - 0.05 * dog - 0.069 * quad - 0.074 * up,
-                    )
-                )
+                if up:
+                    anchor = hip.y + sqrt(0.807**2 - (hip.z - heel) ** 2)
+                point = Vector((s * 0.128, anchor, heel))
                 bent_leg(
                     self.p,
                     k,
-                    b,
-                    unit(s * 0.09, -0.681 * dog + 0.026, -1),
-                    72 - 41 * dog + 52 * quad + 86 * up,
+                    point,
+                    unit(0.056 * s, -0.65 * dog - 0.159, -1),
+                    theta,
+                    0.035,
                 )
-                self.ankle_targets[k] = self.joint("foot", k)
+                self.ankle_targets[k] = point
 
     def arms(self, u):
         for k, s in SIDES:
-            y = -0.614
             if self.action == "dolphin":
-                y = -0.737
-            elif self.action == "crow":
-                y = -0.311
-            elif self.action == "sun":
-                y = -0.407 - 0.169 * window(u, 0.225, 0.356, 0.757, 0.828)
-            point = Vector((s * 0.207, y, 0.062))
-            f = unit(0.094 * s, -1, -0.207)
-            if self.action == "sun":
-                fore = rot(-11 - 157 * self.raise_arms) @ unit(s * 0.248, 0, -1)
-                point = point.lerp(
-                    self.joint("upperarm01", k) + fore * 0.473, self.rise
+                self.brace(
+                    k,
+                    (s * 0.256, self.hands - 0.246, 0.028),
+                    Vector((s * 0.256, self.hands, 0.051))
+                    - self.joint("upperarm01", k),
+                    flat_frame(s, 0) @ (-Y),
+                    flat_frame(s, 0) @ (-Z),
                 )
-                f = f.lerp(fore, self.rise)
-            self.brace(
-                k,
-                point,
-                unit(s * 0.58, 1, -0.177),
-                f,
-                -Z if abs(f.z) < 0.84 else -s * X,
+                continue
+            if self.action != "sun":
+                flat = flat_frame(s, 5)
+                y = -0.272 if self.action == "crow" else self.hands
+                self.brace(
+                    k,
+                    (s * 0.234, y, 0.028),
+                    unit(s * 0.653, 1, -0.074),
+                    flat @ (-Y),
+                    flat @ (-Z),
+                )
+                continue
+            reach = self.plant
+            a = rot(-self.raise_arms)
+            extension = a @ (-Z) + s * (0.069 + 0.099 * (1 - reach)) * X
+            point = self.joint("upperarm01", k) + 0.458 * extension
+            planted = Vector((s * 0.234, self.hands, 0.028))
+            point = point.lerp(planted, reach)
+            pole = (a @ Y).lerp(Y, reach) + s * 0.826 * X
+            turn = (
+                (a @ rot(90))
+                .to_quaternion()
+                .slerp(flat_frame(s, 5).to_quaternion(), self.flatten)
+                .to_matrix()
             )
+            self.brace(k, point, pole, turn @ (-Y), turn @ (-Z))
 
 
 PATTERNS.update(dog=Dog)

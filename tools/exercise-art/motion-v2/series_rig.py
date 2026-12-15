@@ -226,7 +226,7 @@ class Rig(FreeBody):
         tilts = {}
         for k, s in SIDES:
             q = (t + (0.5 if s < 0 else 0)) % 1
-            y = length * (2 * q - 0.5 - ease(q, 0.52, 0.965))
+            y = length * (2 * q - 0.5 - 2 * ease(q, 0.505, 0.987))
             lift = sin(pi * max(0, 2 * q - 1))
             pitch = 32 * window(q, 0.316, 0.531, 0.569, 0.829) - 8 * window(
                 q, 0.846, 0.92, 0.952, 1

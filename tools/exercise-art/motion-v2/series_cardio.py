@@ -1,5 +1,6 @@
 """Cardio equipment. Feet, cranks, handlebars and seats share a phase."""
 
+from itertools import pairwise
 from math import atan, cos, degrees, pi, sin
 
 from assemblies import line
@@ -175,16 +176,32 @@ class Bike(Cycle):
         self.outside = a == "road"
         self.crank = Vector((0, -0.063, 0.319))
         self.h = 1.006
-        self.saddle = Vector((0, 0.163, 0.898))
-        pf.pad("Saddle", (0.167, 0.164, 0.047), self.saddle)
+        # A narrow nose leaves room for both thighs on the downstroke.
+        sit_z = (
+            0.865
+            if a in ("warm", "cool", "air")
+            else 0.849
+            if a in ("sprint", "road", "hill")
+            else 0.855
+        )
+        self.saddle = Vector((0, 0.189, sit_z))
+        pf.pad("Saddle", (0.134, 0.104, 0.041), self.saddle)
         pf.pad(
-            "Saddle nose", (0.083, 0.134, 0.037), self.saddle - Y * 0.122 - Z * 0.009
+            "Saddle nose", (0.032, 0.153, 0.033), self.saddle - Y * 0.118 - Z * 0.012
         )
         pf.place_frame_bar("Seat stem", self.saddle, self.crank, 0.022, "steel")
         pf.place_frame_bar(
             "Seat tube", self.crank, self.saddle.lerp(self.crank, 0.262), 0.035, "frame"
         )
-        self.handle_y = -0.57
+        self.handle_y = (
+            -0.659
+            if self.outside
+            else -0.549
+            if a in ("warm", "cool")
+            else -0.58
+            if a in ("interval", "steady", "hill")
+            else -0.593
+        )
         self.handle_z = (
             1.137
             if a in ("cool", "warm", "air")
@@ -199,9 +216,40 @@ class Bike(Cycle):
         pf.cyl("Bearing", 0.045, 0.18, self.crank, (0, 90, 0), mat="steel")
         self.wheels = []
         if self.outside:
-            self.helmet = self.move(pf.sphere("Helmet shell", 0.109, mat="frame"))
-            self.helmet.scale = (0.938, 1.19, 0.722)
-            self.helmet.rotation_mode = "QUATERNION"
+            # A vented shell, with air between the skull and the protective ribs.
+            self.helmet = self.move(pf.empty("Helmet"))
+            for i in range(-3, 4):
+                x = 0.0295 * i
+                drop = (0.0, 0.004, 0.016, 0.049)[abs(i)]
+                pts = [
+                    (x, y, z - drop)
+                    for y, z in (
+                        (-0.148, 0.096),
+                        (-0.098, 0.139),
+                        (-0.044, 0.16),
+                        (0.007, 0.163),
+                        (0.067, 0.143),
+                        (0.105, 0.089),
+                    )
+                ]
+                for p, q in pairwise(pts):
+                    pf.place_frame_bar(
+                        "Vent rib",
+                        p,
+                        q,
+                        0.014,
+                        "accent" if abs(i) == 1 else "frame",
+                        parent=self.helmet,
+                    )
+            for s in (-1, 1):
+                pf.place_frame_bar(
+                    "Helmet rim",
+                    (-0.088, 0.119 * s - 0.021, 0.082),
+                    (0.088, 0.119 * s - 0.021, 0.082),
+                    0.011,
+                    "frame",
+                    parent=self.helmet,
+                )
             for axle in (-0.664, 0.406):
                 self.wheels.append(wheel(self, axle))
                 for s in (-1, 1):
@@ -297,10 +345,7 @@ class Bike(Cycle):
             head=-lean * 0.618,
         )
         if self.outside:
-            self.helmet.location = self.joint("head") + rot(13) @ Vector(
-                (0, -0.025, 0.15)
-            )
-            self.helmet.rotation_quaternion = rot(11).to_quaternion()
+            self.helmet.location = self.joint("head")
             for obj in self.wheels:
                 obj.rotation_quaternion = rot(720 * t).to_quaternion()
         ankles = {}
@@ -324,11 +369,11 @@ class Bike(Cycle):
         for k, s in SIDES:
             if self.air:
                 pivot = Vector((s * 0.163, -0.566, 0.387))
-                point = pivot + rot(-13 + 9 * s * sin(self.phase)) @ Vector(
+                point = pivot + rot(-4 + 5.5 * s * sin(self.phase)) @ Vector(
                     (s * 0.079, 0, 0.818)
                 )
-                line(self.levers[k], pivot, point)
-                axis = unit(s * 0.117, -0.097, 1)
+                axis = (point - pivot).normalized()
+                line(self.levers[k], pivot, point - 0.082 * axis)
             else:
                 point = Vector((s * 0.216, self.handle_y, self.handle_z))
                 axis = unit(1, 0.097 * s, 0)
@@ -371,13 +416,13 @@ class Rower(Cycle):
             pf.box(
                 "Foot brace",
                 (0.142, 0.317, 0.043),
-                (s * 0.138, -0.342, 0.236),
+                (s * 0.138, -0.365, 0.224),
                 (-44, 0, 0),
                 mat="frame_mid",
             )
             pf.place_frame_bar(
                 "Foot brace support",
-                (s * 0.141, -0.366, 0.215),
+                (s * 0.141, -0.392, 0.202),
                 (0, -0.371, 0.171),
                 0.027,
             )
@@ -391,17 +436,24 @@ class Rower(Cycle):
                 parent=self.bar,
             )
             self.grip(k, surf, self.bar, radius=0.016)
-        self.poses = (1, 1 + round(16 / self.cycles), 1 + round(36 / self.cycles))
+        self.poses = tuple(
+            1 + round(89 * q / self.cycles)
+            for q in (
+                (0, 0.132, 0.31) if self.action == "interval" else (0, 0.18, 0.406)
+            )
+        )
 
     def place(self, u):
-        phase = (self.cycles * u) % 1
+        rate = 0.41 * sin(2 * pi * u) / (2 * pi) if self.action == "interval" else 0
+        phase = (self.cycles * (u + rate)) % 1
         self.legs = window(phase, 0.012, 0.253, 0.737, 0.997)
         self.back = window(phase, 0.123, 0.312, 0.587, 0.785)
         self.draw = window(phase, 0.241, 0.406, 0.448, 0.634)
-        y = 0.017 + 0.527 * self.legs
+        y = 0.048 + 0.496 * self.legs
         self.trunk(
             (0, y, 0.427),
-            16 - 30 * self.back,
+            1 - 15 * self.back,
+            flex=21 * (1 - self.back),
             head=-7 + 12 * self.back,
             forward=9 - 18 * self.draw,
         )
@@ -411,7 +463,7 @@ class Rower(Cycle):
     def arms(self, u):
         sh = self.shoulders()
         center = sh + Vector(
-            (0, -0.539 + 0.344 * self.draw, -0.083 - 0.043 * self.draw)
+            (0, -0.539 + 0.266 * self.draw, -0.083 - 0.178 * self.draw)
         )
         self.bar.location = center
         line(self.rail, Vector((0, -0.913, 0.717)), center)
@@ -458,8 +510,8 @@ class Stepper(Cycle):
                 pf.place_frame_bar(
                     "Handrail",
                     (0.354 * s, -0.532, 1.522),
-                    (0.354 * s, 0.164, 1.353),
-                    0.022,
+                    (0.354 * s, -0.199, 1.441),
+                    0.013,
                     "frame_mid",
                 )
             pf.box("Cowl", (0.783, 0.159, 0.154), (0, -0.671, 0.819), mat="frame")
@@ -467,25 +519,32 @@ class Stepper(Cycle):
             console(pf, -0.588, 1.782)
         elif self.vers:
             footing(pf, -0.395, 0.772)
-            pf.box("Frame", (0.133, 0.111, 2.271), (0, -0.353, 1.169), mat="frame")
-            pf.box("Strip", (0.046, 0.112, 2.118), (0, -0.352, 1.157), mat="accent")
+            pf.box("Frame", (0.133, 0.111, 2.271), (0, -0.412, 1.169), mat="frame")
+            pf.box("Strip", (0.046, 0.112, 2.118), (0, -0.411, 1.157), mat="accent")
             for s in (-1, 1):
                 pf.box(
                     "Handle guide",
                     (0.034, 0.043, 1.011),
-                    (s * 0.125, -0.353, 1.677),
+                    (s * 0.125, -0.412, 1.677),
                     mat="steel",
                 )
                 pf.place_frame_bar(
+                    "Brace link",
+                    (s * 0.282, -0.412, 1.114),
+                    (s * 0.047, -0.412, 1.114),
+                    0.022,
+                    "frame_mid",
+                )
+                pf.place_frame_bar(
                     "Brace",
-                    (s * 0.283, 0.411, 0.048),
-                    (s * 0.061, -0.353, 1.114),
+                    (s * 0.369, 0.411, 0.048),
+                    (s * 0.282, -0.412, 1.114),
                     0.027,
                 )
                 pf.place_frame_bar(
                     "Stabilizer",
-                    (s * 0.283, 0.411, 0.048),
-                    (s * 0.283, -0.395, 0.048),
+                    (s * 0.369, 0.411, 0.048),
+                    (s * 0.369, -0.395, 0.048),
                     0.029,
                 )
         else:
@@ -509,7 +568,9 @@ class Stepper(Cycle):
                 self.steps[k] = self.move(
                     pf.box("Foot platform", (0.146, 0.337, 0.036), mat="grip")
                 )
-                self.levers[k] = self.rod("Pivot", 0.019, "frame_mid")
+                self.levers[k] = self.rod(
+                    "Pivot", 0.014 if self.vers else 0.019, "frame_mid"
+                )
                 self.linkages[k] = self.rod("Linkage", 0.021, "frame")
 
     def place(self, u):
@@ -520,7 +581,7 @@ class Stepper(Cycle):
                 q = (i + 2 * self.cycles * u) % 5
                 o.location = (0, 0.292 * (q - 2.5), 0.815 - 0.155 * q)
                 o.scale.x = min(1, 5 * min(q, 5 - q))
-            z = 1.269 - 0.026 * cos(4 * pi * t)
+            z = 1.234 - 0.026 * cos(4 * pi * t)
             self.trunk((0.037 * sin(2 * pi * t), 0.055, z), 13, head=-6)
             for k, s in SIDES:
                 f = (t + (0.5 if s < 0 else 0)) % 1
@@ -530,9 +591,9 @@ class Stepper(Cycle):
                     (
                         s * 0.145,
                         0.292 * (q - 2.5) + 0.062,
-                        0.907
+                        0.908
                         - 0.155 * q
-                        + 0.127 * sin(pi * max(0, (f - 0.517) / 0.483)),
+                        + 0.194 * window(f, 0.502, 0.646, 0.844, 0.997),
                     )
                 )
         else:
@@ -540,7 +601,7 @@ class Stepper(Cycle):
                 (
                     0.017 * sin(2 * pi * t),
                     0.042,
-                    (1.11 if self.vers else 1.043) + 0.016 * cos(4 * pi * t),
+                    (1.092 if self.vers else 0.999) + 0.016 * cos(4 * pi * t),
                 ),
                 12 if self.vers else 7,
                 head=-4,
@@ -559,9 +620,9 @@ class Stepper(Cycle):
                 p = Vector((s * 0.161, y - 0.064, z))
                 self.steps[k].location = p - Z * 0.018
                 b = (
-                    Vector((0.067 * s, -0.353, z - 0.046))
+                    Vector((0.067 * s, -0.412, z - 0.046))
                     if self.vers
-                    else Vector((0.114 * s, 0.531, 0.278 + 0.122 * s * cos(2 * pi * t)))
+                    else Vector((0.128 * s, 0.531, 0.206 + 0.061 * s * cos(2 * pi * t)))
                 )
                 line(self.linkages[k], b, p - 0.041 * Z)
                 feet[k] = p + Vector((0, 0.064, 0.068))
@@ -571,15 +632,19 @@ class Stepper(Cycle):
         phase = sin(2 * pi * self.t)
         for k, s in SIDES:
             if self.mill:
-                point = Vector((s * 0.354, -0.297, 1.469))
-                axis = unit(0, 1, -0.234)
+                point = Vector((s * 0.354, -0.297, 1.465))
+                axis = unit(0, 1, -0.243)
             elif self.vers:
-                point = Vector((s * 0.219, -0.353, 1.726 - 0.166 * phase * s))
-                line(self.levers[k], point - X * s * 0.132, point)
+                point = Vector((s * 0.219, -0.463, 1.697 - 0.126 * phase * s))
+                line(
+                    self.levers[k],
+                    point - X * s * 0.122 + Y * 0.051,
+                    point - X * s * 0.091,
+                )
                 axis = X
             else:
                 pivot = Vector((s * 0.283, -0.565, 0.973))
-                v = rot(-22 + 16 * s * phase) @ Z
+                v = rot(-6 + 8 * s * phase) @ Z
                 point = pivot + v * 0.536
                 line(
                     self.levers[k],
@@ -591,13 +656,13 @@ class Stepper(Cycle):
                     self.poles = {}
                 if k not in self.poles:
                     self.poles[k] = self.rod("Ski pole", 0.021, "steel")
-                line(self.poles[k], pivot, point)
+                line(self.poles[k], pivot, point - 0.093 * axis)
             self.attach(
                 k,
                 point,
                 axis,
                 unit(0, -1, -0.512 if self.mill else 0.32),
-                unit(s * 0.384, 0.646, -1),
+                unit(s * 0.377, 0.076, -1) if self.vers else unit(s * 0.384, 0.646, -1),
             )
             line(self.gear.grips[k].surface, point - axis * 0.099, point + axis * 0.099)
 

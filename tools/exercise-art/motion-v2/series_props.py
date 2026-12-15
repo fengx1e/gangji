@@ -255,7 +255,7 @@ class Load(Rig):
     def place(self, u):
         a = self.action
         if a == "step":
-            self.step_back(u, forward=True)
+            self.step_back(u, distance=0.623, forward=True)
         elif a == "wall":
             self.trunk((0, 0, 0.034), -90 + 7 * u, flex=28 * u, head=17 * u)
             self.ankle_targets = {}
@@ -433,13 +433,13 @@ class Load(Rig):
         self.load.location = pos
         self.load.rotation_quaternion = Z.rotation_difference(f)
         for k, s in SIDES:
-            aim = f if a != "neck" else m @ unit(0.003 * s, 0.834, 0.567)
+            aim = f if a != "neck" else m @ unit(0.003 * s, 0.972, -0.37)
             self.palm(
                 k,
                 pos
                 + X * (self.half + (0.036 if a == "neck" else 0.019)) * s
                 - 0.079 * aim,
-                unit(1 * s, -0.117, -0.015 if a == "neck" else -1),
+                unit(1 * s, -0.117, 0.394 if a == "neck" else -1),
                 aim - 0.172 * s * X,
                 -s * X,
                 True,

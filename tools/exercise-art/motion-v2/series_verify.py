@@ -4,7 +4,6 @@ import argparse
 import collections
 import hashlib
 import json
-import math
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +24,18 @@ from verify_batch import (
 )
 
 SUFFIXES = ("720.mp4", "720.webp", "360.webp", "start.png", "middle.png", "end.png")
+ARM_SEGMENTS = frozenset(
+    f"{part}.{side}"
+    for side in ("L", "R")
+    for part in (
+        "clavicle",
+        "upperarm01",
+        "upperarm02",
+        "lowerarm01",
+        "lowerarm02",
+        "wrist",
+    )
+)
 PROBES = ("media", "source", "geometry", "materials", "visibility")
 
 
@@ -147,9 +158,9 @@ def frames(qa):
         qa["summary"]["frames"] == 90 and [x["frame"] for x in qa["frames"]] == FRAMES,
         "Incomplete evidence",
     )
-    require(qa["summary"]["loop_matrix_delta"] <= 1e-6, "Skeletal seam")
+    require(0 <= qa["summary"]["loop_matrix_delta"] <= 1e-6, "Skeletal seam")
     if "prop_loop_matrix_delta" in qa:
-        require(qa["prop_loop_matrix_delta"] <= 2e-5, "Equipment seam")
+        require(0 <= qa["prop_loop_matrix_delta"] <= 2e-5, "Equipment seam")
     if "surface_loop_delta_m" in qa:
         require(0 <= qa["surface_loop_delta_m"] <= 2e-6, "Skin seam")
     require(
@@ -158,15 +169,24 @@ def frames(qa):
     )
     for row in qa["frames"]:
         f = row["frame"]
+        # Recheck the evidence instead of trusting a possibly stale pass bit.
+        steps = row.get("rotation_step_deg")
+        require(
+            isinstance(steps, dict)
+            and steps.keys() == (ARM_SEGMENTS if f > 1 else set())
+            and all(type(x) in (float, int) and 0 <= x <= 22 for x in steps.values()),
+            f"Missing or excessive arm rotation step at frame {f}",
+        )
         for field, limit in (("contact_mm", 10), ("penetration_mm", 5)):
             values = row[field].values()
             require(
-                values and all(math.isfinite(v) and v <= limit for v in values),
+                values
+                and all(type(v) in (float, int) and 0 <= v <= limit for v in values),
                 f"{field} frame {f}",
             )
         require(
-            row["drift_mm"] <= 1
-            and (row.get("sync_mm") is None or row["sync_mm"] <= 1)
+            0 <= row["drift_mm"] <= 1
+            and (row.get("sync_mm") is None or 0 <= row["sync_mm"] <= 1)
             and row.get("face_mm", 30) >= 30,
             f"Drift or clearance at {f}",
         )

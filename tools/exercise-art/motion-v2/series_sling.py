@@ -329,7 +329,7 @@ class Lean(Sling):
                 "T": unit(s, -0.063, 0.03),
                 "Y": unit(0.782 * s, -0.079, 1),
                 "I": unit(0.113 * s, -0.151, 1),
-                "split": unit(s * 0.436, -0.473, sign * (1 if u >= 0 else -1)),
+                "split": unit(s * 0.476, -0.486, sign * (1 if u >= 0 else -1)),
             }[a]
             upper = upper.lerp(end, r)
             fore = fore.lerp(end - 0.182 * Y, r)
@@ -696,7 +696,7 @@ class MatWork(Sling):
         if self.saw:
             z = 0.279 - 0.037 * u + 0.011 * bell_curve(u)
         if self.action == "inverted":
-            z = 0.488 - 0.216 * dip
+            z = 0.486 - 0.196 * dip
         if self.action == "burpee":
             self.burpee(dip)
             return
@@ -840,7 +840,9 @@ class MatWork(Sling):
             else:
                 airborne = 0
                 shift = Vector((0, 0, 0))
-                point = Vector((s * 0.231, -0.328, 0.029))
+                point = Vector(
+                    (s * 0.231, -0.369 if self.action == "inverted" else -0.328, 0.029)
+                )
                 if self.action == "burpee":
                     airborne = 1 - self.crouch
                     sh = self.joint("upperarm01", k)
@@ -971,7 +973,7 @@ class Stretch(Sling):
         a = self.action
         if a == "chest":
             self.trunk(
-                (0, 0.061 - 0.156 * u, 0.811 - 0.021 * u),
+                (0, 0.061 - 0.156 * u, 0.794 - 0.018 * u),
                 5 + 7 * u,
                 head=-5,
                 forward=-7 * u,
@@ -979,28 +981,32 @@ class Stretch(Sling):
             self.feet(
                 {
                     "L": Vector((0.14, -0.321, 0.067)),
-                    "R": Vector((-0.14, 0.266, 0.127)),
+                    "R": Vector((-0.14, 0.266, 0.133)),
                 },
                 {"R": 25},
                 0.092,
             )
         elif a == "hip":
-            self.trunk((0, 0.025 - 0.119 * u, 0.472 - 0.027 * u), 2, flex=-3 * u)
+            self.trunk(
+                (0, 0.025 - 0.119 * u, 0.423 - 0.032 * u + 0.004 * bell_curve(u)),
+                2,
+                flex=-3 * u,
+            )
             self.feet(
                 {
                     "L": Vector((0.155, -0.484, 0.067)),
-                    "R": Vector((-0.155, 0.51, 0.074)),
+                    "R": Vector((-0.155, 0.43, 0.063)),
                 },
-                {"R": 87},
+                {"R": 145},
                 0.122,
             )
         elif a == "hinge":
             self.trunk(
-                (0, 0.048 + 0.123 * u, 0.821 - 0.083 * u), 12 + 46 * u, head=-9 * u
+                (0, 0.048 + 0.123 * u, 0.811 - 0.049 * u), 12 + 46 * u, head=-9 * u
             )
             self.feet(
                 {
-                    "L": Vector((0.128, -0.252, 0.095)),
+                    "L": Vector((0.128, -0.316, 0.074)),
                     "R": Vector((-0.128, 0.156, 0.067)),
                 },
                 {"L": -28},
@@ -1015,7 +1021,7 @@ class Stretch(Sling):
                         (
                             -0.132,
                             0.682 - 0.974 * u,
-                            0.195 + 0.269 * u + 0.102 * sin(pi * u),
+                            0.183 + 0.281 * u + 0.102 * sin(pi * u),
                         )
                     ),
                 },
@@ -1027,19 +1033,21 @@ class Stretch(Sling):
         for k, s in SIDES:
             sh = self.joint("upperarm01", k)
             if self.action == "chest":
-                point = sh + unit(s, -0.392 + 0.988 * u, -0.233 + 0.156 * u) * 0.545
+                point = sh + unit(s, -0.392 + 0.851 * u, -0.233 + 0.156 * u) * 0.512
                 axis = unit(0.275, s, 0.125)
                 pole = unit(s * 0.217, 1, -0.552)
             else:
-                point = Vector((s * 0.214, -0.513, 0.957))
+                point = Vector((s * 0.291, -0.595 - 0.081 * u, 1.005 - 0.197 * u))
                 if self.action == "hip":
-                    point = Vector((s * 0.208, -0.511, 1.134))
+                    point = Vector((s * 0.232, -0.541, 1.012))
                 if self.action == "sprint":
-                    point = Vector((s * 0.228, -0.424 - 0.181 * u, 1.15 + 0.22 * u))
+                    point = Vector((s * 0.228, -0.401 - 0.202 * u, 0.957 + 0.414 * u))
                 axis = unit(0.593, s, 0.215)
                 pole = unit(s * 0.232, 0.633, -1)
             direction = point - sh
-            point = sh + direction.normalized() * min(direction.length, 0.544)
+            point = sh + direction.normalized() * min(
+                direction.length, 0.501 if self.action in ("chest", "hinge") else 0.533
+            )
             self.latch(k, point, axis, point - sh, pole)
 
 

@@ -127,8 +127,18 @@ class BellRig(Rig):
             self.joint("upperarm01", "L") - self.joint("upperarm01", "R")
         ).normalized()
         f = axis.cross(Z).normalized()
-        pos = self.shoulders() + f * (0.253 + extend) - Z * (0.002 + drop)
-        self.shared_pose(pos, axis, -Z, f + 0.18 * Z, (0.57, 0.21, -1))
+        pos = (
+            self.shoulders()
+            + f * (0.253 + extend + (0.012 if self.action == "turn" else 0))
+            - Z * (0.002 + drop)
+        )
+        self.shared_pose(
+            pos,
+            axis,
+            -Z,
+            f + 0.18 * Z,
+            (0.648 if self.action == "turn" else 0.57, 0.21, -1),
+        )
 
     def hand(self, k, s, arm, fore, grip="neutral", axis=None, aim=None, bottom=-Z):
         center, a = self.fk(k, s, arm, fore, grip, aim, axis)
@@ -142,7 +152,14 @@ class BellRig(Rig):
         upper = track(
             amt,
             [
-                (0, unit(0.331 * s, -0.621, -1)),
+                (
+                    0,
+                    unit(
+                        0.331 * s,
+                        -0.779 if getattr(self, "drive", False) else -0.621,
+                        -1,
+                    ),
+                ),
                 (0.43, unit(0.836 * s, -0.615, -0.074)),
                 (1, unit(0.235 * s, -0.062, 1)),
             ],
@@ -276,7 +293,16 @@ class Hinge(BellRig):
             z = sh.z - 0.469 - 0.023 * self.depth
             if self.floor:
                 z = z + (0.26 - z) * self.depth**22
-            pos = Vector((0, sh.y - 0.162 + 0.108 * self.depth, z))
+            pos = Vector(
+                (
+                    0,
+                    sh.y
+                    - 0.162
+                    + 0.108 * self.depth
+                    - (0.011 if self.action == "rdl" else 0),
+                    z,
+                )
+            )
             self.shared_pose(pos, X, -Z, unit(0, -0.26, -1), (1.43, 0.34, 0.1))
         else:
             for k, s in SIDES:
@@ -513,7 +539,7 @@ class Plank(BellRig):
             self.dip = window(t, 0.007, 0.237, 0.337, 0.555) + 0.17 * window(
                 t, 0.907, 0.943, 0.953, 1
             )
-            z = 0.606 - 0.103 * self.dip + 0.236 * self.jump
+            z = 0.606 - 0.103 * self.dip + 0.211 * self.jump
             x = 0.226 * self.shift
             roll = 32 * self.shift * (1 - self.jump)
         else:
@@ -544,7 +570,7 @@ class Plank(BellRig):
             from rigging import palm_rotation, solve
 
             w = 0.5 * (1 - self.shift * s)
-            curl = ease(w, 0.117, 0.887)
+            curl = ease(w, 0.112, 0.888)
             for bone, opened, closed in self.curls[k]:
                 bone.rotation_quaternion = opened.slerp(
                     closed, curl * (1 - 0.77 * ease(self.jump, 0.065, 0.453))
@@ -554,8 +580,9 @@ class Plank(BellRig):
             wrist = (
                 (self.anchor - grip @ self.grip_offsets[k]) * w
                 + Vector((s * 0.452, -0.352, 0.029)) * (1 - w)
-                + Z * (0.268 * self.jump)
+                + Z * (0.212 * self.jump + 0.021 * sin(pi * w))
             )
+            wrist += X * (0.051 * s * w * sin(pi * ease(self.jump, 0, 0.665)))
             sh = self.joint("upperarm01", k)
             delta = wrist - sh
             wrist = sh + delta.normalized() * min(delta.length, 0.478)
@@ -864,12 +891,12 @@ class Accessory(BellRig):
             )
         elif self.action == "raise":
             f = rot(-26 - 67 * u) @ (-Z)
-            self.shared_pose(sh + 0.502 * f, X, -Z, f, (1, 0.417, -0.45))
+            self.shared_pose(sh + 0.498 * f, X, -Z, f, (1, 0.314, -0.27))
         elif self.action == "goblet":
             f = rot(-24 - 103 * u) @ (-Z)
             pos = sh + Vector((0, -0.125, -0.106)) + 0.241 * f
             self.shared_pose(
-                pos, X, -Z, unit(0, -1, -0.17 + 0.61 * u), (0.781, 0.421, -0.65)
+                pos, X, -Z, unit(0, -1, -0.17 + 0.61 * u), (0.89, 0.247, -0.60)
             )
         elif self.action == "extend":
             a = radians(21 + 88 * u)
@@ -931,7 +958,7 @@ class Accessory(BellRig):
                 s,
                 (0.544 * s, 1, 0.047),
                 rot(78 * u) @ (-Z),
-                axis=unit(s, 0.315, -0.032),
+                axis=unit(s, 0.164, -0.032),
                 bottom=unit(0.35 * s, 0.025, -1),
             )
         elif a in ("wrist", "reverse"):
@@ -1071,7 +1098,7 @@ class Ballistic(BellRig):
             sh = self.shoulders()
             t = self.throw
             pos = sh + Vector(
-                (0, -0.143 - 0.118 * t - 0.052 * bell_curve(u), -0.455 + 0.461 * t)
+                (0, -0.138 - 0.123 * t - 0.043 * bell_curve(u), -0.447 + 0.453 * t)
             )
             pos.z += (0.259 - pos.z) * (1 - ease(u, 0, 0.183))
             self.shared_pose(
@@ -1110,9 +1137,21 @@ class Ballistic(BellRig):
         if self.throw > 0 or (t >= 0.999 and not self.snatch):
             self.rack(k, s, self.throw)
             return
-        reach = 0.50 if self.grasp == "pair" else 0.705
+        reach = (
+            (
+                0.56
+                if self.action in ("clean", "clean_press", "snatch", "dead")
+                else 0.50
+            )
+            if self.grasp == "pair"
+            else 0.705
+        )
         hang = unit(0.184 * s, 0.471 * self.hike + 0.039, -1)
-        scoop = unit(-reach * s, 0.79 * self.hike - 0.291, -1)
+        scoop = unit(
+            -reach * s,
+            (0.79 * self.hike - 0.291) - (0.22 * bell_curve(t) if self.dead else 0),
+            -1,
+        )
         lead = unit(0.604 * s, -0.422, -0.726)
         a = track(
             t,

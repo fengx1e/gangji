@@ -83,6 +83,19 @@ class SeriesTests(unittest.TestCase):
             with self.subTest(field=name), self.assertRaises(ValueError):
                 series_input.valid_design(dict(self.item["design"], **{name: value}))
 
+    def test_reject_misleading_keyframes(self):
+        for poses in (
+            [1, 3, 3],
+            [0, 2, 3],
+            [1, 3, 2],
+            [1, 10, 91],
+            [1, True, 3],
+            [1, 3],
+        ):
+            with self.subTest(poses=poses), self.assertRaises(ValueError):
+                series_input.valid_design(dict(self.item["design"], poses=poses))
+        series_input.valid_design(dict(self.item["design"], poses=[1, 19, 38]))
+
     def test_ledger_requires_matching_batch_and_complete_coverage(self):
         series_verify.check_members(
             self.data, {"move": self.item}, {"move": {"batch": "P2-07"}}
@@ -157,19 +170,48 @@ class SeriesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             series_verify.material(ex, report, self.item)
 
-    def test_no_release_for_unchecked_or_failed_frames(self):
+    def clean_report(self):
         row = {
             "penetration_mm": {"floor": 1},
             "contact_mm": {"foot": 1},
             "drift_mm": 0.4,
         }
-        qa = {
+        return {
             "mode": "coverage",
             "passed": True,
             "violations": [],
             "summary": {"frames": 90, "loop_matrix_delta": 0},
-            "frames": [dict(row, frame=f) for f in range(1, 91)],
+            "frames": [
+                dict(
+                    row,
+                    frame=f,
+                    rotation_step_deg=dict.fromkeys(series_verify.ARM_SEGMENTS, 0.05)
+                    if f > 1
+                    else {},
+                )
+                for f in range(1, 91)
+            ],
         }
+
+    def test_rotation_evidence_for_each_arm(self):
+        for bad in (
+            None,
+            {},
+            {"wrist.L": 22.01},
+            {"wrist.R": float("nan")},
+            {"upperarm02.R": -1},
+        ):
+            qa = self.clean_report()
+            row = qa["frames"][51]
+            if bad:
+                row["rotation_step_deg"].update(bad)
+            else:
+                row["rotation_step_deg"] = bad
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                series_verify.frames(qa)
+
+    def test_no_release_for_unchecked_or_failed_frames(self):
+        qa = self.clean_report()
         series_verify.frames(qa)
         for item in (
             dict(qa, mode="sample"),

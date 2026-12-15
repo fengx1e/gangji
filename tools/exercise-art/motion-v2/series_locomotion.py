@@ -5,7 +5,7 @@ from math import cos, pi, radians, sin, sqrt
 from assemblies import line
 from bar_power import ease, window
 from batch_templates import bent_leg, unit
-from freebody import rot, spread_hand
+from freebody import flat_frame, rot, spread_hand
 from hand_grip import apply_anatomical_grip
 from mathutils import Vector
 from rigging import SIDES
@@ -93,12 +93,12 @@ class Walk(Cycle):
         mode = window(u, 0.0, 0.092, 0.408, 0.532)
         stride = 0.232 if a == "tight" else 0.344
         d = 22 * mode - 16 * (1 - mode) if a == "toes" else 0
-        level = 0.067 + max(0.141 * sin(radians(d)), -0.047 * sin(radians(d)))
+        level = 0.067 + max(0.154 * sin(radians(d)), -0.047 * sin(radians(d)))
         for k, s in SIDES:
             q = (t + (0.5 if s < 0 else 0)) % 1
             lift = sin(pi * max(0, 2 * q - 1))
             x = 0.009 + 0.091 * lift if a == "tight" else 0.097
-            y = stride * (2 * q - 0.5 - ease(q, 0.5, 0.984)) - 0.045
+            y = stride * (2 * q - 0.5 - 2 * ease(q, 0.5, 0.984)) - 0.045
             ankles[k] = Vector((s * x, y, level + 0.073 * lift))
             tilts[k] = d + 11 * lift
         self.trunk(
@@ -118,24 +118,17 @@ class Walk(Cycle):
             elif self.action == "hike":
                 q = (t + (0.5 if s > 0 else 0)) % 1
                 lift = sin(pi * max(2 * q - 1, 0))
-                tip = Vector(
-                    (
-                        0.342 * s,
-                        0.109 + 0.718 * (q - 0.5 * ease(q, 0.513, 0.981) - 0.248) * 2,
-                        0.011 + 0.145 * lift,
-                    )
-                )
-                pole = unit(-s * 0.086, -0.274 - 0.139 * sin(2 * pi * q), 1)
-                point = tip + pole * 1.063
-                sh = self.joint("upperarm01", k)
-                point = sh + (point - sh).normalized() * min(0.542, (point - sh).length)
-                direction = (point - tip).normalized()
+                reach = 2 * q - 0.5 - 2 * ease(q, 0.505, 0.987)
+                tip = Vector((0.357 * s, -0.072 + 0.432 * reach, 0.011 + 0.07 * lift))
+                slope = 0.309 + 0.217 * reach
+                direction = unit(-s * 0.064, -slope, 1)
+                point = tip + direction * 0.911
                 self.attach(
                     k,
                     point,
                     direction,
-                    unit(-s * 0.082, -1, 0.043),
-                    unit(0.395 * s, 1, -1),
+                    unit(-0.074 * s, -1, -0.302),
+                    unit(0.659 * s, 0.736, -1),
                 )
                 grip = self.gear.grips[k].surface
                 line(grip, point - direction * 0.079, point + direction * 0.079)
@@ -145,7 +138,7 @@ class Walk(Cycle):
                     line(obj, start, end)
                     start = end
             else:
-                self.swing(k, s, t, 27, 82 if self.action == "walk" else 37)
+                self.swing(k, s, t, 27, 82 if self.action == "walk" else 81)
 
 
 class Run(Cycle):
@@ -197,15 +190,15 @@ class Run(Cycle):
         offset_y = yaw = shift = 0.0
         if turn:
             offset_y = 0.543 * cos(2 * pi * u)
-            yaw = 180 * (
-                ease(u, 0, 0.087) + ease(u, 0.412, 0.584) + ease(u, 0.913, 1) - 1
+            yaw = 90 * (
+                ease(u, 0, 0.115) + 2 * ease(u, 0.394, 0.606) + ease(u, 0.885, 1) - 1
             )
             shift = abs(cos(2 * pi * u)) ** 9
             pace = 0.956 - 0.733 * shift
         phi = self.yaw_matrix = rot(yaw, "Z")
         ankles = {}
         tilts = {}
-        span = 0 if high or kicks else 0.347 if ladder else 0.393 + 0.252 * pace
+        span = 0 if high or kicks else 0.347 if ladder else 0.387 + 0.196 * pace
         for k, s in SIDES:
             q = (t + (0.5 if s < 0 else 0)) % 1
             swing = window(q, 0.36, 0.548, 0.618, 0.793)
@@ -232,9 +225,12 @@ class Run(Cycle):
             )
             dz = (
                 lift * 0.129
-                + swing * (0.189 + 0.213 * pace)
+                + swing * (0.158 + 0.15 * pace)
                 + drive * (0.052 + 0.101 * pace)
             )
+            if turn:
+                dz *= 0.776 - 0.562 * shift
+                y *= 1 - 0.47 * shift
             if kicks:
                 y += 0.311 * swing + 0.112 * lift
                 dz = 0.488 * swing + 0.126 * lift
@@ -266,16 +262,28 @@ class Run(Cycle):
         height = 0.814 - 0.034 * cos(4 * pi * (t - 0.144)) + 0.018 * pace
         if ladder:
             height -= 0.054
-        height -= 0.227 * shift
+        height -= 0.178 * shift
         lean = 4 if high else 12 if ladder else 6 + 8 * pace + 24 * shift
         self.trunk(
             Vector((0, offset_y, offset + height))
-            + phi @ Vector((0.017 * sin(2 * pi * t), 0.054 + 0.138 * shift, 0)),
+            + phi @ Vector((0.017 * sin(2 * pi * t), 0.054 + 0.055 * shift, 0)),
             lean,
             yaw=yaw + 5 * cos(2 * pi * t),
             twist=-11 * cos(2 * pi * t),
             head=-lean * 0.55,
         )
+        # Bound pelvis height by both planted and travelling feet. This prevents
+        # a long stride from pulling an ankle off the ground at toe-off.
+        excess = 0
+        for k, s in SIDES:
+            delta = self.joint("upperleg01", k) - ankles[k]
+            free = sqrt(max(0.01, 0.804**2 - delta.x**2 - delta.y**2))
+            excess = max(excess, delta.z - free)
+        if excess > 0:
+            from studio import update
+
+            self.rig.location.z -= excess
+            update()
         self.ankle_targets = ankles
         for k, s in SIDES:
             bent_leg(
@@ -304,63 +312,104 @@ class Ground(Cycle):
         for k, s in SIDES:
             spread_hand(self.p, k, s)
         if self.action == "plyo":
-            self.poses = (1, 16, 31)
+            self.poses = tuple(
+                1 + round(89 * f / self.cycles) for f in (0, 0.296, 0.684)
+            )
+        self.stance = 0.241
+        self.base = -0.446
+        self.hand_z = 0.028
+        self.toe_z = 0.191
 
     def place(self, u):
-        a = self.action
+        from math import atan2, degrees
+
+        from studio import update
+
         t = (self.cycles * u) % 1
-        crawl = a == "crawl"
-        plyo = a == "plyo"
-        self.dip = (
-            window(t, 0, 0.284, 0.338, 0.534)
-            + 0.296 * window(t, 0.774, 0.874, 0.904, 1)
-            if plyo
-            else 0.0
-        )
-        self.lift = 0.104 * bell_curve((t - 0.524) / 0.262) if plyo else 0.0
+        crawl = self.action == "crawl"
+        plyo = self.action == "plyo"
+        self.lift = 0
+        self.ankle_targets = {}
+        if plyo:
+            # The body pivots around both toes. The hands leave the floor only
+            # after extension, then the elbows soften on landing.
+            dip = window(t, 0, 0.288, 0.318, 0.554) + 0.364 * window(
+                t, 0.784, 0.878, 0.894, 1
+            )
+            self.lift = 0.096 * bell_curve((t - 0.528) / 0.271)
+            z = self.hand_z + 0.478 - 0.164 * dip + self.lift
+            shoulder = self.p.bones["upperarm01.L"].head_local
+            hip = self.p.bones["upperleg01.L"].head_local
+            torso = shoulder - hip
+            torso.x = 0
+            span = torso.length + 0.800
+            back = self.base + sqrt(span**2 - (self.hand_z + 0.478 - self.toe_z) ** 2)
+            y = back - sqrt(span**2 - (z - self.toe_z) ** 2)
+            slope = degrees(atan2(back - y, z - self.toe_z) - atan2(-torso.y, torso.z))
+            self.trunk((0, 0, 0.4), slope, head=-11)
+            self.rig.location += Vector((0, y, z)) - self.shoulders()
+            update()
+            for k, s in SIDES:
+                goal = Vector((s * 0.097, back, self.toe_z))
+                bent_leg(self.p, k, goal, unit(s * 0.031, 0, -1), 72, 0.037)
+                self.ankle_targets[k] = goal
+            return
         self.trunk(
-            (0, 0.023, 0.472 + 0.012 * cos(4 * pi * t))
+            (0, -0.009, 0.516 + 0.003 * cos(4 * pi * t))
             if crawl
-            else (0, 0.054, 0.349 - 0.204 * self.dip + 0.079 * self.lift / 0.133),
-            90 if crawl else 72 + 15 * self.dip - 5 * self.lift / 0.133,
+            else (0, -0.016, 0.503),
+            82 if crawl else 81,
             head=-13,
         )
-        self.ankle_targets = {}
         for k, s in SIDES:
             q = (t + (0.5 if s < 0 else 0)) % 1
             if crawl:
+                reach = 2 * q - 0.5 - 2 * ease(q, 0.5, 1)
                 point = Vector(
                     (
                         s * 0.143,
-                        0.369 + 0.16 * (2 * q - 0.5 - ease(q, 0.5, 1)),
-                        0.161 + 0.063 * sin(pi * max(0, 2 * q - 1)),
+                        0.372 + 0.147 * reach,
+                        self.toe_z + 0.061 * window(q, 0.5, 0.698, 0.804, 1),
                     )
                 )
-                angle = 72
+                bent_leg(self.p, k, point, unit(s * 0.133, -0.3, -1), 72, 0.037)
+                self.ankle_targets[k] = point
             else:
-                draw = 0 if plyo else 0.5 - 0.5 * cos(2 * pi * q)
-                h = self.joint("upperleg01", k)
-                z = 0.173 + 0.111 * draw
-                d = sqrt(max(0.01, 0.804**2 - (z - h.z) ** 2))
-                point = Vector(((0.119 + 0.039 * draw) * s, h.y + d - 0.623 * draw, z))
-                angle = 73 + 20 * draw
-            bent_leg(self.p, k, point, unit(s * 0.122, -0.3, -1), angle, 0.037)
-            self.ankle_targets[k] = point
+                # Lead with the knee. A straight ankle interpolation would
+                # force the projected knee through the floor halfway in.
+                drive = window(q, 0.05, 0.462, 0.517, 0.936)
+                bend = radians(23 + 97 * drive)
+                hip = self.joint("upperleg01", k)
+                knee = hip + self.p.upper_leg_len * unit(
+                    s * 0.119, cos(bend), -sin(bend)
+                )
+                rise = self.toe_z + 0.065 * sin(pi * drive) + 0.009 * drive - knee.z
+                point = knee + Vector(
+                    (
+                        0.011 * s,
+                        sqrt(self.p.lower_leg_len**2 - 0.011**2 - rise**2),
+                        rise,
+                    )
+                )
+                bent_leg(self.p, k, point, knee - hip, 72 + 14 * drive, 0.037)
+                self.ankle_targets[k] = point
 
     def arms(self, u):
         t = (self.cycles * u) % 1
         for k, s in SIDES:
             q = (t + (0.5 if s > 0 else 0)) % 1
-            y = -0.366
-            z = 0.063 + self.lift
+            y = self.base
+            z = self.hand_z + self.lift
             if self.action == "crawl":
-                y = -0.407 + 0.16 * (2 * q - 0.5 - ease(q, 0.5, 1))
-                z += 0.053 * sin(pi * max(0, 2 * q - 1))
+                y += 0.147 * (2 * q - 0.5 - 2 * ease(q, 0.5, 1))
+                z += 0.051 * window(q, 0.5, 0.698, 0.804, 1)
+            aim = flat_frame(s, 5)
             self.brace(
                 k,
-                (s * 0.224, y, z),
-                unit(s * 0.812, 1, -0.077),
-                unit(0.083 * s, -1, -0.229),
+                (s * self.stance, y, z),
+                unit(s * 0.923, 1, 0.045),
+                aim @ unit(0, -1, 0),
+                aim @ unit(0, 0, -1),
             )
 
 
@@ -402,8 +451,8 @@ class Hop(Cycle):
             self.open_arm(
                 k,
                 s,
-                unit(s * (0.64 - 0.503 * q), -0.412 * q, -1),
-                unit(0.54 * s, -1, 0.132 * q),
+                unit(s * (0.656 - 0.176 * q), -0.412 * q, -1),
+                unit(-0.224 * s, -1, 0.123 + 0.313 * q),
             )
 
 
@@ -452,7 +501,7 @@ class Footwork(Cycle):
             self.brace(
                 k,
                 start.lerp(sh + travel * (0.477 - 0.177 * hook), v),
-                unit((0.272 + 1.37 * hook) * s, 0.026, -1),
+                unit((0.569 + 1.12 * hook) * s, 0.026, -1),
                 unit(-s * 0.28, -0.446 - 0.659 * v, 0.906 - 0.851 * v),
                 unit(-s, -0.06, -v),
             )
@@ -480,7 +529,7 @@ class JumpRope(Cycle):
         spring = 0.183 if self.double else 0.072
         ankle = 0.068 + (spring + 0.034) * jump
         self.trunk(
-            (0, 0.014, 0.808 + (spring + 0.082) * jump - 0.019 * cos(2 * pi * t)), 3
+            (0, 0.014, 0.800 + (spring + 0.073) * jump - 0.019 * cos(2 * pi * t)), 3
         )
         self.feet(
             {k: Vector((0.089 * s, -0.042, ankle)) for k, s in SIDES},
@@ -503,9 +552,11 @@ class JumpRope(Cycle):
             p = tip
             for i, o in enumerate(self.leads[k], 1):
                 a = 0.5 * pi * i / len(self.leads[k])
-                nxt = Vector((tip.x * cos(a), tip.y, tip.z)) + radial * (1.011 * sin(a))
+                nxt = Vector(
+                    (tip.x * max(0, cos(a)) ** 0.755, tip.y, tip.z)
+                ) + radial * (1.061 * sin(a))
                 if cos(self.phase) < 0:
-                    nxt.z = tip.z + (max(0.015, tip.z - 1.013) - tip.z) * (
+                    nxt.z = tip.z + (max(0.015, tip.z - 1.068) - tip.z) * (
                         -cos(self.phase)
                     ) * sin(a)
                 line(o, p, nxt)
