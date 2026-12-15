@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
 build = repo / "build"
-out = build / "gear-v2"
+out = build / "gear-v3"
 
 
 def load(path):
@@ -25,6 +25,23 @@ def digest(path):
 items = load(here / "models.json")
 groups = load(out / "catalog.json")
 fixes = load(here / "review.json")
+mapping = load(out / "mapping.json")
+actions = (build / "Gangji-Equipment-Actions.csv").read_bytes()
+master = list(csv.reader(io.StringIO(actions.decode("utf-8-sig"))))[1:]
+keys = {row[0] for row in master}
+if len(keys) != len(master) or set(mapping) != {r["key"] for r in items}:
+    raise ValueError("Refresh the action mapping with gallery.mjs --groups")
+active = [item for item in mapping.values() if item["status"] == "在用"]
+stations = {item["station"] for item in active}
+paired = {v["id"] for v in items if v["type"] and v["id"] != "detail" and not v.get("parked")}
+paired = {
+    mapping[v + "-plate"]["station"]
+    for v in paired
+    if all(mapping.get(v + "-" + t, {}).get("status") == "在用" for t in ("pin", "plate"))
+}
+reserve = sum(item["status"] == "备用" for item in mapping.values())
+grips = sum(i["handholds"] for i in items)
+
 checks = {v["key"]: v for v in load(out / "verified-library.json")}
 raw = {v["key"]: v for v in load(out / "verified.json")}
 if len(checks) != len(items) or {v["key"] for v in items} != checks.keys() or checks.keys() != raw.keys():
@@ -43,6 +60,13 @@ writer.writerow(
         "模型 SHA-256",
         "主视角 SHA-256",
         "第二视角 SHA-256",
+        "状态",
+        "场地器材",
+        "功能",
+        "握持区数量",
+        "总表动作数",
+        "对应动作及所需搭配",
+        "补充参考",
     ]
 )
 parts = 0
@@ -70,8 +94,16 @@ for spec in sorted(items, key=lambda s: (groups[s["key"]], s["id"], s["type"])):
         pictures.append(image)
     parts += report["objects"]
     note = fixes.get(key, fixes.get(spec["id"], ""))
-    if report["counts"].get("Stack plate"):
-        note += "调整配重塔护板与配重片之间的间隙。"
+    entry = mapping[key]
+    if bool(entry["actions"]) != (not spec.get("parked") and spec["id"] != "detail"):
+        raise ValueError("Unexpected action list for " + key)
+    if any(x["k"] not in keys for x in entry["actions"]):
+        raise ValueError("Unknown action in " + key)
+    if not (spec["handholds"] == len(report["grips"]) == check["handholds"] == raw[key]["handholds"]):
+        raise ValueError("Handhold count for " + key)
+    matches = "、".join(
+        x["n"] + ("（另需" + x["extra"] + "）" if x["extra"] else "") for x in entry["actions"]
+    )
     writer.writerow(
         [
             groups[key],
@@ -84,15 +116,27 @@ for spec in sorted(items, key=lambda s: (groups[s["key"]], s["id"], s["type"])):
             check["sha256"],
             check["views"]["primary"]["sha256"],
             check["views"]["secondary"]["sha256"],
+            entry["status"],
+            entry["station"],
+            entry["mode"],
+            spec["handholds"],
+            len(entry["actions"]),
+            matches,
+            spec.get("supportReference", ""),
         ]
     )
 index = table.getvalue().encode("utf-8-sig")
 (out / "index.csv").write_bytes(index)
+(build / "Gangji-Equipment-Index.csv").write_bytes(index)
 
 intro = f"""杠迹 · 健身房器材图册
 
 {len(items)} 个场景，{parts:,} 个独立部件，{len(pictures)} 个视角。
-95 类器材中有 31 类各含挂片、插片两款。另有两种配重特写。
+健身房有 {len(stations)} 项器材，其中 {len(paired)} 项可对比挂片、插片两款。三组两用机分别展示两种功能。
+含 {len(active)} 个在用机型或功能场景、{reserve} 个暂无对应动作的备用机型和两种配重特写。
+检查了 {grips} 处握持区，含不同配重、功能档位及备用款。握点间隙检查是静态建模检查。
+actions.csv 列出 {len(master)} 个动作及其器材组合。可调凳可作平凳，杠铃套装包含杠铃片。
+index.csv 含逐场景的功能、握持区、关联动作及配套要求。一个动作可关联多件器材或多个机型。
 请用 index.csv 按中文名查找代码。参考链接须联网访问。
 模型依据实物照片、厂商目录和安装图重建，用于器材辨识。
 造型、尺寸和内部传动经过简化，未进行真机测量、承重或运动学验证。
@@ -126,6 +170,7 @@ def bundle(label, files, explanation):
     with ZipFile(staged, "w", compression=ZIP_DEFLATED, compresslevel=6) as z:
         z.writestr("README.txt", (intro + explanation).encode("utf-8-sig"))
         z.writestr("index.csv", index)
+        z.writestr("actions.csv", actions)
         z.write(repo / "LICENSE", "LICENSE")
         z.write(out / "verified-library.json", "verified-library.json")
         for f in files:
@@ -137,10 +182,10 @@ def bundle(label, files, explanation):
             )
     with ZipFile(staged) as z:
         names = z.namelist()
-        if z.testzip() is not None or len(set(names)) != len(files) + 4:
+        if z.testzip() is not None or len(set(names)) != len(files) + 5:
             raise RuntimeError("Archive verification failed")
     staged.replace(path)
-    print(path.name, len(files) + 4, "entries,", path.stat().st_size, "bytes, SHA-256", digest(path))
+    print(path.name, len(files) + 5, "entries,", path.stat().st_size, "bytes, SHA-256", digest(path))
 
 
 scenes.append(out / "library/blender_assets.cats.txt")
@@ -152,6 +197,7 @@ scenes.extend(
         "models.json",
         "review.json",
         "gallery.html",
+        "directory.mjs",
         "gallery.mjs",
         "gallery-check.cjs",
     )

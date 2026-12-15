@@ -179,7 +179,9 @@ def bag():
             )
         smooth.append(V(strap[-1]))
         smooth = [p for k, p in enumerate(smooth) if k == 0 or (p - smooth[k - 1]).length > 1e-5]
-        ribbon(smooth, 0.059, 0.023, canvas, n="Shoulder strap")
+        strap_part = ribbon(smooth, 0.059, 0.023, canvas, n="Shoulder strap")
+        # Bound the padded webbing by a circular envelope including the reinforcement.
+        strap_part["contact_path"] = [*smooth[17], *smooth[-5], 0.033]
         ribbon([(x + 0.008, y, z) for x, y, z in smooth[12:]], 0.039, 0.006, dark, n="Reinforcement")
         ribbon(
             [(0.187, 0.112 * s, 0.207), (0.141, 0.118 * s, 0.129), (0.06, 0.122 * s, 0.051)],
@@ -208,11 +210,11 @@ def bag():
             box((-0.028, 0.165 * s, z), (0.052, 0.017, 0.032), gun, 0.006, n="Side buckle")
             box((-0.019, 0.173 * s, z), (0.016, 0.004, 0.017), black, 0.002, n="Tongue")
     cord(
-        [(0.038, -0.061, 0.456), (0.049, -0.044, 0.518), (0.049, 0.044, 0.518), (0.038, 0.061, 0.456)],
+        [(0.038, -0.083, 0.45), (0.049, -0.078, 0.546), (0.049, 0.078, 0.546), (0.038, 0.083, 0.45)],
         0.013,
         fabric,
         "Lifting loop",
-        rounding=0.035,
+        rounding=0.023,
     )
     box((-0.154, 0, 0.079), (0.005, 0.071, 0.01), satin, 0.002, n="Reflector")
 
@@ -230,38 +232,39 @@ def sand():
         for d in sides:
             circle((0, y + 0.026 * d, z), (0, 1, 0), 0.132, 0.0014, edge, "Seam")
         ribbon(
-            [(-0.093, y, 0.215), (-0.069, y, 0.305), (0.068, y, 0.305), (0.093, y, 0.215)],
-            0.038,
-            0.014,
+            [(-0.093, y, 0.215), (-0.081, y, 0.337), (0.081, y, 0.337), (0.093, y, 0.215)],
+            0.029,
+            0.008,
             dark,
             n="Handle strap",
         )
-        rod((-0.064, y, 0.306), (0.064, y, 0.306), 0.016, black, 0.005, "Grip")
+        rod((-0.075, y, 0.337), (0.075, y, 0.337), 0.0168, black, 0.005, "Grip")
         ribbon(
             [
                 (-0.071, 0.284 * s, z),
-                (-0.056, 0.338 * s, z),
-                (0.056, 0.338 * s, z),
+                (-0.078, 0.374 * s, z),
+                (0.078, 0.374 * s, z),
                 (0.071, 0.284 * s, z),
             ],
-            0.037,
-            0.009,
+            0.027,
+            0.008,
             dark,
             (0, 0, 1),
-            "End handle",
+            "End loop",
         )
+        rod((-0.073, 0.374 * s, z), (0.073, 0.374 * s, z), 0.0165, black, 0.004, "End handle")
     for a in sides:
         ribbon(
             [
                 (0.108 * a, -0.18, 0.19),
-                (0.163 * a, -0.091, 0.2),
-                (0.163 * a, 0.091, 0.2),
+                (0.186 * a, -0.091, 0.2),
+                (0.186 * a, 0.091, 0.2),
                 (0.108 * a, 0.18, 0.19),
             ],
-            0.034,
-            0.009,
+            0.026,
+            0.008,
             dark,
             (0, 0, 1),
             "Side loop",
         )
-        cross(0.162 * a, 0, 0.201, 0.154, 0.014, black, "Side grip")
+        cross(0.186 * a, 0, 0.20, 0.165, 0.016, black, "Side grip")

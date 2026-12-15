@@ -77,7 +77,7 @@ def pool():
         X = -8.53 * s
         for k in sides:
             x = X + 0.319 * k
-            cord(
+            rail = cord(
                 [
                     (x, 7.485 * s, 0.566),
                     (x, 7.174 * s, 0.566),
@@ -85,13 +85,14 @@ def pool():
                     (x, 7.954 * s, 2.485),
                     (x, 7.954 * s, 1.79),
                 ],
-                0.052,
+                0.0215,
                 gun,
                 "Ladder rail",
                 rounding=0.313,
                 steps=16,
             )
-            vertical(x, 7.954 * s, 1.824, 0.098, 0.088, satin, "Flange")
+            rail["contact_path"] = [x, 7.174 * s, 1.871, x, 7.174 * s, 2.137, 0.0215]
+            vertical(x, 7.954 * s, 1.824, 0.098, 0.055, satin, "Flange")
         for z in [0.718, 1.056, 1.394, 1.721]:
             box((X, 7.179 * s, z), (0.656, 0.19, 0.054), satin, 0.021, n="Ladder rung")
     for j in range(6):
@@ -108,7 +109,7 @@ def pool():
         box((-13.1, y, 2.528), (0.123, 0.603, 0.219), blue, 0.031, -0.432, "Kick plate")
         for s in sides:
             rod((-12.501, y + s * 0.25, 2.334), (-12.45, y + s * 0.25, 2.032), 0.028, gun)
-        cross(-12.454, y, 2.032, 0.589, 0.039, gun, "Backstroke grip")
+        cross(-12.454, y, 2.032, 0.573, 0.0185, gun, "Backstroke grip")
     for j in range(-2, 3):
         y = j * 2.5
         rod((-12.547, y, 1.676), (12.547, y, 1.676), 0.025, white, 0.009, "Lane rope")

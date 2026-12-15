@@ -2,14 +2,13 @@
 
 // Filenames are checked against the Blender manifest in gym-review.test.mjs.
 window.GangjiGearArt=(()=>{
-  const variants=new Set((
-    'pulldown row tbar press upperpress lowerpress fly reverse shoulder lateral curl extension dips pullover shrug '+
-    'seatedpress quad seatedcurl lyingcurl kneelcurl hip adduct abduct kickback calf seatcalf donkey hinge crunch twist back'
-  ).split(' '));
-  const plateFirst=new Set('row tbar upperpress lowerpress pullover shrug kneelcurl hip kickback seatcalf hinge'.split(' '));
+  const {types,weighted}=window.GangjiGymIndex;
+  const variants=new Set([...weighted].filter(id=>types(id).length>1));
+  const plateFirst=new Set('row highrow tbar upperpress lowerpress pullover shrug kneelcurl hip kickback seatcalf hinge'.split(' '));
   function example(id,type){
-    if(!variants.has(id))return '';
-    if(type==='pin'||type==='plate')return type;
+    const options=types(id);
+    if(options.includes(type))return type;
+    if(options.length<2)return options[0]||'';
     return plateFirst.has(id)?'plate':'pin';
   }
   function photo(id,type,view='main'){

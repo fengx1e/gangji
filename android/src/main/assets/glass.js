@@ -112,6 +112,8 @@
     let removed = false;
     for (const m of changes) {
       if (m.type === 'attributes') {
+        // A photo tab can disappear while the selected button and outer bar stay the same.
+        if (m.attributeName === 'hidden' && m.target.tagName !== 'BUTTON') continue;
         const bar = m.target.parentElement;
         if (states.has(bar)) changed.add(bar);
         continue;
@@ -131,7 +133,7 @@
       if (drag?.state.bar === bar) drag = null;
     }
   });
-  observer.observe(document.getElementById('app'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  observer.observe(document.getElementById('app'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   document.querySelectorAll(tracks).forEach(mount);
 
   // Keep native scrolling for overflowing strips. The equipment index already
@@ -166,7 +168,8 @@
     const bounds = bar.getBoundingClientRect();
     const pointer = vertical ? e.clientY - bounds.top - bar.clientTop : e.clientX - bounds.left - bar.clientLeft;
     const axis = vertical ? 'y' : 'x', size = vertical ? 'h' : 'w';
-    const buttons = Array.from(bar.querySelectorAll('button'));
+    const buttons = Array.from(bar.querySelectorAll('button:not([hidden])'));
+    if (!buttons.length) return;
     // Body metrics may wrap. Use the nearest cell in both axes, including an incomplete final row.
     const next = grid ? nearestCell(buttons, e.clientX, e.clientY) : buttons.find(btn => {
       const r = rect(btn, bar, bounds);

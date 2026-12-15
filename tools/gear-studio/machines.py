@@ -172,6 +172,7 @@ def overbar(x, y, z, width=1.195):
     length = width * 0.5
     rod((x, y - 0.32, z), (x, y + 0.32, z), 0.015, satin, 0.003, "Lat bar")
     for a in sides:
+        cross(x, y + a * 0.193, z, 0.186, 0.0158, gun, "Inner knurl")
         tip = (x, y + a * length, z - 0.116)
         rod((x, y + 0.31 * a, z), tip, 0.015, chrome)
         grip((x, y + 0.364 * a, z - 0.021), tip, 0.018)

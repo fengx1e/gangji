@@ -24,8 +24,9 @@ from mathutils import Vector as V
 def side_handles(x, z, y=0.296):
     cross(x, 0, z - 0.052, y * 2 + 0.012, 0.021, satin, "Handle mount")
     for a in sides:
-        rod((x, y * a, z - 0.051), (x - 0.119, y * a, z + 0.063), 0.017, gun)
-        grip((x - 0.11, y * a, z + 0.057), (x - 0.294, y * a, z + 0.057))
+        rod((x, y * a, z - 0.051), (x - 0.108, y * a, z + 0.138), 0.019, gun, n="Grip riser")
+        cross(x - 0.108, y * a, z + 0.138, 0.054, 0.023, satin, "Handle socket")
+        grip((x - 0.116, y * a, z + 0.138), (x - 0.312, y * a, z + 0.158), 0.018)
 
 
 def press_seat(x, z):
@@ -106,7 +107,7 @@ def knee_station(curl, stacked):
         cross(-0.115, 0.069, 0.857, 0.433, 0.021, gun)
         roller(-0.115, 0, 0.856, 0.42, 0.065, "Thigh restraint")
         for a in sides:
-            vertical(-0.119, a * 0.184, 0.929, 0.142, 0.014, chrome)
+            vertical(-0.119, a * 0.184, 0.925, 0.094, 0.016, chrome)
             grip((-0.119, a * 0.184, 0.964), (0.021, a * 0.184, 1.057))
     if stacked:
         tower(-0.099, 0.647, 1.615)
@@ -202,7 +203,7 @@ def kneeling(stacked):
     beam((0.034, 0, 0.072), (-0.519, 0, 0.954))
     box((-0.498, 0, 0.975), (0.371, 0.178, 0.088))
     seat(-0.502, 0, 1.056, 0.441, 0.497, 0.096, 0.098, "Forearm bench")
-    cross(-0.651, 0, 0.973, 0.705, 0.016)
+    cross(-0.651, 0, 0.973, 0.448, 0.018)
     box((0.25, 0, 0.302), (0.079, 0.646, 0.068))
     box((0.256, 0, 0.22), (0.089, 0.099, 0.297))
     if stacked:
@@ -210,7 +211,9 @@ def kneeling(stacked):
         drive(0.282, 0.441, 0.684, 0.409, 0.299, 0.128)
     for a in sides:
         y = 0.299 * a
-        grip((-0.651, 0.341 * a, 0.969), (-0.747, 0.341 * a, 1.163))
+        rod((-0.651, 0.204 * a, 0.973), (-0.794, 0.202 * a, 1.047), 0.018, gun, n="Low return")
+        cross(-0.794, 0.202 * a, 1.047, 0.045, 0.024, satin, "Handle elbow")
+        grip((-0.794, 0.202 * a, 1.049), (-0.83, 0.199 * a, 1.237), 0.018)
         box((0.25, y, 0.49), (0.067, 0.068, 0.413))
         pivot(0.282, y, 0.684, 0.143, 0.048)
         # Independent knee supports leave room for the opposite leg to sweep behind.

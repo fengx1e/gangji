@@ -39,18 +39,18 @@ def standing(stacked):
         beam((0.461, 0, 0.084), (0.461, 0, 1.853), 0.09, 0.09)
         box((0.57, 0, 1.844), (0.31, 0.145, 0.105))
         pivot(0.457, 0, 1.823, 0.228, 0.069)
-        beam((0.459, 0, 1.824), (-0.209, 0, 1.755), 0.106, 0.094, satin)
+        beam((0.459, 0, 1.824), (0.071, 0, 1.784), 0.106, 0.094, satin)
         # Cam and guarded belt are driven by the shoulder lever.
         drive(0.461, -0.209, 1.824, 0.461, 0, 0.133)
         box((0.467, -0.192, 0.113), (0.155, 0.193, 0.11))
-        cross(-0.194, 0, 1.755, 0.557, 0.042, gun)
+        cross(0.07, 0, 1.784, 0.522, 0.04, gun, "Front bridge")
     else:
         for s in sides:
             y = s * 0.316
             box((0.571, y, 0.956), (0.081, 0.081, 1.83))
             brace(0.288, 0.078, 0.57, 0.503, y, 0.057)
             pivot(0.57, y, 1.823, 0.131)
-            beam((0.57, y, 1.823), (-0.234, y, 1.753), 0.081, 0.087, satin, n="Shoulder lever")
+            beam((0.57, y, 1.823), (0.07, y, 1.784), 0.081, 0.087, satin, n="Shoulder lever")
             # A parallelogram carries both sleeves up with the shoulder beam.
             beam((0.27, y, 1.8), (0.27, y, 0.403), 0.069, 0.074, n="Load carrier")
             beam((0.566, y, 0.427), (0.273, y, 0.402), 0.057, 0.066, satin)
@@ -61,9 +61,11 @@ def standing(stacked):
             box((0.235, y, 0.36), (0.085, 0.084, 0.027), black)
             box((0.39, y, 0.083), (0.4, 0.101, 0.067))
         cross(0.567, 0, 1.617, 0.656, 0.041, gun)
-        cross(-0.207, 0, 1.754, 0.687, 0.041, gun)
+        cross(0.07, 0, 1.784, 0.687, 0.041, gun, "Front bridge")
     for s in sides:
         y = s * 0.197
+        # Fork the carrier before it reaches the shoulders, leaving the head corridor open.
+        beam((0.069, y, 1.784), (-0.254, y, 1.748), 0.075, 0.069, satin, n="Shoulder fork")
         seat(-0.226, y, 1.661, 0.316, 0.143, 0.103, pi, "Shoulder cushion")
         box((-0.212, y, 1.725), (0.275, 0.123, 0.042))
         rod((-0.087, y, 1.738), (0.012, 0.238 * s, 1.637), 0.02, satin)

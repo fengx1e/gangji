@@ -13,7 +13,7 @@ if not bpy.app.background:
     raise RuntimeError("Run in a new background Blender process")
 here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
-parser.add_argument("--out", type=Path, default=here.parents[1] / "build/gear-v2")
+parser.add_argument("--out", type=Path, default=here.parents[1] / "build/gear-v3")
 parser.add_argument("keys", nargs="*")
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
 root = args.out.resolve()
@@ -59,6 +59,10 @@ def publish(spec):
     collection.instance_offset = (*centre, ground)
     collection["gear_key"] = key
     collection["reference"] = spec["reference"]
+    collection["inventory_status"] = scene["inventory_status"]
+    collection["handholds"] = spec["handholds"]
+    if "supportReference" in spec:
+        collection["support_reference"] = spec["supportReference"]
     collection.asset_mark()
     meta = collection.asset_data
     meta.catalog_id = cats[group]

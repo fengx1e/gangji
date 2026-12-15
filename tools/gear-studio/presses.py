@@ -2,7 +2,7 @@
 
 from math import pi
 
-from geometry import beam, box, chrome, cross, gun, path, satin, sides, steel, turn
+from geometry import beam, box, chrome, cross, gun, path, rod, satin, sides, steel, turn
 from hardware import bolt, chassis, grip, loaded, pad, pivot, seatpost
 from machines import brace, drive, peg, stack, tower
 
@@ -60,12 +60,15 @@ def press_model(style, stacked):
         arm = [(px, ay, pz), (midx + bend, ay, midz + (0.119 if shoulder else 0.01)), (gx, ay, gz)]
         path(arm, 0.066, 0.076, satin, 0.011, "Press arm")
         bolt(gx, ay + a * 0.035, gz)
-        cross(gx, 0.324 * a, gz, 0.191, 0.016, satin, n="Handle spindle")
-        grip((gx, a * 0.373, gz), (gx - 0.012, 0.206 * a, gz))
+        # Short sockets end at the change in direction. Keep both gripping surfaces open.
+        cross(gx, 0.393 * a, gz, 0.069, 0.026, gun, n="Handle spindle")
+        grip((gx, 0.365 * a, gz), (gx - 0.012, 0.192 * a, gz), 0.018)
         if shoulder:
-            grip((gx, 0.391 * a, gz), (gx - 0.147, 0.391 * a, gz - 0.018))
+            rod((gx, 0.392 * a, gz), (gx - 0.059, 0.392 * a, gz - 0.008), 0.019, chrome, n="Front socket")
+            grip((gx - 0.053, 0.392 * a, gz - 0.007), (gx - 0.209, 0.392 * a, gz - 0.026), 0.018)
         else:
-            grip((gx - 0.012, 0.211 * a, gz), (gx - 0.042, 0.211 * a, gz + 0.117))
+            cross(gx - 0.012, 0.19 * a, gz, 0.047, 0.023, gun, "Grip elbow")
+            grip((gx - 0.014, 0.19 * a, gz + 0.012), (gx - 0.039, 0.19 * a, gz + 0.162), 0.018)
         if stacked:
             if incline or style == "decline":
                 # Independent stacks behind the arm bearings.

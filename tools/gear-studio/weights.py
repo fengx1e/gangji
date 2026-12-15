@@ -91,7 +91,7 @@ def ez():
         (0, 0.323, 0.026),
         (0, 0.41, 0.026),
     ]
-    cord(p, 0.014, chrome, "Curled shaft", False, 0.034)
+    cord(p, 0.014, chrome, "Curled shaft", False, 0.016)
     for a in sides:
         cross(0, a * 0.412, 0.026, 0.029, 0.026, gun, "Collar")
         cross(0, a * 0.528, 0.026, 0.209, 0.0249, chrome, "Sleeve")
@@ -101,7 +101,7 @@ def ez():
             v = V(p[idx[1]])
             u.y *= a
             v.y *= a
-            rod(u.lerp(v, 0.2), u.lerp(v, 0.8), 0.0146, satin, 0.001, "Angled knurl")
+            rod(u.lerp(v, 0.103), u.lerp(v, 0.897), 0.0146, satin, 0.001, "Angled knurl")
 
 
 def kb():

@@ -88,13 +88,13 @@ def treadmill():
         bolt(-0.91, 0.455 * s, 0.113, 1.3)
         cord(
             [(-0.694, y, 1.167), (-0.493, y, 1.197), (-0.333, y, 1.188), (-0.109, y, 1.138)],
-            0.036,
+            0.021,
             shell,
             "Side handrail",
             rounding=0.088,
         )
-        rod((-0.412, y, 1.198), (-0.312, y, 1.181), 0.0365, satin, 0.004, "Pulse sensor")
-        rod((-0.116, y, 1.139), (-0.094, y, 1.135), 0.037, black, 0.007, "Handle tip")
+        rod((-0.412, y, 1.198), (-0.312, y, 1.181), 0.0214, satin, 0.004, "Pulse sensor")
+        rod((-0.116, y, 1.139), (-0.094, y, 1.135), 0.0213, black, 0.004, "Handle tip")
     housing(
         [
             (-1.053, 0.125),
@@ -112,9 +112,9 @@ def treadmill():
     )
     for j in range(8):
         box((-0.949, j * 0.074 - 0.259, 0.3239), (0.102, 0.008, 0.005), dark, 0.002, -0.252, "Vent")
-    cross(-0.476, 0, 1.19, 0.728, 0.029, gun, "Front grip")
+    cross(-0.476, 0, 1.19, 0.728, 0.017, gun, "Front grip")
     for s in sides:
-        cross(-0.476, 0.211 * s, 1.19, 0.16, 0.033, dark, "Pulse grip")
+        cross(-0.476, 0.211 * s, 1.19, 0.16, 0.019, dark, "Pulse grip")
     shelf(-0.708, 1.174)
 
 
@@ -181,13 +181,13 @@ def stairs():
                 (-0.437, y, 1.79),
                 (-0.551, y, 1.754),
             ],
-            0.031,
+            0.021,
             dark,
             "Inclined handrail",
             rounding=0.123,
         )
         box((0.606, y, 0.797), (0.089, 0.086, 0.127), dark, 0.016, n="Socket")
-        rod((-0.227, y, 1.717), (-0.109, y, 1.629), 0.033, satin, 0.005, "Grip sensor")
+        rod((-0.227, y, 1.717), (-0.109, y, 1.629), 0.0217, satin, 0.003, "Grip sensor")
     beam((-0.604, 0, 1.137), (-0.659, 0, 1.741), 0.137, 0.169, satin, 0.024, "Console mast")
     shelf(-0.634, 1.761, True)
-    cross(-0.41, 0, 1.787, 0.741, 0.032, dark, "Handlebar")
+    cross(-0.41, 0, 1.787, 0.741, 0.02, dark, "Step crossbar")

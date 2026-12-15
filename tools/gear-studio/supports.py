@@ -145,6 +145,11 @@ def pull():
         bolt(-0.297, y + a * 0.029, 0.313)
         cross(-0.325, 0.377 * a, 0.311, 0.213, 0.018, black, "Wide grip")
     cross(-0.325, 0, 0.311, 1.305, 0.016, gun, "Pull-up bar")
+    # Pairs of parallel hand positions inside the main rail for neutral pull-ups.
+    cross(-0.079, 0, 0.313, 1.037, 0.019, gun, "Inner rail")
+    for a in sides:
+        rod((-0.322, 0.193 * a, 0.311), (-0.08, 0.193 * a, 0.313), 0.018, black, n="Parallel grip")
+        rod((-0.321, 0.449 * a, 0.31), (-0.085, 0.312 * a, 0.313), 0.0165, gun, n="Angular grip")
     for a in sides:
         cross(-0.325, 0.614 * a, 0.311, 0.053, 0.017, satin)
         cross(-0.325, 0.583 * a, 0.311, 0.009, 0.018, lime)
@@ -214,7 +219,16 @@ def jump_box():
         )
     for a in sides:
         box((a * 0.381, 0, 0.319), (0.011, 0.265, 0.071), black, 0.006, n="Pocket")
-        box((a * 0.386, 0, 0.325), (0.011, 0.236, 0.025), satin, 0.005, n="Carry strap")
+        for b in sides:
+            rod(
+                (a * 0.379, 0.114 * b, 0.319),
+                (a * 0.445, 0.091 * b, 0.319),
+                0.013,
+                black,
+                n="Strap return",
+            )
+            box((a * 0.387, 0.114 * b, 0.319), (0.019, 0.035, 0.064), gun, n="Strap anchor")
+        cross(a * 0.443, 0, 0.319, 0.186, 0.0155, edge, "Carry strap")
     for x in [-0.339, 0.339]:
         box((x, 0, 0.608), (0.018, 0.41, 0.003), lime, 0.001, n="Landing guide")
 

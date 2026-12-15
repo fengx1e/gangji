@@ -6,7 +6,9 @@ import bpy
 from check import bounds, inspect_parts
 from clearance import clearance
 from geometry import _created, group, material, unit
+from grips import inspect_grips
 from mathutils import Vector as V
+from sightlines import candidates, visible
 
 
 def configure(samples, resolution, cpu):
@@ -95,6 +97,9 @@ def make(spec, fn, args):
     scene.name = spec["title"] + " | " + key
     scene["reference"] = spec["reference"]
     scene["inspection"] = spec["check"]
+    if spec.get("supportReference"):
+        scene["support_reference"] = spec["supportReference"]
+    scene["inventory_status"] = "reserve" if spec.get("parked") else "active"
     with group("01 | " + spec["title"]):
         fn()
     bpy.context.view_layer.update()
@@ -105,6 +110,28 @@ def make(spec, fn, args):
         n: sum(o["part"] == n for o in _created) for n in sorted({o["part"] for o in _created})
     }
     info["issues"] = clearance(_created, bpy.context.evaluated_depsgraph_get())
+    info["grips"] = inspect_grips(_created, bpy.context.evaluated_depsgraph_get())
+    views = [spec["primary"], spec["secondary"]]
+    if args.angles and not spec.get("suspended") and spec["key"] != "pool":
+        views += candidates()
+    scores = visible(_created, bpy.context.evaluated_depsgraph_get(), info["grips"], views)
+    info["visibility"] = scores[:2]
+    if len(info["grips"]) != spec["handholds"]:
+        info["issues"].append("Handhold count")
+    for g, a, b in zip(info["grips"], *info["visibility"]):
+        if max(a, b) < 0.6:
+            info["issues"].append(g["name"] + " obscured in both views")
+    if args.angles:
+        folder = args.out / "angles"
+        folder.mkdir(exist_ok=True)
+        (folder / (key + ".json")).write_text(json.dumps(list(zip(views, scores))), encoding="utf8")
+    for grasp in info["grips"]:
+        if grasp["obstacles"]:
+            info["issues"].append(grasp["name"] + " / " + ", ".join(grasp["obstacles"]))
+    for name in spec.get("exclude", []):
+        if name in info["counts"]:
+            info["issues"].append("Unexpected " + name)
+
     if len(info["components"]) != info["components_expected"]:
         info["issues"].append("component count")
     if not spec.get("suspended", False) and any(abs(c["bottom"]) > 0.003 for c in info["components"]):

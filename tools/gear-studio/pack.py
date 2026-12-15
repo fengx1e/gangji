@@ -12,12 +12,14 @@ from tempfile import TemporaryDirectory
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument("--out", type=Path, default=repo / "build/gear-v2")
+parser.add_argument("--out", type=Path, default=repo / "build/gear-v3")
 parser.add_argument("--assets", type=Path, default=repo / "android/src/main/assets")
 parser.add_argument("--jobs", type=int, default=3)
 parser.add_argument("--check", action="store_true", help="Verify file names and CSS without encoding")
 args = parser.parse_args()
-items = json.loads((here / "models.json").read_text("utf8"))
+manifest = json.loads((here / "models.json").read_text("utf8"))
+items = [item for item in manifest if not item.get("parked")]
+retired = {item["key"] for item in manifest if item.get("parked")}
 root = args.out.resolve()
 folder = args.assets / "gear-models"
 css = args.assets / "gear-models.css"
@@ -38,7 +40,9 @@ if len(sources) != 3 * len(items):
 if not args.check:
     verified = {row["key"]: row for row in json.loads((root / "verified.json").read_text("utf8"))}
 
-    if {item["key"] for item in items} != verified.keys():
+    if {item["key"] for item in manifest} != verified.keys() or any(
+        v["errors"] for v in verified.values()
+    ):
         raise ValueError("Incomplete verification report")
 
     def encode(name):
@@ -84,6 +88,12 @@ if not args.check:
         folder.mkdir(parents=True, exist_ok=True)
         for name in sources:
             shutil.copyfile(stage / (name + ".webp"), folder / (name + ".webp"))
+    # Only remove generated names explicitly retired by this manifest.
+    for key in retired:
+        for suffix in ("", "-side", "-thumb"):
+            name = key + suffix
+            if name not in sources and Path(name).name == name:
+                (folder / (name + ".webp")).unlink(missing_ok=True)
     css.write_text(sheet, encoding="utf8", newline="\n")
 if css.read_text("utf8") != sheet or {file.stem for file in folder.glob("*.webp")} != sources.keys():
     raise ValueError("Mismatch between models, CSS and encoded files")
