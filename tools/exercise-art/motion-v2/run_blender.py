@@ -23,7 +23,13 @@ def main():
     cli.add_argument("--key", required=True)
     for path in ("data", "body", "out"):
         cli.add_argument("--" + path, required=True, type=Path)
-    cli.add_argument("--check-only", action="store_true")
+    scope = cli.add_mutually_exclusive_group()
+    scope.add_argument("--check-only", action="store_true")
+    scope.add_argument(
+        "--proof-only",
+        action="store_true",
+        help="Re-evaluate 90 poses and material states and render only the three stills into an empty folder",
+    )
     cli.add_argument("--camera-plan", type=Path)
     cli.add_argument("--loading", choices=("plate_loaded", "cable_stack"))
     args = cli.parse_args(sys.argv[sys.argv.index("--") + 1 :])
@@ -42,6 +48,8 @@ def main():
         ex = replace(ex, params={**ex.params, "resistance": args.loading})
     shot = read_camera(args.camera_plan, ex.key)
     out = args.out.resolve() / stem(ex.key)
+    if args.proof_only and out.exists() and any(out.iterdir()):
+        cli.error("Use a fresh output folder for proof renders")
     out.mkdir(parents=True, exist_ok=True)
     start = perf_counter()
     scene, poser, body = studio.open_studio(args.body)
@@ -57,7 +65,7 @@ def main():
     report_path = out / "qa-report.json"
     report = json.loads(report_path.read_text(encoding="utf8"))
     report.update(
-        mode="full",
+        mode="proof" if args.proof_only else "full",
         camera_override=shot,
         exercise=ex.key,
         name=ex.name,
@@ -130,17 +138,20 @@ def main():
             return studio.highlight_strength(body, which, x * x * (3 - 2 * x))
         return 1.0
 
-    if legacy_lat:
+    if legacy_lat and not args.proof_only:
         side(16)
         lat.compare_background(scene, out)
     frames = out / "frames"
-    frames.mkdir(exist_ok=True)
+    if not args.proof_only:
+        frames.mkdir(exist_ok=True)
     seen = {}
     for f in range(1, 91):
         scene.frame_set(f)
         strength = side(f)
         report["frame_sides"].append(current)
         report["frame_strength"].append(strength)
+        if args.proof_only:
+            continue
         code = (round(float(control["travel"]), 8), current)
         file = frames / f"{f:03}.png"
         if code not in seen:

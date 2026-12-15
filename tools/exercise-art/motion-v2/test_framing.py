@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 
 from framing import read_camera
+from PIL import Image
 from verify_batch import (
     check_highlights,
+    check_picture_margin,
     check_pose_landmarks,
     check_primary_pixels,
     check_support_contacts,
@@ -48,6 +50,22 @@ class FramingTests(unittest.TestCase):
                 )
                 with self.assertRaises(ValueError):
                     read_camera(self.plan, "sample")
+
+    def test_app_margin_checks_all_edges_and_allows_soft_shadows(self):
+        for edge, xy in (
+            ("bottom", (180, 352)),
+            ("top", (180, 7)),
+            ("left", (0, 179)),
+            ("right", (359, 179)),
+        ):
+            with self.subTest(edge=edge):
+                layer = Image.new("L", (360, 360), 249)
+                layer.putpixel((0, 0), 196)
+                layer.putpixel((8, 351), 0)
+                check_picture_margin(layer, 13)
+                layer.putpixel(xy, 195)
+                with self.assertRaisesRegex(ValueError, f"Frame 13.*{edge} margin"):
+                    check_picture_margin(layer, 13)
 
     def test_primary_hidden_or_flashes(self):
         for count in ([0] * 90, [18] * 90, [85] * 29 + [0] * 61):

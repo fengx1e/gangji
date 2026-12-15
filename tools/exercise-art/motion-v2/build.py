@@ -245,13 +245,16 @@ def run(key, args, data=None):
         command.extend(["--camera-plan", str(args.camera_plan.resolve())])
     if getattr(args, "loading", None):
         command.extend(["--loading", args.loading])
+    proof = getattr(args, "proof_only", False)
     if args.check_only:
         command.append("--check-only")
+    elif proof:
+        command.append("--proof-only")
     subprocess.run(command, check=True)
     folder = args.out / stem_key
     path = folder / "qa-report.json"
     report = json.loads(path.read_text(encoding="utf8"))
-    if args.check_only:
+    if args.check_only or proof:
         return report
     start = perf_counter()
     encode(folder, stem_key)
@@ -278,7 +281,13 @@ def main():
         type=Path,
         help="Optional external key-to-camera mapping for reviewed shots",
     )
-    cli.add_argument("--check-only", action="store_true")
+    scope = cli.add_mutually_exclusive_group()
+    scope.add_argument("--check-only", action="store_true")
+    scope.add_argument(
+        "--proof-only",
+        action="store_true",
+        help="Re-evaluate 90 poses and material states and render only the three stills into an empty folder",
+    )
     cli.add_argument(
         "--loading",
         choices=("plate_loaded", "cable_stack"),
@@ -288,13 +297,20 @@ def main():
     if args.loading and args.key is None:
         cli.error("--loading requires --key")
     args.out = args.out.resolve()
-    production = args.batch is not None and not args.check_only
+    production = args.batch is not None and not (args.check_only or args.proof_only)
     if production and not args.review_dir:
         cli.error(
             "Batch delivery requires --review-dir with previous.json and decisions.json"
         )
     if args.out.is_relative_to(HERE.parents[2]):
         cli.error("Output must be outside the checkout")
+    if (
+        args.proof_only
+        and args.batch is not None
+        and args.out.exists()
+        and any(args.out.iterdir())
+    ):
+        cli.error("Use a fresh output folder for proof batches")
     if production:
         (args.out / f"machine-batch-{args.batch:03}.json").unlink(missing_ok=True)
     data = Handoff(args.data)

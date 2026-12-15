@@ -10,7 +10,8 @@ from studio import frame_camera, update
 
 def choose_balance(ex):
     p = ex.params
-    if p.get("core_variant") == "side_bend":
+    # Windmills also carry side_bend in the catalogue, but keep the load overhead.
+    if ex.motion == "躯干侧屈" and p.get("core_variant") == "side_bend":
         return Single
     if ex.motion == "髋铰链":
         if p.get("load_count") == 1:

@@ -159,6 +159,27 @@ def check_primary_pixels(mask_counts, report):
     )
 
 
+def check_picture_margin(green, frame):
+    """Keep visible skin and hardware clear of all edges in the App preview.
+
+    The studio floor shadow is deliberately lighter than the body. Check
+    the green channel to catch coral highlights and dark fixtures alike.
+    """
+    w, h = green.size
+    m = max(1, round(w * 8 / 360))
+    areas = {
+        "left": (0, 0, m, h),
+        "right": (w - m, 0, w, h),
+        "top": (0, 0, w, m),
+        "bottom": (0, h - m, w, h),
+    }
+    for edge, box in areas.items():
+        require(
+            green.crop(box).getextrema()[0] >= 196,
+            f"Frame {frame}: foreground inside {m} px {edge} margin",
+        )
+
+
 def check_webp(path, size, visibility_report=None):
     with Image.open(path) as image:
         require(
@@ -177,7 +198,9 @@ def check_webp(path, size, visibility_report=None):
             elapsed += image.info["duration"]
             if visibility_report is not None:
                 rgb = image.convert("RGB")
-                diff = ImageChops.subtract(rgb.getchannel("R"), rgb.getchannel("G"))
+                green = rgb.getchannel("G")
+                check_picture_margin(green, i + 1)
+                diff = ImageChops.subtract(rgb.getchannel("R"), green)
                 counts.append(sum(diff.histogram()[107:]))
         if visibility_report is not None:
             check_primary_pixels(counts, visibility_report)

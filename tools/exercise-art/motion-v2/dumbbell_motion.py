@@ -220,6 +220,13 @@ class DynamicPress(UpperDumbbells):
 
 
 class SideFlexion(UpperDumbbells):
+    def camera(self, scene):
+        if self.action == "风车式":
+            # Centre the height of the overhead dumbbell as well as the feet.
+            frame_camera(scene, (3.65, -4.2, 1.05), (0.01, -0.03, 0.966), 4.17, 67)
+        else:
+            super().camera(scene)
+
     def place(self, u):
         self.reach = u
         super().place(u)
