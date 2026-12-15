@@ -17,7 +17,37 @@ from qa_check import (
 from rigging import SIDES, signal
 
 
-def check(scene, pose, body, control, template, out):
+class SkinPatches(dict):
+    """Construct a region BVH only when a probe needs its triangles."""
+
+    def __init__(self, points, parts, memo):
+        super().__init__()
+        self.points = points
+        self.parts = parts
+        self.memo = memo
+        self.bounds = {}
+
+    def __missing__(self, name):
+        value = Patch(self.points, self.parts[name])
+        self[name] = value
+        return value
+
+    def extent(self, name):
+        if name not in self.bounds:
+            vertices = self.points[self.parts[name][0]]
+            self.bounds[name] = (vertices.min(axis=0), vertices.max(axis=0))
+        return self.bounds[name]
+
+    def overlap(self, a, b):
+        if (a, b) not in self.memo:
+            lo, hi = self.extent(a)
+            low, high = self.extent(b)
+            separated = (hi + 1e-6 < low).any() or (high + 1e-6 < lo).any()
+            self.memo[a, b] = 0.0 if separated else self[a].overlap(self[b])
+        return self.memo[a, b]
+
+
+def check(scene, pose, body, control, template, out, *, memoize_skin=False):
     rig = pose.rig
     sub = body.modifiers["Subdivision"]
     level, sub.levels = sub.levels, sub.render_levels
@@ -37,6 +67,7 @@ def check(scene, pose, body, control, template, out):
     grips = template.gear.grips
     previous = {}
     peaks = {}
+    skin_contacts = {}
 
     def h(b):
         return rig.matrix_world @ rig.pose.bones[b].head
@@ -104,7 +135,15 @@ def check(scene, pose, body, control, template, out):
         _, p = geometry(body)
         pen = machine_distances(p, solids)
         pen["skin / floor"] = float(max(0.0, -p[:, 2].min()) * 1000)
-        patches = {k: Patch(p, v) for k, v in parts.items()}
+        surface = hashlib.sha256(np.ascontiguousarray(p))
+        if memoize_skin:
+            # Store only scalar results. Equipment, drift, motion, angular limits
+            # and other contact probes are still evaluated on every frame.
+            patches = SkinPatches(
+                p, parts, skin_contacts.setdefault(surface.digest(), {})
+            )
+        else:
+            patches = {k: Patch(p, v) for k, v in parts.items()}
         contact = {}
         drift = 0.0
         if (
@@ -151,7 +190,12 @@ def check(scene, pose, body, control, template, out):
                 ("hand." + side, "head"),
                 ("hand." + side, "trunk"),
             ]:
-                pen[a + " / " + b] = patches[a].overlap(patches[b]) * 1000
+                distance = (
+                    patches.overlap(a, b)
+                    if memoize_skin
+                    else patches[a].overlap(patches[b])
+                )
+                pen[a + " / " + b] = distance * 1000
             foot = p[ids["foot." + side]]
             z = template.high_foot if push else 0
             expected = feet[side]
@@ -314,7 +358,6 @@ def check(scene, pose, body, control, template, out):
             crossings = skin_crossings(body, template)
         # Safe reuse for exact holds only. A partner has a separate mesh,
         # so paired exercises always render each frame independently.
-        surface = hashlib.sha256(np.ascontiguousarray(p))
         for item in solids:
             surface.update(np.asarray(item.matrix_world, dtype=np.float32).tobytes())
         row = {

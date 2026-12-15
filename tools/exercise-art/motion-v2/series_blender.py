@@ -160,7 +160,7 @@ def render(args):
     if args.sample:
         report = {"mode": "sample"}
     else:
-        checks.check(scene, pose, body, control, actor, out)
+        checks.check(scene, pose, body, control, actor, out, memoize_skin=True)
         report = read(path)
         if len(report["frames"]) != 90 or report["summary"]["loop_matrix_delta"] > 1e-6:
             raise ValueError("Missing frames or skeleton seam")
