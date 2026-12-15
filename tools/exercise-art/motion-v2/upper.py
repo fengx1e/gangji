@@ -397,8 +397,16 @@ class Push:
         self.width = grip_width(ex, pose)
         self.high_hand = 0.36 if self.support == "elevated_hands" else 0
         if close:
-            self.width = 0.175
-            self.high_hand = 0.252
+            # A compact upright bell lets the heels of both palms bear on its
+            # upper cap while the long fingers wrap down to the lower rim.
+            self.width = 0.1394
+            self.high_hand = 0.134
+            self.radius = 0.08
+            self.thickness = 0.023
+            self.balanced = True
+            self.check_lengths = True
+            self.reach = 0.0294
+            self.measure = self.compact_support
         self.on_dumbbell = close
         self.high_foot = 0.30 if self.support == "elevated_feet" else 0
         self.pad = None
@@ -420,11 +428,31 @@ class Push:
         )
         self.y = self.toe_y - sqrt(self.span**2 - (z_start - self.ankle) ** 2) - 0.05
         if close:
-            y = self.y + 0.001
-            self.pf.cyl("Dumbbell foot", 0.119, 0.052, (0, y, 0.026), mat="plate")
-            self.pf.cyl("Dumbbell stem", RADIUS, 0.148, (0, y, 0.126), mat="steel")
+            self.y += 0.095
+            self.bottom = self.pf.cyl(
+                "Dumbbell foot",
+                self.radius,
+                self.thickness,
+                (0, self.y, self.thickness / 2),
+                mat="plate",
+                segs=64,
+                bevel=0.001,
+            )
+            self.pf.cyl(
+                "Dumbbell stem",
+                RADIUS,
+                self.high_hand - 2 * self.thickness,
+                (0, self.y, self.high_hand * 0.5),
+                mat="steel",
+            )
             self.pad = self.pf.cyl(
-                "Dumbbell palm support", 0.119, 0.052, (0, y, 0.226), mat="plate"
+                "Dumbbell palm support",
+                self.radius,
+                self.thickness,
+                (0, self.y, self.high_hand - self.thickness / 2),
+                mat="plate",
+                segs=64,
+                bevel=0.001,
             )
         elif self.high_hand:
             self.pad = self.gear.platform(self.high_hand, self.y - 0.045)
@@ -439,7 +467,7 @@ class Push:
             self.goals[side] = wrist_goal(pose, self.pf, side, self.targets[side])
         # Calibrate the initial open-hand skin and toe projection to the
         # platform tops, before freezing the exercise-specific contacts.
-        self.hand_raise = {side: 0.028 for side, _ in SIDES}
+        self.hand_raise = {side: (0.06 if close else 0.028) for side, _ in SIDES}
         for _ in range(2):
             self.sample(0.0)
             _, points = geometry(body)
@@ -456,7 +484,7 @@ class Push:
                         dz = (lo + hi) * 0.5
                         if (
                             signed(selected + np.array((0, 0, dz)), self.pad).min()
-                            < 0.0032
+                            < -0.0012
                         ):
                             lo = dz
                         else:
@@ -477,6 +505,19 @@ class Push:
         hand_z = self.high_hand
         a, b = pose.upper_arm_len, pose.lower_arm_len
         shoulder_z = hand_z + 0.04 + (a + b) * (0.975 - 0.55 * u)
+        if self.on_dumbbell:
+            # Compute the highest supported shoulder position from the
+            # measured hand contacts without lengthening either forearm.
+            sh_x = pose.bones["upperarm01.L"].head_local.x
+            level = hand_z + self.hand_raise["L"]
+            start = level + 0.46
+            for _ in range(5):
+                y = self.toe_y - sqrt(self.span**2 - (start - self.ankle) ** 2)
+                span_y = self.y - self.reach - y
+                start = level + sqrt(
+                    0.4825**2 - (sh_x - self.width / 2) ** 2 - span_y**2
+                )
+            shoulder_z = start * (1 - u) + (hand_z + 0.247) * u
         shoulder_y = self.toe_y - sqrt(self.span**2 - (shoulder_z - self.ankle) ** 2)
         # Torso and pelvis form a line along the axis from toes to shoulders.
         foot = Vector((0, self.toe_y, self.ankle))
@@ -504,21 +545,21 @@ class Push:
             wrist = Vector(
                 (s * self.width / 2, self.y, self.high_hand + self.hand_raise[side])
             )
-            shift = Vector((0, -0.047, 0))
+            shift = Vector((0, self.reach if self.on_dumbbell else -0.047, 0))
             rotation = palm_rotation(
                 pose.rig, side, Vector((s, 0, 0)), Vector((0, -1, 0)), s
             )
             if self.on_dumbbell:
                 rotation = (
-                    Matrix.Rotation(radians(6 * s), 3, "Z")
-                    @ Matrix.Rotation(radians(19 * s), 3, "Y")
-                    @ Matrix.Rotation(radians(-7), 3, "X")
+                    Matrix.Rotation(radians(64.8 * s), 3, "Z")
+                    @ Matrix.Rotation(radians(-1.4 * s), 3, "Y")
+                    @ Matrix.Rotation(radians(86.5), 3, "X")
                     @ rotation
                 )
                 from mathutils import Euler
 
                 for digit in range(2, 6):
-                    for segment, angle in enumerate((24, 43, 25), 1):
+                    for segment, angle in enumerate((18, 6, 4), 1):
                         bone = pose.rig.pose.bones[f"finger{digit}-{segment}.{side}"]
                         bone.rotation_mode = "QUATERNION"
                         bone.rotation_quaternion = Euler(
@@ -526,16 +567,54 @@ class Push:
                         ).to_quaternion()
             target = self.targets[side].location
             wrist -= shift
-            solve(pose, side, wrist, rotation, Vector((s * 0.78, 0.48, 0.02)))
+            pole = (
+                Vector((s * (1.08 - 0.20 * u), 1, 0.149))
+                if self.on_dumbbell
+                else Vector((s * 0.78, 0.48, 0.02))
+            )
+            solve(pose, side, wrist, rotation, pole)
             goal = self.goals[side]
             goal.location = wrist - target
             goal.rotation_mode = "QUATERNION"
             goal.rotation_quaternion = rotation.to_quaternion()
         return list(self.goals.values())
 
+    def compact_support(self, u, p, ids, patches, pen, contact):
+        from qa_check import signed
+
+        for side, _ in SIDES:
+            hand = p[ids["hand." + side]]
+            pen["support forearm / trunk." + side] = (
+                patches["fore." + side].overlap(patches["trunk"]) * 1000
+            )
+            contact["lower rim." + side] = (
+                abs(float(signed(hand, self.bottom).min())) * 1000
+            )
+            wrist = self.p.bone_world_head("wrist." + side)
+            fingertips = hand[(np.linalg.norm(hand - np.array(wrist), axis=1) > 0.132)]
+            contact["tip / lower rim." + side] = 1000 * float(
+                np.abs(signed(fingertips, self.bottom)).min()
+            )
+            radius = np.linalg.norm(hand[:, :2] - np.array((0, self.y)), axis=1)
+            top = hand[
+                (radius < self.radius - 0.003)
+                & (hand[:, 2] > self.high_hand - self.thickness)
+            ]
+            if not len(top):
+                raise ValueError("Palm missed upper face")
+            contact["top face." + side] = (
+                float(abs(top[:, 2] - self.high_hand).min()) * 1000
+            )
+        near = patches["hand.R"].bvh
+        contact["hand spacing"] = 1000 * min(
+            near.find_nearest(a)[3] for a in p[ids["hand.L"]]
+        )
+
     def camera(self, scene):
         if self.on_dumbbell:
-            frame_camera(scene, (4.69, -2.98, 1.18), (0, 0.015, 0.43), 4.27, 67)
+            from lever_frame import frame_station
+
+            frame_station(scene, (5, -3.87, 0.5), (0, 0.015, 0.373), 77)
             return
         frame_camera(scene, (4.7, -2.4, 1.12), (0, 0.045, 0.43), 3.85, 67)
 
@@ -661,6 +740,4 @@ def build(scene, pose, body, exercise, out):
         if getattr(template, "balanced", False)
         else (1, 16, 31)
     )
-    if getattr(template, "on_dumbbell", False):
-        poses = (1, 31, 90)
     return control, getattr(template, "poses", poses), 0.0, side

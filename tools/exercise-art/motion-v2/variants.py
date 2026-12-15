@@ -81,6 +81,14 @@ class Variations(UpperDumbbells):
         self.extra_contacts = {}
         if self.sequence:
             self.poses = (1, 18 if self.sequence[0] == "curl" else 25, 38)
+        if self.variant == "cross_body" and self.action == "弯举":
+            self.balanced = tuple(
+                ramp((f - 1) / 24) - ramp((f - 54) / 34) for f in range(1, 91)
+            )
+            self.poses = (1, 13, 25)
+            self.check_lengths = True
+            self.sample_metrics = self.curl_metrics
+            self.measure = self.curl_contact
         if self.turn or self.axis == "diagonal":
             self.balanced = "circuit"
             self.poses = (1, 31, 47) if self.turn else (1, 32, 58)
@@ -152,6 +160,8 @@ class Variations(UpperDumbbells):
 
     def place(self, u):
         super().place(u)
+        if self.variant == "cross_body":
+            self.p.set_clavicle("L", -3 - 10 * u, 34 + 10 * u)
         if "press_to_tilt" in self.params.get("modifiers", []):
             self.p.set_pelvis(self.base_xyz, roll_deg=11)
             self.put_legs(self.ankles)
@@ -209,6 +219,10 @@ class Variations(UpperDumbbells):
         )
 
     def handle_axis(self, f, s, u, axis):
+        if self.variant == "cross_body":
+            return (
+                Matrix.Rotation(radians(-s * 56 * ramp((u - 0.17) / 0.81)), 3, f) @ axis
+            )
         if self.action == "前臂旋转":
             return Matrix.Rotation(radians(s * 180 * u), 3, f) @ axis
         if self.grip == "rotating":
@@ -234,6 +248,32 @@ class Variations(UpperDumbbells):
         if self.axis == "diagonal":
             return Vector((s * sin(self.yaw), cos(self.yaw), 0))
         return axis
+
+    def curl_contact(self, u, p, ids, patches, pen, contact):
+        pen["curl forearm / trunk"] = patches["fore.L"].overlap(patches["trunk"]) * 1000
+        pen["curl forearm / face"] = patches["fore.L"].overlap(patches["head"]) * 1000
+
+    def curl_metrics(self, p, ids):
+        from math import degrees
+
+        elbow = self.p.bone_world_head("lowerarm01.L")
+        wrist = self.p.bone_world_head("wrist.L")
+        holder = self.gear.grips["L"].carrier
+        cap = min(
+            (
+                obj.matrix_world.translation
+                for obj in holder.children
+                if obj.name.startswith("Dumbbell head")
+            ),
+            key=lambda pos: pos.x,
+        )
+        return {
+            "elbow_y_mm": elbow.y * 1000,
+            "elbow_x_mm": elbow.x * 1000,
+            "wrist_x_mm": wrist.x * 1000,
+            "forearm_deg": degrees((wrist - elbow).angle(Vector((0, 0, 1)))),
+            "inner_cap_mm": [v * 1000 for v in cap],
+        }
 
     def correct_fold(self, body, pose, u, delta):
         """Keep the axilla continuous as the humerus crosses the ribcage."""
@@ -295,12 +335,22 @@ class Variations(UpperDumbbells):
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))
             if self.variant == "cross_body":
-                # Keep the humerus hanging in one plane throughout the diagonal curl.
-                a = radians(10 + 132 * u)
-                lateral = 0.23 - 0.22 * u
-                return unit(s * lateral, -0.475 * (1 + lateral**2) ** 0.5, -1), unit(
-                    -s * 1.03 * u, -sin(a), -cos(a)
+                # The elbow stays in a fixed frontal plane. Only the upper arm
+                # adducts a little, as the forearm folds towards the sternum.
+                a = radians(22 + 146 * u)
+                sh = self.p.bone_world_head("upperarm01." + side)
+                elbow_y = -0.164 - sh.y
+                lateral = 0.247 - 0.124 * ramp(u / 0.96) - s * sh.x
+                length = self.p.upper_arm_len
+                arm = Vector(
+                    (
+                        s * lateral,
+                        elbow_y,
+                        -((length**2 - elbow_y**2 - lateral**2) ** 0.5),
+                    )
                 )
+                toward = 0.52 * ramp(u / 0.73) - 0.225 * ramp((u - 0.73) / 0.27)
+                return arm.normalized(), unit(-s * toward, -sin(a), -cos(a))
             if self.turn:
                 u = ramp(u / 0.33) - ramp((u - 0.53) / 0.31)
             a = radians(24 + (92 if self.turn else 99) * u)
