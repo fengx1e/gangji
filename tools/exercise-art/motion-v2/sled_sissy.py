@@ -63,8 +63,11 @@ class Goblet(CalfPad):
     def arms(self, u):
         mid = (self.joint("upperarm01", "L") + self.joint("upperarm01", "R")) * 0.5
         turn = self.rig.matrix_world.to_3x3().normalized()
-        self.bell.location = mid + turn @ Vector((0, -0.268, -0.146))
-        self.bell.rotation_quaternion = rot(-37 * u).to_quaternion()
+        # Keep the bell close below the chin as the knees start to flex.
+        # Ease it down the sternum as the trunk starts to recline.
+        settling = 0.051 * max(0, 1 - u / 0.335) ** 2
+        self.bell.location = mid + turn @ Vector((0, -0.248, -0.146 + settling))
+        self.bell.rotation_quaternion = rot(-32 * u).to_quaternion()
         update()
         for side, s in SIDES:
             Dumbbells.cup(self, side, s)
