@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>杠迹 · 腕上</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body,main{width:100%;height:100%;margin:0;background:#000;color:white;overflow:hidden}
+body{font-family:system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,section,button.metric{display:flex;flex-direction:column;align-items:center;justify-content:center}
+main{position:relative;--accent:#c8ff2e;--ink:#080b08;--card:#141820;--edge:#2b3340;--btn:#1c212a}
+[hidden],button:empty{display:none!important}
+section{width:100%;z-index:1}
+button,div,header,small,strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+button{outline:none;border:0;font:inherit;padding:0;color:#e2e8f0;font-weight:700;background:var(--btn);border-radius:50vmin;cursor:pointer}
+button:active{filter:brightness(1.4);transform:scale(.96)}
+button:focus-visible{outline:1px solid white;outline-offset:-2px}
+button.plain{background:none;border-radius:0}
+header{font-size:8vmin;font-weight:700;width:68%;line-height:1.32}
+#meta{font-size:4.7vmin;color:#9aa5b4;width:62%;height:7vmin;margin-bottom:1.2vmin}
+small{font-size:5.1vmin;color:#8f9aa9;width:70%;line-height:1.4}
+.row{display:flex;align-items:center;justify-content:space-between;width:68%;margin-top:2vmin}
+.row button,#main{height:13.5vmin;font-size:6vmin;width:47.5%}
+button.primary{background:var(--accent);color:var(--ink)}
+.metrics{width:72.5%;margin:1.6vmin 0 .6vmin}
+.metrics button.metric{height:28vmin;width:48%;background:var(--card);border:.42vmin solid var(--edge);border-radius:5vmin;color:white}
+.metric span,.metric b{font-size:4.6vmin;line-height:1.25;color:#8f9aa9;font-weight:400}
+.metric b,.accent{color:var(--accent);font-weight:700}
+.metric strong{font-size:10.2vmin;line-height:1.2;letter-spacing:-.045em}
+.metric strong.long{font-size:8.9vmin}
+#badge{height:8vmin;line-height:8vmin;background:var(--badge);color:var(--accent);padding:0 4vmin;font-size:4.8vmin;border-radius:8vmin}
+#timer{font-size:17vmin;line-height:1.15;color:white;letter-spacing:-.04em}
+#next{font-size:5.8vmin;font-weight:bold;width:72%}
+#rest .row{width:62%}
+#rest .row button{width:31%;font-size:5.6vmin}
+svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+#track{stroke:var(--track)}
+#progress{stroke:var(--accent);stroke-linecap:round}
+#edit header{font-size:6.6vmin;margin:1vmin 0}
+#edit .step{margin:3vmin 0}
+#edit .step button{width:23.5%;height:16vmin;font-size:8vmin}
+#edit .step .accent{width:50%;font-size:9vmin;background:var(--card);border-radius:4vmin}
+#pad .row{margin:0;width:64%;height:13vmin}
+#pad .row button{width:31%;height:11.8vmin;border-radius:4vmin;font-size:6.6vmin}
+#pad .bottom{width:54%}
+#pad .bottom button{width:48%;border-radius:6vmin;font-size:5.6vmin}
+#typed{font-size:9vmin;line-height:1.2}
+#panel .row{width:76%;height:14vmin;margin:1.8vmin 0 2.5vmin;justify-content:center}
+#panel .row button{width:25%;font-size:7.3vmin}
+#panel .row button:empty{display:block!important;visibility:hidden}
+#panel .row button.plain{width:50%;font-size:5.4vmin}
+#panel #main{width:66%}
+#tag,#foot{width:60%;font-size:5.1vmin;height:9vmin}
+#foot{margin-top:1vmin;color:#c3cdd8}
+#value{font-size:12vmin;line-height:1.16;letter-spacing:-.03em}
+#panel header{margin:1vmin 0}
+@media(max-aspect-ratio:94/100){
+  #meta{width:86%;font-size:5.5vw;margin-bottom:3vw}
+  header{width:88%;font-size:9vw}
+  small{font-size:6vw;width:89%}
+  .row{width:86%;margin-top:4vw}
+  .row button,#main{height:16vw;font-size:7vw}
+  .metrics{margin-top:3vw}
+  .metrics button.metric{height:35vw}
+  .metric span,.metric b{font-size:5.5vw}
+  .metric strong{font-size:12vw}
+  .metric strong.long{font-size:10.7vw}
+  #tag,#foot{width:86%;font-size:6.2vw;height:12vw}
+  #value{font-size:15vw}
+  #panel .row{height:18vw;margin:3vw 0}
+  #badge{font-size:6vw;height:10vw;line-height:10vw}
+  #timer{font-size:21vw}
+  #next{width:88%;font-size:7vw}
+  #rest .row{width:84%}
+  #rest .row button{font-size:7vw}
+  #pad .row{width:85%;height:16vw}
+  #pad .row button{height:14vw;font-size:8vw}
+}
+@media(max-aspect-ratio:77/100){
+  .metrics,.actions{flex-direction:column;gap:3vw}
+  .metrics button.metric{width:100%;flex-direction:row;justify-content:space-evenly;height:24vw}
+  .metrics span,.metrics b{font-size:6.5vw}
+  .actions button{width:100%;height:17vw;font-size:8vw}
+  .actions .primary{order:-1}
+  #meta{font-size:6vw;height:10vw}
+}
+@media(max-aspect-ratio:49/100){
+  header{font-size:12vw}
+  small{font-size:8.5vw;width:90%}
+  #meta{font-size:7.5vw;height:12vw}
+  #panel .row{width:96%;height:24vw}
+  #panel .row button.plain{font-size:8vw}
+  #panel #main,#panel .row button,#foot,#tag{height:21vw;font-size:9vw}
+  #panel #main{width:87%}
+  #value{font-size:19vw}
+  .metrics button.metric{height:34vw;flex-direction:column;display:grid;grid-template-columns:32% 68%;grid-template-rows:55% 45%}
+  .metrics strong{grid-column:2;grid-row:1/3;font-size:16vw}
+  .metrics strong.long{font-size:14vw}
+  .metrics span,.metrics b{font-size:7vw}
+  .actions button{height:21vw;font-size:9vw}
+  #badge{height:14vw;line-height:14vw;font-size:8vw}
+  #timer{font-size:25vw}
+  #next{font-size:8.6vw;white-space:normal;margin:3vw 0}
+  #rest small{white-space:normal;line-height:1.3;font-size:8vw}
+  #rest .row{flex-wrap:wrap;gap:3vw}
+  #rest .row button{width:48%;font-size:9vw;height:21vw}
+  #rest .row button.primary{width:100%;order:-1}
+  #edit header{font-size:10vw;margin-bottom:4vw}
+  #edit .step{width:96%}
+  #edit .step button,#edit .step .accent{font-size:12vw;height:24vw}
+  #pad .row{height:25vw}
+  #pad .row button{height:23vw;font-size:12vw}
+  #pad .bottom{width:85%}
+  #pad .bottom button{font-size:9vw}
+  #typed{font-size:15vw}
+}
+#wheel{overflow-y:auto;scroll-snap-type:y mandatory;justify-content:flex-start;scrollbar-width:none}
+#wheel::-webkit-scrollbar{display:none}
+.slot{display:flex;align-items:center;justify-content:center;flex:none;scroll-snap-align:center}
+.slot button{background:var(--card);padding:0 4vw;opacity:.62}
+.slot.focus button{opacity:1;background:var(--edge)}
+.slot button.resume,.slot button.finish{background:var(--accent);color:var(--ink)}
+.slot button.discard{color:var(--danger)}
+.slot.focus button.move{border:.5vw solid var(--accent)}
+/*VELA*/
+#meta,.actions,#edit header,#pad .bottom{margin:0}
+#badge{padding:0;line-height:1}
+#timer,#typed,.metric strong,.metric span,.metric b,header,#next,small{display:flex;align-items:center;justify-content:center;line-height:1}
+html:not([data-form=pill]) .metrics,html:not([data-form=pill]) .actions{flex-direction:row;gap:0}
+html:not([data-form=pill]) .actions .primary{order:0}
+html[data-form=compact] .metrics button.metric{flex-direction:column;justify-content:center}
+html[data-form=pill] .metrics,html[data-form=pill] .actions,html[data-form=pill] #pad .bottom{flex-direction:column;gap:0}
+html[data-form=pill] .metrics button.metric{display:flex;flex-direction:row;justify-content:space-evenly}
+html[data-form=pill] #pad .bottom .primary{order:-1}
+html[data-form=pill] #group .metric strong.long{font-size:11vw}
+html[data-form=pill] #meta{font-size:8vw}
+html[data-form=pill] #edit .step button.accent{font-size:11vw}
+html[data-form=round] #group .metric strong.long{font-size:9vw}
+html #meta{margin-bottom:1.4vw}
+#status{color:#8f9aa9;font-weight:400;margin-top:1.4vw}
+#confirm small{margin:1vw 0 4vw}
+html[data-form=pill] #edit small{font-size:7.7vw}
+html[data-form=pill] #confirm small{font-size:7.5vw}
+html[data-form=pill] #pad #typed{font-size:12vw}
+html[data-form=pill] #pad .bottom button{font-size:10vw}
+</style>
+<main>
+<svg hidden fill="none" aria-hidden="true"><path id="track"/><path id="progress" pathLength="100"/></svg>
+<button id="meta" class="plain" data-text="meta" data-op="tag"></button>
+<section id="group" hidden>
+  <header data-text="title"></header><small data-text="detail"></small>
+  <div class="row metrics">
+    <button class="metric" data-op="weight"><span>重量</span><strong data-text="weight"></strong><b>kg</b></button>
+    <button class="metric" data-op="count"><span>次数</span><strong data-text="count"></strong><b>次</b></button>
+  </div>
+  <div class="row actions"><button data-op="plan" id="overview">取消</button><button class="primary" data-op="main">完成</button></div>
+</section>
+<section id="rest" hidden>
+  <button id="badge" data-op="plan">组间休息</button>
+  <strong id="timer" data-text="value"></strong>
+  <div id="next" data-text="next"></div><small data-text="detail"></small>
+  <div class="row"><button data-op="left">−10</button><button data-op="right">+10</button><button class="primary" data-op="main">跳过</button></div>
+</section>
+<section id="edit" hidden>
+  <small class="accent" data-text="unit"></small><header data-text="title"></header>
+  <div class="row step"><button data-op="left">−</button><button class="accent" data-op="unit" data-text="value"></button><button data-op="right">+</button></div>
+  <div class="row actions"><button data-op="foot">返回</button><button class="primary" data-op="main">确定</button></div>
+</section>
+<section id="pad" hidden>
+  <strong class="accent" id="typed" data-text="value"></strong>
+  <div class="row bottom"><button data-op="foot">返回</button><button class="primary" data-op="main">确定</button></div>
+</section>
+<section id="confirm" hidden>
+  <header data-text="title"></header><small data-text="detail"></small>
+  <div class="row actions"><button data-op="foot">返回</button><button class="primary" data-op="main">确认</button></div>
+</section>
+<section id="wheel" hidden></section>
+<section id="panel" hidden>
+  <button id="tag" class="plain accent" data-text="tag" data-op="tag"></button>
+  <header data-text="title"></header><strong id="value" data-text="value"></strong>
+  <div class="row"><button data-text="left" data-op="left"></button><button class="plain" data-text="unit" data-op="unit"></button><button data-text="right" data-op="right"></button></div>
+  <button id="main" class="primary" data-text="main" data-op="main"></button>
+  <button id="foot" class="plain" data-text="foot" data-op="foot"></button>
+</section>
+<button class="plain" id="status" data-op="tag" data-text="status"></button>
+</main>
+<script>
+/*ENGINE*/
+const root=document.querySelector('main')
+/*SIMULATOR*/
+const demo=window.GangjiDemo
+let bridge=window.Wrist
+if(demo && demo.paired && typeof createProbe==='function'){
+  const phone=createProbe('',()=>true,0)
+  bridge={
+    read:()=>'',write:()=>true,light(){},connect(){},disconnect(){},
+    send(raw){
+      const reply=phone.receive(raw)
+      if(reply)Promise.resolve().then(()=>watch.receive(reply))
+    }
+  }
+  window.adjustPhone=()=>{ phone.adjust();watch.receive(phone.snapshot()) }
+}
+const bottom=document.querySelector('#pad .bottom')
+for (const line of ['123','456','789','.0⌫']){
+  const row=document.createElement('div')
+  row.className='row'
+  for(const char of line) {
+    const key=document.createElement('button')
+    key.textContent=char
+    key.dataset.op=char==='.'?'dot':char==='⌫'?'back':char
+    row.appendChild(key)
+  }
+  bottom.parentNode.insertBefore(row,bottom)
+}
+let form='round'
+function shape(){
+  const w=innerWidth,h=innerHeight
+  form=detectForm({screenWidth:w,screenHeight:h})
+  document.documentElement.dataset.form=form
+  document.querySelector('#overview').textContent=form==='pill'?'总览':'取消'
+  const gap=w*.028, radius=(w/h>=.95||w/h<.5?w*.5:w*.18)-gap
+  const x=w-gap,y=h-gap,r=radius
+  const d=['M',w/2,gap,'H',x-r,'a',r,r,0,0,1,r,r,'V',y-r,'a',r,r,0,0,1,-r,r,'H',gap+r,'a',r,r,0,0,1,-r,-r,'V',gap+r,'a',r,r,0,0,1,r,-r,'Z'].join(' ')
+  for(const node of root.querySelectorAll('path')){
+    node.setAttribute('d',d)
+    node.setAttribute('stroke-width',String(w*.028))
+  }
+}
+shape()
+window.addEventListener('resize',shape)
+const wheel=document.querySelector('#wheel')
+let wheelCode=''
+function highlight(){
+  const step=wheel.firstElementChild
+  if(!step)return
+  const index=nearestSlot(wheel.scrollTop,step.getBoundingClientRect().height,wheel.children.length)
+  Array.from(wheel.children).forEach((slot,i)=>slot.classList.toggle('focus',index===i))
+}
+wheel.onscroll=highlight
+function renderWheel(p){
+  if(p.kind!=='wheel'){wheelCode='';return}
+  const code=JSON.stringify(p.slots)
+  if(wheelCode===code)return
+  wheelCode=code
+  wheel.textContent=''
+  p.slots.forEach((slot,i)=>{
+    const row=document.createElement('div')
+    row.className='slot'
+    const item=document.createElement('button')
+    item.className=slot.type
+    item.dataset.op='slot'+i
+    item.textContent=slot.label
+    row.appendChild(item)
+    wheel.appendChild(row)
+  })
+  wheel.style.paddingBlock=(wheel.clientHeight-wheel.firstElementChild.getBoundingClientRect().height)/2+'px'
+  wheel.scrollTop=0
+  highlight()
+}
+let linked=false
+const storeKey='gangji-watch-preview-'+location.hash
+let raw
+try {raw=bridge?bridge.read():demo?'':localStorage.getItem(storeKey)} catch(_){raw='invalid'}
+const watch=createWatch(raw,(data,done)=>{
+  if(bridge)done(bridge.write(data))
+  else {if(!demo)localStorage.setItem(storeKey,data);done(true)}
+},bridge ? data=>bridge.send(data) : null,p=>{
+  for(const el of root.querySelectorAll('section'))el.hidden=el.id!==p.kind
+  document.querySelector('#meta').hidden=p.kind==='panel'||p.kind==='pad'
+  document.querySelector('#status').hidden=p.kind==='panel'||p.kind==='pad'
+  renderWheel(p)
+  for(const el of root.querySelectorAll('[data-text]')){
+    let text=p[el.dataset.text]
+    if(form==='pill' && el.id==='meta')text=text.replace(' · ',' ')
+    if(form==='pill' && p.kind==='rest' && el.dataset.text==='detail')text=text.replace(/^.* · /,'').replace(' kg','kg').replace(' 次','')
+    if(el.textContent!==text)el.textContent=text
+    if(el.dataset.text==='weight')el.classList.toggle('long',text.length>4)
+  }
+  for(const k of ['ink','card','edge','track','btn','badge','danger'])root.style.setProperty('--'+k,p[k])
+  root.style.setProperty('--accent',p.color)
+  document.querySelector('svg').toggleAttribute('hidden',p.kind!=='rest')
+  document.querySelector('#progress').setAttribute('stroke-dasharray',p.percent+' 100')
+  document.querySelector('[data-op=dot]').style.visibility=p.unit==='编辑次数 · 1 次'?'hidden':'visible'
+  if(bridge){
+    bridge.light(p.running)
+    if(!linked&&p.linked)bridge.connect()
+    if(linked&&!p.linked)bridge.disconnect()
+  }
+  linked=p.linked
+})
+root.onclick=e=>{
+  const target=e.target.closest('[data-op]')
+  if(!target)return
+  const id=target.dataset.op
+  if(id==='tag'&&linked){bridge.connect();return}
+  if(id==='main'&&linked&&target.textContent==='重新连接')bridge.connect()
+  watch.tap(id)
+}
+function connected(){watch.connected()}
+function receive(data){watch.receive(data)}
+watch.tick()
+if(demo) {
+  if(demo.paired)watch.tap('foot')
+  Promise.resolve().then(()=>{for(const action of demo.actions)watch.tap(action)})
+}
+setInterval(()=>watch.tick(),500)
+</script></html>

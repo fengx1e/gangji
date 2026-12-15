@@ -1473,6 +1473,10 @@
       (app.android ? '<p class="profile-note">两端打开来硬的，训练空闲时手表按手机顺序缓存最多 8 套完整模板。看到已缓存数量后，可在手表选「独立训练」。重新连接后，已保存的训练会传回手机历史。</p>' : '') +
       '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="authorize">手表授权</button>' +
       '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="companion">打开小米运动健康</button></div></section>' +
+      '<section class="card profile-card"><h2>安卓手表 · 实验</h2>' +
+      '<p class="profile-note">仅限已配对且支持经典蓝牙的测试设备。先在杠迹腕上点「连接手机」，再选择手表。手机应用进程重启后恢复小米联动。</p>' +
+      '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="androidWatch">连接安卓表</button>' +
+      '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="xiaomiWatch">切回小米手表</button></div></section>' +
       '<section class="card profile-card"><h2>动作动图</h2>' +
       '<p class="profile-note" id="exercise-media-count">' + mediaCountText() + '</p>' +
       '<p class="profile-note">带动图的安装包首次打开时自动保存动图；不带动图的安装包可以在这里导入 ZIP。动图存在本机，覆盖安装任一版本都会保留。</p>' +
