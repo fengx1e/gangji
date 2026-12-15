@@ -43,6 +43,24 @@ const {resolve} = require('node:path');
     await tap('[data-act=doFinish][data-upd="0"]');
     await page.getByText(/榨干了，明天见/).waitFor();
     await shot('summary');
+    // Make the synthetic record yesterday's lighter lift to verify the PR line.
+    await page.evaluate(() => {
+      const key = 'gangji.browser.phone.v1';
+      const state = JSON.parse(localStorage.getItem(key));
+      const rec = state.history[0];
+      rec.startedAt -= 86400000;
+      rec.endedAt -= 86400000;
+      rec.moves[0].sets[0][1] = 200;
+      localStorage.setItem(key, JSON.stringify(state));
+    });
+    await page.reload();
+    await tap('[data-act=startTpl]');
+    await tap('[data-act=toggleDone]');
+    await page.waitForSelector('[data-act=toggleDone].checked');
+    await tap('[data-act=openFinish]');
+    await tap('[data-act=doFinish][data-upd="0"]');
+    await page.getByText(/今天是真的硬/).waitFor();
+    await shot('record');
     await page.reload();
     await tap(profile);
     await tap(toggle);
