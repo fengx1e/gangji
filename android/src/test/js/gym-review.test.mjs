@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const window = {};
-for (const file of ['catalog','stats','gym-catalog','gear-art','gear-guide','gyms','review']) {
+for (const file of ['catalog','stats','gym-catalog','gear-art','gear-guide','gear-photos','gyms','review']) {
   const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(url, 'utf8'), {window});
 }
@@ -125,5 +125,22 @@ test('machine anatomy and loading options are independent',()=>{
   }
   for(const id of ['lowerpress','extension','adduct','abduct','kickback','row','tbar','back','shoulder']){
     assert.match(art.photo(id),/gear-(8|9|10|11)"/);
+  }
+});
+
+test('real equipment photos ship with local credits and a license for each source',()=>{
+  const photos=window.GangjiGearPhotos;
+  const asset=file=>readFileSync(new URL('../../main/assets/'+file,import.meta.url));
+  const credits=asset('licenses/gear-photos.txt').toString(),css=asset('gyms.css').toString();
+  const ids=Object.values(equipment.groups).flatMap(Object.keys).filter(id=>photos.source(id));
+  assert.equal(ids.length,34);
+  for(const id of ids){
+    const src=photos.source(id),path='gear-photos/'+id+'.webp';
+    assert.equal(asset(path).toString('ascii',8,12),'WEBP');
+    assert.ok(css.includes('url("'+path+'")'));
+    assert.ok(photos.image(id).includes('real-'+id+'"'));
+    assert.ok(src.url.startsWith('https://commons.wikimedia.org/wiki/File:'));
+    const record=credits.split('\n\n').find(row=>row.includes(path));
+    for(const value of [src.author,src.license,src.url,src.terms])assert.ok(value && record.includes(value),id);
   }
 });

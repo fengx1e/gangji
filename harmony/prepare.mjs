@@ -14,7 +14,7 @@ const files = [...source.matchAll(/(?:src|href)="([\w.-]+\.(?:css|js))"/g)].map(
 if (!files.includes('phone.js') || !files.includes('catalog.js')) throw Error('Missing phone entry or catalog');
 for (const file of files) copyFileSync(join(assets, file), join(out, file));
 // Inline local equipment sheets in both packaged and single-file previews, retaining the offline CSP.
-write(join(out,'gyms.css'),read(join(assets,'gyms.css'),'utf8').replace(/url\("(gear-\d+\.webp)"\)/g,
+write(join(out,'gyms.css'),read(join(assets,'gyms.css'),'utf8').replace(/url\("((?:gear-\d+|gear-photos\/[a-z]+)\.webp)"\)/g,
   (_,image)=>'url("data:image/webp;base64,'+read(join(assets,image)).toString('base64')+'")'));
 cpSync(join(assets, 'licenses'), join(out, 'licenses'), {recursive:true});
 copyFileSync(resolve(root,'../LICENSE'), join(out,'licenses/Gangji.txt'));

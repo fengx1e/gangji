@@ -51,15 +51,40 @@ const {pathToFileURL}=require('node:url'), {resolve}=require('node:path');
     };
     await gym();
     assert.equal(await p.locator('.gear-tile .gear-photo').count(),95);
-    assert.equal(await p.evaluate(async()=>{
-      const urls=new Set([...document.querySelectorAll('.gear-tile .gear-photo')].map(x=>getComputedStyle(x).backgroundImage.slice(5,-2)));
-      for(const url of urls){
+    assert.deepEqual(await p.evaluate(async()=>{
+      const images=[...document.querySelectorAll('.gear-tile .gear-photo')];
+      const urls=new Map(images.map(x=>[getComputedStyle(x).backgroundImage.slice(5,-2),x.hasAttribute('data-real')]));
+      // Some sheets only appear after changing a loading option. Decode those, too.
+      const probe=document.createElement('i');
+      document.body.append(probe);
+      for(let i=0;i<12;i++){
+        probe.className='gear-photo gear-'+i;
+        urls.set(getComputedStyle(probe).backgroundImage.slice(5,-2),false);
+      }
+      probe.remove();
+      let real=0;
+      for(const [url,photo] of urls){
         if(!url.startsWith('data:image/webp;base64,'))throw Error('Expected embedded equipment assets');
         const image=new Image();image.src=url;await image.decode();
-        if(image.width!==image.height||image.width<1000)throw Error('Unexpected sprite sheet geometry');
+        if(photo){real++;if(Math.max(image.width,image.height)<720)throw Error('Small photo');}
+        else if(image.width!==image.height||image.width<1000)throw Error('Unexpected sprite sheet geometry');
       }
-      return urls.size;
-    }),12);
+      return [real,urls.size-real];
+    }),[34,12]);
+    await tap('#gear-real-only');
+    assert.equal(await p.locator('.gear-tile:visible').count(),34);
+    await p.fill('#gear-find','腿屈伸');
+    await tap('[data-gym="picture:quad"]');
+    assert.equal(await p.locator('.gear-example [data-real=quad]').count(),1);
+    await tap('[data-enlarge]');await tap('.gear-full summary');
+    assert.match(await p.locator('.gear-full').innerText(),/Aliva Sahoo.*CC BY-SA 4.0/);
+    assert.ok((await p.locator('.gear-full').innerText()).includes('File:Leg_Extension.jpg'));
+    await p.evaluate(()=>strengthBack());
+    assert.equal(await p.locator('.gear-inspect').count(),1);
+    await tap('[data-type=pin]');
+    assert.ok(await p.locator('.gear-tile [data-real=quad]').isVisible());
+    await p.fill('#gear-find','髋内收');assert.ok(await p.locator('#gear-empty').isVisible());
+    await tap('#gear-real-only');await p.fill('#gear-find','');
     await tap('[data-gym="picture:db"]');await p.evaluate(()=>strengthBack());
     assert.ok(await p.locator('#gear-find').isVisible());
     await p.fill('#gear-find','划船');

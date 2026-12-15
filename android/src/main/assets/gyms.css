@@ -98,3 +98,52 @@
   .gear-types button { padding:10px 7px; gap:5px; }
   .gear-inspect .gear-cue { font-size:12px; line-height:1.5; }
 }
+
+.real-db { background-image:url("gear-photos/db.webp"); }
+.real-bb { background-image:url("gear-photos/bb.webp"); }
+.real-plate { background-image:url("gear-photos/plate.webp"); }
+.real-ez { background-image:url("gear-photos/ez.webp"); }
+.real-kb { background-image:url("gear-photos/kb.webp"); }
+.real-trap { background-image:url("gear-photos/trap.webp"); }
+.real-safety { background-image:url("gear-photos/safety.webp"); }
+.real-bench { background-image:url("gear-photos/bench.webp"); }
+.real-incline { background-image:url("gear-photos/incline.webp"); }
+.real-decline { background-image:url("gear-photos/decline.webp"); }
+.real-rack { background-image:url("gear-photos/rack.webp"); }
+.real-smith { background-image:url("gear-photos/smith.webp"); }
+.real-roman { background-image:url("gear-photos/roman.webp"); }
+.real-cable { background-image:url("gear-photos/cable.webp"); }
+.real-pulldown { background-image:url("gear-photos/pulldown.webp"); }
+.real-assisted { background-image:url("gear-photos/assisted.webp"); }
+.real-fly { background-image:url("gear-photos/fly.webp"); }
+.real-curl { background-image:url("gear-photos/curl.webp"); }
+.real-legpress { background-image:url("gear-photos/legpress.webp"); }
+.real-quad { background-image:url("gear-photos/quad.webp"); }
+.real-abduct { background-image:url("gear-photos/abduct.webp"); }
+.real-seatcalf { background-image:url("gear-photos/seatcalf.webp"); }
+.real-sissy { background-image:url("gear-photos/sissy.webp"); }
+.real-wheel { background-image:url("gear-photos/wheel.webp"); }
+.real-sled { background-image:url("gear-photos/sled.webp"); }
+.real-wallbars { background-image:url("gear-photos/wallbars.webp"); }
+.real-hurdle { background-image:url("gear-photos/hurdle.webp"); }
+.real-treadmill { background-image:url("gear-photos/treadmill.webp"); }
+.real-bike { background-image:url("gear-photos/bike.webp"); }
+.real-rower { background-image:url("gear-photos/rower.webp"); }
+.real-elliptical { background-image:url("gear-photos/elliptical.webp"); }
+.real-stairs { background-image:url("gear-photos/stairs.webp"); }
+.real-row { background-image:url("gear-photos/row.webp"); }
+.real-lateral { background-image:url("gear-photos/lateral.webp"); }
+
+.gear-search { display:flex; align-items:stretch; gap:8px; }
+.gear-search input { flex:1; min-width:0; }
+.gear-search button { flex:none; border-radius:12px; font-size:12px; padding:0 11px; color:var(--ink-soft); background:var(--surface); border:1px solid var(--border-strong); }
+.gear-search button[aria-pressed=true] { color:var(--accent); background:var(--accent-soft); border-color:var(--accent-border); }
+.gear-real { background-position:center; background-color:var(--surface-deep); background-size:contain; }
+.gear-open-photo { position:relative; padding:0; border:0; background:none; color:white; min-width:0; }
+.gear-open-photo span { position:absolute; bottom:7px; right:7px; padding:4px 8px; background:rgba(12,14,17,.78); border-radius:12px; font-size:11px; }
+.gear-inspect>.gear-open-photo { width:100%; margin:auto; }
+.gear-inspect>.gear-open-photo .gear-real { height:min(44vh,370px); aspect-ratio:auto; }
+.gear-credit { color:var(--muted); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.gear-credit summary { cursor:pointer; padding-block:5px; }
+.gear-credit div { user-select:text; -webkit-user-select:text; padding:8px 10px; border-radius:10px; background:var(--surface); }
+.gear-full>.gear-real { width:100%; min-height:36vh; flex:1 0 0; aspect-ratio:auto; }
