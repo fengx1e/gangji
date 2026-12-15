@@ -229,6 +229,8 @@ def check_sled(params, rows):
             expected.add("pelvis / seat")
         else:
             expected.update(("shoulder.L", "shoulder.R"))
+            if params["support"] != "bench_chest":
+                expected.add("hips / support")
     for row in rows:
         frame = row["frame"]
         contacts = row["contact_mm"]
@@ -268,6 +270,13 @@ def check_sled(params, rows):
             require(
                 3 < min(angles) and max(angles) < 23 and max(angles) - min(angles) < 2,
                 "Calf press depends on knee extension",
+            )
+        elif action in ("pendulum", "belt", "hack"):
+            require(
+                3 < min(angles) < 24
+                and 92 < max(angles) < 136
+                and angles[0] < angles[37],
+                "Incorrect squat range",
             )
         elif action == "leg_press":
             require(

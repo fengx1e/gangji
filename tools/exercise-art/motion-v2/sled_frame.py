@@ -21,6 +21,10 @@ def sled_template(ex):
         from sled_press import LegPress
 
         return LegPress
+    if action in ("hack", "pendulum"):
+        from sled_hack import Squat
+
+        return Squat
     if action == "belt":
         from sled_belt import Belt
 
