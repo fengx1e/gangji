@@ -203,6 +203,58 @@ class FramingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "leg clearance"):
             check_pose_landmarks(q)
 
+    def test_support_contacts_at_both_ends(self):
+        for params, labels, limit in (
+            (
+                {"upper_variant": "concentration"},
+                ["elbow / inner thigh", "brace / free hand", "brace / fingers"],
+                2,
+            ),
+            (
+                {"equipment": "dumbbell", "load_position": "thigh"},
+                ["thigh.L", "thigh.R"],
+                2,
+            ),
+            (
+                {"equipment": "dumbbell", "leg_shape": "figure_four"},
+                ["figure four / ankle"],
+                2,
+            ),
+            (
+                {
+                    "equipment": "dumbbell",
+                    "body_setup": "standing",
+                    "upper_variant": "preacher",
+                },
+                ["elbow pad", "distal arm / preacher"],
+                4,
+            ),
+            (
+                {
+                    "equipment": "cable",
+                    "body_setup": "standing",
+                    "upper_variant": "preacher",
+                },
+                ["upper arm / preacher", "distal arm / preacher"],
+                4,
+            ),
+        ):
+            for name in labels:
+                with self.subTest(contacts=labels, part=name):
+                    row = {"frame": 1, "contact_mm": dict.fromkeys(labels, limit)}
+                    check_support_contacts(params, [row])
+                    bound = 4 if name == "brace / fingers" else limit
+                    for value in (bound + 0.01, -0.001, float("nan"), None):
+                        bad = dict(row["contact_mm"])
+                        if value is None:
+                            del bad[name]
+                        else:
+                            bad[name] = value
+                        with self.assertRaises(ValueError):
+                            check_support_contacts(
+                                params, [row, {"frame": 9, "contact_mm": bad}]
+                            )
+
     def test_decline_pad_and_post(self):
         c = {
             "occiput / support": 0.4,

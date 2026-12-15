@@ -611,19 +611,44 @@ def check_dumbbell_support(report):
 
 
 def check_support_contacts(params, rows, toe_hold=False):
-    """Check both the fingertip opposition and the actual head support surface."""
+    """Check fingertip contact, head support and the full set of posture-specific braces."""
     reclined = (
         params.get("body_setup") == "supine"
         and params.get("arm_path")
         and params.get("support") in {"bench_back", "floor_mat"}
     )
-    if not (toe_hold or reclined):
+    expected = {}
+    if params.get("upper_variant") == "concentration":
+        expected.update(
+            {"elbow / inner thigh": 2, "brace / free hand": 2, "brace / fingers": 4}
+        )
+    if params.get("equipment") == "dumbbell":
+        if params.get("leg_shape") == "figure_four":
+            expected["figure four / ankle"] = 2
+        if params.get("load_position") == "thigh":
+            expected.update({"thigh.L": 2, "thigh.R": 2})
+    if (
+        params.get("upper_variant") == "preacher"
+        and params.get("body_setup") == "standing"
+    ):
+        label = (
+            "elbow pad"
+            if params.get("equipment") == "dumbbell"
+            else "upper arm / preacher"
+        )
+        expected.update({label: 4, "distal arm / preacher": 4})
+    if not (toe_hold or reclined or expected):
         return
     if toe_hold:
         require(any(r["travel"] > 0.999 for r in rows), "Incomplete toe squat")
     for r in rows:
         contacts = r["contact_mm"]
         frame = r["frame"]
+        for label, limit in expected.items():
+            require(
+                0 <= contacts.get(label, math.inf) <= limit,
+                f"Missing support {label} frame {frame}",
+            )
         if reclined:
             require(
                 0 <= contacts.get("occiput / support", math.inf) <= 2,

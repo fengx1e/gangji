@@ -2,15 +2,13 @@
 
 from math import cos, pi, radians, sin
 
-import numpy as np
 from batch_templates import unit
-from freebody import rot
 from mathutils import Vector
 from pulley_body import PulleyBody
 from rigging import SIDES, grip_axis, palm_rotation, solve
 from studio import frame_camera, update
 from upper import lean
-from variants import patch
+from variants import brace_thigh, check_preacher, patch, preacher_rest, thigh_contacts
 
 
 class CableCurl(PulleyBody):
@@ -34,7 +32,10 @@ class CableCurl(PulleyBody):
             self.ankles = {
                 side: Vector((s * 0.392, -0.463, 0.067)) for side, s in SIDES
             }
-            self.skin_patches = ("leg.L",)
+            from freebody import spread_hand
+
+            spread_hand(self.p, "R", -1)
+            self.skin_patches = ("leg.L", "leg.R")
         elif self.high:
             self.ankles = {side: Vector((s * 0.186, -0.37, 0.067)) for side, s in SIDES}
         if self.back:
@@ -76,16 +77,7 @@ class CableCurl(PulleyBody):
                 a,
             )
             update()
-            n = rot(45) @ unit(0, 0, 1)
-            pos = sh * 0.36 + elbow * 0.64
-            pos += n * (
-                float(((patch(self, "upper.L") - np.array(pos)) @ np.array(n)).min())
-                - 0.026
-            )
-            pos += Vector((0.051, -0.046, -0.016))
-            pad = self.pf.pad(
-                "Preacher support", (0.144, 0.174, 0.052), pos, (45, 0, 0)
-            )
+            pad, pos, n = preacher_rest(self.pf, elbow, 0.052, "Preacher support")
             self.extra_contacts["upper arm / preacher"] = ("upper.L", pad)
             base = pos - n * 0.056
             self.pf.box(
@@ -119,7 +111,7 @@ class CableCurl(PulleyBody):
         elif self.preach:
             a, b = unit(s * 0.21, -1, -1), lean(-58 - 96 * u)
         elif self.inside:
-            a = unit(s * 0.126, -0.058 - 0.047 * u, -1)
+            a = unit(s * 0.126, -0.082 - 0.011 * (1 - u) ** 10 - 0.004 * u**6, -1)
             b = (lean(-49 - 68 * u) + Vector((-s * 0.372, 0, 0))).normalized()
         elif self.back:
             a = unit(s * 0.408, 0.342, -1)
@@ -147,15 +139,18 @@ class CableCurl(PulleyBody):
 
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)
-        if self.inside:
-            joint = self.joint("lowerarm01", "L")
-            pts = p[ids["upper.L"]]
-            distal = pts[np.linalg.norm(pts - np.array(joint), axis=1) < 0.077]
-            contact["elbow / inner thigh"] = 1000 * min(
-                patches["leg.L"].bvh.find_nearest(v)[3] for v in distal
+        if self.preach:
+            check_preacher(
+                self.p, self.extra_contacts["upper arm / preacher"][1], p, ids, contact
             )
-            for part in ["fore.L", "upper.L", "hand.L"]:
-                pen[part + " / thigh"] = 1000 * patches[part].overlap(patches["leg.L"])
+        if self.inside:
+            thigh_contacts(self.p, p, ids, patches, pen, contact)
+
+    def free_arm(self, u):
+        if self.inside:
+            brace_thigh(self.p)
+        else:
+            super().free_arm(u)
 
     def camera(self, scene):
         if self.preload:

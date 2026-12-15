@@ -155,6 +155,27 @@ class Raise(UpperDumbbells):
         for side in ("L", "R") if self.seated else ("L",):
             self.extra_contacts["step." + side] = ("foot." + side, self.stop)
 
+        if self.seated:
+            self.surface = {side: [] for side, _ in SIDES}
+            for t in (0, 0.25, 0.5, 0.75, 1):
+                self.place(t)
+                for side, sign in SIDES:
+                    self.surface[side].append(self.thigh_level(side, sign))
+
+    def thigh_level(self, side, sign):
+        # Rest the lower cap on the distal thigh, just proximal to the knee.
+        # The plate rim and the central cap have different diameters and depths.
+        import numpy as np
+
+        knee = self.p.bone_world_head("lowerleg01." + side)
+        points = patch(self, "leg." + side) - np.array(knee)
+        r = np.hypot(points[:, 0] - sign * 0.012, points[:, 1] - 0.022)
+        levels = [
+            points[r <= radius, 2].max() + height
+            for radius, height in ((0.049, 0.1155), (0.024, 0.119))
+        ]
+        return float(max(levels)) + 0.00028
+
     def place(self, u):
         import numpy as np
 
@@ -167,7 +188,7 @@ class Raise(UpperDumbbells):
         rise = 0.158 * sin(radians(angle)) + delta
         self.p.set_pelvis(
             (0, 0.073, 0.558) if self.seated else (0.078, 0.025, 0.861 + self.h + rise),
-            pitch_deg=19 if self.seated else 0,
+            pitch_deg=12 if self.seated else 0,
         )
         for s, d in SIDES:
             a = Vector(
@@ -215,7 +236,10 @@ class Raise(UpperDumbbells):
         _, v, w, c = _palm_frame_in_wrist_local(self.p.rig, side)
         item = self.gear.grips[side]
         knee = self.p.bone_world_head("lowerleg01." + side)
-        center = knee + Vector((0.028 * sign, -0.025, 0.171))
+        import numpy as np
+
+        height = np.interp(amount, (0, 0.25, 0.5, 0.75, 1), self.surface[side])
+        center = knee + Vector((0.012 * sign, 0.022, float(height)))
         wrist = center - rot @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
         orient_prop(item.carrier, center, axis, f)
         solve(self.p, side, wrist, rot, Vector((sign * 1.23, 0.1, -1)))

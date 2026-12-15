@@ -19,6 +19,9 @@ class HipExtension:
 
     def __init__(self, scene, pose, body, ex):
         self.crossed = ex.params["leg_shape"] == "figure_four"
+        if self.crossed:
+            self.skin_patches = ("leg.L", "leg.R", "foot.R")
+        self.shift = 0.034 if self.crossed else 0.0
         if ex.params["load_count"] != 1:
             raise ValueError("髋部横置负重需要一只哑铃")
         self.floor_back = ex.params["lower_variant"] == "bridge"
@@ -105,7 +108,7 @@ class HipExtension:
             hip = self.p.bone_world_head("root")
             # Lower the load to tangent contact with the hip crease. A box
             # spanning the entire abdomen would pick up unrelated high vertices.
-            x = np.abs(pts[:, 0])
+            x = np.abs(pts[:, 0] - self.shift)
             center_y = hip.y + self.load_offset
             dy = pts[:, 1] - center_y
             radius = np.where(x < 0.077, 0.0145, 0.052)
@@ -145,7 +148,7 @@ class HipExtension:
                 (
                     s * (0.122 if self.single else 0.106),
                     0,
-                    0.073 if self.single else 0.07,
+                    0.076 if self.single else 0.07,
                 ),
                 parent=self.bell,
             )
@@ -164,14 +167,15 @@ class HipExtension:
             self.feet["R"].rotation_mode = "QUATERNION"
 
     def place(self, u):
+        self.rise = u
         pitch = (
-            (-62 - 28 * u if self.single else -36 - 54 * u)
+            (-62 - 28 * u if self.single and not self.crossed else -36 - 54 * u)
             if not self.floor_back
             else -90 - (27 if self.raised else 22) * u
         )
         if self.raised and not self.floor_back:
             # The elevated knees call for a mild upslope at lockout.
-            pitch -= (42 if self.crossed else 12) * (1 - u) + 5 * u
+            pitch -= (32 if self.crossed else 12) * (1 - u) + 5 * u
         direction = Matrix.Rotation(radians(pitch), 3, "X") @ Vector((0, 0, 1))
         self.p.set_pelvis(self.pivot - direction * 0.408, pitch_deg=pitch)
         self.p.set_spine(
@@ -189,10 +193,35 @@ class HipExtension:
             ankle = self.ankles[side]
             if side == "R" and self.single:
                 if self.crossed:
-                    ankle = self.p.bone_world_head("lowerleg01.L") + Vector(
-                        (-0.006, 0.13, 0.096)
+                    knee = self.p.bone_world_head("lowerleg01.L")
+                    ankle = knee + Vector(
+                        (
+                            0.034,
+                            0.071,
+                            0.067
+                            + 0.0234 * self.rise
+                            - 0.012 * self.rise * (1 - self.rise),
+                        )
                     )
-                    bent_leg(self.p, side, ankle, unit(-1, -0.04, 0.16), -34)
+                    pole = unit(-1, 0.08, 0.16)
+                    bent_leg(self.p, side, ankle, pole, 0)
+                    # Keep the free foot neutral relative to its own rotated
+                    # lower leg. A world-space pitch twists the crossed ankle.
+                    up = (self.p.bone_world_head("lowerleg01.R") - ankle).normalized()
+                    left = pole.cross(
+                        ankle - self.p.bone_world_head("upperleg01.R")
+                    ).normalized()
+                    back = up.cross(left).normalized()
+                    orientation = Matrix((back.cross(up), back, up)).transposed()
+                    inv = self.p.rig.matrix_world.inverted()
+                    mat = (
+                        inv.to_3x3()
+                        @ orientation
+                        @ self.p.bones["foot.R"].matrix_local.to_3x3()
+                    ).to_4x4()
+                    mat.translation = inv @ ankle
+                    self.p.pose["foot.R"].matrix = mat
+                    update()
                     continue
                 ankle = Vector((-0.257, -0.514, 0.294))
             bent_leg(self.p, side, ankle, unit(0.08 * sign, -0.12, 1), 0)
@@ -201,7 +230,7 @@ class HipExtension:
         self.place(u)
         height = np.interp(u, [k[0] for k in self.fit], [k[2] for k in self.fit])
         self.bell.location = (
-            0,
+            self.shift,
             self.p.bone_world_head("root").y + self.load_offset,
             height,
         )
@@ -231,6 +260,19 @@ class HipExtension:
             )
             return [self.bell, *self.goals.values(), self.feet["R"]]
         return [self.bell, *self.goals.values()]
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        if self.crossed:
+            foot, leg = patches["foot.R"], patches["leg.L"]
+            pen["figure four / ankle"] = 1000 * foot.overlap(leg)
+            pen["figure four / shin"] = 1000 * patches["leg.R"].overlap(leg)
+            # The lateral malleolus straddles the shin and foot skin groups.
+            joint = np.array(self.p.bone_world_head("foot.R"))
+            skin = np.concatenate([p[ids["foot.R"]], p[ids["leg.R"]]])
+            ankle = skin[np.linalg.norm(skin - joint, axis=1) < 0.067]
+            contact["figure four / ankle"] = 1000 * min(
+                leg.bvh.find_nearest(v)[3] for v in ankle
+            )
 
     def foot_measurements(self, u, side):
         return self.feet[side], None if self.single and side == "R" else self.foot_z

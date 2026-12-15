@@ -1,5 +1,6 @@
 """Full evaluated-skin checks for reusable motion templates."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -311,8 +312,14 @@ def check(scene, pose, body, control, template, out):
             from cable_rig import skin_crossings
 
             crossings = skin_crossings(body, template)
+        # Safe reuse for exact holds only. A partner has a separate mesh,
+        # so paired exercises always render each frame independently.
+        surface = hashlib.sha256(np.ascontiguousarray(p))
+        for item in solids:
+            surface.update(np.asarray(item.matrix_world, dtype=np.float32).tobytes())
         row = {
             "frame": f,
+            "surface_sha256": surface.hexdigest() if helper is None else None,
             "lines_mm": lines,
             "cable_skin_hits": crossings,
             "travel": travel,

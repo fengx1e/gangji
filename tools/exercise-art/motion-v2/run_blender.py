@@ -152,7 +152,15 @@ def main():
         report["frame_strength"].append(strength)
         if args.proof_only:
             continue
-        code = (round(float(control["travel"]), 8), current)
+        surface = report["frames"][f - 1].get("surface_sha256")
+        opposite = report.get("opposite_strength")
+        code = (
+            float(control["travel"]),
+            current,
+            strength,
+            opposite[f - 1] if opposite is not None else None,
+            surface or f,
+        )
         file = frames / f"{f:03}.png"
         if code not in seen:
             studio.render_raw(scene, file, 720)
