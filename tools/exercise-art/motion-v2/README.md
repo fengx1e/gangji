@@ -81,3 +81,27 @@ App 循环始终是 30 fps、90 帧。遇到明确写出秒数的停顿或慢放
 原片时间不足时，`build.py` 另写 `teaching/<key>-teaching.mp4` 和动作目录下的 `teaching-timing.json`。教学版只重复已核验的源帧，原来的 90 帧全部按顺序保留。`source_frames` 给出每一帧的来源，`segments` 给出定稿要求、源片和输出范围，`cycles` 按每侧列出动作、停留、回程和复位帧数。需要单独收集教学片时，给 `teaching_clip` 传入 `destination`，计时记录会在目标目录保存为 `<key>-timing.json`。
 
 在本目录执行 `python -B -m unittest discover` 可验证机位、高亮、触点和定时规则。
+
+## P2 和 P3 的整库出片
+
+此入口将出片和交付验收分开。普通运行保留有几何超限的初版，供整库预览和定位问题。它不会修改 P1 生产入口、交接包、应用数据或人体工程。每个动作均在独立 Blender 进程里装配。素材源文件、渲染计划、进度账本和全部生成物分别保存在仓库外。
+
+```powershell
+$Tool = "./tools/exercise-art/motion-v2"
+$Common = @("--data", $DataDir, "--body", $BodyDir, "--plan", $Plan,
+            "--out", $OutDir, "--blender", $Blender, "--threads", "2")
+python -I "$Tool/series_build.py" @Common --sample --representatives $Batch
+python -I "$Tool/series_build.py" @Common --sample $Batch
+python -I "$Tool/series_build.py" @Common --jobs 2 $Batch
+python -I "$Tool/series_build.py" @Common --check-only --redo $Key
+python -I "$Tool/series_build.py" @Common --require-clean --redo $Key
+python -I "$Tool/series_verify.py" --data $DataDir --plan $Plan --ledger $Ledger --out $ReviewDir $Batch
+```
+
+- 外部计划以 `motions` 索引动作。每条记录含 `batch`、`sample`、`source` 和 `design`。批次格式为优先级加两位序号。`sample` 指定代表动作。按 `series_input.source` 从交接包取总表记录、步骤和精细肌群权重，调用 `series_input.digest` 计算 `source`。源数据变化时需复核后再更新指纹。
+- `design` 指定 `family` 装配、`rig` 动作、`view` 水平角与仰角。用 `params` 传入模板选项。可选的 `inherit` 只借用既有装配参数。可指定三张图的帧号 `poses`。静态动作可用 `hold` 设进入和退出姿势的帧数。循环动作由单个相位控制足部、握点和器械。
+- `test/` 仅存 360 px 试渲帧，`checks/` 仅存逐帧检查，`outputs/` 存整段初版，`clean/` 仅在逐帧几何检查通过后出片。各目录再按批次和 key 分开。所有成片含三张 1024 px 关键帧、720 px 视频和两种尺寸的 WebP。试渲和检查不会覆盖已出的片。
+- `receipt.json` 记录计划指纹、文件大小和问题峰值。缺项目或指纹不一致时重出。修改模板、人体文件或光照后须对受影响的动作传 `--redo`。在输出根目录放 `PAUSE` 文件可阻止新任务启动。已有进程继续到当前动作结束。
+- `series_verify.py` 从外部账本 `media` 的相对路径定位视频，同目录按 key 找其余文件。不传批号或动作 key 时检查整库。核对 App 编号、交接包、计划、三种媒体、逐帧证据、肌群权重、可见度和边距。报告列出每个文件的 SHA-256 和相同视频，分开统计可播放数与机器检查通过数。检查未通过或存在完全相同的视频时返回非零。独立看图复核另行执行。
+
+新增器械、绳索、泳道和接触工具均由本项目脚本生成。所有运动路径均基于动作步骤和运动学关系计算。
