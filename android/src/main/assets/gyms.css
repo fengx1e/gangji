@@ -182,3 +182,40 @@
   .gym-sheet { max-height:98%; height:98%; gap:5px; }
   .gym-sheet .sheet-handle { display:none; }
 }
+
+/* Grouped functions share one tile. Browsing a pose never edits a saved selection. */
+.gear-tile .gear-badge {
+  position:absolute; top:8px; left:8px; display:block; border-radius:6px; padding:3px 6px;
+  font:650 11px/1.12 system-ui,sans-serif; color:#fff; background:rgba(24,29,33,.84);
+}
+.gear-grid b { line-height:1.4; overflow-wrap:anywhere; }
+.gear-zoom.pending,.gear-inspect .gear-legacy { color:var(--amber,var(--accent)); }
+.gear-legacy { font-size:12px; line-height:1.5; margin:0; }
+.gear-inspect .sheet-title { min-width:0; line-height:1.3; }
+.gear-inspect.gear-dual { gap:9px; }
+.gear-dual .gear-scope button { font-size:12px; padding-inline:1px; min-width:0; }
+.gear-dual .gear-views.ins-seg { flex:none; display:flex; }
+.gear-dual .gear-views button { flex:1 1 0; }
+.gear-dual .gear-register { gap:7px; }
+.gear-movements { margin:0; border-radius:13px; background:var(--surface); }
+.gear-movements summary {
+  cursor:pointer; list-style:none; font-size:13px; font-weight:620;
+  display:flex; align-items:center; min-height:38px; padding:5px 13px; color:var(--ink-soft);
+}
+.gear-movements summary::-webkit-details-marker { display:none; }
+.gear-movements summary::after { content:""; width:7px; height:7px; margin-left:auto; margin-right:3px;
+  border-right:1.8px solid; border-bottom:1.8px solid; transform:translateY(-2px) rotate(45deg); }
+.gear-movements[open] summary::after { transform:translateY(2px) rotate(225deg); }
+.gear-movements ul { padding:0 13px 6px; margin:0; list-style:none; overflow:auto; scrollbar-width:none; max-height:29vh; }
+.gear-movements ul::-webkit-scrollbar { display:none; }
+.gear-movements li { padding:9px 0; font-size:13px; line-height:1.45; color:var(--ink); border-top:1px solid var(--border-strong); }
+.gear-movements b { font-weight:520; }
+.gear-movements small { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+.gear-full .gear-legacy,.gear-full [data-correct],.gear-full .gear-movements { display:none; }
+@media(max-height:755px), (max-width:355px) {
+  .gear-inspect.gear-dual { gap:6px; }
+  .gear-dual .gear-register { gap:5px; }
+  .gear-dual .gear-scope button { font-size:11px; }
+  .gear-movements summary { min-height:34px; font-size:12px; }
+  .gear-inspect .sheet-title { font-size:17px; }
+}

@@ -1,58 +1,12 @@
 'use strict';
 
 (function () {
-  const { groups, exercises } = window.GangjiEquipment;
-  const labels = Object.assign({}, ...Object.values(groups));
-  const requirements = new Map();
-  for (const [codes, keys] of Object.entries(exercises)) {
-    const needs = codes ? codes.split(' ') : [];
-    for (const key of keys) requirements.set(key, needs);
-  }
+  const {stations, owner, searchKey, searchText, styles, types, names, filter, coverage, requirements, needsType} = window.GangjiGymIndex;
+  const {groups} = window.GangjiEquipment;
   const defaults = { active:'', items:[] };
   const inventory = personal => personal?.gyms || defaults;
   const current = personal => inventory(personal).items.find(g => g.id === inventory(personal).active);
   const art = window.GangjiGearArt, photos = window.GangjiGearPhotos;
-  const styles = {plate:'挂片式', pin:'插片式', both:'两种都有'};
-  const names = gym => gym.equipment.filter(code => labels[code]).map(code => {
-    const kind = styles[gym.loading?.[code]];
-    return labels[code] + (kind ? '（' + kind + '）' : '');
-  });
-  // Only constrain variants specified by a stable catalog ID or explicit movement name.
-  const needsType = new Map();
-  for (const x of window.EXERCISE_LIST) {
-    const text = [x.k, x.n, x.en].join(' ');
-    if (/plate[- ]loaded|挂片式/i.test(text)) needsType.set(x.k,'plate');
-    else if (/selectorized|weight[- ]stack|插片式|插销式/i.test(text)) needsType.set(x.k,'pin');
-  }
-
-  const aliases = { incline:'可调凳 上斜凳', rack:'卧推架 深蹲架', cable:'龙门架 绳索站', legpress:'腿举机 倒蹬机',
-    pull:'引体向上', trx:'TRX', bb:'杠铃', bike:'动感单车', db:'哑铃', fly:'夹胸机' };
-
-  // No selection keeps the entire catalog. Explicitly selecting an empty room
-  // keeps only moves known to work without specialized equipment.
-  function filter(gym) {
-    if (!gym) return () => true;
-    const have = new Set(gym.equipment);
-    if (have.has('incline')) have.add('bench');
-    if (have.has('bb')) have.add('plate');
-    return ex => {
-      if (ex.custom) return false; // A broad equipment category cannot certify a custom exercise.
-      const needs = requirements.get(ex.k);
-      const type = needsType.get(ex.k);
-      return !!needs && needs.every(id => {
-        const kind = gym.loading?.[id];
-        return have.has(id) && (!type || !kind || kind === 'both' || kind === type);
-      });
-    };
-  }
-
-  const catalog=window.EXERCISE_LIST;
-  const base=catalog.filter(filter({equipment:[]})).length;
-  function coverage(gym){
-    const matched=catalog.filter(filter(gym)).length;
-    return {base,additional:matched-base,matched,total:catalog.length};
-  }
-
   function selector(personal, esc) {
     const gym = current(personal);
     return '<button type="button" class="gym-selector' + (gym ? ' chosen' : '') +
@@ -91,89 +45,128 @@
       const picked = new Set(draft.equipment);
       const loading = {...draft.loading};
       let onlyPhotos=false;
-      const tile = (id,title) => {
-        const active = picked.has(id), variant = art.variants.has(id);
-        return '<div class="gear-tile"><label><input type="checkbox" value="' + id + '"' +
-          (active ? ' checked' : '') + '><span>' + (onlyPhotos&&photos.source(id)?photos.image(id):art.photo(id,loading[id],'thumb')) + '<b>' + title + '</b></span></label>' +
-          btn('picture:'+id, variant ? styles[loading[id]] || '配重对照' : onlyPhotos?'看实拍':photos.source(id)?'实拍对照':'查看细节', 'gear-zoom' + (variant?' compare':'')) + '</div>';
+      const selected = s=>s.codes.filter(code=>picked.has(code));
+      const source = s=>s.codes.find(code=>photos.source(code));
+      const main = s=>onlyPhotos&&source(s) || selected(s)[0] || s.id;
+      const tile = s=>{
+        const {id,title,combined}=s, chosen=selected(s), code=main(s);
+        const kinds=types(id), variant=kinds.length>1;
+        const mixed=chosen.length>1 && loading[chosen[0]]!==loading[chosen[1]];
+        const old=kinds.length===1 && chosen.length && loading[id] && loading[id]!=='both' && loading[id]!==kinds[0];
+        let action;
+        if(combined) action=chosen.length===1?'仅'+s.functions[chosen[0]]:mixed?'分别登记':styles[loading[code]]||'功能与配重';
+        else if(variant) action=styles[loading[id]]||'配重对照';
+        else if(old) action='旧款 · 待核对';
+        else if(kinds.length) action=styles[kinds[0]]+'详情';
+        else action=onlyPhotos?'看实拍':source(s)?'实拍对照':'查看细节';
+        const image=onlyPhotos&&source(s)?photos.image(source(s)):art.photo(code,loading[code],'thumb');
+        const badge=combined?'<em class="gear-badge">'+(onlyPhotos&&source(s)?s.functions[source(s)]+'实拍':'两用')+'</em>':'';
+        const name=combined?title.split('／').map(esc).join('<br>'):esc(title);
+        return '<div class="gear-tile"><label><input type="checkbox" value="'+id+'" aria-label="'+esc(title+(combined?' 两用机':''))+'"'+
+          (chosen.length?' checked':'')+'><span>'+image+badge+'<b>'+name+'</b></span></label>'+
+          btn('picture:'+id,action,'gear-zoom'+(variant?' compare':'')+(old?' pending':''))+'</div>';
       };
-      const sections = Object.entries(groups).map(([title, group]) =>
-        '<section class="gear-section"><h4>' + title + '</h4><div class="gear-grid">' +
-        Object.entries(group).map(([id,title])=>tile(id,title)).join('') + '</div></section>').join('');
+      const sections=Object.keys(groups).map(title=>
+        '<section class="gear-section"><h4>'+title+'</h4><div class="gear-grid">'+
+        stations.filter(s=>s.group===title).map(tile).join('')+'</div></section>').join('');
       header(gym ? '编辑健身房' : '添加健身房',
         '<label class="gym-name">场地名称<input maxlength="24" id="gym-name" placeholder="例如 公司楼下、家里" value="' + esc(draft.name) + '"></label>' +
         '<div class="gear-search"><input type="search" id="gear-find" class="search-input" placeholder="查找器材，如史密斯、腿举" aria-label="查找器材">' +
         '<button type="button" id="gear-real-only" aria-pressed="false">只看实拍</button></div>' +
         '<div class="gym-count"><div aria-live="polite"><b></b><small></small></div>' + btn('clear','清空','btn btn-sm btn-ghost') + '</div>' +
-        '<div class="sheet-body"><div class="profile-note">点图勾选，点图下方看细节或登记配重。建模图可切换角度，实拍可放大核对。</div>' +
-        sections + '<div class="profile-note" id="gear-rules">需要多种器材的动作选齐才计入。可调凳兼作平凳，杠铃套装含杠铃片。</div>' +
+        '<div class="sheet-body"><div class="profile-note">点图勾选器材。两用机默认登记两项功能，点图下方可改成单项、选配重或查看对应动作。</div>' +
+        sections + '<div class="profile-note" id="gear-rules">组合动作需选齐一组器材，每个动作只计一次。可调凳兼作平凳，杠铃套装含杠铃片。</div>' +
         '<div class="profile-note hidden" id="gear-empty">未找到匹配器材，请换个关键词。</div></div>' +
         '<div role="status" class="gym-error"></div><div class="gym-actions">' +
         (gym ? btn('delete','删除','btn btn-danger') : '') + btn('save','保存并使用','btn btn-primary') + '</div>', '');
       const name = root.querySelector('#gym-name'), search = root.querySelector('#gear-find');
-      const count = () => {
+      const sheet = root.querySelector('.gym-sheet');
+      function count() {
         const {matched,base,additional,total}=coverage({equipment:[...picked],loading});
-        root.querySelector('.gym-count b').textContent = '已选 '+picked.size+' 种 · 可做 '+matched+' / '+total+' 个动作';
-        root.querySelector('.gym-count small').textContent = '无需专用器材 '+base+' 个 · '+(picked.size?'器材新增 '+additional+' 个':'勾选器材可增加动作');
-      };
-      count();
-      const realOnly = root.querySelector('#gear-real-only');
-      realOnly.onclick = () => {
+        const n=stations.filter(s=>selected(s).length).length;
+        sheet.querySelector('.gym-count b').textContent='已选 '+n+' 种 · 可做 '+matched+' / '+total+' 个动作';
+        sheet.querySelector('.gym-count small').textContent='无需专用器材 '+base+' 个 · '+(n?'器材新增 '+additional+' 个':'勾选器材可增加动作');
+      }
+      function repaint(s) {
+        sheet.querySelector('.gear-grid input[value="'+s.id+'"]').closest('.gear-tile').outerHTML=tile(s);
+      }
+      const realOnly=sheet.querySelector('#gear-real-only');
+      realOnly.onclick=()=>{
         onlyPhotos=!onlyPhotos;
         realOnly.setAttribute('aria-pressed',String(onlyPhotos));
-        for(const id of Object.keys(labels))if(photos.source(id))repaint(id);
+        for(const s of stations)if(source(s))repaint(s);
         search.oninput();
       };
-      search.oninput = () => {
-        const terms = search.value.trim().toLowerCase().split(/\s+/);
-        for (const section of root.querySelectorAll('.gear-section')) {
-          for (const input of section.querySelectorAll('input')) {
-            const text = labels[input.value] + ' ' + (aliases[input.value] || '') +
-              (art.variants.has(input.value)?' 挂片式 杠铃片 插片式 插销式 配重块':'');
-            input.closest('.gear-tile').classList.toggle('hidden', (onlyPhotos&&!photos.source(input.value)) || !terms.every(q=>text.toLowerCase().includes(q)));
-          }
-          section.classList.toggle('hidden', !section.querySelector('.gear-tile:not(.hidden)'));
-        }
-        const results=!!root.querySelector('.gear-section:not(.hidden)');
-        root.querySelector('#gear-empty').classList.toggle('hidden',results);
-        root.querySelector('#gear-rules').classList.toggle('hidden',!results);
-      };
-      const sheet = root.querySelector('.gym-sheet');
-      function repaint(id) {
-        sheet.querySelector('.gear-grid input[value="'+id+'"]').closest('.gear-tile').outerHTML = tile(id, labels[id]);
+      function searchedFunction(s) {
+        const terms=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const matches=s.codes.filter(code=>terms.some(q=>searchKey(code).includes(q)));
+        return matches.length===1?matches[0]:null;
       }
-      function inspect(id) {
+      function preview(s) {
+        if (onlyPhotos) return source(s)||main(s);
+        return searchedFunction(s)||main(s);
+      }
+      search.oninput=()=>{
+        const terms=search.value.trim().toLowerCase().split(/\s+/);
+        for(const section of sheet.querySelectorAll('.gear-section')){
+          for(const input of section.querySelectorAll('input')){
+            const s=owner.get(input.value), el=input.closest('.gear-tile');
+            const required=s.combined&&onlyPhotos?searchedFunction(s):null;
+            const noPhoto=onlyPhotos&&(!source(s)||(required&&source(s)!==required));
+            const text=searchText(s),hidden=noPhoto||!terms.every(q=>text.includes(q));
+            el.classList.toggle('hidden',hidden);
+            if(!hidden&&s.combined&&!onlyPhotos){
+              const code=preview(s);
+              el.querySelector('.gear-photo').outerHTML=art.photo(code,loading[code],'thumb');
+            }
+          }
+          section.classList.toggle('hidden',!section.querySelector('.gear-tile:not(.hidden)'));
+        }
+        const results=!!sheet.querySelector('.gear-section:not(.hidden)');
+        sheet.querySelector('#gear-empty').classList.toggle('hidden',results);
+        sheet.querySelector('#gear-rules').classList.toggle('hidden',!results);
+      };
+      function setSelection(s,codes,type) {
+        for(const code of s.codes){
+          picked.delete(code);
+          delete loading[code];
+        }
+        for(const code of codes){
+          picked.add(code);
+          if(type)loading[code]=type;
+        }
+        repaint(s);
+        if(s.combined&&search.value)search.oninput();
+        count();
+      }
+      function inspect(s) {
         closePicture=window.GangjiGearViewer.open({
-          sheet, id, title:labels[id], styles, esc, realOnly:onlyPhotos,
-          selected:picked.has(id), loading:loading[id],
-          choose(type){
-            if (type===undefined && picked.has(id)) picked.delete(id); else picked.add(id);
-            if (type) loading[id]=type; else delete loading[id];
-            repaint(id);
-            count();
-          },
+          sheet,station:s,initial:preview(s),esc,realOnly:onlyPhotos,
+          selected:selected(s),loading:{...loading},
+          choose(codes,type){setSelection(s,codes,type);},
           dismiss(){
             closePicture=null;
-            sheet.querySelector('[data-gym="picture:'+id+'"]').focus({preventScroll:true});
+            sheet.querySelector('[data-gym="picture:'+s.id+'"]').focus({preventScroll:true});
           }
         });
       }
+      count();
       sheet.addEventListener('click',e=>{
         const id=e.target.closest('.gear-zoom')?.dataset.gym.split(':')[1];
-        if(id)inspect(id);
+        if(id)inspect(owner.get(id));
       });
-      sheet.onchange = e => {
-        if (e.target.type !== 'checkbox') return;
-        if (e.target.checked) picked.add(e.target.value); else picked.delete(e.target.value);
-        count();
+      sheet.onchange=e=>{
+        const input=e.target;
+        if(input.type!=='checkbox')return;
+        const s=owner.get(input.value), kinds=types(s.id), focused=document.activeElement===input;
+        setSelection(s,input.checked?s.codes:[],kinds.length===1?kinds[0]:undefined);
+        if(focused)sheet.querySelector('input[value="'+s.id+'"]').focus({preventScroll:true});
       };
-      root.querySelector('[data-gym=clear]').onclick = () => {
+      sheet.querySelector('[data-gym=clear]').onclick=()=>{
+        const dirty=stations.filter(s=>selected(s).length);
         picked.clear();
-        for (const id of Object.keys(loading)) {
-          delete loading[id];
-          if (labels[id]) repaint(id);
-        }
-        root.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = false; });
+        for(const id of Object.keys(loading))delete loading[id];
+        for(const s of dirty)repaint(s);
         search.oninput();
         count();
       };

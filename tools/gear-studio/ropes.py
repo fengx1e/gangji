@@ -40,8 +40,8 @@ def braid(points, r, m, trim, n):
         for j in range(3):
             t = a + tau * j / 3
             wires[j].append(p + (edge * cos(t) + other * sin(t)) * (r * 0.447))
-    for j, path in enumerate(wires):
-        cord(path, r * 0.565, trim if j == 2 else m, n)
+    strands = [cord(path, r * 0.565, trim if j == 2 else m, n) for j, path in enumerate(wires)]
+    return strands
 
 
 def rope():
@@ -80,6 +80,9 @@ def battle():
 
     pts = [V((-0.414 + 0.006 * i, -0.253, 0.0198)) for i in range(69)]
     pts.extend(loop(i * tau / 288) for i in range(6 * 288 + 14))
+    # Raise the exiting tail gradually above the coil so its free end can be held.
+    for j in range(51):
+        pts[-51 + j].z += 0.045 * (1 - cos(pi * j / 50)) / 2
     braid(pts, r, m, trim, "Battle rope strand")
     end = pts[-1]
     d = unit(end - pts[-3])
@@ -103,7 +106,8 @@ def climb():
         a = i * tau / 223
         r = 0.178 + 0.049 * a / tau
         pts.append(V((-0.18 + r * (1 - cos(a)) - 0.046 * a / tau, 0.161 + r * sin(a), 0.019)))
-    braid(pts, 0.0187, hemp, golden, "Climbing strand")
+    strands = braid(pts, 0.0187, hemp, golden, "Climbing strand")
+    strands[0]["contact_path"] = [*pts[47], *pts[128], 0.0187]
     vertical(-0.18, 0, 1.476, 0.136, 0.0215, black, "Whipping")
     vertical(-0.18, 0, 1.534, 0.024, 0.0225, gun, "Crimp collar")
     cord(

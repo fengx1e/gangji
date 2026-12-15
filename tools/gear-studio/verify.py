@@ -17,11 +17,13 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(here))
 from check import inspect_parts
 from clearance import clearance
+from grips import inspect_grips
+from sightlines import visible
 
 if not bpy.app.background:
     raise RuntimeError("Run in a new background Blender process")
 parser = argparse.ArgumentParser()
-parser.add_argument("--out", type=Path, default=here.parents[1] / "build/gear-v2")
+parser.add_argument("--out", type=Path, default=here.parents[1] / "build/gear-v3")
 parser.add_argument("--library", action="store_true", help="Check the packaged Blender assets")
 parser.add_argument("keys", nargs="*")
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
@@ -76,6 +78,9 @@ def verify(spec):
             collection = assets[0]
             require(set(collection.all_objects) == set(objects), "Asset part membership")
             require(collection.get("gear_key") == key and collection.name == spec["title"], "Asset name")
+            require(collection.get("inventory_status") == sc.get("inventory_status"), "Asset status")
+            require(collection.get("handholds") == spec["handholds"], "Asset grip count")
+            require(collection.get("support_reference") == spec.get("supportReference"), "Asset sources")
             require(collection.asset_data.catalog_id == catalogs[groups[key]], "Catalog")
             require(collection.preview and min(collection.preview.image_size) >= 80, "Asset thumbnail")
             require(abs(collection.instance_offset.z - info["bottom"]) < 0.0001, "Asset origin")
@@ -95,6 +100,25 @@ def verify(spec):
     dg = bpy.context.evaluated_depsgraph_get()
     clashes = clearance(objects, dg)
     errors.extend(c for c in clashes if c not in errors)
+    require(sc.get("inventory_status") == ("reserve" if spec.get("parked") else "active"), "Status")
+    require(sc.get("support_reference") == spec.get("supportReference"), "Extra reference")
+    for forbidden in spec.get("exclude", []):
+        require(forbidden not in info["counts"], "Unexpected " + forbidden)
+    # Recompute against reopened geometry. Object iteration order differs in a packaged collection.
+    grasps = inspect_grips(objects, dg)
+    require(len(grasps) == spec["handholds"] == len(info["grips"]), "Handhold count")
+    require(not any(g["obstacles"] for g in grasps), "Hand clearance")
+    saved = {g["name"]: g for g in info["grips"]}
+    for g in grasps:
+        old = saved.get(g["name"], {})
+        require(old.get("part") == g["part"], "Grip name " + g["name"])
+        for item in ("axis", "palm", "center"):
+            require((Vector(old.get(item, (0, 0, 0))) - Vector(g[item])).length < 0.001, "Grip " + item)
+        for item in ("diameter", "length"):
+            require(abs(old.get(item, 0) - g[item]) < 0.001, "Grip " + item)
+    scores = visible(objects, dg, grasps, [spec["primary"], spec["secondary"]])
+    for g, a, b in zip(grasps, *scores):
+        require(max(a, b) >= 0.6, "Grip visibility " + g["name"])
     points, reopened = inspect_parts(objects, dg)
     require(not reopened["ends"], "Unsupported beam")
     require(reopened["size"] == info["size"], "Model size")
@@ -148,7 +172,13 @@ def verify(spec):
             require(all(o.active_material and o.library is None for o in imported), "Local materials")
             # Blender retains an empty library entry until the file is saved and reloaded.
             require(not any(lib.users_id for lib in bpy.data.libraries), "Linked data after append")
-    return {"key": key, "sha256": digest(blend), "views": views, "errors": errors}
+    return {
+        "key": key,
+        "sha256": digest(blend),
+        "views": views,
+        "handholds": len(grasps),
+        "errors": errors,
+    }
 
 
 results = []

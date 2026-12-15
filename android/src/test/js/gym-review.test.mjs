@@ -4,11 +4,11 @@ import { runInNewContext } from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const window = {};
-for (const file of ['catalog','stats','gym-catalog','gear-art','gear-guide','gear-photos','gyms','review']) {
+for (const file of ['catalog','stats','gym-catalog','gym-index','gear-art','gear-guide','gear-photos','gyms','review']) {
   const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(url, 'utf8'), {window});
 }
-const { GangjiReview:review, GangjiGyms:gyms, GangjiEquipment:equipment } = window;
+const { GangjiReview:review, GangjiGyms:gyms, GangjiGymIndex:ix, GangjiEquipment:equipment } = window;
 
 test('every built-in movement has exactly one rule and every requirement exists', () => {
   const known = new Set(Object.values(equipment.groups).flatMap(group => Object.keys(group)));
@@ -91,7 +91,7 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
     const codes=gyms.requirements.get(id);
     assert.equal(codes.length,1);
     const code=codes[0];
-    assert.ok(art.variants.has(code),id);
+    assert.ok(ix.types(code).includes(type),id);
     assert.ok(window.GangjiGearGuide[code]);
     const allowed=choice=>gyms.filter({equipment:codes,loading:{[code]:choice}})({k:id});
     for(const v of ['both',undefined,type])assert.ok(allowed(v),id);
@@ -105,14 +105,14 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
 test('inventory explains baseline, single-equipment and combined matches',()=>{
   const count=equipment=>gyms.coverage({equipment});
   assert.deepEqual({...count([])},{base:238,additional:0,matched:238,total:1068});
-  assert.equal(count(['db']).matched,339);
-  assert.equal(count(['db','bench']).matched,399);
+  assert.equal(count(['db']).matched,337);
+  assert.equal(count(['db','bench']).matched,393);
   assert.equal(count(Object.values(equipment.groups).flatMap(Object.keys)).matched,1068);
 });
 
 test('machine anatomy and loading options are independent',()=>{
   const art=window.GangjiGearArt;
-  assert.equal(art.variants.size,31);
+  assert.equal(art.variants.size,28);
   for(const code of art.variants){
     assert.ok(window.GangjiGearGuide[code]);
     for(const type of ['pin','plate']){
@@ -130,10 +130,13 @@ test('Blender views and thumbnails cover every machine, loading system and close
   const assets=new URL('../../main/assets/',import.meta.url);
   const manifest=JSON.parse(readFileSync(new URL('../../../../tools/gear-studio/models.json',import.meta.url)));
   const codes=Object.values(equipment.groups).flatMap(Object.keys);
-  assert.equal(codes.length,95);
-  const keys=codes.flatMap(id=>art.paired(id)?[id+'-pin',id+'-plate']:[id]);
+  assert.equal(codes.length,97);
+  const keys=codes.flatMap(id=>ix.weighted.has(id)?ix.types(id).map(t=>id+'-'+t):[id]);
   keys.push('detail-pin','detail-plate');
-  assert.deepEqual(manifest.map(x=>x.key).sort(),keys.sort());
+  assert.deepEqual(manifest.filter(m=>!m.parked).map(x=>x.key).sort(),keys.sort());
+  assert.deepEqual(manifest.filter(m=>m.parked).map(m=>m.key).sort(),['donkey-pin','hinge-pin','shrug-pin','twist-plate']);
+  assert.equal(manifest.reduce((a,m)=>a+m.handholds,0),321);
+  assert.equal(manifest.filter(m=>m.handholds).length,111);
   const css=readFileSync(new URL('gear-models.css',assets),'utf8');
   const files=[];
   for(const row of manifest){
@@ -141,7 +144,15 @@ test('Blender views and thumbnails cover every machine, loading system and close
     assert.match(row.reference,/^https:\/\//);
     assert.ok(row.check && row.primary.length===3 && row.secondary.length===3,key);
     assert.notDeepEqual(row.primary,row.secondary);
-    if(id!=='detail')assert.ok(guide[id],id);
+    if(id!=='detail'){
+      assert.ok(guide[id],id);
+      assert.equal(ix.actions(id,type).length===0,!!row.parked,key);
+    }
+    if(row.parked){
+      assert.ok(!css.includes('gear-models/'+key));
+      assert.notEqual(art.example(id,type),type);
+      continue;
+    }
     for(const [view,suffix] of [['main',''],['side','-side'],['thumb','-thumb']]){
       const style='model-'+key+suffix;
       const file=key+suffix+'.webp';
@@ -173,4 +184,63 @@ test('real equipment photos ship with local credits and a license for each sourc
     const record=credits.split('\n\n').find(row=>row.includes(path));
     for(const value of [src.author,src.license,src.url,src.terms])assert.ok(value && record.includes(value),id);
   }
+});
+
+test('each physical station offers only supported functions and styles',()=>{
+  assert.equal(ix.stations.length,94);
+  assert.equal(ix.owner.size,97);
+  assert.equal(ix.stations.filter(s=>ix.types(s.id).length===2).length,25);
+  assert.deepEqual(Array.from(ix.stations.filter(s=>s.combined),s=>s.codes.join(' ')),
+    ['fly reverse','curl extension','adduct abduct']);
+  for(const station of ix.stations){
+    for(const id of station.codes){
+      assert.equal(ix.owner.get(id),station);
+      const list=ix.actions(id);
+      assert.ok(list.length,id);
+      assert.equal(list.length,new Set(list.map(x=>x.k)).size,id);
+      for(const x of list)assert.ok(ix.options.get(x.k).some(path=>path.includes(id)));
+      if(!station.combined)continue;
+      const other=station.codes.find(c=>c!==id);
+      for(const x of list){
+        assert.ok(ix.filter({equipment:[id]})(x));
+        assert.ok(!ix.filter({equipment:[other]})(x));
+      }
+    }
+    if(station.combined){
+      const [a,b]=station.codes;
+      assert.equal(ix.names({equipment:[a,b]}).length,1);
+      assert.match(ix.names({equipment:[b,a]})[0],/两用/);
+      assert.match(ix.names({equipment:[a,b],loading:{[a]:'plate',[b]:'pin'}})[0],/挂片式.*插片式/);
+      assert.doesNotMatch(ix.names({equipment:[b]})[0],/两用/);
+    }
+  }
+});
+
+test('canonical and alternative routes agree in both directions',()=>{
+  assert.equal(ix.options.size,1068);
+  assert.equal(ix.needsType.size,22);
+  assert.equal(Object.keys(equipment.alternatives).length,15);
+  for(const key of Object.keys(equipment.alternatives))assert.ok(ix.options.has(key));
+  for(const x of window.EXERCISE_LIST){
+    const paths=ix.options.get(x.k);
+    assert.equal(paths[0],ix.requirements.get(x.k));
+    for(const path of paths){
+      assert.ok(ix.filter({equipment:path})(x),x.k);
+      for(const key of path){
+        assert.ok(ix.labels[key],key);
+        assert.ok(ix.actions(key,ix.needsType.get(x.k)).includes(x),x.k);
+      }
+    }
+  }
+  const has=(k,...equipment)=>ix.filter({equipment})({k});
+  assert.ok(has('gj_0109','db')&&has('gj_0109','med'));
+  assert.ok(has('step-up','bench')&&has('step-up','box'));
+  assert.ok(!has('weighted-pull-ups','weight','pull'));
+  assert.ok(has('weighted-pull-ups','weight','pull','plate'));
+  assert.ok(!has('machine-goblet-sissy-squat','sissy'));
+  assert.ok(has('machine-goblet-sissy-squat','sissy','db'));
+  assert.ok(!has('lever-lying-chest-press-plate-loaded','press'));
+  assert.ok(!has('hammer-strength-high-row','row'));
+  assert.equal(ix.coverage({equipment:['shrug'],loading:{shrug:'pin'}}).additional,0);
+  assert.equal(ix.coverage({equipment:['shrug'],loading:{shrug:'plate'}}).additional,1);
 });
