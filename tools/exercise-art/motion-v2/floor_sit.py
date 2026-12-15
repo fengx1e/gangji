@@ -79,11 +79,11 @@ class Twist(FreeBody):
 
     def setup(self):
         self.mat = self.pf.pad(
-            "Exercise mat", (0.941, 1.189, 0.024), (0, -0.164, -0.012)
+            "Exercise mat", (0.941, 1.321, 0.024), (0, -0.23, -0.012)
         )
         self.h = 0.067
         for side, s in SIDES:
-            self.ankles[side] = Vector((s * 0.122, -0.487, 0.061))
+            self.ankles[side] = Vector((s * 0.077, -0.633, 0.061))
             from hand_grip import apply_anatomical_grip
 
             apply_anatomical_grip(self.rig, side, 0.011 if s > 0 else 0.017)
@@ -106,18 +106,18 @@ class Twist(FreeBody):
             self.p.set_clavicle(
                 side, forward_deg=8 * max(0, -s * u), lift_deg=5 * max(0, -s * u)
             )
-            bent_leg(self.p, side, self.ankles[side], unit(0.062 * s, 0, 1), -31, 0.07)
+            bent_leg(self.p, side, self.ankles[side], unit(-0.061 * s, 0, 1), -31, 0.07)
 
     def arms(self, u):
         t = abs(u)
         m = rot(69 * u, "Z") @ rot(35 * u, "Y") @ rot(90 * t - 12)
         center = Vector(
-            (0.266 * u, 0.004 + 0.031 * t, 0.478 - (0.3576 - 0.0051 * u) * t**1.5)
+            (0.263 * u, 0.004 + 0.034 * t, 0.478 - (0.3576 - 0.0051 * u) * t**1.5)
         )
         for side, s in SIDES:
             wrist = center + m @ Vector((s * 0.0503, -s * 0.006, 0))
             pole = unit(s * 1.21, -0.71, -0.38).lerp(
-                unit(s * 0.2, -1, -0.2) if s * u < 0 else unit(s, -0.29, -0.32), t
+                unit(s * 0.28, -1, -0.12) if s * u < 0 else unit(s, -0.65, -0.19), t
             )
             self.palm(
                 side, wrist, pole, m @ unit(-0.142 * s, -1, 0), m @ unit(-s, 0, 0), True
