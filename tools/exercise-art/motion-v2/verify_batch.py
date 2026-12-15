@@ -381,6 +381,96 @@ def check_posterior(params, rows):
             )
 
 
+def check_portable(params, rows):
+    """Check ball contacts or unwrapped wheel travel against measured geometry."""
+    ball = params["equipment"] == "ball"
+    require(ball or params["equipment"] == "wheel", "Unexpected portable prop")
+    contacts = (
+        ("ball", "palm", "finger pads")
+        if ball
+        else ("grip_center", "grip_surface", "knee axis", "knee pad", "instep")
+    )
+    required = {
+        name + "." + side
+        for name in contacts + ("forearm length", "shin length")
+        for side in "LR"
+    }
+    if ball:
+        required.update(("stationary ball", "ball / floor"))
+    arc = 0.0
+    initial = previous = rows[0]["motion_sample"]
+    for r in rows:
+        info = r["motion_sample"]
+        f = r["frame"]
+        for label in required:
+            limit = (
+                1
+                if label.startswith(
+                    (
+                        "grip_center",
+                        "knee axis",
+                        "forearm length",
+                        "shin length",
+                        "ball / floor",
+                        "stationary ball",
+                    )
+                )
+                else 10
+            )
+            require(
+                0 <= r["contact_mm"].get(label, math.inf) <= limit,
+                f"Invalid support {label} at {f}",
+            )
+        if ball:
+            require(
+                info["head_mm"] >= 5 and abs(info["hip_offset_mm"]) < 12,
+                f"Head clearance or plank line at {f}",
+            )
+        else:
+            lines = r["lines_mm"]
+            require(
+                set(lines) == {"wheel arc", "wheel height", "wheel lateral"}
+                and all(0 <= v < 1 for v in lines.values()),
+                f"Invalid rolling constraint at {f}",
+            )
+            require(0 < info["radius"] == initial["radius"], "Wheel geometry changed")
+            arc += (
+                math.remainder(info["roll_rad"] - previous["roll_rad"], 2 * math.pi)
+                * info["radius"]
+            )
+            require(
+                abs(initial["axle_y"] - info["axle_y"] - arc) < 0.001,
+                f"Slip at frame {f}",
+            )
+            require(
+                (previous["axle_y"] - info["axle_y"]) * (1 if f <= 38 else -1)
+                >= -0.0001,
+                f"Axle reversed during a stroke at {f}",
+            )
+            for side in "LR":
+                require(2 <= r["joints"]["elbow_" + side] <= 18, f"Arm bent at {f}")
+                if f in (1, 90):
+                    require(
+                        r["contact_mm"]["axle below shoulder." + side] < 1,
+                        "Incorrect starting axle position",
+                    )
+        previous = info
+    bottom = rows[37]["motion_sample"]
+    if ball:
+        require(
+            initial["trunk_mm"] - bottom["trunk_mm"] > 210
+            and 0 < bottom["trunk_mm"] < 100,
+            "Incomplete elevated push-up",
+        )
+    else:
+        require(
+            abs(arc) < 0.001
+            and initial["axle_y"] - bottom["axle_y"] > 0.7
+            and abs(bottom["spine_deg"]) < 10,
+            "Incomplete rollout",
+        )
+
+
 def check_media(out, key, report):
     require(
         report["exercise"] == key
@@ -392,6 +482,8 @@ def check_media(out, key, report):
         "Incomplete full QA",
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
+    if report.get("asset_group") == "small_props":
+        check_portable(report["params"], report["frames"])
     if report.get("asset_group") == "posterior_support":
         check_posterior(report["params"], report["frames"])
     if report.get("asset_group") == "sled_station":
