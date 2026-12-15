@@ -11,7 +11,7 @@
   const defaults = { active:'', items:[] };
   const inventory = personal => personal?.gyms || defaults;
   const current = personal => inventory(personal).items.find(g => g.id === inventory(personal).active);
-  const art = window.GangjiGearArt;
+  const art = window.GangjiGearArt, guide = window.GangjiGearGuide;
   const styles = {plate:'挂片式', pin:'插片式', both:'两种都有'};
   const names = gym => gym.equipment.filter(code => labels[code]).map(code => {
     const kind = styles[gym.loading?.[code]];
@@ -136,15 +136,19 @@
         box.setAttribute('role','dialog');
         box.setAttribute('aria-label',labels[id]);
         box.setAttribute('aria-modal','true');
+        const pair=variant&&art.paired(id);
+        const cue=guide[id]?'<p class="gear-cue">'+esc(guide[id])+'</p>':'';
+        const example=variant&&!pair?'<div class="gear-example">'+art.photo(id)+'<div><b>'+
+          styles[art.example(id)]+'示例</b>'+cue+'</div></div>':cue;
         const choice = (type,desc) => '<button type="button" data-type="'+type+'" aria-pressed="'+
-          (picked.has(id)&&(loading[id]||'')===type)+'">'+(desc?art.photo(id,type)+art.detail(type):'')+
+          (picked.has(id)&&(loading[id]||'')===type)+'">'+(desc?(pair?art.photo(id,type):'')+art.detail(type):'')+
           '<b>'+(styles[type]||'不区分')+'</b>'+(desc?'<small>'+desc+'</small>':'')+'</button>';
         box.innerHTML = '<div class="sheet-head"><h3 class="sheet-title">'+labels[id]+'</h3>'+
           '<button type="button" class="icon-btn" aria-label="返回器材列表">×</button></div>'+
-          (variant?'<p>对照配重结构，点选场地里有的款式。</p><div class="gear-types">'+
-            choice('plate','侧面有挂杆，装圆形杠铃片')+choice('pin','成排配重块，用插销选重量')+
-            choice('both')+choice('')+'</div><p>示意图仅用于辨别配重，具体机型外观可能不同。未标明款式的动作仍会保留。</p>':
-            art.photo(id)+'<button type="button" class="btn btn-primary" data-toggle>'+ (picked.has(id)?'取消勾选':'添加到场地')+'</button>');
+          (variant?example+'<div class="gear-types'+(pair?'':' single')+'">'+
+            choice('plate','在活动挂杆上加减杠铃片')+choice('pin','用插销选择成叠的配重块')+
+            choice('both')+choice('')+'</div><p class="gear-hint">按实际配重选择。只用来存放杠铃片的架子不算挂片式。拿不准时选「不区分」。</p>':
+            art.photo(id)+cue+'<button type="button" class="btn btn-primary" data-toggle>'+ (picked.has(id)?'取消勾选':'添加到场地')+'</button>');
         const children = [...sheet.children];
         children.forEach(node=>node.inert=true);
         sheet.append(box);

@@ -67,10 +67,10 @@ Android 的 WebDAV 使用用户提供的已存在 HTTPS 目录，PUT 唯一文�
 ## 排程日历与器材对照
 
 - 「训练 → 排程与轮换」可点月份展开、收起月历，左右滑动切换周或月。固定星期点日期选择每周计划，轮换只显示已确定的下一练。改期时沿用同一日历，原有安排被替换前会显示提示。直接点完成保留当前轮换进度。
-- 「我的 → 我的健身房 → 编辑」可浏览 95 类器材的写实示意图。8 张本地 WebP 图集包含 126 幅器材图和 2 幅配重特写，共约 1.11 MiB，均为 AI 生成的外观参考。点卡片选择器材，点「放大」或「配重对照」核对。31 个类别提供挂片式、插片式、两种都有和不区分。图示用来识别结构，不保证每个品牌都有两种同款机型。可参考同一类推肩机的[挂片结构](https://shop.lifefitness.com/products/hammer-strength-plate-loaded-iso-lateral-shoulder-press)和[插销配重结构](https://www.lifefitness.com/en-us/catalog/strength-training/selectorized/hammer-strength-select-shoulder-press)。
+- 「我的 → 我的健身房 → 编辑」可浏览 95 类器材的写实示意图。12 张本地 WebP 图集约 1.56 MiB。现用 105 幅器材图和 2 幅配重特写，均为 AI 生成的外观参考。详见[器材结构复核](equipment-review.md)。点卡片选择器材，点「放大」或「配重对照」核对。31 个类别提供挂片式、插片式、两种都有和不区分。其中 10 类并排对照整机，21 类只显示一种代表机型，配合两张通用配重特写。图示用来识别结构，不保证每个品牌都有两种同款机型。可参考同一类推肩机的[挂片结构](https://shop.lifefitness.com/products/hammer-strength-plate-loaded-iso-lateral-shoulder-press)和[插销配重结构](https://www.lifefitness.com/en-us/catalog/strength-training/selectorized/hammer-strength-select-shoulder-press)。
 - 场地计数按内置动作 ID 去重。当前总表 1,068 个动作，未选器材时有 238 个无需专用器材的动作。仅哑铃 339 个，哑铃加平板凳 399 个，预览的街角健身房 632 个。多件器材必须齐全，选「不限场地」可查看自定义动作。Android 读取本地图片，鸿蒙及单文件预览将配图内嵌进样式，不新增网络请求。
 - 每个场地的可选 loading 字段按已选器械代码保留 plate、pin、both。旧场地未指定时仍按原规则筛选。动作总表中 12 个动作的编号、中文名或英文名明确指定配重方式，按场地排除不匹配的款式。未标明的动作不推断配重结构。勾选器材信息生成复盘提示词时会带入款式。
-- 结构复核将排程视图与排程读取放入 schedule.js，文件夹和课表仍在 planning.js。gear-art.js 集中维护图形，gyms.js 处理选择和过滤。Android 与鸿蒙共享 GymProfiles 校验和备份合并规则。运行 `node harmony/test/schedule-gym.cjs` 检查跨年改期、取消、冲突、轮换、窄屏和配重登记。设备端桌面组件仍需真机复核。
+- 结构复核将排程视图与排程读取放入 schedule.js，文件夹和课表仍在 planning.js。gear-art.js 维护整机图和配重特写，gear-guide.js 维护识别提示，gyms.js 处理选择和过滤。Android 与鸿蒙共享 GymProfiles 校验和备份合并规则。运行 `node harmony/test/schedule-gym.cjs` 检查跨年改期、取消、冲突、轮换、窄屏和配重登记。设备端桌面组件仍需真机复核。
 
 ## 首次引导与教程
 
@@ -87,7 +87,7 @@ Android 的 WebDAV 使用用户提供的已存在 HTTPS 目录，PUT 唯一文�
 | 检查 | 本地结果 |
 | --- | --- |
 | Android JVM 单测、Release Lint | 86 通过，0 错误、5 警告 |
-| 手机 JS 与鸿蒙共享核心 | 69 通过，TeaVM 编译通过 |
+| 手机 JS 与鸿蒙共享核心 | 70 通过，TeaVM 编译通过 |
 | Vela 协议和状态机 | 46 通过 |
 | 本地插件与 Sites | 14 + 10 通过，统计副本一致 |
 | 浏览器交互 | 手机、模拟手表联动、离线桌面、11 种磨砂控件布局、9 套主题检查通过 |

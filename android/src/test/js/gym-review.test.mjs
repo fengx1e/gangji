@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const window = {};
-for (const file of ['catalog','stats','gym-catalog','gear-art','gyms','review']) {
+for (const file of ['catalog','stats','gym-catalog','gear-art','gear-guide','gyms','review']) {
   const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(url, 'utf8'), {window});
 }
@@ -86,13 +86,13 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
   const codes=Object.values(equipment.groups).flatMap(Object.keys);
   const drawings=codes.map(id=>art.photo(id));
   assert.equal(new Set(drawings).size,codes.length);
-  for(const photo of drawings)assert.match(photo,/class="gear-photo gear-[0-7]"/);
+  for(const photo of drawings)assert.match(photo,/class="gear-photo gear-\d+"/);
   for(const [id,type] of gyms.needsType){
     const codes=gyms.requirements.get(id);
     assert.equal(codes.length,1);
     const code=codes[0];
     assert.ok(art.variants.has(code),id);
-    assert.notEqual(art.photo(code,'pin'),art.photo(code,'plate'));
+    assert.ok(window.GangjiGearGuide[code]);
     const allowed=choice=>gyms.filter({equipment:codes,loading:{[code]:choice}})({k:id});
     for(const v of ['both',undefined,type])assert.ok(allowed(v),id);
     assert.equal(allowed(type==='pin'?'plate':'pin'),false,id);
@@ -108,4 +108,22 @@ test('inventory explains baseline, single-equipment and combined matches',()=>{
   assert.equal(count(['db']).matched,339);
   assert.equal(count(['db','bench']).matched,399);
   assert.equal(count(Object.values(equipment.groups).flatMap(Object.keys)).matched,1068);
+});
+
+test('machine anatomy and loading options are independent',()=>{
+  const art=window.GangjiGearArt;
+  assert.equal(art.variants.size,31);
+  for(const code of art.variants){
+    assert.ok(window.GangjiGearGuide[code]);
+    for(const type of ['pin','plate']){
+      const shown=art.example(code,type);
+      if(art.paired(code))assert.equal(shown,type);
+      else assert.equal(shown,art.example(code));
+      assert.ok(art.photo(code,type).includes('data-image="'+code+'-'+shown+'"'));
+      assert.ok(art.detail(type).includes('data-image="detail-'+type+'"'));
+    }
+  }
+  for(const id of ['lowerpress','extension','adduct','abduct','kickback','row','tbar','back','shoulder']){
+    assert.match(art.photo(id),/gear-(8|9|10|11)"/);
+  }
 });

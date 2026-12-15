@@ -59,13 +59,26 @@ const {pathToFileURL}=require('node:url'), {resolve}=require('node:path');
         if(image.width!==image.height||image.width<1000)throw Error('Unexpected sprite sheet geometry');
       }
       return urls.size;
-    }),8);
+    }),12);
     await tap('[data-gym="picture:db"]');await p.evaluate(()=>strengthBack());
     assert.ok(await p.locator('#gear-find').isVisible());
+    await p.fill('#gear-find','划船');
+    await tap('[data-gym="picture:row"]');
+    assert.ok(await p.evaluate(()=>Number(getComputedStyle(document.querySelector('.gear-inspect')).zIndex)>
+      Number(getComputedStyle(document.querySelector('.gear-grid input:checked+span'),'::before').zIndex)));
+    await p.evaluate(()=>strengthBack());
+    await p.fill('#gear-find','髋内收');
+    await tap('[data-gym="picture:adduct"]');
+    assert.equal(await p.locator('.gear-example [data-image=adduct-pin]').count(),1);
+    assert.match(await p.locator('.gear-cue').innerText(),/大腿内侧/);
+    assert.equal(await p.locator('.gear-types.single .gear-closeup').count(),2);
+    await p.evaluate(()=>strengthBack());
     await p.fill('#gear-find','推肩 插销');
     assert.equal(await p.locator('.gear-tile:visible').count(),1);
     await tap('[data-gym="picture:shoulder"]');
     assert.equal(await p.locator('.gear-closeup').count(),2);
+    assert.equal(await p.locator('[data-type=plate] [data-image=shoulder-plate]').count(),1);
+    assert.equal(await p.locator('[data-type=pin] [data-image=shoulder-pin]').count(),1);
     await tap('[data-type=plate]');await tap('[data-gym=save]');
     assert.equal((await read()).gyms.items[0].loading.shoulder,'plate');
     await p.reload();await gym();
