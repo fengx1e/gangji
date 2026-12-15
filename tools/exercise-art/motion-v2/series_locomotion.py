@@ -45,8 +45,8 @@ class Cycle(Movement):
         # Contact foot and contralateral arm advance together.
         wave = s * cos(2 * pi * (t + 0.056))
         a = 9 + amplitude * wave
-        upper = self.yaw_matrix @ (rot(a) @ (-Z) + 0.151 * s * X)
-        fore = self.yaw_matrix @ (rot(a - hinge - 5 * wave) @ (-Z) - 0.176 * s * X)
+        upper = self.yaw_matrix @ (rot(a) @ (-Z) + 0.267 * s * X)
+        fore = self.yaw_matrix @ (rot(a - hinge - 5 * wave) @ (-Z) - 0.255 * s * X)
         self.open_arm(k, s, upper, fore, self.yaw_matrix @ unit(-s, 0.1, -0.17))
 
 
