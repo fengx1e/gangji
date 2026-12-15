@@ -297,6 +297,90 @@ def check_sled(params, rows):
             require((angles[0] > angles[37]) == outward, "Reversed leg press sequence")
 
 
+def check_posterior(params, rows):
+    """Check each working side and each independent support on the evaluated skin."""
+
+    def pair(*names):
+        return {name + "." + side for name in names for side in "LR"}
+
+    variant = params.get("lower_variant", params.get("core_variant"))
+    required = pair("forearm length", "shin length")
+    if variant == "hip_hinge":
+        required.update(pair("hip"))
+        required.add("hip axis")
+        required.update(("tread.L", "roller.L"))
+        if params["limb_mode"] == "unilateral":
+            required.add("free ankle")
+        else:
+            required.update(("tread.R", "roller.R"))
+    elif variant == "side_bend":
+        required.update(pair("tread", "roller", "palm / occiput"))
+        required.add("lateral hip")
+    elif variant == "nordic":
+        required.update(pair("knee axis", "knee", "kneecap", "instep"))
+        partner = params["cycle"] == "eccentric"
+        if partner:
+            required.update(
+                pair(
+                    "partner hold",
+                    "helper knee",
+                    "helper instep",
+                    "forearm length.helper",
+                )
+            )
+        else:
+            required.update(pair("roller"))
+        for side in "LR":
+            angles = [r["joints"]["knee_" + side] for r in rows]
+            require(
+                angles[0] > 80 and angles[58] < 25 and angles[-1] > 80,
+                "Incomplete Nordic descent or return",
+            )
+    elif variant == "ghr":
+        required.update(pair("knee axis", "knee", "top", "under", "tread"))
+        for side in "LR":
+            angles = [r["joints"]["knee_" + side] for r in rows]
+            require(
+                max(angles[:19]) - min(angles[:19]) < 1
+                and angles[37] - angles[18] > 55,
+                "GHD must extend hips before flexing the knees",
+            )
+    else:
+        raise ValueError("Unverified posterior support")
+    for r in rows:
+        f = r["frame"]
+        expected = required.copy()
+        if variant == "nordic":
+            if partner:
+                require(
+                    {"two actors", "helper / floor", "helper palms"}
+                    <= r["penetration_mm"].keys(),
+                    f"Missing second actor collision audit at {f}",
+                )
+            if r["travel"] >= 0.888 or f == 59:
+                expected.update(pair("catch", "palm heel"))
+        if variant == "hip_hinge" and "fingers / ear.L" in rows[0]["contact_mm"]:
+            expected.update(pair("fingers / ear"))
+        for label in expected:
+            tolerance = (
+                1
+                if label.startswith(
+                    (
+                        "hip axis",
+                        "free ankle",
+                        "knee axis",
+                        "forearm length",
+                        "shin length",
+                    )
+                )
+                else 10
+            )
+            require(
+                0 <= r["contact_mm"].get(label, math.inf) <= tolerance,
+                f"Incomplete {variant} support {label} at {f}",
+            )
+
+
 def check_media(out, key, report):
     require(
         report["exercise"] == key
@@ -308,6 +392,8 @@ def check_media(out, key, report):
         "Incomplete full QA",
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
+    if report.get("asset_group") == "posterior_support":
+        check_posterior(report["params"], report["frames"])
     if report.get("asset_group") == "sled_station":
         check_sled(report["params"], report["frames"])
     for row in report["frames"]:
