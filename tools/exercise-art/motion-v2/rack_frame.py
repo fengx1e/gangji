@@ -292,7 +292,9 @@ class Rack(FreeBody):
             max(0, reach**2 - d.x * d.x - d.y * d.y)
         )
 
-    def legs(self, flex=0, bend=0, width=0.057, toe=23):
+    def legs(
+        self, flex=0, bend=0, width=0.057, toe=23, *, knee_spread=0.072, toe_out=0.036
+    ):
         self.ankle_targets = {}
         for side, s in SIDES:
             hip = self.joint("upperleg01", side)
@@ -306,9 +308,9 @@ class Rack(FreeBody):
                 self.p,
                 side,
                 a,
-                rot((bend / 2) - flex) @ unit(0.072 * s, -1, 0),
+                rot((bend / 2) - flex) @ unit(knee_spread * s, -1, 0),
                 toe + bend - flex,
-                0.036,
+                toe_out,
             )
 
     def cross(self):

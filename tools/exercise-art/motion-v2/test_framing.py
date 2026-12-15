@@ -166,6 +166,25 @@ class FramingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stance ankle"):
             check_pose_landmarks(q)
 
+    def test_loaded_foot_clamp(self):
+        row = {
+            "contact_mm": {"instep / shaft.L": 1, "instep / shaft.R": 0.6},
+            "penetration_mm": {"loaded leg pair": 1, "loaded foot pair": 0},
+        }
+        q = {
+            "motion": "悬垂/撑架举腿",
+            "params": {"load_position": "suspended", "equipment": "parallel_bars"},
+            "frames": [row],
+        }
+        check_pose_landmarks(q)
+        row["contact_mm"]["instep / shaft.R"] = 8.7
+        with self.assertRaisesRegex(ValueError, "foot clamp"):
+            check_pose_landmarks(q)
+        row["contact_mm"]["instep / shaft.R"] = 0.4
+        row["penetration_mm"]["loaded leg pair"] = 6.6
+        with self.assertRaisesRegex(ValueError, "leg clearance"):
+            check_pose_landmarks(q)
+
     def test_decline_pad_and_post(self):
         c = {
             "occiput / support": 0.4,

@@ -674,6 +674,25 @@ def check_pose_landmarks(report):
                     ),
                     "Unverified contact between the free foot and the stance ankle",
                 )
+    if (
+        report.get("motion") == "悬垂/撑架举腿"
+        and params.get("load_position") == "suspended"
+        and params.get("equipment") == "parallel_bars"
+    ):
+        for row in rows:
+            require(
+                all(
+                    0 <= row["contact_mm"].get(f"instep / shaft.{side}", math.inf) <= 2
+                    for side in "LR"
+                )
+                and all(
+                    0
+                    <= row["penetration_mm"].get(f"loaded {region} pair", math.inf)
+                    <= 5
+                    for region in ("leg", "foot")
+                ),
+                "Missing foot clamp or leg clearance",
+            )
     if report.get("motion") == "举重提拉" and params.get("start_height") == "hang":
         middle = rows[report["poses"][1] - 1]
         require(

@@ -29,7 +29,7 @@ class Elevation(Rack):
         if self.hanging:
             self.gap = 0.967
             self.compact = True
-        if self.pike or self.high:
+        if self.pike or self.high or self.suspended:
             self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
         if self.chair:
             self.captain()
@@ -164,7 +164,8 @@ class Elevation(Rack):
         if self.knees:
             self.legs(4 + 114 * u, 8 + 101 * u, 0.057, 19)
         elif self.suspended:
-            self.legs(2 + 89 * u, 4, 0.054, 5)
+            # Keep both insteps on the handle without drawing the knees together.
+            self.legs(2 + 89 * u, 4, 0.04725, 5, knee_spread=0.204, toe_out=0.011)
         elif self.touch:
             self.legs(3 + 151 * u, 8, 0.058, 16 - 33 * u * u)
         elif self.high:
@@ -205,6 +206,11 @@ class Elevation(Rack):
         from qa_check import signed
 
         super().measure(u, p, ids, patches, pen, contact)
+        if self.suspended:
+            for region in ("foot", "leg"):
+                pen[f"loaded {region} pair"] = 1000 * patches[region + ".L"].overlap(
+                    patches[region + ".R"]
+                )
         if self.ell and self.hanging and u > 0.999999:
             import numpy as np
 
