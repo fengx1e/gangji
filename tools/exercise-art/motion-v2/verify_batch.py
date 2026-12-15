@@ -587,7 +587,40 @@ def check_dumbbell_support(report):
         )
 
 
-def check_media(out, key, report):
+def check_support_contacts(params, rows, toe_hold=False):
+    """Check both the fingertip opposition and the actual head support surface."""
+    reclined = (
+        params.get("body_setup") == "supine"
+        and params.get("arm_path")
+        and params.get("support") in {"bench_back", "floor_mat"}
+    )
+    if not (toe_hold or reclined):
+        return
+    if toe_hold:
+        require(any(r["travel"] > 0.999 for r in rows), "Incomplete toe squat")
+    for r in rows:
+        contacts = r["contact_mm"]
+        frame = r["frame"]
+        if reclined:
+            require(
+                0 <= contacts.get("occiput / support", math.inf) <= 2,
+                f"Unsupported head frame {frame}",
+            )
+        if toe_hold:
+            for side in "LR":
+                for label in ("toe grip", "toe thumb", "toe index", "toe middle"):
+                    require(
+                        0 <= contacts.get(label + "." + side, math.inf) <= 2,
+                        f"Incomplete toe hold {label}.{side} frame {frame}",
+                    )
+                if r["travel"] > 0.999:
+                    require(
+                        0 <= contacts.get("elbow guide." + side, math.inf) <= 2,
+                        f"Missing inner knee support {side} frame {frame}",
+                    )
+
+
+def check_media(out, key, report, steps=()):
     require(
         report["exercise"] == key
         and report.get("mode") == "full"
@@ -598,6 +631,17 @@ def check_media(out, key, report):
         "Incomplete full QA",
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
+    toe_hold = (
+        report.get("motion") == "深蹲"
+        and steps
+        and "脚尖" in steps[0]
+        and "抓" in steps[0]
+    )
+    check_support_contacts(
+        report["params"],
+        report["frames"],
+        bool(toe_hold or "toe grip.L" in report["frames"][0]["contact_mm"]),
+    )
     if report.get("asset_group") == "dumbbells":
         check_dumbbell_support(report)
         params = report["params"]
@@ -945,7 +989,7 @@ def verify(data, batch, out, summary, review_dir, base):
             require(
                 qa["params"] == data.exercise(key).params, "Render parameters are stale"
             )
-            check_media(out, key, qa)
+            check_media(out, key, qa, data.exercise(key).steps)
 
         def highlights(key=key):
             check_highlights(data.exercise(key), read(out / key / "qa-report.json"))

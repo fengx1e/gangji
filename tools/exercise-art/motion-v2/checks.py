@@ -265,6 +265,15 @@ def check(scene, pose, body, control, template, out):
                 contact["chest_pad"] = float(
                     abs(signed(p[ids["trunk"]], template.chest_pad).min()) * 1000
                 )
+            if getattr(template, "head_supported", False):
+                head = p[ids["head"]]
+                gap = (
+                    head[:, 2].min()
+                    if template.floor_back
+                    else signed(head, template.chest_pad).min()
+                )
+                contact["occiput / support"] = 1000 * abs(float(gap))
+                pen["occiput / support"] = max(0.0, -1000 * float(gap))
             prop_floor = {}
             for obj in solids:
                 if obj.name.startswith(

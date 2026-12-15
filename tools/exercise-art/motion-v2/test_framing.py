@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from framing import read_camera
-from verify_batch import check_primary_pixels
+from verify_batch import check_primary_pixels, check_support_contacts
 
 
 class FramingTests(unittest.TestCase):
@@ -55,3 +55,30 @@ class FramingTests(unittest.TestCase):
         check_primary_pixels([0] * 15 + [64] * 20 + [0] * 55, self.report)
         self.report["weights"] = {}
         check_primary_pixels([0] * 90, self.report)
+
+    def test_support_on_both_sides(self):
+        c = {
+            label + "." + s: 0.5
+            for s in "LR"
+            for label in (
+                "toe grip",
+                "toe thumb",
+                "toe index",
+                "toe middle",
+                "elbow guide",
+            )
+        }
+        row = {"frame": 38, "contact_mm": c, "travel": 1}
+        check_support_contacts({}, [row], True)
+        del c["toe thumb.R"]
+        with self.assertRaisesRegex(ValueError, "toe hold"):
+            check_support_contacts({}, [row], True)
+        p = {"arm_path": "horizontal", "body_setup": "supine", "support": "bench_back"}
+        c["chest_pad"] = 0.3
+        with self.assertRaisesRegex(ValueError, "Unsupported"):
+            check_support_contacts(p, [row])
+        c["occiput / support"] = 1.0
+        check_support_contacts(p, [row])
+        check_support_contacts(
+            dict(p, support="both_hands_bar"), [dict(row, contact_mm={})]
+        )

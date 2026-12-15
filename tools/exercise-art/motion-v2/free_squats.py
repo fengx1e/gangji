@@ -286,31 +286,37 @@ class Toes(FreeBody):
                 self.rig,
                 side,
                 angles_override={
-                    b: (a * 0.56, t * 0.56, y * 0.56)
-                    for b, (a, t, y) in CLOSED_GRIP_ANGLES_L.items()
+                    b: tuple(
+                        v * (0.72 if b.startswith("finger1") else 0.53) for v in angles
+                    )
+                    for b, angles in CLOSED_GRIP_ANGLES_L.items()
                 },
             )
-            self.ankles[side] = Vector((0.192 * s, -0.029, 0.071))
+            self.ankles[side] = Vector((0.192 * s, -0.029, 0.067))
 
     def place(self, u):
         self.p.set_pelvis(
-            (0, 0.252 - 0.037 * u, 0.864 - 0.514 * u - 0.013 * sin(pi * u)),
+            (
+                0,
+                0.252 - 0.037 * u,
+                0.864 - 0.514 * u - 0.019 * sin(pi * u) - 0.002 * (1 - u),
+            ),
             pitch_deg=70 - 56 * u,
         )
         self.p.set_spine(
             flex_x_deg=64 - 14 * u - 2 * sin(pi * u), head_pitch_deg=-25 - 21 * u
         )
-        self.feet(self.ankles, {}, 0.72, 0.32)
+        self.feet(self.ankles, {}, 0.727, 0.32)
 
     def arms(self, u):
         for side, s in SIDES:
             self.p.set_clavicle(side, lift_deg=20 * (1 - u), forward_deg=7 * (1 - u))
             self.palm(
                 side,
-                (s * 0.23, -0.217, 0.147),
-                unit((0.348 + 0.937 * u * u) * s, -1, 0),
-                unit(0, -0.22, -1),
-                unit(0, 1, 0),
+                (s * 0.2446, -0.1954, 0.1359),
+                unit((0.33 + 0.611 * u * u) * s, -1, 0),
+                unit(0.108 * s, -0.3076, -1),
+                unit(-0.0744 * s, 1, 0),
                 True,
             )
 
@@ -326,6 +332,18 @@ class Toes(FreeBody):
                 zone = zone[np.linalg.norm(zone - elbow, axis=1) < 0.086]
                 contact["elbow guide." + side] = 1000 * min(
                     patches["leg." + side].bvh.find_nearest(v)[3] for v in zone
+                )
+            # A palm-to-toe distance alone accepts fingertips hovering above
+            # the toes. Check opposition on the evaluated skin throughout the rep.
+            hand = p[ids["hand." + side]]
+            foot_tree = patches["foot." + side].bvh
+            for digit, label in enumerate(("thumb", "index", "middle"), start=1):
+                tip = (
+                    self.rig.matrix_world @ self.p.pose[f"finger{digit}-3." + side].tail
+                )
+                area = hand[np.linalg.norm(hand - np.array(tip), axis=1) < 0.014]
+                contact["toe " + label + "." + side] = 1000 * min(
+                    (foot_tree.find_nearest(v)[3] for v in area), default=1.0
                 )
             foot = p[ids["foot." + side]]
             toes = foot[foot[:, 1] < -0.145]

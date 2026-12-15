@@ -5,7 +5,7 @@ from math import cos, radians, sin
 import numpy as np
 from assemblies import RADIUS, THICKNESS, Equipment, orient_prop
 from hand_grip import _palm_frame_in_wrist_local, apply_anatomical_grip
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 from qa_check import geometry, segmentation
 from rigging import SIDES, grip_axis, lock, palm_rotation, solve, wrist_goal
 from studio import frame_camera, update
@@ -680,13 +680,22 @@ class UpperDumbbells(Dumbbells):
         self.p.set_pelvis(self.base_xyz, pitch_deg=self.angle)
         if self.params.get("arm_path") == "lateral_lift" and self.action == "肩部平举":
             self.p.set_pelvis(self.base_xyz, pitch_deg=10)
-        self.p.set_spine(
-            head_pitch_deg=11
-            if self.posture == "supine"
-            else -10
-            if self.posture == "hinge"
-            else 0
-        )
+        self.p.set_spine(head_pitch_deg=-10 if self.posture == "hinge" else 0)
+        if self.posture == "supine":
+            # Retract at the base of the neck and counter-rotate the head.
+            # Pitching the skull alone would put the chin up over the bench.
+            self.head_supported = True
+            tension = 20.25 if self.floor_back else 18.25
+            for bone, angle in (
+                ("neck01", -tension),
+                ("neck02", -0.37 * tension),
+                ("neck03", 0.46 * tension),
+                ("head", 0.91 * tension - 4),
+            ):
+                self.p.pose[bone].rotation_quaternion = Euler(
+                    (radians(angle), 0, 0), "XYZ"
+                ).to_quaternion()
+            update()
         if self.posture == "supine" and (self.floor_back or self.angle < -90):
             for side, sign in SIDES:
                 bent_leg(self.p, side, self.ankles[side], unit(sign * 0.1, 0, 1), 0)
@@ -777,10 +786,13 @@ class UpperDumbbells(Dumbbells):
         ok = (abs(q @ np.asarray(direction)) < 0.22) & (abs(q[:, 0]) < 0.147)
         allowance = -0.0016 if self.posture == "supine" else 0.0008
         center += normal * float((q[ok] @ np.asarray(normal)).min() + allowance)
+        # Keep the lumbar end and the mount fixed. A reclining pad must
+        # extend beyond the shoulder blades to support the occiput.
+        extension = 0.238 if self.posture == "supine" else 0
         self.chest_pad = self.pf.pad(
             "Backrest",
-            (0.32, 0.46, 0.060),
-            center - normal * 0.030,
+            (0.32, 0.46 + extension, 0.060),
+            center - normal * 0.030 + direction * (extension / 2),
             rot=(self.angle + 90, 0, 0),
         )
         if self.angle < -90:
