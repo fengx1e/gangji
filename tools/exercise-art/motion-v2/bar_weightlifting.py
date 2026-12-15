@@ -75,6 +75,8 @@ class Lift(ShoulderLoad):
             if self.phase == "clean_and_jerk"
             else (1, 24, 49)
             if self.double
+            else (1, 17, 47)
+            if self.only and not self.shrug
             else (1, 25, 40)
             if self.only
             else (1, 39, 54)
@@ -116,8 +118,8 @@ class Lift(ShoulderLoad):
                     window(t, 0.301, 0.443, 0.575, 0.671),
                 )
             return (
-                0.281 * window(t, 0, 0.171, 0.171, 0.321),
-                window(t, 0.252, 0.494, 0.567, 0.957),
+                window(t, 0, 0.176, 0.191, 0.355),
+                window(t, 0.335, 0.507, 0.561, 0.962),
                 0,
                 0,
                 0,
@@ -181,7 +183,22 @@ class Lift(ShoulderLoad):
         self.tall = 0.866
         for side, s in SIDES:
             self.p.set_clavicle(side, lift_deg=0, forward_deg=0)
-        items = Pull.sample(self, 1 - depth)
+        if self.only and not self.shrug:
+            # A hanging high pull uses a short hinge, not the flexed-knee
+            # first pull from the floor. Keep shaft and thighs close.
+            self.p.set_pelvis(
+                (0, 0.027 + 0.198 * depth, 0.866 - 0.049 * depth**1.45),
+                pitch_deg=31.5 * depth,
+            )
+            self.p.set_spine(head_pitch_deg=-13.5 * depth)
+            self.legs()
+            tilt = -13.55 + depth * (21.39 + depth * (-13.49 + 2.93 * depth))
+            self.symmetric(
+                lean(tilt + 4), lean(tilt - 4), (self.half - 0.206) / 0.495 + 0.149
+            )
+            items = [self.bar, *self.goals.values()]
+        else:
+            items = Pull.sample(self, 1 - depth)
         if shrug > 0:
             lift = 26 * shrug
             self.p.set_pelvis(
@@ -283,6 +300,18 @@ class Lift(ShoulderLoad):
         return items
 
     def measure(self, u, p, ids, patches, pen, contact):
+        if self.only and not self.shrug and self.phases(u)[0] > 0.995:
+            hip = self.joint("upperleg01")
+            knee = self.joint("lowerleg01")
+            mid = (hip.z + knee.z) / 2
+            contact["bar / mid thigh height"] = 1000 * abs(self.bar.location.z - mid)
+            for side, _ in SIDES:
+                d = min(
+                    float(signed(p[ids["leg." + side]], o).min())
+                    for o in self.bar.children
+                    if o.name.startswith("Bar shaft")
+                )
+                contact["shaft / thigh." + side] = 1000 * abs(d)
         if self.start == "floor" and not u:
             contact["plates / floor"] = abs(self.bar.location.z - self.radius) * 1000
         d = min(

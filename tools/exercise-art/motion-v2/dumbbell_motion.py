@@ -47,8 +47,20 @@ class StrictCurl(UpperDumbbells):
 
 
 class UpperArc(UpperDumbbells):
+    def fly_height(self, p, ids):
+        return {
+            "handle_minus_shoulder_mm." + side: 1000
+            * (
+                self.gear.grips[side].carrier.matrix_world.translation.z
+                - self.p.bone_world_head("upperarm01." + side).z
+            )
+            for side, _ in SIDES
+        }
+
     def setup(self):
         posture = self.params["body_setup"]
+        if self.ex.motion == "反向飞鸟" and posture == "seated":
+            self.sample_metrics = self.fly_height
         if posture == "prone":
             self.posture = posture
             self.action = self.ex.motion
@@ -124,6 +136,7 @@ class UpperArc(UpperDumbbells):
             )
         angle = radians(16 + 71 * u)
         if self.posture == "seated":
+            angle += radians(11.8 * u)
             return unit(s * sin(angle), 0.23, -cos(angle)), unit(
                 s * sin(angle - 0.22), 0.14, -cos(angle - 0.22)
             )
@@ -207,6 +220,13 @@ class DynamicPress(UpperDumbbells):
 
 
 class SideFlexion(UpperDumbbells):
+    def camera(self, scene):
+        if self.action == "风车式":
+            # Centre the height of the overhead dumbbell as well as the feet.
+            frame_camera(scene, (3.65, -4.2, 1.05), (0.01, -0.03, 0.966), 4.17, 67)
+        else:
+            super().camera(scene)
+
     def place(self, u):
         self.reach = u
         super().place(u)
@@ -303,6 +323,8 @@ class CalfRaise(UpperDumbbells):
         if self.params["body_setup"] != "standing":
             raise ValueError("坐姿提踵需要大腿负重或双脚夹铃接触")
         self.unilateral = self.mode == "unilateral"
+        if self.unilateral:
+            self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
         self.fixed = dict.fromkeys(self.fixed, False)
         self.posture = "standing"
         self.base_xyz = (0, 0.045, 0.865)
@@ -319,9 +341,27 @@ class CalfRaise(UpperDumbbells):
         for v in feet.values():
             v.z += height
             v.y -= 0.176 * (1 - cos(angle)) + 0.066 * sin(angle)
+        tilts = dict.fromkeys(feet, 23 * u)
         if self.unilateral:
-            feet["R"] = feet["L"] + Vector((-0.065, 0.139, 0.084))
-        self.put_legs(feet, dict.fromkeys(feet, 23 * u))
+            # Only the stance ankle plantarflexes. Let the free instep
+            # stay against the back of the stance ankle during the lift.
+            feet["R"] = feet["L"] + Vector((-0.0405, 0.139, 0.084))
+            tilts["R"] = 0
+        self.put_legs(
+            feet, tilts, knee_offsets={"R": -0.24} if self.unilateral else None
+        )
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        if not self.unilateral:
+            return
+        free = patches["foot.R"]
+        leg = patches["leg.L"]
+        contact["ankle brace"] = 1000 * min(
+            leg.bvh.find_nearest(v)[3] for v in free.xyz
+        )
+        pen["free foot / stance leg"] = 1000 * free.overlap(leg)
+        pen["free foot / stance foot"] = 1000 * free.overlap(patches["foot.L"])
+        pen["crossed legs"] = 1000 * patches["leg.R"].overlap(leg)
 
     def foot_measurements(self, u, side):
         return self.foot_anchors[side], None if self.unilateral and side == "R" else 0

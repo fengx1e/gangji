@@ -34,15 +34,6 @@ class ChestPress(Guided, Bench):
             else 0.122
         )
         self.start_y = self.end_y = self.sh.y - offset
-        if self.incline < 0:
-            import bpy
-
-            roller = bpy.context.scene.objects["Decline ankle pad"]
-            roller.location = (0, -0.532, 0.465)
-            self.pf.box("Ankle pad upright", (0.045, 0.041, 0.126), (0, -0.532, 0.402))
-            self.extra_contacts.update(
-                {"roller." + s: ("foot." + s, roller) for s, _ in SIDES}
-            )
 
     def reach(self, side, ax, finger, pole):
         if self.incline > 0:

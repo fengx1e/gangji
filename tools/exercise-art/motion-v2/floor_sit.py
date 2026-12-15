@@ -79,14 +79,25 @@ class Twist(FreeBody):
 
     def setup(self):
         self.mat = self.pf.pad(
-            "Exercise mat", (0.941, 1.189, 0.024), (0, -0.164, -0.012)
+            "Exercise mat", (0.941, 1.321, 0.024), (0, -0.23, -0.012)
         )
         self.h = 0.067
         for side, s in SIDES:
-            self.ankles[side] = Vector((s * 0.122, -0.487, 0.061))
-            from hand_grip import apply_anatomical_grip
+            self.ankles[side] = Vector((s * 0.077, -0.633, 0.061))
+            from hand_grip import CLOSED_GRIP_ANGLES_L, apply_anatomical_grip
 
-            apply_anatomical_grip(self.rig, side, 0.011 if s > 0 else 0.017)
+            thumb, curl = (1.0, 1.15) if s > 0 else (0.52, 0.48)
+            angles = {}
+            for name, values in CLOSED_GRIP_ANGLES_L.items():
+                rate = (
+                    thumb
+                    if name.startswith("finger1")
+                    else curl
+                    if name.startswith("finger")
+                    else 1.0
+                )
+                angles[name] = tuple(x * rate for x in values)
+            apply_anatomical_grip(self.rig, side, angles_override=angles)
         self.place(0)
         self.h += 0.0055 - float(patch(self, "trunk")[:, 2].min())
         for side, s in SIDES:
@@ -106,21 +117,30 @@ class Twist(FreeBody):
             self.p.set_clavicle(
                 side, forward_deg=8 * max(0, -s * u), lift_deg=5 * max(0, -s * u)
             )
-            bent_leg(self.p, side, self.ankles[side], unit(0.062 * s, 0, 1), -31, 0.07)
+            bent_leg(self.p, side, self.ankles[side], unit(-0.061 * s, 0, 1), -31, 0.07)
 
     def arms(self, u):
         t = abs(u)
-        m = rot(69 * u, "Z") @ rot(35 * u, "Y") @ rot(90 * t - 12)
+        # The right palm cups the closed left fist. Carry both frames as
+        # one rigid clasp, keeping the outer knuckles just clear of the mat.
+        m = rot(64 * u, "Z") @ rot(28 * u, "Y") @ rot(76 * t - 2)
         center = Vector(
-            (0.266 * u, 0.004 + 0.031 * t, 0.478 - (0.3576 - 0.0051 * u) * t**1.5)
+            (0.258 * u, -0.065 + 0.104 * t, 0.48 - (0.3828 + 0.0037 * u) * t**1.5)
         )
+        sep = Vector((0.07939, 0.0082195, -0.000109))
         for side, s in SIDES:
-            wrist = center + m @ Vector((s * 0.0503, -s * 0.006, 0))
-            pole = unit(s * 1.21, -0.71, -0.38).lerp(
-                unit(s * 0.2, -1, -0.2) if s * u < 0 else unit(s, -0.29, -0.32), t
+            wrist = center + s * (m @ sep)
+            pole = unit(s * 1.1, 0.15, -0.52).lerp(
+                unit(0, -1, -0.42) if s * u < 0 else unit(s, -1, -0.78), t
             )
+            local = (
+                rot(-51.073, "Z")
+                if s > 0
+                else rot(43.858, "Z") @ rot(0.507, "Y") @ rot(-1.518)
+            )
+            base = m @ local
             self.palm(
-                side, wrist, pole, m @ unit(-0.142 * s, -1, 0), m @ unit(-s, 0, 0), True
+                side, wrist, pole, base @ unit(0, -1, 0), base @ unit(-s, 0, 0), True
             )
 
     def measure(self, u, p, ids, patches, pen, contact):
@@ -135,6 +155,13 @@ class Twist(FreeBody):
         contact["palms"] = 1000 * min(
             patches[a].bvh.find_nearest(v)[3] for v in p[ids[b]][::24]
         )
+        for digit in range(1, 6):
+            tip = self.rig.matrix_world @ self.p.pose[f"finger{digit}-3.R"].tail
+            points = patches[b].xyz
+            close = np.linalg.norm(points - np.asarray(tip), axis=1) < 0.014
+            contact[f"clasp tip {digit}"] = 1000 * min(
+                patches[a].bvh.find_nearest(v)[3] for v in points[close]
+            )
         if abs(u) > 0.995:
             contact["floor tap"] = 1000 * min(
                 abs(float(signed(p[ids[k]], self.mat).min())) for k in (a, b)

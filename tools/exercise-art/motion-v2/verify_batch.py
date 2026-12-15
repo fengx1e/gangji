@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -138,7 +138,49 @@ def check_keys(data, batch, out, summary, passed, skipped):
             )
 
 
-def check_webp(path, size):
+def check_primary_pixels(mask_counts, report):
+    """Screen for occlusion separately from material/weight verification.
+
+    The Body V3 coral palette has a much larger red-green difference on
+    primary muscles. Use a conservative lower bound after WebP chroma
+    subsampling. Only count fully lit frames, excluding alternating fades.
+    """
+    if not any(weight == 1 for weight in report["weights"].values()):
+        return
+    active = [
+        count
+        for count, strength in zip(mask_counts, report["frame_strength"], strict=True)
+        if strength > 0.9
+    ]
+    require(bool(active), "No full-strength highlight samples")
+    require(
+        max(active) >= 40 and sum(v >= 16 for v in active) * 3 >= len(active),
+        f"Primary muscle obscured in 360 px view (peak {max(active)} px, {sum(v >= 16 for v in active)}/{len(active)} readable frames)",
+    )
+
+
+def check_picture_margin(green, frame):
+    """Keep visible skin and hardware clear of all edges in the App preview.
+
+    The studio floor shadow is deliberately lighter than the body. Check
+    the green channel to catch coral highlights and dark fixtures alike.
+    """
+    w, h = green.size
+    m = max(1, round(w * 8 / 360))
+    areas = {
+        "left": (0, 0, m, h),
+        "right": (w - m, 0, w, h),
+        "top": (0, 0, w, m),
+        "bottom": (0, h - m, w, h),
+    }
+    for edge, box in areas.items():
+        require(
+            green.crop(box).getextrema()[0] >= 196,
+            f"Frame {frame}: foreground inside {m} px {edge} margin",
+        )
+
+
+def check_webp(path, size, visibility_report=None):
     with Image.open(path) as image:
         require(
             image.format == "WEBP"
@@ -147,12 +189,21 @@ def check_webp(path, size):
             and image.info["loop"] == 0,
             f"Invalid animation {path.name}",
         )
+        counts = []
         first = image.convert("RGB").tobytes()
         elapsed = 0
         for i in range(90):
             image.seek(i)
             image.load()
             elapsed += image.info["duration"]
+            if visibility_report is not None:
+                rgb = image.convert("RGB")
+                green = rgb.getchannel("G")
+                check_picture_margin(green, i + 1)
+                diff = ImageChops.subtract(rgb.getchannel("R"), green)
+                counts.append(sum(diff.histogram()[107:]))
+        if visibility_report is not None:
+            check_primary_pixels(counts, visibility_report)
         require(
             elapsed == 3000 and first == image.convert("RGB").tobytes(),
             f"Loop error {path.name}",
@@ -521,7 +572,294 @@ def check_held_bell(rows):
         )
 
 
-def check_media(out, key, report):
+def check_dumbbell_support(report):
+    config = report["params"]
+    rows = report["frames"]
+    if config.get("lower_variant") == "good_morning":
+        require(
+            all(
+                0 <= r["contact_mm"].get("shoulder shelf", math.inf) <= 2 for r in rows
+            ),
+            "Dumbbell off shoulder",
+        )
+    if (
+        config.get("stance") == "kickstand"
+        and config.get("load_count") == 1
+        and report["motion"] == "髋铰链"
+    ):
+        for r in rows:
+            m = r["motion_sample"]
+            require(
+                m["loaded_side"] == "R"
+                and m["stride_mm"] > 100
+                and m["rear_heel_rise_mm"] > 20
+                and r["contact_mm"]["foot.L"] < 5,
+                "Expected right-hand load and planted left lead foot",
+            )
+        require(set(report["frame_sides"]) == {"L"}, "Highlight the lead leg")
+    if report["motion"] == "反向飞鸟" and config["body_setup"] == "seated":
+        top = [r for r in rows if r["travel"] >= 0.99999]
+        require(
+            top
+            and all(
+                abs(r["motion_sample"]["handle_minus_shoulder_mm." + side]) < 20
+                for r in top
+                for side in "LR"
+            ),
+            "Top of seated fly not level with shoulders",
+        )
+
+
+def check_support_contacts(params, rows, toe_hold=False):
+    """Check fingertip contact, head support and the full set of posture-specific braces."""
+    reclined = (
+        params.get("body_setup") == "supine"
+        and params.get("arm_path")
+        and params.get("support") in {"bench_back", "floor_mat"}
+    )
+    expected = {}
+    if params.get("upper_variant") == "concentration":
+        expected.update(
+            {"elbow / inner thigh": 2, "brace / free hand": 2, "brace / fingers": 4}
+        )
+    if params.get("equipment") == "dumbbell":
+        if params.get("leg_shape") == "figure_four":
+            expected["figure four / ankle"] = 2
+        if params.get("load_position") == "thigh":
+            expected.update({"thigh.L": 2, "thigh.R": 2})
+    if (
+        params.get("upper_variant") == "preacher"
+        and params.get("body_setup") == "standing"
+    ):
+        label = (
+            "elbow pad"
+            if params.get("equipment") == "dumbbell"
+            else "upper arm / preacher"
+        )
+        expected.update({label: 4, "distal arm / preacher": 4})
+    seated_ankle = (
+        params.get("equipment") == "dumbbell"
+        and params.get("lower_variant") == "dorsiflexion"
+        and params.get("body_setup") == "seated"
+        and params.get("leg_shape") == "straight"
+    )
+    straight_cuff = (
+        params.get("equipment") == "cable"
+        and params.get("attachment") == "ankle_cuff"
+        and params.get("leg_shape") == "straight"
+    )
+    if seated_ankle or straight_cuff:
+        # A kneeling or standing brace can be flexed independently of
+        # the cuffed leg. The two feet move together for a shared bell.
+        for side in "LR" if seated_ankle else "L":
+            require(
+                all(
+                    0
+                    <= r["joints"].get("knee_" + side, math.inf)
+                    <= (15 if seated_ankle else 21)
+                    for r in rows
+                ),
+                f"Straight leg bent on side {side}",
+            )
+            if seated_ankle:
+                expected.update(
+                    {
+                        "chest_pad": 3,
+                        "foot." + side: 1,
+                        side + " bell": 2,
+                        "palm / thigh." + side: 2,
+                    }
+                )
+                heights = [r["motion_sample"]["toe_z_mm." + side] for r in rows]
+                require(
+                    all(math.isfinite(h) for h in heights)
+                    and max(heights) - min(heights) >= 80
+                    and min(h for h, r in zip(heights, rows) if r["travel"] > 0.99)
+                    >= heights[0] + 80,
+                    f"Incomplete toe lift on side {side}",
+                )
+    if params.get("equipment") == "dumbbell" and params.get("load_position") == "hips":
+        expected.update({"hip / weight": 3, "grip_surface.L": 3, "grip_surface.R": 3})
+        for row in rows:
+            m = row["motion_sample"]
+            # Compare the actual carrier with the two hip joints. For
+            # figure four the left (supporting) hip is the load centre.
+            require(
+                abs(
+                    m["bell_x_mm"]
+                    - (
+                        m["support_hip_x_mm"]
+                        if params["leg_shape"] == "figure_four"
+                        else 0
+                    )
+                )
+                < 12
+                and abs(m["bell_minus_hip_y_mm"]) <= 75,
+                f"Load off the pelvic crease at frame {row['frame']}",
+            )
+    if not (toe_hold or reclined or expected):
+        return
+    if toe_hold:
+        require(any(r["travel"] > 0.999 for r in rows), "Incomplete toe squat")
+    for r in rows:
+        contacts = r["contact_mm"]
+        frame = r["frame"]
+        for label, limit in expected.items():
+            require(
+                0 <= contacts.get(label, math.inf) <= limit,
+                f"Missing support {label} frame {frame}",
+            )
+        if reclined:
+            require(
+                0 <= contacts.get("occiput / support", math.inf) <= 2,
+                f"Unsupported head frame {frame}",
+            )
+            grade = params.get("bench_incline")
+            if grade in ("incline", "steep_incline", "decline"):
+                count = 10 if grade == "decline" else 6
+                require(
+                    all(
+                        contacts.get(f"bench joint {i}", math.inf) == 0
+                        for i in range(count)
+                    ),
+                    f"Disconnected bench frame {frame}",
+                )
+                labels = ["pelvis / bench seat"]
+                if grade == "decline":
+                    labels += ["roller.L", "roller.R"]
+                require(
+                    all(0 <= contacts.get(label, math.inf) <= 2 for label in labels),
+                    f"Missing bench support frame {frame}",
+                )
+        if toe_hold:
+            for side in "LR":
+                for label in ("toe grip", "toe thumb", "toe index", "toe middle"):
+                    require(
+                        0 <= contacts.get(label + "." + side, math.inf) <= 2,
+                        f"Incomplete toe hold {label}.{side} frame {frame}",
+                    )
+                if r["travel"] > 0.999:
+                    require(
+                        0 <= contacts.get("elbow guide." + side, math.inf) <= 2,
+                        f"Missing inner knee support {side} frame {frame}",
+                    )
+
+
+def check_pose_landmarks(report):
+    """Check support and reversal landmarks that disappear between summary frames."""
+    params, rows = report["params"], report["frames"]
+    if (
+        report.get("asset_group") == "dumbbells"
+        and report.get("motion") == "踝部屈伸"
+        and params.get("body_setup") == "standing"
+    ):
+        one = params["load_count"] == 1
+        single = params["limb_mode"] == "unilateral"
+        expected = {"grip_center.L", "grip_surface.L"}
+        if one:
+            expected.update({"brace", "step.L"})
+        else:
+            expected.update({"grip_center.R", "grip_surface.R", "foot.L"})
+            expected.add("ankle brace" if single else "foot.R")
+        for row in rows:
+            contacts = row["contact_mm"]
+            require(
+                all(0 <= contacts.get(label, math.inf) <= 10 for label in expected)
+                and ("brace" in contacts) == one
+                and ("grip_center.R" in contacts) != one,
+                "Calf raise load count or support mismatch",
+            )
+            if single and not one:
+                require(
+                    contacts["ankle brace"] <= 2
+                    and all(
+                        0 <= row["penetration_mm"].get(label, math.inf) <= 5
+                        for label in (
+                            "free foot / stance leg",
+                            "free foot / stance foot",
+                            "crossed legs",
+                        )
+                    ),
+                    "Unverified contact between the free foot and the stance ankle",
+                )
+    if (
+        report.get("motion") == "悬垂/撑架举腿"
+        and params.get("load_position") == "suspended"
+        and params.get("equipment") == "parallel_bars"
+    ):
+        for row in rows:
+            require(
+                all(
+                    0 <= row["contact_mm"].get(f"instep / shaft.{side}", math.inf) <= 2
+                    for side in "LR"
+                )
+                and all(
+                    0
+                    <= row["penetration_mm"].get(f"loaded {region} pair", math.inf)
+                    <= 5
+                    for region in ("leg", "foot")
+                ),
+                "Missing foot clamp or leg clearance",
+            )
+    if report.get("motion") == "举重提拉" and params.get("start_height") == "hang":
+        middle = rows[report["poses"][1] - 1]
+        require(
+            all(
+                0 <= middle["contact_mm"].get(label, math.inf) <= 10
+                for label in (
+                    "bar / mid thigh height",
+                    "shaft / thigh.L",
+                    "shaft / thigh.R",
+                )
+            ),
+            "Missing mid-thigh hang position",
+        )
+    if (
+        params.get("core_variant") == "russian_twist"
+        and params.get("equipment") == "bodyweight"
+    ):
+        require(
+            all(any(s * row["travel"] > 0.995 for row in rows) for s in (-1, 1)),
+            "Incomplete twist",
+        )
+        for row in rows:
+            labels = [f"clasp tip {j}" for j in range(1, 6)] + ["palms"]
+            if abs(row["travel"]) > 0.995:
+                labels.append("floor tap")
+            require(
+                all(
+                    0 <= row["contact_mm"].get(label, math.inf) <= 2 for label in labels
+                ),
+                f"Missing hand clasp or floor touch frame {row['frame']}",
+            )
+    if params.get("core_variant") == "bird_dog":
+        require(any(r["travel"] > 0.999 for r in rows), "No contralateral reach")
+        for row in rows:
+            labels = ["diagonal support", "ground / hand.L", "ground / leg.R"]
+            if row["travel"] > 0.999:
+                labels += ["wrist / shoulder level.R", "ankle / hip level.L"]
+            require(
+                all(
+                    0 <= row["contact_mm"].get(label, math.inf) <= 10
+                    for label in labels
+                ),
+                f"Invalid diagonal support or reach frame {row['frame']}",
+            )
+    if (
+        params.get("arm_path") == "lateral_lift"
+        and params.get("pulley_position") == "chest"
+        and params.get("limb_mode") == "unilateral"
+        and report.get("asset_group") == "cables"
+    ):
+        require(
+            all(
+                0 <= r["contact_mm"].get("hand / waist.R", math.inf) <= 2 for r in rows
+            ),
+            "Free hand lifted off waist",
+        )
+
+
+def check_media(out, key, report, steps=()):
     require(
         report["exercise"] == key
         and report.get("mode") == "full"
@@ -532,7 +870,20 @@ def check_media(out, key, report):
         "Incomplete full QA",
     )
     require(report["summary"]["loop_matrix_delta"] <= 1e-6, "Bone loop mismatch")
+    toe_hold = (
+        report.get("motion") == "深蹲"
+        and steps
+        and "脚尖" in steps[0]
+        and "抓" in steps[0]
+    )
+    check_pose_landmarks(report)
+    check_support_contacts(
+        report["params"],
+        report["frames"],
+        bool(toe_hold or "toe grip.L" in report["frames"][0]["contact_mm"]),
+    )
     if report.get("asset_group") == "dumbbells":
+        check_dumbbell_support(report)
         params = report["params"]
         if (
             params.get("arm_path") == "elbow_flexion"
@@ -662,7 +1013,7 @@ def check_media(out, key, report):
         "Invalid video",
     )
     check_webp(paths[1], 720)
-    check_webp(paths[2], 360)
+    check_webp(paths[2], 360, report)
 
 
 def check_highlights(exercise, report):
@@ -670,9 +1021,10 @@ def check_highlights(exercise, report):
     single = exercise.unilateral or exercise.params["limb_mode"] == "unilateral"
     alternating = exercise.params["limb_mode"] == "alternating"
     expected = ["L" if single else "both"] * 90
+    twisting = exercise.params.get("core_variant") == "russian_twist"
     if alternating:
         expected = ["L" if f <= 45 or f == 90 else "R" for f in FRAMES]
-        if exercise.params.get("core_variant") == "heel_touch":
+        if twisting or exercise.params.get("core_variant") == "heel_touch":
             expected = ["L" if side == "R" else "R" for side in expected]
         sweeps = exercise.params.get(
             "core_variant"
@@ -698,8 +1050,17 @@ def check_highlights(exercise, report):
             )
         values = report["frame_strength"]
         require(len(values) == 90, "Missing handover samples")
+        if twisting:
+            other = report.get("opposite_strength", [])
+            require(
+                all(v == 1.0 for v in values)
+                and len(other) == 90
+                and all(0 <= v <= 1 for v in other),
+                "Missing core brace or contralateral emphasis",
+            )
+            values = [1.0 - v for v in other]
         for value, row in zip(values, report["frames"], strict=True):
-            x = min(1.0, abs(row["travel"]) / 0.21)
+            x = min(1.0, abs(row["travel"]) / (0.42 if twisting else 0.21))
             if (
                 exercise.params.get("step_direction") == "walking"
                 or (
@@ -735,6 +1096,8 @@ def check_highlights(exercise, report):
         target = {
             arm: exercise.weights if side in ("both", arm) else {} for arm in ("L", "R")
         }
+        if twisting:
+            target["R" if side == "L" else "L"] = {"abs": exercise.weights["abs"]}
         require(masks == target, f"Incorrect material masks or colors for {side}")
 
 
@@ -878,7 +1241,7 @@ def verify(data, batch, out, summary, review_dir, base):
             require(
                 qa["params"] == data.exercise(key).params, "Render parameters are stale"
             )
-            check_media(out, key, qa)
+            check_media(out, key, qa, data.exercise(key).steps)
 
         def highlights(key=key):
             check_highlights(data.exercise(key), read(out / key / "qa-report.json"))

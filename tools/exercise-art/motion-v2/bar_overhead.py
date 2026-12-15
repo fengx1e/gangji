@@ -21,9 +21,8 @@ class Extension(Support):
 
     def sample(self, u):
         arm = 163 if self.flat and self.ez else 182 if self.flat else 188
-        end = (
-            78 if self.flat and self.ez else 78 if self.flat else 52 if self.ez else 61
-        )
+        # Keep the long straight shaft above the forehead with the occiput resting on the pad.
+        end = (78 if self.ez else 71) if self.flat else (52 if self.ez else 61)
         return self.symmetric(
             lean(arm), lean((arm - 14) * (1 - u) + end * u), 0.125 if self.ez else 0.149
         )

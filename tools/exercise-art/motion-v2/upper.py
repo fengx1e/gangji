@@ -722,7 +722,8 @@ def build(scene, pose, body, exercise, out):
         if template.alternating:
             # Match the extended pose and material at the GIF boundary.
             first = frame <= 45 or frame == 90
-            if exercise.params.get("core_variant") == "heel_touch":
+            # The visible external oblique rotates the torso to the opposite side.
+            if exercise.params.get("core_variant") in ("heel_touch", "russian_twist"):
                 first = not first
             if getattr(template, "repeat_sweeps", False):
                 first = template.balanced[frame - 1] >= 0

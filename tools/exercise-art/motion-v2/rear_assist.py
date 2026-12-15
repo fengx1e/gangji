@@ -49,7 +49,7 @@ class Spotter:
         sub.levels = sub.render_levels
         self.p = BodyPoser(self.rig)
         self.p.reset_pose()
-        material(self.body, SimpleNamespace(key="Partner", weights={}))
+        material(self.body, SimpleNamespace(key="Partner", weights={}, params={}))
         for node in self.body.data.materials[0].node_tree.nodes:
             if (
                 node.type == "RGB"

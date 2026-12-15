@@ -1,13 +1,13 @@
 """Additional parameter-driven dumbbell setups and compound movement phases."""
 
-from math import cos, radians, sin
+from math import cos, pi, radians, sin
 
 import numpy as np
 from assemblies import RADIUS, THICKNESS, orient_prop
 from batch_templates import UpperDumbbells, ramp, unit
 from hand_grip import _palm_frame_in_wrist_local
 from mathutils import Matrix, Vector
-from qa_check import geometry, segmentation
+from qa_check import geometry, segmentation, signed
 from rigging import SIDES, grip_axis, palm_rotation, solve
 from studio import frame_camera
 from upper import FreeUpper
@@ -68,6 +68,63 @@ def patch(self, region):
     return pts[groups[region]]
 
 
+def brace_thigh(pose):
+    side, sign = "R", -1
+    from freebody import rot as tilt
+
+    m = tilt(-9, "Z") @ tilt(40) @ tilt(-6, "Y")
+    finger = m @ unit(0, -1, 0)
+    face = m @ unit(0, 0, -1)
+    rot = palm_rotation(pose.rig, side, -finger.cross(face), finger, sign)
+    knee = pose.bone_world_head("lowerleg01.R")
+    wrist = knee + Vector((0.0262, 0.1788, 0.1766))
+    solve(pose, side, wrist, rot, Vector((-0.5, 1, 0.3)))
+
+
+def thigh_contacts(pose, p, ids, patches, pen, contact):
+    leg = patches["leg.L"]
+    joint = np.array(pose.bone_world_head("lowerarm01.L"))
+    # Sample the olecranon across the upper arm and forearm skin seam.
+    elbow = np.concatenate([p[ids["upper.L"]], p[ids["fore.L"]]])
+    distal = elbow[np.linalg.norm(elbow - joint, axis=1) < 0.059]
+    contact["elbow / inner thigh"] = 1000 * min(
+        leg.bvh.find_nearest(v)[3] for v in distal
+    )
+    for part in ("fore.L", "upper.L", "hand.L", "fore.R", "hand.R"):
+        for other in ("leg.L", "leg.R"):
+            pen[part + " / " + other] = 1000 * patches[part].overlap(patches[other])
+    # Keep both the palm and extended fingers supported. A heel of the
+    # hand alone can touch the thigh with the fingers still floating.
+    hand = p[ids["hand.R"]]
+    reach = np.linalg.norm(hand - np.array(pose.bone_world_head("wrist.R")), axis=1)
+    gap = patches["leg.R"].bvh.find_nearest
+    for label, region in (
+        ("brace / free hand", hand[reach < 0.108]),
+        ("brace / fingers", hand[reach > 0.116]),
+    ):
+        contact[label] = 1000 * min(gap(v)[3] for v in region)
+
+
+def preacher_rest(factory, elbow, thickness, name):
+    # The triceps narrow towards the elbow. The board follows the skin
+    # tangent at the distal upper arm, rather than the humeral axis.
+    tilt = 30
+    rotation = Matrix.Rotation(radians(tilt), 3, "X")
+    n = rotation @ Vector((0, 0, 1))
+    along = rotation @ Vector((0, -1, 0))
+    center = (
+        elbow + Vector((0.019, 0, 0)) - along * 0.054 - n * (0.0294 + thickness / 2)
+    )
+    return factory.pad(name, (0.136, 0.112, thickness), center, (tilt, 0, 0)), center, n
+
+
+def check_preacher(pose, pad, p, ids, contact):
+    elbow = np.array(pose.bone_world_head("lowerarm01.L"))
+    pts = p[ids["upper.L"]]
+    nearby = pts[np.linalg.norm(pts - elbow, axis=1) < 0.072]
+    contact["distal arm / preacher"] = 1000 * abs(float(signed(nearby, pad).min()))
+
+
 class Variations(UpperDumbbells):
     def setup(self):
         p = self.params
@@ -116,8 +173,17 @@ class Variations(UpperDumbbells):
             for a in self.ankles.values():
                 a.y = -0.18
         if self.variant == "concentration":
-            for s, d in SIDES:
-                self.ankles[s].x = d * 0.363
+            self.ankles = {s: Vector((d * 0.392, -0.463, 0.067)) for s, d in SIDES}
+            from freebody import spread_hand
+
+            spread_hand(self.p, "R", -1)
+            self.skin_patches = ("leg.L", "leg.R")
+            self.measure = self.inner_thigh_contact
+            self.check_lengths = True
+            self.balanced = tuple(
+                ramp((f - 1) / 24) - ramp((f - 54) / 34) for f in range(1, 91)
+            )
+            self.poses = (1, 13, 25)
         if self.variant == "preacher":
             self.angle = 18
             self.base_xyz = (0, 0, 0.853)
@@ -150,6 +216,9 @@ class Variations(UpperDumbbells):
         self.extra_contacts["post"] = ("hand.R", pole)
 
     def idle(self, side, sign):
+        if self.variant == "concentration":
+            brace_thigh(self.p)
+            return
         if "press_to_tilt" in self.params.get("modifiers", []):
             sh = self.p.bone_world_head("upperarm01." + side)
             self.p.pose_arm_relaxed(
@@ -159,6 +228,16 @@ class Variations(UpperDumbbells):
             super().idle(side, sign)
 
     def place(self, u):
+        if self.variant == "concentration":
+            from batch_templates import bent_leg
+
+            self.p.set_pelvis(self.base_xyz, pitch_deg=37)
+            self.p.set_spine(flex_x_deg=23.24, head_pitch_deg=-9)
+            for side, s in SIDES:
+                bent_leg(
+                    self.p, side, self.ankles[side], unit(s * 0.53, -1, 0), 0, 0.105
+                )
+            return
         super().place(u)
         if self.variant == "cross_body":
             self.p.set_clavicle("L", -3 - 12 * u, 44 + 11 * u)
@@ -181,24 +260,10 @@ class Variations(UpperDumbbells):
             palm_rotation(p.rig, "L", grip_axis(b, "supinated", 1), b, 1),
             pole,
         )
-        preacher = self.variant == "preacher"
-        region = "upper.L" if preacher else "fore.L"
-        pts = patch(self, region)
-        center = sh * 0.35 + elbow * 0.65 if preacher else elbow + b * 0.106
-        angle = 45 if preacher else 0
-        normal = pose_matrix(angle) @ Vector((0, 0, 1))
-        if preacher:
-            normal = Vector((0, -0.707, 0.707))
-        dist = (pts - np.array(center)) @ np.array(normal)
-        top = center + normal * (float(dist.min()) - (0.009 if preacher else 0.028))
-        pad = self.pf.pad(
-            "Elbow pad",
-            ((0.098 if preacher else 0.17), (0.105 if preacher else 0.213), 0.056),
-            top,
-            (angle, 0, 0),
-        )
-        self.extra_contacts["elbow pad"] = (region, pad)
-        if preacher:
+        if self.variant == "preacher":
+            pad, top, _ = preacher_rest(self.pf, elbow, 0.056, "Elbow pad")
+            self.extra_contacts["elbow pad"] = ("upper.L", pad)
+            self.measure = self.preacher_contact
             back = top + Vector((0.037, -0.242, -0.309))
             self.pf.pad("Incline back", (0.229, 0.776, 0.061), back, (45, 0, 0))
             self.pf.pad(
@@ -212,6 +277,12 @@ class Variations(UpperDumbbells):
                     (back.x, back.y + dy, (back.z + dz) / 2),
                 )
             return
+        center = elbow + b * 0.106
+        normal = pose_matrix(0) @ Vector((0, 0, 1))
+        dist = (patch(self, "fore.L") - np.array(center)) @ np.array(normal)
+        top = center + normal * (float(dist.min()) - 0.028)
+        pad = self.pf.pad("Elbow pad", (0.17, 0.213, 0.056), top, (0, 0, 0))
+        self.extra_contacts["elbow pad"] = ("fore.L", pad)
         self.pf.box(
             "Support column",
             (0.075, 0.085, top.z - 0.04),
@@ -248,6 +319,13 @@ class Variations(UpperDumbbells):
         if self.axis == "diagonal":
             return Vector((s * sin(self.yaw), cos(self.yaw), 0))
         return axis
+
+    def preacher_contact(self, u, p, ids, patches, pen, contact):
+        check_preacher(self.p, self.extra_contacts["elbow pad"][1], p, ids, contact)
+
+    def inner_thigh_contact(self, u, p, ids, patches, pen, contact):
+        thigh_contacts(self.p, p, ids, patches, pen, contact)
+        self.curl_contact(u, p, ids, patches, pen, contact)
 
     def curl_contact(self, u, p, ids, patches, pen, contact):
         pen["curl forearm / trunk"] = patches["fore.L"].overlap(patches["trunk"]) * 1000
@@ -330,8 +408,9 @@ class Variations(UpperDumbbells):
             return unit(s * 0.26, -0.45, -1), unit(0, -1, -0.03)
         if self.action == "弯举":
             if self.variant == "concentration":
-                a = radians(41 + 98 * u)
-                return unit(s * 0.04, -0.50, -1), unit(-s * 0.24, -sin(a), -cos(a))
+                a = radians(12 + 108 * u)
+                contact = -0.019 + 0.020 * sin(pi * u) ** 0.7 - 0.034 * (1 - u) ** 10
+                return unit(-s * 0.025, contact, -1), unit(-s * 0.37, -sin(a), -cos(a))
             if self.variant == "preacher":
                 a = radians(53 + 97 * u)
                 return unit(s * 0.21, -1, -1), unit(-s * 0.05, -sin(a), -cos(a))

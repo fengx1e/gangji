@@ -57,6 +57,15 @@ class Shoulder(PulleyBody):
     def free_arm(self, u):
         if self.tilt:
             self.brace_post()
+        elif self.horizontal:
+            self.palm(
+                "R",
+                (-0.1808, 0.048, 1.018),
+                unit(-1, 0.29, 0.01),
+                unit(0.24, -0.86, -0.56),
+                unit(1, 0.16, 0.12),
+                True,
+            )
         else:
             super().free_arm(u)
 
@@ -122,6 +131,10 @@ class Shoulder(PulleyBody):
 
     def measure(self, u, p, ids, patches, pen, contact):
         super().measure(u, p, ids, patches, pen, contact)
+        if self.one and self.horizontal:
+            contact["hand / waist.R"] = 1000 * min(
+                patches["trunk"].bvh.find_nearest(v)[3] for v in p[ids["hand.R"]][::12]
+            )
         if self.cross:
             for a, b in (
                 ("fore.L", "fore.R"),

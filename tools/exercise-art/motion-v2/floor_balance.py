@@ -87,7 +87,9 @@ class Quad(FreeBody):
         self.fire = self.params.get("hip_direction") == "abduction"
         self.bear = self.params.get("core_variant") == "bear_plank"
         self.bird = self.params.get("core_variant") == "bird_dog"
-        self.reach_side = getattr(self, "working_arm", "L") if self.bird else "L"
+        # The unilateral highlight includes the extending glute. The forward
+        # arm is contralateral to that leg, not the ipsilateral support arm.
+        self.reach_side = getattr(self, "working_arm", "R") if self.bird else "L"
         self.support_side = "R" if self.reach_side == "L" else "L"
         self.turn = self.params.get("core_variant") == "rotation"
         self.turn_side = self.bird or self.turn
@@ -155,10 +157,12 @@ class Quad(FreeBody):
                 thigh = m @ unit(0, 0, -1)
                 shin = m @ unit(0, cos(phi), sin(phi))
             else:
-                m = rot((82 if self.bird else 89) * t)
+                m = rot((84.8 if self.bird else 89) * t)
                 thigh = m @ unit(0, 0, -1)
-                shin = rot(degrees(phi) + (7 if self.bird else 83) * t) @ unit(0, 1, 0)
-                angle += (-80 if self.bird else 9) * t
+                shin = rot(degrees(phi) + (6.1 if self.bird else 83) * t) @ unit(
+                    0, 1, 0
+                )
+                angle += (-90 if self.bird else 9) * t
             a = hip + self.p.upper_leg_len * thigh + self.p.lower_leg_len * shin
             if self.bear:
                 a = Vector((s * 0.103, 0.46, self.toe))
@@ -211,6 +215,20 @@ class Quad(FreeBody):
 
     def measure(self, u, p, ids, patches, pen, contact):
         pen["legs"] = 1000 * patches["leg.L"].overlap(patches["leg.R"])
+        if self.bird:
+            leg = self.support_side
+            contact["diagonal support"] = max(
+                abs(float(p[ids["hand." + leg], 2].min())) * 1000,
+                abs(float(p[ids["leg." + self.reach_side], 2].min())) * 1000,
+            )
+            if u > 0.999:
+                contact["ankle / hip level." + leg] = 1000 * abs(
+                    self.joint("foot", leg).z - self.joint("upperleg01", leg).z
+                )
+                contact["wrist / shoulder level." + self.reach_side] = 1000 * abs(
+                    self.joint("wrist", self.reach_side).z
+                    - self.joint("upperarm01", self.reach_side).z
+                )
         if self.turn:
             contact["hand / rear of head"] = 1000 * min(
                 patches["head"].bvh.find_nearest(v)[3] for v in p[ids["hand.L"]][::14]
