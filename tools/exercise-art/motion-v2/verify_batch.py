@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -138,7 +138,28 @@ def check_keys(data, batch, out, summary, passed, skipped):
             )
 
 
-def check_webp(path, size):
+def check_primary_pixels(mask_counts, report):
+    """Screen for occlusion separately from material/weight verification.
+
+    The Body V3 coral palette has a much larger red-green difference on
+    primary muscles. Use a conservative lower bound after WebP chroma
+    subsampling. Only count fully lit frames, excluding alternating fades.
+    """
+    if not any(weight == 1 for weight in report["weights"].values()):
+        return
+    active = [
+        count
+        for count, strength in zip(mask_counts, report["frame_strength"], strict=True)
+        if strength > 0.9
+    ]
+    require(bool(active), "No full-strength highlight samples")
+    require(
+        max(active) >= 40 and sum(v >= 16 for v in active) * 3 >= len(active),
+        f"Primary muscle obscured in 360 px view (peak {max(active)} px, {sum(v >= 16 for v in active)}/{len(active)} readable frames)",
+    )
+
+
+def check_webp(path, size, visibility_report=None):
     with Image.open(path) as image:
         require(
             image.format == "WEBP"
@@ -147,12 +168,19 @@ def check_webp(path, size):
             and image.info["loop"] == 0,
             f"Invalid animation {path.name}",
         )
+        counts = []
         first = image.convert("RGB").tobytes()
         elapsed = 0
         for i in range(90):
             image.seek(i)
             image.load()
             elapsed += image.info["duration"]
+            if visibility_report is not None:
+                rgb = image.convert("RGB")
+                diff = ImageChops.subtract(rgb.getchannel("R"), rgb.getchannel("G"))
+                counts.append(sum(diff.histogram()[107:]))
+        if visibility_report is not None:
+            check_primary_pixels(counts, visibility_report)
         require(
             elapsed == 3000 and first == image.convert("RGB").tobytes(),
             f"Loop error {path.name}",
@@ -662,7 +690,7 @@ def check_media(out, key, report):
         "Invalid video",
     )
     check_webp(paths[1], 720)
-    check_webp(paths[2], 360)
+    check_webp(paths[2], 360, report)
 
 
 def check_highlights(exercise, report):

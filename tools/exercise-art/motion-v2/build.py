@@ -346,6 +346,8 @@ def run(key, args, data=None):
         "--out",
         str(args.out),
     ]
+    if getattr(args, "camera_plan", None):
+        command.extend(["--camera-plan", str(args.camera_plan.resolve())])
     if getattr(args, "loading", None):
         command.extend(["--loading", args.loading])
     if args.check_only:
@@ -376,6 +378,11 @@ def main():
     cli.add_argument("--blender", default="blender")
     cli.add_argument("--review-dir", type=Path)
     cli.add_argument("--base", default="main")
+    cli.add_argument(
+        "--camera-plan",
+        type=Path,
+        help="Optional external key-to-camera mapping for reviewed shots",
+    )
     cli.add_argument("--check-only", action="store_true")
     cli.add_argument(
         "--loading",

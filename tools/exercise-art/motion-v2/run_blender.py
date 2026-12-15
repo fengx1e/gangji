@@ -14,6 +14,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "motion-v1"), str(HERE.parent / "bo
 import bpy
 import lat
 import studio
+from framing import apply_camera, read_camera
 from inputs import Handoff, stem
 
 
@@ -23,6 +24,7 @@ def main():
     for path in ("data", "body", "out"):
         cli.add_argument("--" + path, required=True, type=Path)
     cli.add_argument("--check-only", action="store_true")
+    cli.add_argument("--camera-plan", type=Path)
     cli.add_argument("--loading", choices=("plate_loaded", "cable_stack"))
     args = cli.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.out.resolve().is_relative_to(HERE.parents[2]):
@@ -38,6 +40,7 @@ def main():
                 "Only dual-loading fixed machines support a second resistance assembly"
             )
         ex = replace(ex, params={**ex.params, "resistance": args.loading})
+    shot = read_camera(args.camera_plan, ex.key)
     out = args.out.resolve() / stem(ex.key)
     out.mkdir(parents=True, exist_ok=True)
     start = perf_counter()
@@ -50,10 +53,12 @@ def main():
         from upper import build
 
         control, poses, shadow, side_at = build(scene, poser, body, ex, out)
+    apply_camera(scene, shot)
     report_path = out / "qa-report.json"
     report = json.loads(report_path.read_text(encoding="utf8"))
     report.update(
         mode="full",
+        camera_override=shot,
         exercise=ex.key,
         name=ex.name,
         motion=ex.motion,
