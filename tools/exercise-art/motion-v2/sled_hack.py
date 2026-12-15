@@ -69,7 +69,7 @@ class Squat(Guided):
                 p,
                 rot(pitch) @ Vector((s * 0.226, -1, 0)),
                 self.angle,
-                7,
+                3 if self.calf else 7,
                 self.toe(u),
             )
         update()
@@ -79,7 +79,7 @@ class Squat(Guided):
 
     def construct(self):
         pf = self.pf
-        c = self.joint0 + self.up * (0.19 if self.calf else -0.076)
+        c = self.joint0 + self.up * (0.184 if self.calf else -0.076)
         self.tread(c, 0.781, 0.47 if self.calf else 0.611)
         for s in [-1, 1]:
             for u in (-0.159, 0.159):
@@ -97,7 +97,7 @@ class Squat(Guided):
             for u in np.linspace(0.0, 1.0, 13):
                 self.place(float(u))
                 self.lifts.append(
-                    0.0009 - float(signed(self.skin("foot.L"), self.plate_top).min())
+                    -0.0006 - float(signed(self.skin("foot.L"), self.plate_top).min())
                 )
             self.place(0.0)
         if self.arc:

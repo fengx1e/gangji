@@ -131,6 +131,17 @@ class PlateLift(Run):
 def planted(p, side, ankle, pole, normal_angle, yaw=0, tilt=0):
     """Rotate toes within the tread, not about the world up axis."""
     bent_leg(p, side, ankle, pole, normal_angle + tilt, 0)
+    if tilt:
+        # Extend the toes around their own metatarsal heads as the heel rises.
+        # The primary contact stays on the ball, rather than rolling onto the tips.
+        for idx in range(1, 6):
+            name = f"toe{idx}-1." + side
+            basis = p.bones[name].matrix_local.to_3x3()
+            toe = p.pose[name]
+            toe.rotation_mode = "QUATERNION"
+            toe.rotation_quaternion = (
+                basis.inverted() @ rot(-max(0, tilt) * 1.058) @ basis
+            ).to_quaternion()
     if yaw:
         frame = rot(normal_angle) @ rot(yaw if side == "L" else -yaw, "Z") @ rot(tilt)
         name = "foot." + side
@@ -167,7 +178,7 @@ class Guided(Lower):
         self.skin_patches = ("leg.L", "leg.R", "foot.L", "foot.R")
 
     def toe(self, u):
-        return -15 + 39 * u if self.calf else 0.0
+        return -12 + 36 * u if self.calf else 0.0
 
     def offset(self, u):
         """Point on the forefoot stays over the lip while the heel crosses its plane."""
@@ -177,7 +188,9 @@ class Guided(Lower):
             if self.calibrated
             else 0
         )
-        return self.face @ (rot(a) @ Vector((0, 0.155, 0.067)) + Z * bias)
+        return self.face @ (
+            rot(a) @ Vector((0, 0.13 if self.calf else 0.155, 0.067)) + Z * bias
+        )
 
     @property
     def calibrated(self):
@@ -233,6 +246,27 @@ class Guided(Lower):
                 edge = self.plate_top.matrix_world.translation
                 margin = self.plate_top["half"][1] - (edge - ankle).dot(self.up)
                 pen["heel over tread." + side] = max(0, 1000 * (margin + 0.035))
+                tip = np.array([self.joint(f"toe{i}-1", side) for i in (1, 2, 3, 4, 5)])
+                cover = (tip - np.array(edge)) @ np.array(self.up) + self.plate_top[
+                    "half"
+                ][1]
+                pen["forefoot outside." + side] = max(
+                    0.0, 1000 * (0.02 - float(cover.min()))
+                )
+                foot_name = "foot." + side
+                frame = (
+                    (
+                        self.rig.matrix_world
+                        @ self.p.pose[foot_name].matrix
+                        @ self.p.bones[foot_name].matrix_local.inverted()
+                    )
+                    .to_3x3()
+                    .normalized()
+                )
+                along = (foot - np.array(ankle)) @ np.array(frame @ (-Y))
+                contact["metatarsal." + side] = 1000 * float(
+                    abs(delta[(along >= 0.109) & (along <= 0.137)].min())
+                )
         if self.single:
             contact["passive foot"] = (
                 1000 * (self.joint("foot", "R") - self.ankles["R"]).length

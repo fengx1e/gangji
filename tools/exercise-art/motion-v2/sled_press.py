@@ -32,7 +32,11 @@ class LegPress(Guided):
         self.flare = {"hip": 0.106, "shoulder": 0.179, "wide": 0.491, "narrow": 0.038}[
             self.style
         ]
-        self.yaw = {"hip": 3, "shoulder": 8, "wide": 33, "narrow": 0}[self.style]
+        self.yaw = (
+            3
+            if self.calf
+            else {"hip": 3, "shoulder": 8, "wide": 33, "narrow": 0}[self.style]
+        )
         self.low = self.level == "low"
         self.hi = self.level == "high"
         self.rise = (
@@ -115,7 +119,7 @@ class LegPress(Guided):
         center = self.start - self.offset(0)
         center.x = 0
         if self.calf:
-            center += self.up * 0.19
+            center += self.up * 0.184
         elif self.hi:
             center -= self.up * (0.235 if self.style == "wide" else 0.263)
         elif self.low:
@@ -157,7 +161,7 @@ class LegPress(Guided):
             carrier.move(u)
             update()
             self.lifts.append(
-                0.0009 - float(signed(self.skin("foot.L"), self.plate_top).min())
+                -0.0006 - float(signed(self.skin("foot.L"), self.plate_top).min())
             )
         self.place(0)
         carrier.move(0)

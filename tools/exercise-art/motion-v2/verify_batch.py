@@ -220,7 +220,9 @@ def check_sled(params, rows):
         ):
             drive.add("central")
         expected.update(tag + "." + s for tag in ("tread", "forefoot") for s in active)
-        if not calf:
+        if calf:
+            expected.update("metatarsal." + s for s in active)
+        else:
             expected.update("heel." + s for s in active)
         if single:
             expected.update(("passive foot", "foot.R"))
@@ -254,6 +256,14 @@ def check_sled(params, rows):
             ),
             f"Sled contact frame {frame}",
         )
+        if calf:
+            for side in active:
+                require(
+                    contacts["metatarsal." + side] < 4
+                    and row["penetration_mm"].get("forefoot outside." + side) == 0
+                    and row["penetration_mm"].get("heel over tread." + side) == 0,
+                    f"Missing ball of foot support or heel clearance frame {frame}",
+                )
         require(
             set(lines) == drive and not row.get("cable_skin_hits"),
             f"Unverified resistance frame {frame}",
