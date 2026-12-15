@@ -84,20 +84,11 @@ class Pinch:
             dist = float(signed(patch(self, "foot.L"), self.cheek).min())
             self.x += 0.001 - dist
         if self.seated:
-            # The standard disc sits under the bench. A narrow second disc
-            # marks the actual heel contacts far in front of the seat.
-            import bpy
-            from studio import body_v3
-
-            shadow = body_v3.make_eevee_contact_shadow_disc(
-                scene, bpy.data.collections["FloorCol"]
+            # Position the contact shading at the forward heel patches.
+            scene["paired_heel_shadow"] = (
+                self.x,
+                self.targets["L"].matrix_world.translation.y + 0.014,
             )
-            shadow.name = "Heel contact"
-            shadow.location.y = self.targets["L"].matrix_world.translation.y + 0.014
-            shadow.scale = (self.x / 0.155, 0.44, 1)
-            nodes = shadow.data.materials[0].node_tree.nodes
-            falloff = next(n for n in nodes if n.type == "MAP_RANGE")
-            falloff.inputs["To Min"].default_value = 0.40
 
     def sample(self, u):
         p = self.p

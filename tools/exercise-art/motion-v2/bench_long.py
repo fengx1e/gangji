@@ -164,8 +164,9 @@ class Seated(Rails):
                 side: Vector((s * 0.148, -0.431, 0.067)) for side, s in SIDES
             }
         else:
-            self.balanced = tuple(window(i, 0, 26, 56, 89) for i in range(90))
-            self.poses = (1, 14, 33)
+            # Close the tuck for a brief squeeze, then extend slowly.
+            self.balanced = tuple(window(i, 1, 31, 43, 88) for i in range(90))
+            self.poses = (1, 17, 38)
             self.fixed = dict.fromkeys(self.fixed, False)
             self.foot_floor = dict.fromkeys(self.fixed, None)
             self.skin_patches = ("foot.L", "foot.R", "leg.L", "leg.R")

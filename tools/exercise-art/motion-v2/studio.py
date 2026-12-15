@@ -152,6 +152,19 @@ def eevee(scene, shadow_y=-0.45):
         scene, bpy.data.collections["FloorCol"]
     )
     disc.location.y = shadow_y
+    if "paired_heel_shadow" in scene:
+        # Leave the broad bench shadow in place. The heel contact points
+        # in front of the seat need a separate, narrower contact shadow.
+        x, y = scene["paired_heel_shadow"]
+        heels = body_v3.make_eevee_contact_shadow_disc(
+            scene, bpy.data.collections["FloorCol"]
+        )
+        heels.name = "Heel contact"
+        heels.location.y = y
+        heels.scale = (x / 0.155, 0.44, 1)
+        nodes = heels.data.materials[0].node_tree.nodes
+        falloff = next(n for n in nodes if n.type == "MAP_RANGE")
+        falloff.inputs["To Min"].default_value = 0.40
     for name, energy in (
         ("KeySoftbox", 460),
         ("FillSoftbox", 110),
