@@ -178,11 +178,11 @@ test('custom plans, body records, settings and custom exercises use local data o
   p.send('orderTemplates',{ids:[4,3,1,2]});
   p.send('saveProfile',{name:'模拟',weight:72.5});
   p.send('saveBodyFields',{fields:['bodyFat']});
-  p.send('saveTheme',{theme:'warm-latte'});
+  p.send('saveTheme',{theme:'dark'});
   p.boot();
   assert.equal(p.frame.templates[0].moves[0].name,'改名');
   assert.equal(p.frame.personal.latest.weight,72.5);
-  assert.equal(p.frame.personal.theme,'warm-latte');
+  assert.equal(p.frame.personal.theme,'dark');
   assert.throws(() => p.send('saveProfile',{weight:600}));
   p.send('deleteMeasurement',{day:p.frame.personal.measurements[0].day});
   assert.deepEqual(p.frame.personal.latest,{});

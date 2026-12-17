@@ -38,15 +38,12 @@
 .rm-region { fill: var(--region-color); cursor:pointer; touch-action:manipulation; }
 .rm-body .rm-region:is(.rm-selected,:focus-visible) { stroke:var(--ink-strong); stroke-width:8; outline:none; }
 .rm-region:active { opacity:.7; }
-.rm-low { --region-color:var(--success); }
-.rm-mid { --region-color:var(--rest); }
-.rm-high { --region-color:var(--danger); }
+.rm-low { --region-color:var(--load-low); }
+.rm-mid { --region-color:var(--load-mid); }
+.rm-high { --region-color:var(--load-high); }
 .rm-unknown,.rm-hidden { --region-color:var(--dim); }
 @supports (color: color-mix(in srgb, red 50%, blue)) {
   .rm-unknown,.rm-hidden { --region-color:color-mix(in srgb,var(--muted) 34%,var(--surface-2)); }
-  .rm-low { --region-color:color-mix(in srgb,var(--success) 78%,var(--ink-soft)); }
-  .rm-mid { --region-color:color-mix(in srgb,var(--rest) 78%,var(--ink-soft)); }
-  .rm-high { --region-color:color-mix(in srgb,var(--danger) 76%,var(--ink-soft)); }
   .rm-neutral { fill:color-mix(in srgb,var(--muted) 17%,var(--surface-2)); }
 }
 .rm-dot { flex:none; display:inline-block; border-radius:50%; background:var(--region-color); width:8px; height:8px; }

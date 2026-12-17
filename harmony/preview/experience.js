@@ -82,7 +82,7 @@
       bodyGoals:{weight:[70,72],waist:[78,80]},rack_default:{bar:20,step:2.5,db:2,stock:[[20,4],[15,2],[10,2],[5,2],[2.5,2],[1.25,1]]}
     };
     return {schema:1,templates,nextId:5,history,workout:reduce({action:'initial'}).workout,
-      personal:{name:'体验用户',bodySex:'male',theme:'volt',measurements,latest:measurements[0],
+      personal:{name:'体验用户',bodySex:'male',theme:'auto',measurements,latest:measurements[0],
         fields:['bodyFat','waist','skeletalMuscle'],customExercises:[],notes:{[bench.key]:'留意每组节奏，最后一组记录 RPE。'},
         exercisePrefs:{},tools,gyms:{active:'',items:[
           {id:'g_sample_club',name:'街角健身房',equipment:['bb','rack','bench','incline','db','cable','pulldown','row','legpress','quad','pull']},

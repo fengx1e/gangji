@@ -20,11 +20,13 @@ GangjiTools.register(T=>{
     return done.some(w=>w.templateId===+id&&day(w.startedAt)===today())?null:plan(id);
   }
   T.next=next;
-  slot('plans',()=>{
-    const p=next(),waiting=!p&&next(true);
-    return row(btn('schedule','排程与轮换'),btn('folders','文件夹'),btn('presets','课表库'))+
-      (p?row(btn('planned','下一练 · '+p.name,p.id)):waiting?note('下一练 · '+prefs().schedule.defer+' · '+waiting.name):prefs().schedule?note('今天没有待练计划'):'');
-  });
+  // The home page's schedule tile and 下一练 card read from here.
+  T.scheduleInfo=()=>{
+    const s=prefs().schedule,p=next(),waiting=!p&&next(true);
+    const detail=!s?'':s.method==='rotate'?'共 '+s.order.filter(id=>plan(id)).length+' 套轮换':
+      '每周 '+Object.values(s.week||{}).filter(id=>plan(id)).length+' 天';
+    return {on:!!s,method:s?modes[s.method]||modes.off:'',detail,next:p,waiting:waiting?{plan:waiting,date:s.defer}:null};
+  };
   set('planned',id=>{if(T.work()?.session&&!T.work().endedAt)throw Error('请先结束当前训练');T.start(plan(id));});
   slot('logOptions',r=>r.rev==null&&prefs().schedule?select('credit','计入排程 · 仅在排程生效期内',{0:'仅补录，不推进',...names()},r.templateId||0):'');
   slot('credit',r=>{if(el('credit'))r.templateId=+val('credit');});

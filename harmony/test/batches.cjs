@@ -25,7 +25,7 @@ assert.ok((await state()).history[0].notes._session.includes('适中'));
 await tool('reconcile');await p.fill('#t-into','barbell-incline-bench-press');await tool('mergeInto');await tap('#t-ok');
 assert.equal((await state()).history[0].moves[0].key,'barbell-incline-bench-press');
 await tab('history');await tool('undoJournal');assert.equal((await state()).history[0].moves[0].key,'barbell-bench-press');
-await tab('analysis');await tap('[data-tool=analysisMode][data-ref=progress]');await tool('yearMap');assert.ok(await p.locator('.dates button').count()>=365);await tool('close');
+await tab('history');await tap('[data-tool=analysisMode][data-ref=progress]');await tool('yearMap');assert.ok(await p.locator('.dates button').count()>=365);await tool('close');
 await p.locator('.rm-panel svg').scrollIntoViewIfNeeded();await shot('radar');
 await tap('[data-ref=muscles]');await tool('targetMuscle');await p.fill('#t-high','10');await tap('#t-ok');
 await tab('train');await tool('schedule');await tap('[data-method=rotate]');await tap('#t-ok');

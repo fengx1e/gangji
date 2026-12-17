@@ -65,7 +65,7 @@ const { resolve } = require('node:path');
     const cell=p.locator('.cal-cell').filter({hasText:'5km'}).first();
     await cell.click();
     assert.match(await p.locator('[data-act=historyDetail]').first().innerText(),/5 km/);
-    await tab('analysis');await tap('[data-tool=analysisMode][data-ref=progress]');assert.equal(await p.locator('.rm-day').count(),84);
+    await tab('history');await tap('[data-tool=analysisMode][data-ref=progress]');assert.equal(await p.locator('.rm-day').count(),84);
     assert.equal(await p.locator('.rm-panel svg').count(),1);
     await tab('profile');assert.ok((await p.locator('#body').innerText()).includes('71.8'));
     assert.equal(await p.locator('.measurement-row').count(),0);
@@ -112,7 +112,7 @@ const { resolve } = require('node:path');
     }
     for(const filter of ['time','used']){
       await tap('[data-tool=filter][data-ref="'+filter+'"]');
-      await tab('train');await tap('[data-act=newTpl]');
+      await tab('train');await tap('[data-act=openCreate]');await tap('[data-act=newTpl]');
       await tap('[data-mode=draftAdd]');
       assert.ok(await p.locator('#pick-right .lib-item').count()>=30);
       await p.reload();await tab('library');

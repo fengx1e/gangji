@@ -58,7 +58,7 @@ const file=name=>pathToFileURL(resolve('build/Gangji-'+name+'.html')).href;
     assert.equal(await p.locator('.learn-hero').count(),1);
     const before=await raw();assert.equal(before,null);
     await go('start');
-    await p.locator('[data-act=newTpl]').evaluate(b=>b.click());
+    await p.locator('[data-act=openCreate]').evaluate(b=>b.click());
     assert.equal(await highlighted.getAttribute('data-act'),'startBlank');
     await walk();
     await go('advanced');await go('start');

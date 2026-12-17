@@ -165,7 +165,7 @@
   }
 
   function defaultRest() { return DEFAULT_REST; }
-  function currentTheme() { return THEMES ? THEMES.normalize(ui.model.personal?.theme) : 'volt'; }
+  function currentTheme() { return THEMES ? THEMES.normalize(ui.model.personal?.theme) : 'auto'; }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
@@ -629,7 +629,7 @@
       ui.mode = 'tabs';
       tabBarEl.classList.remove('hidden');
       tabBarEl.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === ui.tab);
+        btn.classList.toggle('active', btn.dataset.tab === (ui.tab === 'analysis' ? 'history' : ui.tab));
       });
       if (INS && INS.active()) INS.renderInto(bodyEl);
       else if (ui.tab === 'train') renderTrainTab();
@@ -714,56 +714,106 @@
       '</div>';
   }
 
+  const PLUS_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const CHEVRON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+
+  function planSets(tpl) { return (tpl.moves || []).reduce((n, m) => n + m.sets.length, 0); }
+  function planChips(tpl, max) {
+    const moves = tpl.moves || [];
+    return moves.slice(0, max).map(m => '<span class="plan-chip">' + esc(m.name) + '</span>').join('') +
+      (moves.length > max ? '<span class="plan-chip more tabular">+' + (moves.length - max) + '</span>' : '');
+  }
+
+  // 训练 home: 下一练 on top, then tiles for the schedule and plan library, then the user's plans.
   function renderTrainTab() {
     const templates = T.filterPlans(ui.model.templates || []);
+    const all = ui.model.templates || [];
     const active = isActive();
-    const cardsHtml = templates.map(tpl => {
-      const totalSets = (tpl.moves || []).reduce((n, m) => n + m.sets.length, 0);
-      const grid = (tpl.moves || []).map(m =>
-        '<div class="tpl-chip">' +
-          gifHtml(m.key, 'gif-xs') +
-          '<div style="min-width:0;flex:1;">' +
-            '<div class="tpl-chip-name">' + esc(m.name) + '</div>' +
-            '<div class="tpl-chip-sets tabular">' + m.sets.length + ' 组</div>' +
+    const info = T.scheduleInfo ? T.scheduleInfo() : { on: false, next: null, waiting: null, method: '' };
+    const next = active ? null : info.next;
+    const folder = T.planFolder ? T.planFolder() : '';
+
+    const hero = active ? '' : next
+      ? '<section class="bento-hero">' +
+          '<div class="bento-kicker tabular"><span>今天 · 下一练</span><span>' + (next.moves || []).length + ' 个动作 · ' + planSets(next) + ' 组</span></div>' +
+          '<div class="bento-hero-title">' + esc(next.name) + '</div>' +
+          '<div class="plan-chips">' + planChips(next, 3) + '</div>' +
+          '<div class="bento-hero-actions">' +
+            '<button type="button" class="btn btn-primary bento-go" data-tool="planned" data-ref="' + next.id + '">开始训练</button>' +
+            '<button type="button" class="btn bento-ghost" data-act="previewTpl" data-id="' + next.id + '">预览</button>' +
           '</div>' +
-        '</div>'
-      ).join('');
-      return (
-        '<section class="card tpl-card drag-item" data-drag-handle data-act="previewTpl" data-id="' + tpl.id + '">' +
-          '<div class="tpl-top">' +
-            '<div style="min-width:0;flex:1;">' +
-              '<div class="tpl-title">' + esc(tpl.name) + '</div>' +
-              '<div class="tpl-meta tabular">' + tpl.moves.length + ' 个动作 · 共 ' + totalSets + ' 组 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') + '</div>' +
-              (planVolume(tpl) ? '<div class="tpl-meta tabular">计划容量 <b class="tpl-vol">' + volText(planVolume(tpl)) + '</b></div>' : '') +
-            '</div>' +
-            '<div class="tpl-actions">' +
-              '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
-              (active ? '' : '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="startTpl" data-id="' + tpl.id + '">开始</button>') +
-            '</div>' +
-          '</div>' +
-          '<div class="tpl-grid">' + grid + '</div>' +
-          T.html('planCard',tpl) +
         '</section>'
-      );
-    }).join('');
+      : '<section class="bento-hero">' +
+          '<div class="bento-kicker"><span>今天</span></div>' +
+          '<div class="bento-hero-title">今天想练哪儿？</div>' +
+          '<div class="bento-hero-sub">' + (all.length ? '从下面的计划开始，或边练边加动作。' : '先开一场空白训练，或新建一套计划。') + '</div>' +
+          '<div class="bento-hero-actions">' +
+            '<button type="button" class="btn btn-primary bento-go" data-act="startBlank">开始空白训练</button>' +
+          '</div>' +
+        '</section>';
+
+    const scheduleSub = info.waiting ? esc(info.waiting.date) + ' · ' + esc(info.waiting.plan.name)
+      : info.on ? (info.next ? esc(info.detail) : '今天没有待练计划 · ' + esc(info.detail)) : '固定星期或完成后轮换';
+    const tiles =
+      '<button type="button" class="bento-tile" data-tool="schedule">' +
+        '<span class="bento-label"><i class="bento-dot"></i>排程与轮换</span>' +
+        '<b>' + (info.on ? esc(info.method) : '未设置') + '</b>' +
+        '<span class="bento-sub">' + scheduleSub + '</span>' +
+      '</button>' +
+      '<button type="button" class="bento-tile" data-tool="presets">' +
+        '<span class="bento-label"><i class="bento-dot"></i>课表库</span>' +
+        '<b>现成计划</b>' +
+        '<span class="bento-sub">按场地挑一套导入</span>' +
+      '</button>';
+
+    const cardsHtml = templates.map(tpl =>
+      '<section class="card tpl-card drag-item" data-drag-handle data-act="previewTpl" data-id="' + tpl.id + '">' +
+        '<div class="tpl-top">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div class="tpl-title">' + esc(tpl.name) + '</div>' +
+            '<div class="tpl-meta tabular">' + tpl.moves.length + ' 个动作 · ' + planSets(tpl) + ' 组 · 休息 ' + (tpl.restSeconds ? tpl.restSeconds + 's' : '关闭') +
+              (planVolume(tpl) ? ' · <b class="tpl-vol">' + volText(planVolume(tpl)) + '</b>' : '') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="plan-chips">' + planChips(tpl, 4) + '</div>' +
+        '<div class="tpl-actions">' +
+          T.html('planCard', tpl) +
+          '<button type="button" class="btn btn-sm" data-act="editTpl" data-id="' + tpl.id + '">编辑</button>' +
+          (active ? '' : '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="startTpl" data-id="' + tpl.id + '">开始</button>') +
+        '</div>' +
+      '</section>'
+    ).join('');
 
     bodyEl.innerHTML =
       '<div class="scroll-pane"><div class="page-pad">' +
         '<div class="page-head">' +
           '<div><div class="brand-line">' + INS.iconSvg(20) + '来硬的</div><h1 class="page-title">训练</h1></div>' +
-          '<div class="head-actions"><button type="button" class="btn btn-sm btn-pill" data-act="bridge" data-cmd="readClipboard">粘贴导入</button>' +
-          '<button type="button" class="btn btn-sm btn-pill" data-act="newTpl">＋ 新建模板</button></div>' +
+          '<button type="button" class="icon-btn icon-btn-lg" data-act="openCreate" aria-label="新建或导入计划">' + PLUS_SVG + '</button>' +
         '</div>' +
         (ui.model.personal?.banter && !active ? '<div class="coach-line">今天想练哪儿？</div>' : '') +
-        (INS ? INS.homeReports() : '') +
-        (active ? '' : '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;font-size:15px;border-radius:16px;" data-act="startBlank">＋ 开始空白训练</button>') +
-        T.html('plans') +
+        '<div class="bento">' +
+          hero +
+          tiles +
+          (INS ? INS.homeReports() : '') +
+          (active || !next ? '' : '<button type="button" class="bento-blank" data-act="startBlank">' + PLUS_SVG + '<span>开始空白训练</span><small>边练边加动作</small></button>') +
+        '</div>' +
         '<div class="section-bar"><span>我的训练计划</span><span class="section-tools">' +
           (templates.length > 1 ? '<span class="drag-hint">长按拖动排序</span>' : '') +
-          '<span class="tabular">' + templates.length + ' 套计划</span></span></div>' +
+          '<button type="button" class="section-link" data-tool="folders">' + (folder ? esc(folder) : '文件夹') + CHEVRON_SVG + '</button></span></div>' +
         (cardsHtml ? '<div class="drag-list" data-list="tpl">' + cardsHtml + '</div>'
-          : '<div class="card" style="text-align:center;color:var(--muted);">暂无训练模板，点击右上角新建</div>') +
+          : '<div class="card empty-card">' + (folder ? '这个文件夹里还没有计划' : '还没有训练计划，点右上角「＋」新建或导入') + '</div>') +
       '</div></div>';
+  }
+
+  // ＋ on the home page: every way to add a plan, in one sheet.
+  function openCreateMenu() {
+    const item = (attrs, title, sub) => '<button type="button" class="create-item" data-close="1" ' + attrs + '><b>' + title + '</b><span>' + sub + '</span>' + CHEVRON_SVG + '</button>';
+    T.show('新建计划',
+      '<div class="create-menu">' +
+        item('data-act="newTpl"', '新建模板', '从动作库挑选动作，存成一套') +
+        item('data-act="bridge" data-cmd="readClipboard"', '粘贴导入', '粘贴计划码或整段计划文字') +
+        item('data-tool="presets"', '从课表库添加', '按当前场地挑一套现成计划') +
+      '</div>');
   }
 
   function hasTimeWeight(g, meta) {
@@ -1051,7 +1101,7 @@
               '<span class="dot"></span><span>连接手表</span>' +
             '</button>' +
           '</div>' +
-          '<button type="button" class="btn btn-primary btn-pill btn-sm" data-act="openFinish">结束</button>' +
+          '<button type="button" class="btn btn-pill btn-sm btn-end" data-act="openFinish">结束</button>' +
         '</div>' +
         (ui.model.personal?.banter ? '<div id="coach" class="coach-line" role="status">' + coachLine(w, c.done, Date.now()) + '</div>' : '') +
         '<div class="metric-strip">' +
@@ -1608,7 +1658,7 @@
       '<section class="card menu-card">' + menuRow('openGyms', '我的健身房', GYMS.current(info)?.name || '不限场地') + '</section>' +
       (app.localOnly ? '' : photoWallRow()) +
       '<section class="card menu-card">' +
-      '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">界面主题</span>' +
+      '<button type="button" class="menu-row" data-act="openThemes"><span class="menu-title">外观</span>' +
       '<span class="menu-detail">' + (THEMES ? THEMES.swatchBadge(currentTheme()) : '') + '</span>' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>' +
       '<button type="button" class="menu-row banter-row" data-act="toggleBanter" role="switch" aria-checked="' + (info.banter === true) + '">' +
@@ -1730,13 +1780,14 @@
     bodyEl.innerHTML =
       '<div class="scroll-pane"><div class="page-pad">' +
         '<div class="page-head">' +
-          '<h1 class="page-title">历史</h1>' +
-          '<div style="display:flex;align-items:center;gap:6px;">' +
-            '<button type="button" class="icon-btn" data-act="calPrev">‹</button>' +
-            '<span class="tabular" style="font-size:14px;font-weight:800;padding:0 4px;">' + y + '年 ' + m + '月</span>' +
-            '<button type="button" class="icon-btn" data-act="calNext">›</button>' +
+          '<h1 class="page-title">记录</h1>' +
+          '<div class="month-nav">' +
+            '<button type="button" class="icon-btn" data-act="calPrev" aria-label="上个月">‹</button>' +
+            '<span class="tabular">' + y + '年 ' + m + '月</span>' +
+            '<button type="button" class="icon-btn" data-act="calNext" aria-label="下个月">›</button>' +
           '</div>' +
         '</div>' +
+        (T.recordSeg ? T.recordSeg('calendar') : '') +
         '<div class="cal-stats">' +
           '<div><div class="cal-stat-label">本月打卡</div><div class="cal-stat-val tabular">' + mCount + ' 天</div></div>' +
           '<div><div class="cal-stat-label">本月容量</div><div class="cal-stat-val lime tabular">' + mVol + ' kg</div></div>' +
@@ -2329,7 +2380,7 @@
           '<div class="sheet-handle"></div>' +
           '<div style="text-align:center;">' +
             '<h3 class="sheet-title">放弃本次训练？</h3>' +
-            '<div class="page-sub" style="margin-top:4px;">当前未保存的数据将被清空，不会记入历史日历</div>' +
+            '<div class="page-sub" style="margin-top:4px;">当前未保存的数据将被清空，不会记入训练记录</div>' +
           '</div>' +
           '<button type="button" class="btn btn-danger btn-wide" style="padding:13px;" data-act="doDiscard">确认放弃</button>' +
           '<button type="button" class="btn btn-ghost btn-wide" data-act="closeOverlay">取消</button>' +
@@ -2361,7 +2412,7 @@
         '<div class="sheet">' +
           '<div class="sheet-handle"></div>' +
           '<h3 class="sheet-title">删除这条训练记录？</h3>' +
-          '<p class="page-sub">「' + esc(rec.name) + '」将从历史日历中移除，删除后无法恢复。</p>' +
+          '<p class="page-sub">「' + esc(rec.name) + '」将从训练记录中移除，删除后无法恢复。</p>' +
           '<button type="button" class="btn btn-danger btn-wide" data-act="confirmDeleteHistory">确认删除</button>' +
           '<button type="button" class="btn btn-ghost btn-wide" data-act="historyDetail" data-session="' + esc(rec.session) + '">取消</button>' +
         '</div>';
@@ -2584,6 +2635,7 @@
     if (tabBtn && tabBtn.dataset.tab) {
       if (tabBtn.dataset.tab === 'analysis' && !ui.analysisMode) ui.analysisMode = 'muscles';
       ui.measureReturn = null;
+      // 记录 opens on the calendar; its segments switch to the analysis views (ui.tab 'analysis').
       ui.tab = tabBtn.dataset.tab;
       ui.profilePage = null;
       if (INS) INS.reset();
@@ -2597,6 +2649,10 @@
     const btn = ev.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
+    // Menu items in a tool sheet close it before acting.
+    if (btn.dataset.close && btn.closest('.tool-panel')) T.close();
+
+    if (act === 'openCreate') { openCreateMenu(); return; }
 
     if (act === 'openMeasurements') {
       const root = btn.closest('.profile-root');
@@ -3665,7 +3721,10 @@
     ui.model = frame;
     syncCustom(frame.personal?.customExercises);
     if (PHOTOS) PHOTOS.sync();
-    if (THEMES) THEMES.apply(frame.personal?.theme);
+    if (THEMES) {
+      if (typeof frame.night === 'boolean') THEMES.setNight(frame.night);
+      THEMES.apply(frame.personal?.theme);
+    }
     const previousCustomMedia = JSON.stringify(customMedia) + customMediaBusy;
     customMedia = frame.customMedia || {};
     customMediaBusy = frame.customMediaBusy || '';

@@ -109,6 +109,7 @@ function phoneAssets(hap) {
       name:'推举练习', restSeconds:30, moves:[{ key:'ex_0025', name:'推举', sets:[[0,150,8,0]] }]
     }, () => null));
     const paste = async text => {
+      await packaged.locator('[data-act=openCreate]').click();
       await packaged.locator('[data-cmd=readClipboard]').click();
       await packaged.locator('#plan-text').fill(text);
       await packaged.locator('[data-act=previewPlan]').click();
@@ -165,7 +166,7 @@ function phoneAssets(hap) {
     await packaged.locator('#lib-search').fill('哑铃卧推');
     assert.match(await packaged.innerText('#lib-right'), /哑铃卧推/);
     await packaged.reload();
-    await packaged.locator('[data-tab=analysis]').click();
+    await packaged.locator('[data-tab=history]').click();
     await packaged.locator('[data-ref=reports]').click();
     await packaged.locator('[data-act=openReview]').click();
     await packaged.locator('[data-range=week]').click();

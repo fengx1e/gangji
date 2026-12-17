@@ -104,7 +104,13 @@ final class Training implements XiaomiLink.Listener {
     }
 
     AppTheme currentTheme() {
-        return AppTheme.of(personalData.theme());
+        return AppTheme.resolve(personalData.theme(), night(app));
+    }
+
+    /** Whether the system is in dark mode now, for themes that follow it. */
+    static boolean night(Context context) {
+        int mode = context.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return mode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     void onThemeChanged() {

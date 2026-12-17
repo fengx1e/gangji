@@ -13,7 +13,7 @@ const GangjiLessons=(()=>{
   ];
   const basic=[
     chapter('play','开始一场训练','训练',[
-      act('startBlank','点「开始空白训练」，自己选动作。已有计划时，也可以直接点计划旁的「开始」。')
+      act('startBlank','点「开始空白训练」，边练边加动作。有排程时，首页最上方的蓝色卡片就是今天的下一练。')
     ]),
     chapter('library','从动作库添加动作','训练中 › 添加动作',[
       tap('[data-act=openPicker][data-mode=add]','点「添加动作」，打开动作库。'),...pick
@@ -34,16 +34,16 @@ const GangjiLessons=(()=>{
     chapter('save','结束并保存','训练中 › 结束',[
       act('openFinish','训练结束时点右上角的「结束」，先检查本次完成情况。'),
       tap('[data-act=doFinish][data-upd="0"]','点「保存本次训练记录」。这里只保存到练习环境，退出后自动清除。'),
-      act('insBack','这里是练后小结。点左上角返回，去历史日历找到刚才那一组。')
+      act('insBack','这里是练后小结。点左上角返回，去「记录」的日历找到刚才那一组。')
     ]),
-    chapter('calendar','找回训练记录','历史 › 当日记录',[
-      tap('[data-tab=history]','在底栏点「历史」，随时能回来查记录。'),
+    chapter('calendar','找回训练记录','记录 › 日历',[
+      tap('[data-tab=history]','在底栏点「记录」，日历里能找回每一次训练。'),
       tap('[data-act=calDay].selected','点今天的日期，查看当天的训练。'),
       act('historyDetail','点这张记录卡，查看动作、每组重量和次数。'),
       read('.sheet .sheet-title','已打开训练详情。真实训练也会保存在这里，练习记录会在退出引导时清除。')
     ])
   ];
-  const analysis=tap('[data-tab=analysis]','点底部的「分析」，训练后的数据都在这里。');
+  const analysis=tap('[data-tab=history]','点底栏的「记录」。日历、肌群、进度和复盘都在这里，用上方的分段切换。');
   const advanced=[
     chapter('gym','按场地筛选动作','我的 › 我的健身房 › 配重对照',[
       tap('[data-tab=profile]','点「我的」，去登记平时训练的场地。'),
@@ -54,7 +54,8 @@ const GangjiLessons=(()=>{
       read('.gym-count>div','无需专用器材的动作会自动包含。器材新增只统计这个场地能满足全部要求的动作。'),
       tap('[data-gym=save]','点「保存并使用」。正式使用时，场地会影响动作库和推荐。')
     ]),
-    chapter('library','建一套常用模板','训练 › 新建模板',[
+    chapter('library','建一套常用模板','训练 › ＋ › 新建模板',[
+      act('openCreate','点右上角的「＋」。新建、粘贴导入和课表库都在这里。'),
       act('newTpl','点「新建模板」，把经常一起练的动作存成一套。'),
       read('#draft-name','在这里给计划起名。练习已填好一个示例名字。'),
       tap('[data-act=openPicker][data-mode=draftAdd]','点「添加动作」，选择模板中的第一个动作。'),...pick,
@@ -62,7 +63,7 @@ const GangjiLessons=(()=>{
       read('[data-act=startTpl]','保存的计划在这里。以后点「开始」就能带入整套动作。')
     ]),
     chapter('calendar','安排下一练','训练 › 排程与轮换',[
-      tool('schedule','点「排程与轮换」，进入训练日历。'),
+      tool('schedule','点首页的「排程与轮换」卡片，进入训练日历。'),
       tap('[data-method=rotate]','固定星期适合规律的日程。试试「完成后轮换」，练完一项再轮到下一项。'),
       tap('#t-ok','点保存，按这里的顺序轮换。练习不会改变你的真实排程。')
     ]),
@@ -90,14 +91,14 @@ const GangjiLessons=(()=>{
       tap('#t-ok','先看建议，再点「预览调整」，检查下次计划里的重量。'),
       act('saveDraft','这是调整后的草稿。正式使用时，点「保存」才会更新原计划。')
     ]),
-    chapter('body','点选肌群看动作','分析 › 肌群状态',[
-      analysis,tap('[data-tool=analysisMode][data-ref=muscles]','点「肌群状态」。颜色表示估算的近期训练负荷。'),
+    chapter('body','点选肌群看动作','记录 › 肌群',[
+      analysis,tap('[data-tool=analysisMode][data-ref=muscles]','点「肌群」。红色表示近期负荷高，橙色中等，绿色较低。'),
       tap('.rm-region[data-ref=chest]','点人体图上的胸部，查看相关训练和推荐动作。'),
       tap('.rm-ex','点一个推荐动作，查看动作信息和相关肌群。'),
       read('#overlay .sheet-title','这里可以查看动作说明、主练和辅助肌群，也能把动作加入训练。')
     ]),
-    chapter('review','生成自己的复盘提示词','分析 › 训练复盘 › AI 训练复盘',[
-      analysis,tap('[data-tool=analysisMode][data-ref=reports]','切换到「训练复盘」，查看报告和提示词工具。'),
+    chapter('review','生成自己的复盘提示词','记录 › 复盘 › AI 训练复盘',[
+      analysis,tap('[data-tool=analysisMode][data-ref=reports]','切换到「复盘」，查看月报、年报和提示词工具。'),
       act('openReview','点「AI 训练复盘」。即使没连接 AI，也能在本机生成提示词。'),
       tap('[data-range=week]','点「近 7 天」，也可以按最近一次或整月复盘。'),
       tap('#review-next','点「生成并预览」。身体记录和场地器材都可以自己决定是否附上。'),
