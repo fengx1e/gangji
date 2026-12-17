@@ -7,7 +7,7 @@ GangjiTools.register(T=>{
     const prefix=/^【感受 · (轻松|适中|吃力|疲惫)】\s*/;
     show('练后感受',select('rating','整体感受',{'':'不标记',轻松:'轻松',适中:'适中',吃力:'吃力',疲惫:'疲惫'},text.match(prefix)?.[1]||'')+
       '<label>整场笔记<textarea maxlength="200" id="t-remark">'+T.esc(text.replace(prefix,''))+'</textarea></label>'+
-      note('记录在整场笔记中，随训练一起备份。可在历史页撤销。'),'保存',()=>{
+      note('记录在整场笔记中，随训练一起备份。可在「记录」页撤销。'),'保存',()=>{
         const memo=(val('rating')?'【感受 · '+val('rating')+'】 ':'')+val('remark');
         if(memo.length>200)throw Error('含感受标签最多 200 字。');
         T.journal.commit([{...r,expected:r.rev,notes:{...r.notes,_session:memo}}]);

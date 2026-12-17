@@ -272,7 +272,7 @@ public final class MainActivity extends Activity {
                 "photos", photoList, "customMedia", customMediaList, "customMediaBusy", customMediaBusy,
                 "debug", (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0, "islandStatus", islandStatus, "backgroundStatus", backgroundStatus, "app", app,
                 "cloudSync", new CloudSync(this).snapshot(), "gptChanges", new GptChanges(this).snapshot(),
-                "watchFinished", training.watchFinished());
+                "watchFinished", training.watchFinished(), "night", Training.night(this));
     }
 
     private final class Phone {
@@ -509,7 +509,7 @@ public final class MainActivity extends Activity {
                 applyNativeTheme(themeId);
                 training.onThemeChanged();
                 sendState();
-                toast("主题已切换");
+                toast("外观已切换");
             }
             case "exportLogs" -> exportLog();
             case "liveUpdateSettings" -> {
@@ -690,7 +690,7 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private void applyNativeTheme(String themeId) {
-        AppTheme theme = AppTheme.of(themeId);
+        AppTheme theme = AppTheme.resolve(themeId, Training.night(this));
         if (safeArea != null) safeArea.setBackgroundColor(theme.bg);
         if (web != null) web.setBackgroundColor(theme.bg);
         getWindow().setStatusBarColor(theme.bg);

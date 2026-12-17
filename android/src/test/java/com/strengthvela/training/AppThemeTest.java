@@ -35,14 +35,18 @@ public class AppThemeTest {
     }
 
     @Test public void lightAndDarkThemesSetMatchingSystemBarFlags() {
-        assertTrue(AppTheme.of("warm-latte").lightBars);
-        assertTrue(AppTheme.of("celadon-rain").lightBars);
-        assertTrue(AppTheme.of("classic-navy").lightBars);
-        assertTrue(AppTheme.of("cloud-lilac").lightBars);
-        assertFalse(AppTheme.of(AppTheme.DEFAULT_ID).lightBars);
-        assertFalse(AppTheme.of("darkroom").lightBars);
-        assertFalse(AppTheme.of("deep-lagoon").lightBars);
-        assertFalse(AppTheme.of("sunset-glow").lightBars);
-        assertFalse(AppTheme.of("cashmere").lightBars);
+        assertTrue(AppTheme.of("light").lightBars);
+        assertFalse(AppTheme.of("dark").lightBars);
+    }
+
+    @Test public void autoFollowsSystemAndRetiredThemesFallBackToAuto() {
+        assertEquals("light", AppTheme.resolve(AppTheme.AUTO, false).id);
+        assertEquals("dark", AppTheme.resolve(AppTheme.AUTO, true).id);
+        assertEquals("light", AppTheme.resolve("light", true).id);
+        assertEquals("dark", AppTheme.resolve("dark", false).id);
+        // Themes from 0.5.1 and earlier were retired; saved ids follow the system instead.
+        assertEquals(AppTheme.AUTO, AppTheme.preference("volt"));
+        assertEquals(AppTheme.AUTO, AppTheme.preference(null));
+        assertEquals("dark", AppTheme.resolve("warm-latte", true).id);
     }
 }

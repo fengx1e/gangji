@@ -58,7 +58,7 @@ function createPhone(core, disk, now, render, demo) {
     if (raw === '') {
       const templates = workout(null, { action: 'presets' }).plans.map((plan, i) => ({ ...plan, id: i + 1 }));
       state = { schema: 1, templates, nextId: templates.length + 1, history: [],
-        personal: { name: '', theme: 'volt', bodySex: 'male', measurements: [], latest: {}, fields: [],
+        personal: { name: '', theme: 'auto', bodySex: 'male', measurements: [], latest: {}, fields: [],
           customExercises: [], notes: {}, exercisePrefs: {} } };
     } else {
       state = JSON.parse(raw);

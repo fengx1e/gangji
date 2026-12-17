@@ -4,6 +4,7 @@ GangjiTools.register(T=>{
   const plans=()=>model().templates||[];
   let folder='';
   const folders=()=>prefs().folders||[];
+  T.planFolder=()=>folder;
   T.filterPlans=list=>!folder?list:list.filter(p=>folders().some(f=>f.name===folder&&f.ids.includes(p.id)));
   set('folders',()=>show('计划文件夹',btn('folderAll','显示全部')+
     folders().map((f,i)=>row(btn('folder',f.name+' · '+f.ids.length,i),btn('editFolder','整理',i),btn('folderUp','↑',i))).join('')+

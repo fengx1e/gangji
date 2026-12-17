@@ -74,19 +74,25 @@ GangjiTools.register(T=>{
       (g.hi?'<div class="rm-track"><i style="width:'+Math.min(100,100*m.sets/g.hi)+'%"></i></div>':'')+
       '</section></article>'+actions(k,data,g.feelDay===stats.dayKey(data.now)?g.feel:'');
   }
+  // 记录's segments: the calendar lives in the history tab, the other three in this analysis page.
   function setMode(mode){
-    ctx.ui.analysisMode=mode;
+    if(mode==='calendar')ctx.ui.tab='history';
+    else{ctx.ui.tab='analysis';ctx.ui.analysisMode=mode;}
     close();ctx.refresh();
   }
+  T.recordSeg=current=>{
+    const segment=(id,label)=>button('analysisMode',label,id,'ins-seg-btn'+(current===id?' on':''));
+    return '<div class="ins-seg record-seg" data-target="record">'+segment('calendar','日历')+segment('muscles','肌群')+
+      segment('progress','进度')+segment('reports','复盘')+'</div>';
+  };
   T.analysisPage=()=>{
     const mode=ctx.ui.analysisMode||'muscles';
-    const segment=(id,label)=>button('analysisMode',label,id,'ins-seg-btn'+(mode===id?' on':''));
     const content=mode==='reports'?GangjiInsights.reportsPage():
       mode==='progress'?T.html('progressOverview',snapshot()):muscles(snapshot());
     return '<div class="scroll-pane rm-page">'+
-      '<div class="gym-heading"><h1 class="page-title">训练分析</h1>'+
+      '<div class="gym-heading"><h1 class="page-title">记录</h1>'+
       (mode==='muscles'?GangjiGyms.selector(model().personal,esc):'<span class="rm-date">'+stats.dayKey(Date.now())+'</span>')+'</div>'+
-      '<div class="ins-seg" data-target="analysis">'+segment('muscles','肌群状态')+segment('progress','训练进度')+segment('reports','训练复盘')+'</div>'+content+'</div>';
+      T.recordSeg(mode)+content+'</div>';
   };
   set('analysisMode',setMode);
   set('muscle',k=>{

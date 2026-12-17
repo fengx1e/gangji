@@ -1,0 +1,221 @@
+/* 来硬的 · 便当格界面（浅色 / 深色）
+   一屏只用三类颜色：中性（底与卡片）、强调色（现在该做的）、休息色（组间休息）。
+   红橙绿只表示肌群负荷（--load-*）；「结束」「删除」只用红字。
+   颜色全部来自 themes/themes.json 生成的变量，这里只定形状、层级和排布。 */
+
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ---------- Page rhythm ---------- */
+.page-pad { padding: 16px 14px 28px; gap: 12px; }
+.page-head { min-height: 44px; }
+.page-title { font-size: 30px; font-weight: 900; letter-spacing: -0.01em; }
+.brand-line { color: var(--muted); font-size: 12px; }
+.section-bar { padding: 8px 4px 0; font-size: 12px; color: var(--muted); }
+.section-bar > span:first-child { font-size: 18px; font-weight: 900; color: var(--ink-strong); }
+.section-tools { gap: 10px; }
+.section-link {
+  appearance: none; border: 0; background: transparent; padding: 4px 0;
+  display: inline-flex; align-items: center; gap: 2px;
+  color: var(--muted); font-size: 12px; font-weight: 700;
+}
+.empty-card { text-align: center; color: var(--muted); padding: 22px 16px; }
+
+/* ---------- Surfaces ---------- */
+.card {
+  border: 0;
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+}
+/* Page-level icon buttons become soft square tiles; sheet close buttons keep their size */
+.icon-btn { border: 0; }
+:is(.page-head, .active-header) .icon-btn {
+  width: 40px; height: 40px; border-radius: 14px;
+  background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+.page-head .icon-btn-lg { width: 44px; height: 44px; }
+
+/* ---------- Buttons ---------- */
+.btn { border: 0; border-radius: 14px; background: var(--surface-2); }
+.btn-sm { border-radius: 999px; padding: 7px 13px; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-amber { background: var(--rest); color: var(--rest-ink); }
+.btn-accent-soft { background: var(--accent-soft); color: var(--accent-text); border: 0; }
+.btn-danger { background: transparent; color: var(--danger); border: 0; }
+.btn-end { background: var(--surface); color: var(--danger); box-shadow: var(--shadow-card); font-weight: 800; }
+.tool-link { color: var(--accent-text); }
+
+/* ---------- Segments & tab bar (lens = accent tint) ---------- */
+.glass-track {
+  --glass-lens: var(--accent-soft);
+  --glass-pressed: color-mix(in srgb, var(--accent) 22%, var(--accent-soft));
+  --glass-label: var(--accent-text);
+}
+.glass-track:active, .glass-track.glass-dragging { --glass-label: var(--accent-text); }
+.ins-seg.glass-track, .record-seg { --glass-fill: var(--surface); box-shadow: var(--shadow-card); border: 0; }
+.record-seg { margin: 0; }
+.record-seg .ins-seg-btn { font-size: 14px; padding: 8px 6px; }
+.tab-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tab-bar.glass-track {
+  --glass-fill: var(--surface);
+  --glass-rim: transparent;
+  box-shadow: var(--shadow-card), 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, red, blue)) {
+  .tab-bar.glass-track { --glass-fill: color-mix(in srgb, var(--surface) 90%, transparent); }
+}
+.tab-btn.active { color: var(--accent-text); }
+
+/* ---------- 训练 home: bento ---------- */
+.bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bento > .ins-home-report, .bento > .bento-hero, .bento > .bento-blank { grid-column: 1 / -1; margin: 0; }
+.bento-hero {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-radius: 24px;
+  padding: 18px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.bento-kicker { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; }
+.bento-hero-title { font-size: 25px; font-weight: 900; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.bento-hero-sub { font-size: 13px; line-height: 1.5; }
+.bento-hero .plan-chip { background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--accent-text); }
+.bento-hero-actions { display: flex; gap: 8px; margin-top: 2px; }
+.bento-go { flex: 1; min-height: 50px; border-radius: 999px; font-size: 16px; }
+.bento-ghost {
+  min-width: 76px; min-height: 50px; border-radius: 999px; font-size: 14px; font-weight: 800;
+  background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--accent-text);
+}
+.bento-tile {
+  appearance: none; border: 0; text-align: left; font: inherit; color: var(--ink);
+  background: var(--surface); border-radius: 22px; padding: 14px;
+  box-shadow: var(--shadow-card);
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
+}
+.bento-tile b { font-size: 17px; font-weight: 900; color: var(--ink-strong); }
+.bento-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.bento-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.bento-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bento-blank {
+  appearance: none; font: inherit; text-align: left;
+  border: 1.5px dashed var(--border-strong); background: transparent; color: var(--ink);
+  border-radius: 22px; padding: 14px 16px;
+  display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800;
+}
+.bento-blank small { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
+.bento .ins-hr { border: 0; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-card); }
+.bento .ins-hr-big { background: var(--accent-soft); color: var(--accent-text); }
+
+/* Plan cards: name, a line of facts, the exercises as chips */
+.tpl-card { padding: 14px; gap: 10px; display: flex; flex-direction: column; }
+.tpl-top { align-items: flex-start; }
+.tpl-title { font-size: 16px; font-weight: 900; }
+.tpl-vol { color: var(--ink-strong); }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-chip {
+  height: 26px; padding: 0 10px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-soft);
+  display: inline-flex; align-items: center; font-size: 12px; font-weight: 700;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.plan-chip.more { color: var(--muted); }
+.tpl-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.tpl-actions .tool-link { margin-right: auto; background: transparent; color: var(--muted); padding: 6px 0; font-weight: 700; }
+.dragging-list .tpl-card > .plan-chips, .dragging-list .tpl-card > .tpl-actions { display: none; }
+
+/* ＋ menu */
+.create-menu { display: flex; flex-direction: column; gap: 8px; }
+.create-item {
+  appearance: none; font: inherit; text-align: left; border: 0;
+  background: var(--surface-2); color: var(--ink); border-radius: 18px; padding: 14px 16px;
+  display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center;
+}
+.create-item b { font-size: 15px; font-weight: 800; }
+.create-item span { grid-column: 1; font-size: 12px; color: var(--muted); }
+.create-item svg { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+
+/* ---------- 记录 ---------- */
+.month-nav { display: flex; align-items: center; gap: 6px; }
+.month-nav span { font-size: 14px; font-weight: 800; padding: 0 4px; }
+.month-nav .icon-btn { width: 34px; height: 34px; border-radius: 12px; font-size: 17px; }
+.cal-stats { gap: 8px; background: transparent; border: 0; padding: 0; border-radius: 0; }
+.cal-stats > div { background: var(--surface); border-radius: 18px; padding: 10px 12px; box-shadow: var(--shadow-card); border: 0; }
+.cal-stat-val { font-size: 18px; font-weight: 900; }
+.cal-cell { border: 0; border-radius: 12px; }
+.cal-cell.trained { background: var(--accent-soft); color: var(--accent-text); border: 0; }
+.cal-cell.today { background: var(--surface-2); border: 0; }
+.cal-cell.selected { border: 0; }
+.cal-stat-val.lime, .cal-stat-val.amber { color: var(--ink-strong); }
+.cal-card { border: 0; border-radius: 22px; box-shadow: var(--shadow-card); }
+
+/* ---------- 训练中 ---------- */
+.active-header { background: var(--bg); border-bottom: 0; padding: 12px 14px 6px; gap: 10px; }
+.active-name { font-size: 16px; font-weight: 900; }
+.watch-pill.offline { background: var(--surface-2); color: var(--muted); }
+.metric-strip { gap: 8px; }
+.metric-box {
+  background: var(--surface); border: 0; border-radius: 18px; padding: 10px 12px;
+  box-shadow: var(--shadow-card);
+  flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 0;
+}
+.metric-val { font-size: 21px; font-weight: 900; line-height: 1.15; }
+.metric-val.lime { color: var(--ink-strong); }
+.metric-label { font-size: 11px; font-weight: 700; }
+.workout-list { padding: 8px 14px 26px; }
+.ex-card { border: 0; border-radius: 24px; padding: 14px 12px 12px; box-shadow: var(--shadow-card); gap: 8px; }
+.ex-card-collapsed { padding: 12px 14px; }
+.ex-card-collapsed.all-done { background: var(--surface); border: 0; }
+.ex-name { font-size: 16px; font-weight: 900; }
+.tool-chip { border-radius: 999px; padding: 5px 10px; background: var(--surface-2); }
+.set-head { color: var(--muted); }
+.set-row { border: 0; border-radius: 16px; background: var(--surface-2); padding: 6px 8px; }
+.set-row.focused { background: var(--accent-soft); border: 0; }
+.set-row.focused::before { content: none; }
+.set-row.focused .set-idx { color: var(--accent-text); }
+.set-row.focused .val-btn { background: var(--surface); color: var(--accent-text); border: 0; font-size: 18px; font-weight: 900; padding: 9px 4px; border-radius: 12px; }
+.set-row.done { background: var(--surface-2); border: 0; }
+.set-row.done .set-idx { color: var(--ink); }
+.set-row.done .val-btn { background: transparent; }
+.set-row.warmup .set-idx { color: var(--muted); }
+.val-btn { border: 0; background: transparent; font-size: 16px; }
+.done-btn { border: 1.5px solid var(--border-strong); background: transparent; color: var(--muted); border-radius: 12px; height: 34px; }
+.done-btn.checked { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+.set-row.focused .done-btn:not(.checked) { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.add-set-btn { border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); padding: 10px; font-size: 13px; }
+.add-set-row .add-set-btn:first-child { border: 0; color: var(--ink); }
+.workout-footer-grid .btn[data-act="openRestSetting"] { background: var(--rest-soft); color: var(--rest-text); }
+
+/* Rest: a soft rest-tinted card under the workout, never a dark block */
+.rest-bar, .mini-bar { background: transparent; padding: 0 14px 14px; }
+.rest-card {
+  background: var(--rest-soft); color: var(--rest-text);
+  border: 0; border-radius: 26px; box-shadow: var(--shadow-card);
+  display: flex; flex-direction: column-reverse;
+}
+.rest-track { height: 4px; margin: 0 18px 12px; border-radius: 2px; background: color-mix(in srgb, var(--rest) 18%, transparent); overflow: hidden; }
+.rest-fill { border-radius: 2px; }
+.rest-inner { padding: 12px 12px 8px 18px; }
+.rest-time { font-size: 30px; color: var(--rest-text); }
+.rest-next { color: var(--rest-text); opacity: 0.82; }
+.rest-btns { gap: 6px; }
+.rest-btns .btn { min-width: 52px; min-height: 44px; border-radius: 999px; font-size: 14px; background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--rest-text); }
+.rest-btns .btn-amber { background: var(--rest); color: var(--rest-ink); padding: 0 16px; }
+.mini-card { background: var(--surface); border: 0; border-radius: 22px; box-shadow: var(--shadow-card); }
+
+/* ---------- Sheets ---------- */
+.sheet { border-radius: 26px 26px 0 0; }
+
+/* Volume against last time: one quiet line under the tiles */
+.active-header .vs-line { margin-top: 0; padding: 0 4px; flex-wrap: wrap; row-gap: 2px; }
+.active-header .vs-line span:last-child { margin-left: 0; flex-basis: 100%; }
+.workout-list > .tool-row .tool-link { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); border-radius: 999px; font-weight: 700; }
+.inline-timer.done-alert .inline-timer-clock { color: var(--rest-text); }
+
+/* The rest color means rest only. Other marks that used it take neutral or accent tones. */
+.set-idx.side-r { color: var(--ink-soft); }
+.val-btn.val-assist { color: var(--muted); }
+.ins-set.drop em, .ins-set.failure em { color: var(--accent-text); }
+.pg-group.down { --direction: var(--muted); }
+.sc-warning { color: var(--danger); }
+.inline-timer.done-alert { border-color: var(--accent); }
+.inline-timer.done-alert .inline-timer-clock { color: var(--accent-text); }

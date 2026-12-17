@@ -36,7 +36,7 @@ GangjiTools.register(T=>{
   }
   function menu(key){
     const n=count(key),total=courses[key].length;
-    const info=n===total?'已完成':n?'已练习 '+n+' / '+total:key==='basic'?'从开练到保存':'计划、器械与分析';
+    const info=n===total?'已完成':n?'已练习 '+n+' / '+total:key==='basic'?'从开练到保存':'计划、器械与肌群';
     return '<button type="button" class="menu-row" data-tool="tutorial" data-ref="'+key+'"><span class="learn-menu-title">'+
       icon(key==='basic'?'play':'trend')+titles[key]+'</span><span class="menu-detail">'+info+'</span>'+icon('right')+'</button>';
   }
@@ -71,7 +71,7 @@ GangjiTools.register(T=>{
     return '<header><div class="learn-brand">'+window.GangjiInsights.iconSvg(34)+'来硬的</div>'+button('exit','跳过')+'</header>'+
       '<div class="learn-scroll learn-intro">'+hero()+
       '<div class="learn-eyebrow">新手教程 · '+courses.basic.length+' 节互动练习</div><h1>记下你的第一练</h1>'+
-      '<p>跟着高亮提示，在应用里点一遍。<br>使用示例数据，不会写入训练历史。</p></div>'+
+      '<p>跟着高亮提示，在应用里点一遍。<br>使用示例数据，不会写入训练记录。</p></div>'+
       '<footer>'+button('start','开始练习'+icon('arrow'),'learn-cta')+button('advanced','我想直接看进阶教程','learn-text')+'</footer>';
   }
   function top(label,side){

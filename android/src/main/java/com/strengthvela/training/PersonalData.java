@@ -97,7 +97,7 @@ final class PersonalData {
         String sex = incoming.optString("bodySex");
         if (!preferences.contains("bodySex") && isSex(sex)) editor.putString("bodySex", sex);
         String theme = incoming.optString("theme");
-        if (!preferences.contains("theme") && AppTheme.isValid(theme)) editor.putString("theme", theme);
+        if (!preferences.contains("theme") && (AppTheme.isValid(theme) || AppTheme.AUTO.equals(theme))) editor.putString("theme", theme);
         JSONArray fields = incoming.optJSONArray("fields");
         if (fields != null && fields.length() > 0) {
             JSONArray union = new JSONArray();
@@ -305,12 +305,13 @@ final class PersonalData {
         preferences.edit().putBoolean("banter", enabled).apply();
     }
 
+    /** The saved choice: "auto" follows the system's light or dark mode. Retired theme ids read as "auto". */
     String theme() {
-        return AppTheme.of(preferences.getString("theme", AppTheme.DEFAULT_ID)).id;
+        return AppTheme.preference(preferences.getString("theme", AppTheme.AUTO));
     }
 
     void saveTheme(String id) {
-        if (!AppTheme.isValid(id)) throw new IllegalArgumentException("不支持的主题");
+        if (!AppTheme.isValid(id) && !AppTheme.AUTO.equals(id)) throw new IllegalArgumentException("不支持的主题");
         preferences.edit().putString("theme", id).apply();
     }
 

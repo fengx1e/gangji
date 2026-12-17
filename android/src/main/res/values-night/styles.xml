@@ -1,0 +1,11 @@
+<resources>
+    <!-- Before the page paints: the dark theme's background while the system is in night mode. -->
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#7C9DFF</item>
+        <item name="android:windowBackground">#0E0F11</item>
+        <item name="android:statusBarColor">#0E0F11</item>
+        <item name="android:navigationBarColor">#0E0F11</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
