@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>杠迹 · 个人补充动作</title>
+<style>
+*{box-sizing:border-box}body{background:#121514;color:#eef3ee;margin:0 auto;width:min(1120px,94%);font:15px system-ui,sans-serif}
+header,section,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding:20px 0}h1{font-size:23px;margin:0 0 4px}small{color:#a5b2ac;font-size:13px}
+button,a{font:inherit;color:#c6f982;cursor:pointer;text-decoration:none}button{border:1px solid #455345;background:#202720;border-radius:25px;padding:8px 14px}
+button:first-child{background:#c6f982;color:#111}button:hover{border-color:#cae7ad}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-bottom:20px}
+article{background:#232725;overflow:hidden;border-radius:14px}video{display:block;width:100%;aspect-ratio:1}
+h2{font-size:16px;margin:11px 14px 6px}nav{padding:0 14px 15px;font-size:13px;gap:14px}a:hover{text-decoration:underline}
+@media(max-width:900px){main{grid-template-columns:1fr 1fr}}@media(max-width:590px){main{grid-template-columns:1fr}}
+</style>
+<header><div><h1>新增动作 · <!--count--></h1><small>3 秒循环　/　30 帧每秒　/　<a href="personal-webp.zip">下载 360 动图包</a></small></div>
+<section><button id="toggle">全部暂停</button><button id="back">上一帧</button><button id="next">下一帧</button><button id="reset">同步重播</button></section></header>
+<main><!--cards--></main>
+<script>
+const videos = [...document.querySelectorAll("video")]
+const toggle = document.querySelector("#toggle")
+function label() { toggle.textContent = videos.some(v=>!v.paused) ? "全部暂停" : "一起播放" }
+function sync(play, t) {
+  for(const v of videos) {
+    v.pause()
+    v.currentTime = t
+    if(play) v.play().catch(label)
+  }
+  label()
+}
+function step(delta) {
+  const frame = Math.floor(videos[0].currentTime*30+0.0001)
+  sync(false, ((frame+delta+90)%90+0.5)/30)
+}
+for(const v of videos) for(const event of ["pause","play"]) v.addEventListener(event,label)
+toggle.onclick = () => sync(videos.every(v=>v.paused),videos[0].currentTime)
+document.querySelector("#reset").onclick = () => sync(true,0)
+document.querySelector("#next").onclick = () => step(1)
+document.querySelector("#back").onclick = () => step(-1)
+window.addEventListener("load",()=>sync(true,0))
+</script></html>

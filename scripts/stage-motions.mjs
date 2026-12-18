@@ -14,6 +14,16 @@ if (existsSync(dir)) throw Error('Use a new output directory to avoid mixing rev
 const json = file => JSON.parse(readFileSync(join(art, 'motion-coverage', file), 'utf8'))
 const review = json('review-status.json')
 const reports = new Map(json('validation/series-report.json').results.map(r => [r.key, r]))
+// Use new versions of these four existing demonstrations without inheriting old votes.
+const replacements = new Set(['crunches','decline-crunch','bodyweight-russian-twist','machine-face-pulls'])
+const supplement = join(art, 'personal-six', 'manifest.json')
+const extras = new Map()
+if (existsSync(supplement)) {
+  for (const row of JSON.parse(readFileSync(supplement, 'utf8')).results) {
+    if (extras.has(row.key)) throw Error('Duplicate supplemental motion '+row.key)
+    extras.set(row.key,row)
+  }
+}
 const window = {}
 runInNewContext(readFileSync(join(root, 'android/src/main/assets/catalog.js'), 'utf8'), {window})
 const catalog = window.EXERCISE_LIST
@@ -27,7 +37,13 @@ mkdirSync(target, {recursive:true})
 for (const {k:key, n:name} of catalog) {
   if (!/^[a-z][a-z0-9_-]{0,63}$/.test(key) || keys.has(key)) throw Error('Invalid key '+key)
   keys.add(key)
-  const item = review.entries[key], report = reports.get(key)
+  let item = review.entries[key], report = reports.get(key)
+  const supplemental = extras.has(key) && ((!item && !report) || replacements.has(key))
+  if (supplemental) {
+    report = extras.get(key)
+    if (!report.passed || report.frames !== 90 || report.name !== name) throw Error('Invalid supplemental render '+key)
+    item = {source:join('personal-six','outputs',key,key+'-720.mp4'), decode:true, stage:'queued'}
+  }
   if (!item?.source || !report?.playable || !item.decode) { missing.push(key); continue }
   const h = report.sha256
   const digest = hash('{'+Object.keys(h).sort().map(k=>JSON.stringify(k)+': '+JSON.stringify(h[k])).join(', ')+'}')
@@ -43,6 +59,7 @@ for (const {k:key, n:name} of catalog) {
     missing.push(key)
     continue
   }
+  if (supplemental && h[file] !== sha256) throw Error('Stale supplemental render '+key)
   const approved = reviewed && h[file] === sha256
   if (approved) ready.push(key)
   const path = 'assets/motions/' + key + '.webp'

@@ -5,7 +5,7 @@ window.GangjiEquipment = {
     自由重量: { db: '哑铃', bb: '杠铃套装', plate: '杠铃片', ez: '曲杆', kb: '壶铃', trap: '六角杠', safety: '安全深蹲杠', landmine: '地雷管' },
     训练架与凳: { bench: '平板凳', incline: '可调上斜凳', decline: '下斜凳', rack: '深蹲/卧推架', smith: '史密斯机', preacher: '牧师凳', pull: '单杠', dip: '双杠', captain: '举腿架', roman: '罗马椅', box: '跳箱/踏板' },
     绳索与上肢器械: { cable: '龙门架/绳索站', pulldown: '高位下拉机', lowrow: '坐姿绳索划船机', row: '胸托划船机', highrow: '高位划船机', tbar: 'T杠划船机', press: '坐姿平推机', lyingpress: '仰卧推胸机', upperpress: '上斜推胸机', lowerpress: '下斜推胸机', fly: '蝴蝶机', reverse: '反向飞鸟机', assisted: '引体/双杠助力机', shoulder: '推肩机', lateral: '侧平举机', curl: '二头弯举机', extension: '三头伸展机', dips: '坐姿臂屈伸机', pullover: '直臂下拉机', shrug: '耸肩机' },
-    腿臀与核心器械: { legpress: '倒蹬机', seatedpress: '坐姿腿举机', hack: '哈克深蹲机', quad: '腿屈伸机', seatedcurl: '坐姿腿弯举机', lyingcurl: '俯卧腿弯举机', kneelcurl: '跪姿腿弯举机', hip: '臀推机', adduct: '髋内收机', abduct: '髋外展机', kickback: '跪姿后踢腿机', calf: '站姿提踵机', seatcalf: '坐姿提踵机', donkey: '驴式提踵机', belt: '腰带深蹲机', pendulum: '钟摆深蹲机', sissy: '西斯深蹲架', hinge: '罗马尼亚硬拉机', ghd: '臀腿训练器', crunch: '卷腹机', twist: '转体机', back: '背伸机' },
+    腿臀与核心器械: { legpress: '倒蹬机', seatedpress: '坐姿腿举机', hack: '哈克深蹲机', quad: '腿屈伸机', seatedcurl: '坐姿腿弯举机', lyingcurl: '俯卧腿弯举机', kneelcurl: '跪姿腿弯举机', hip: '臀推机', adduct: '髋内收机', abduct: '髋外展机', kickback: '跪姿后踢腿机', calf: '站姿提踵机', seatcalf: '坐姿提踵机', donkey: '驴式提踵机', belt: '腰带深蹲机', pendulum: '钟摆深蹲机 / V字深蹲机', sissy: '西斯深蹲架', hinge: '罗马尼亚硬拉机', ghd: '臀腿训练器', crunch: '卷腹机', twist: '转体机', back: '背伸机' },
     小器械与功能训练: { band: '弹力带', wheel: '健腹轮', ball: '健身球', med: '药球', trx: '悬挂带', rings: '吊环', roller: '泡沫轴', massage: '筋膜球', stick: '训练棍', slide: '滑盘', wrist: '卷腕器', weight: '负重腰带', nordic: '北欧挺固定器', towel: '毛巾', bag: '背包', rope: '跳绳', battle: '战绳', climb: '攀爬绳', sled: '雪橇', sand: '沙袋', tire: '轮胎', hammer: '大锤', ladder: '敏捷梯', wallbars: '肋木架', hurdle: '小栏架' },
     有氧与场地: { treadmill: '跑步机', bike: '健身单车', bicycle: '自行车', air: '风阻单车', rower: '划船机', elliptical: '椭圆机', climber: '垂直攀爬机', stairs: '爬楼机', arc: '弧线滑步机', ski: '滑雪机', pool: '泳池' },
   },
@@ -26,9 +26,16 @@ window.GangjiEquipment = {
     'smith-machine-calf-raise': ['smith plate'],
     'deficit-deadlift': ['bb plate'],
     'gj_0109': ['db', 'med'],
+    'ex_0641': ['plate', 'db'],
+    'crunches': ['plate', 'db', 'med'],
+    'bodyweight-russian-twist': ['plate', 'db', 'kb'],
+    'decline-otis-up': ['decline plate', 'decline db'],
+    'decline-crunch': ['decline plate', 'decline db'],
+    'decline-russian-twist': ['decline plate', 'decline db'],
   },
   exercises: {
     '': [
+      'ex_0641',
       'gj_0262', 'gj_0216', 'gj_0217', 'push-up',
       'push-up-plus', 'gj_0332', 'ex_0725', 'wide-push-up',
       'archer-push-up', 'gj_0274', 'ex_0699', 'gj_0335',
@@ -222,6 +229,7 @@ window.GangjiEquipment = {
       'gj_0064', 'step-down-to-balance', 'gj_0194',
     ],
     'cable': [
+      'floor-seated-underhand-single-arm-pulldown',
       'single-arm-cable-fly', 'cable-standing-single-arm-chest-press', 'cable-chest-press', 'cable-low-to-high-fly',
       'cable-pec-fly', 'cable-high-to-low-fly', 'straight-arm-rope-pulldown-light', 'cable-single-arm-underhand-grip-row',
       'cable-supinating-row', 'straight-arm-lat-pulldown', 'cable-rope-pullover', 'cable-single-arm-neutral-grip-row',
@@ -285,7 +293,7 @@ window.GangjiEquipment = {
       'dumbbell-farmer-carry', 'gj_0087', 'dumbbell-curl', 'dumbbell-hammer-curl',
       'dumbbell-standing-single-arm-curl', 'dumbbell-standing-single-arm-hammer-curl', 'gj_0084', 'loaded-wrist-extensor-eccentric',
       'loaded-wrist-flexor-eccentric', 'dumbbell-situp', 'dumbbell-side-bend', 'dumbbell-side-plank',
-      'dumbbell-russian-twist', 'dumbbell-suitcase-carry', 'dumbbell-windmill', 'dead-bug-weighted',
+      'dumbbell-suitcase-carry', 'dumbbell-windmill', 'dead-bug-weighted',
       'gj_0353', 'gj_0354', 'kickstand-dumbbell-romanian-deadlift', 'dumbbell-alternating-forward-lunge',
       'dumbbell-goblet-alternating-curtsy-lunge', 'single-leg-dumbbell-romanian-deadlift', 'single-arm-dumbbell-snatch', 'gj_0359',
       'dumbbell-single-arm-clean-and-press', 'dumbbell-cross-body-romanian-deadlift', 'dumbbell-lateral-lunge', 'man-maker',
@@ -341,7 +349,7 @@ window.GangjiEquipment = {
       'machine-goblet-sissy-squat',
     ],
     'decline': [
-      'decline-sit-up', 'decline-crunch',
+      'decline-sit-up', 'decline-crunch', 'decline-russian-twist', 'decline-otis-up',
     ],
     'dip': [
       'parralel-bar-dips', 'parallel-bar-support-hold', 'l-sit-hold-parallel-bars', 'dip-bar-knee-raise',
@@ -414,7 +422,7 @@ window.GangjiEquipment = {
       'gj_0141', 'gj_0231', 'single-arm-kettlebell-military-press-to-side', 'two-arm-kettlebell-military-press',
       'gj_0155', 'gj_0073', 'gj_0156', 'kettlebell-farmers-carry',
       'gj_0089', 'kettlebell-curl', 'gj_0158', 'gj_0272',
-      'gj_0159', 'gj_0080', 'kettlebell-goblet-curl', 'gj_0210',
+      'gj_0159', 'gj_0080', 'kettlebell-goblet-curl',
       'turkish-get-up', 'kettlebell-turkish-get-up', 'kettlebell-suitcase-carry', 'kettlebell-windmill',
       'gj_0355', 'kettlebell-alternating-curtsy-lunge', 'gj_0283', 'gj_0360',
       'gj_0361', 'gj_0134', 'gj_0135', 'gj_0136',
@@ -475,6 +483,7 @@ window.GangjiEquipment = {
       'nordic-hamstring-curl', 'eccentric-nordic-assisted',
     ],
     'pendulum': [
+      'hammer-strength-v-squat',
       'pendulum-squat-v-squat',
     ],
     'plate': [
@@ -503,6 +512,7 @@ window.GangjiEquipment = {
       'toes-to-bar', 'gj_0107', 'hanging-knee-raises', 'gj_0234',
     ],
     'pulldown': [
+      'ex_0007',
       'lever-lateral-wide-pulldown', 'single-arm-lat-pulldown', 'gj_0112', 'wide-grip-lat-pulldown',
       'neutral-grip-lat-pulldown', 'narrow-pulldown', 'gj_0120', 'machine-pulldown',
       'lat-pulldown',
