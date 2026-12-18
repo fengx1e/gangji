@@ -83,6 +83,35 @@
       '</span></span>').join('') + '</span>';
   }
 
+  // Lists show 主/辅 and mark the chest focus as 上/下: one line in rows, one line per role in tiles.
+  // Tiles carry the short names too; CSS swaps them in when the tile is narrow.
+  const roles = { 主练: '主', 辅助: '辅' };
+  const short = {
+    胸大肌: '胸', 三角肌: '肩', 三角肌前束: '肩前束', 三角肌中束: '肩中束', 三角肌后束: '肩后束',
+    肱三头肌: '三头', 肱二头肌: '二头', 前臂肌群: '前臂', 腹直肌: '腹', 腹斜肌: '腹斜', 颈部: '颈',
+    上背部: '上背', 下背部: '下背', 斜方肌: '斜方', 臀肌: '臀', 臀大肌: '臀大', 臀中肌: '臀中', '臀中肌/外展': '臀中',
+    股四头肌: '股四', 内收肌群: '内收', 大腿内收肌: '内收', 腘绳肌: '腘绳', 小腿肌群: '小腿', 胫骨前肌: '胫前',
+    背阔肌: '背阔', 菱形肌: '菱形', 竖脊肌: '竖脊', 前锯肌: '前锯', 肩胛提肌: '肩胛提', 髋屈肌: '髋屈', 心肺耐力: '心肺'
+  };
+  function shorten(name) { return short[name] || name.replace(/(肌群|肌|部)$/, '') || name; }
+  function line(ex, esc, stack) {
+    const groups = rows(ex);
+    if (!groups.length) return '';
+    const focus = emphasis(ex);
+    const text = groups.map(([role, muscles]) => {
+      // Chest keeps its upper/lower emphasis as one character: 胸大肌（上）, short 上胸.
+      const long = muscles.map(name => name === names.chest && focus ? name + '（' + focus[0] + '）' : name);
+      const brief = muscles.map(name => name === names.chest && focus ? focus : shorten(name));
+      const full = esc(long.join('、'));
+      const cell = stack ? '<span class="m-full">' + full + '</span><span class="m-short">' +
+        esc([...new Set(brief)].join('、')) + '</span>' : full;
+      // Characters on the full line, label included; the tile's container query adds the gap and margins.
+      const fit = stack ? ' fit-' + Math.min(20, long.join('、').length + (roles[role] || role).length) : '';
+      return '<span class="muscle-role' + fit + '"><b>' + (roles[role] || role) + '</b>' + cell + '</span>';
+    });
+    return '<span class="muscle-labels muscle-line' + (stack ? ' stack' : '') + '">' + text.join('') + '</span>';
+  }
+
   function matches(ex, query) {
     if (rows(ex).some(([, muscles]) => muscles.some(name => name.includes(query)))) return true;
     const focus = emphasis(ex);
@@ -97,7 +126,7 @@
     for (const key of Object.keys(names)) if ([1,.5].includes(mapping?.[key])) valid[key]=mapping[key];
     return valid;
   }
-  const api = { rows, html, matches, names, weights };
+  const api = { rows, html, line, shorten, matches, names, weights };
   if (typeof module !== 'undefined') module.exports = api;
   else window.GangjiMuscles = api;
 })();

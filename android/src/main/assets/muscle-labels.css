@@ -23,15 +23,54 @@
 .muscle-focus { display: inline-block; }
 
 .lib-grid .lib-item-name { min-height: 0; }
-.lib-grid .muscle-labels {
+/* One line in lists; whatever does not fit is cut, the detail sheet has the rest. */
+.muscle-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.muscle-line .muscle-role { display: inline; }
+.muscle-line .muscle-role + .muscle-role { margin-left: 10px; }
+.muscle-line .muscle-role b { margin-right: 4px; }
+.muscle-line .m-short { display: none; }
+/* Tiles: 主 and 辅 on their own lines, each cut to one line. Narrow tiles (tall full-screen phones) use short names. */
+.lib-grid .lib-item { container-type: inline-size; font-size: 11px; }
+.lib-grid .muscle-line {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   margin: auto 2px 3px;
   padding-top: 5px;
   border-top: 1px solid var(--border);
-  font-size: 11px;
+  font-size: 1em;
+  text-align: left;
 }
-.lib-grid .muscle-role { gap: 4px; }
+.lib-grid .muscle-line .muscle-role {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lib-grid .muscle-line .muscle-role + .muscle-role { margin-left: 0; }
+/* Each line switches to short names only when its full names are wider than the tile (1em per character, 0.75em for the label gap and margins). */
+@container (max-width: 3.75em) { .fit-3 .m-full { display: none; } .fit-3 .m-short { display: inline; } }
+@container (max-width: 4.75em) { .fit-4 .m-full { display: none; } .fit-4 .m-short { display: inline; } }
+@container (max-width: 5.75em) { .fit-5 .m-full { display: none; } .fit-5 .m-short { display: inline; } }
+@container (max-width: 6.75em) { .fit-6 .m-full { display: none; } .fit-6 .m-short { display: inline; } }
+@container (max-width: 7.75em) { .fit-7 .m-full { display: none; } .fit-7 .m-short { display: inline; } }
+@container (max-width: 8.75em) { .fit-8 .m-full { display: none; } .fit-8 .m-short { display: inline; } }
+@container (max-width: 9.75em) { .fit-9 .m-full { display: none; } .fit-9 .m-short { display: inline; } }
+@container (max-width: 10.75em) { .fit-10 .m-full { display: none; } .fit-10 .m-short { display: inline; } }
+@container (max-width: 11.75em) { .fit-11 .m-full { display: none; } .fit-11 .m-short { display: inline; } }
+@container (max-width: 12.75em) { .fit-12 .m-full { display: none; } .fit-12 .m-short { display: inline; } }
+@container (max-width: 13.75em) { .fit-13 .m-full { display: none; } .fit-13 .m-short { display: inline; } }
+@container (max-width: 14.75em) { .fit-14 .m-full { display: none; } .fit-14 .m-short { display: inline; } }
+@container (max-width: 15.75em) { .fit-15 .m-full { display: none; } .fit-15 .m-short { display: inline; } }
+@container (max-width: 16.75em) { .fit-16 .m-full { display: none; } .fit-16 .m-short { display: inline; } }
+@container (max-width: 17.75em) { .fit-17 .m-full { display: none; } .fit-17 .m-short { display: inline; } }
+@container (max-width: 18.75em) { .fit-18 .m-full { display: none; } .fit-18 .m-short { display: inline; } }
+@container (max-width: 19.75em) { .fit-19 .m-full { display: none; } .fit-19 .m-short { display: inline; } }
+@container (max-width: 20.75em) { .fit-20 .m-full { display: none; } .fit-20 .m-short { display: inline; } }
 .sheet-body > .muscle-labels {
   flex: none;
   display: grid;

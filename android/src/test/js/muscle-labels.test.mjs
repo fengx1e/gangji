@@ -81,3 +81,26 @@ test('custom muscle mapping uses explicit weights and skips unknown keys',()=>{
   assert.deepEqual(m,{chest:1,triceps:.5});
   assert.deepEqual(rows({custom:true,assigned:true,m}),[['主练',['胸大肌']],['辅助',['肱三头肌']]]);
 });
+
+test('list labels: 主/辅, chest focus as 上/下; tiles stack the roles and carry short names', () => {
+  const { line } = require('../../main/assets/muscle-labels.js');
+  const strip = s => s.replace(/<[^>]+>/g, '');
+  const pick = (s, cls) => [...s.matchAll(new RegExp('<span class="' + cls + '">([^<]*)</span>', 'g'))].map(m => m[1]);
+  const incline = byKey('barbell-incline-bench-press');
+  assert.equal(strip(line(incline, String)), '主胸大肌（上）辅三角肌、肱三头肌');
+  assert.ok(!line(incline, String).includes('偏'));
+  assert.ok(html(incline, String).includes('偏上胸'));
+  const tile = line(incline, String, true);
+  assert.deepEqual(pick(tile, 'm-full'), ['胸大肌（上）', '三角肌、肱三头肌']);
+  assert.deepEqual(pick(tile, 'm-short'), ['上胸', '肩、三头']);
+  assert.ok(tile.includes('fit-7'));
+  assert.deepEqual(pick(line(byKey('decline-barbell-bench-press'), String, true), 'm-short'), ['下胸', '肩、三头']);
+  assert.deepEqual(pick(line(byKey('gj_0260'), String, true), 'm-full'), ['肱三头肌', '胸大肌（上）、三角肌']);
+  assert.deepEqual(pick(line(byKey('barbell-bench-press'), String, true), 'm-full'), ['胸大肌', '三角肌、肱三头肌']);
+  assert.deepEqual(pick(line(list.find(ex => ex.t === '心肺耐力'), String, true), 'm-short'), ['心肺']);
+  assert.equal(line(null, String), '');
+  for (const ex of list) {
+    const text = strip(line(ex, String, true));
+    assert.ok(!/undefined|、、/.test(text), ex.k);
+  }
+});
