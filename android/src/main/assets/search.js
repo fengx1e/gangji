@@ -3,7 +3,25 @@ GangjiTools.register(T=>{
   const {ctx,model,stats,prefs,save,btn,row,note,slot,set,show,close,esc}=T;
   let mode='',cache,recent;
   const aliases=[['蝴蝶机',/夹胸|蝴蝶/],['龙门架',/绳索|滑轮|龙门/],['绳索下压',/下压/],['潘德勒',/彭德|潘德|pendlay|潘得/i],['倒蹬',/腿举|倒蹬/],['高位下拉',/下拉/]];
+  const alternateNames = {
+    'floor-seated-underhand-single-arm-pulldown': [
+      '坐地反握单侧下拉', '坐地反握单臂下拉', '坐地反握单侧高位下拉', '坐地单侧下拉', '坐地单臂下拉',
+      '坐地单臂反握下拉', '坐地单侧反握下拉', '坐姿反握单臂下拉', '单臂反握高位下拉', '反握高位下拉（坐地单臂）'
+    ],
+    'decline-russian-twist': ['下斜俄罗斯转体', '下斜凳负重俄罗斯转体', '下斜卷腹凳俄罗斯转体', '下斜负重俄罗斯转体'],
+    'bodyweight-russian-twist': ['自重俄罗斯转体', '负重俄罗斯转体', '哑铃俄罗斯转体', '壶铃俄罗斯转体', '平地俄罗斯转体', 'dumbbell russian twist', 'kettlebell russian twist', 'bodyweight russian twist'],
+    'decline-otis-up': ['下斜奥蒂斯起身', '下斜凳奥蒂斯卷腹', '下斜卷腹凳奥蒂斯起身', '下斜凳奥提斯起身'],
+    ex_0641: ['奥蒂斯卷腹', '奥提斯起身', '负重起身'],
+    crunches: ['负重卷腹', '杠铃片卷腹', '抱片卷腹', '哑铃卷腹', '平地卷腹', 'weighted crunch'],
+    'decline-crunch': ['下斜凳卷腹', '下斜负重卷腹', '下斜凳负重卷腹'],
+    'machine-face-pulls': ['站姿绳索面拉', '绳把面拉', '三头绳面拉', '站姿面拉'],
+    ex_0007: ['交替侧下拉', '左右交替下拉', '交替下拉'],
+    'machine-dips': ['固定器械坐姿臂屈伸', '器械坐姿臂屈伸'],
+    'machine-chest-press': ['固定器械胸推', '固定器械推胸', '坐姿器械推胸'],
+    'hammer-strength-v-squat': ['悍马深蹲', '悍马机蹲', 'v字深蹲', 'v 字深蹲', 'v蹲', 'v squat']
+  };
   function matches(ex,q){
+    if(alternateNames[ex.k]?.some(name=>name.includes(q)))return true;
     if(aliases.some(([a,r])=>a.includes(q)&&r.test(ex.n+ex.en)))return true;
     return /^[a-z]+$/.test(q)&&Array.from(ex.n,c=>GangjiInitials[c]||c).join('').toLowerCase().includes(q);
   }

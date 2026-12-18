@@ -104,10 +104,10 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
 
 test('inventory explains baseline, single-equipment and combined matches',()=>{
   const count=equipment=>gyms.coverage({equipment});
-  assert.deepEqual({...count([])},{base:238,additional:0,matched:238,total:1068});
+  assert.deepEqual({...count([])},{base:239,additional:0,matched:239,total:1072});
   assert.equal(count(['db']).matched,337);
   assert.equal(count(['db','bench']).matched,393);
-  assert.equal(count(Object.values(equipment.groups).flatMap(Object.keys)).matched,1068);
+  assert.equal(count(Object.values(equipment.groups).flatMap(Object.keys)).matched,1072);
 });
 
 test('machine anatomy and loading options are independent',()=>{
@@ -217,9 +217,9 @@ test('each physical station offers only supported functions and styles',()=>{
 });
 
 test('canonical and alternative routes agree in both directions',()=>{
-  assert.equal(ix.options.size,1068);
+  assert.equal(ix.options.size,1072);
   assert.equal(ix.needsType.size,22);
-  assert.equal(Object.keys(equipment.alternatives).length,15);
+  assert.equal(Object.keys(equipment.alternatives).length,21);
   for(const key of Object.keys(equipment.alternatives))assert.ok(ix.options.has(key));
   for(const x of window.EXERCISE_LIST){
     const paths=ix.options.get(x.k);
@@ -233,6 +233,13 @@ test('canonical and alternative routes agree in both directions',()=>{
     }
   }
   const has=(k,...equipment)=>ix.filter({equipment})({k});
+  assert.ok(has('hammer-strength-v-squat','pendulum'));
+  assert.ok(!has('hammer-strength-v-squat','hack'));
+  assert.ok(has('ex_0641','plate') && has('ex_0641','db'));
+  assert.ok(has('crunches','plate') && has('crunches','db') && has('crunches','med'));
+  assert.ok(has('machine-face-pulls','cable') && has('ex_0007','pulldown'));
+  assert.ok(has('machine-chest-press','press') && !has('machine-chest-press','dips'));
+  assert.ok(has('machine-dips','dips') && !has('machine-dips','press'));
   assert.ok(has('gj_0109','db')&&has('gj_0109','med'));
   assert.ok(has('step-up','bench')&&has('step-up','box'));
   assert.ok(!has('weighted-pull-ups','weight','pull'));
@@ -243,4 +250,24 @@ test('canonical and alternative routes agree in both directions',()=>{
   assert.ok(!has('hammer-strength-high-row','row'));
   assert.equal(ix.coverage({equipment:['shrug'],loading:{shrug:'pin'}}).additional,0);
   assert.equal(ix.coverage({equipment:['shrug'],loading:{shrug:'plate'}}).additional,1);
+});
+
+test('floor cable and decline bench variants require the correct support and load',()=>{
+  const has=(k,...equipment)=>ix.filter({equipment})({k});
+  const floor='floor-seated-underhand-single-arm-pulldown';
+  assert.ok(has(floor,'cable'));
+  assert.ok(!has(floor,'pulldown')&&!has(floor,'band'));
+  assert.ok(!has('single-arm-lat-pulldown','cable'));
+  assert.match(ix.searchKey('decline'),/下斜卷腹凳/);
+  assert.ok(has('decline-russian-twist','decline'));
+  for(const gear of ['plate','bb','db']){
+    assert.ok(has('decline-otis-up','decline',gear));
+    assert.ok(!has('decline-otis-up',gear));
+    assert.ok(!has('decline-otis-up','bench',gear));
+    assert.ok(!has('decline-russian-twist','incline',gear));
+  }
+  for(const key of ['ex_0641','crunches','bodyweight-russian-twist'])assert.ok(has(key));
+  for(const key of ['decline-otis-up','decline-crunch','decline-russian-twist']){
+    assert.ok(has(key,'decline') && !has(key) && !has(key,'db','plate','bench'));
+  }
 });
