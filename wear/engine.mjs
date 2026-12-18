@@ -9,7 +9,7 @@ const loads = [400, 300, 500, 200, 150, 0]
 function fresh() {
   return { schema: 1, client: 'watch-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10),
     seq: 0, local: null, archive: [], phone: null, queue: [], retired: [], offset: 0,
-    palette: null, theme: 'volt', conflict: false }
+    palette: null, theme: 'dark', conflict: false }
 }
 
 function validate(raw) {
@@ -69,7 +69,7 @@ export default function createWatch(raw, save, transmit, render) {
     const remote = mode === 'phone'
     const s = view()
     const cur = current(s)
-    const p = resolveWatchTheme(remote ? data.theme : 'volt', remote ? data.palette : null)
+    const p = resolveWatchTheme(remote ? data.theme : 'dark', remote ? data.palette : null)
     const status = message || (writing ? '写入中' : remote ?
       (data.conflict ? '部分操作未采纳' : data.queue.length ? '待同步 · '+data.queue.length :
         online ? '手机已同步' : '等待手机') : '腕上独立')
@@ -78,6 +78,7 @@ export default function createWatch(raw, save, transmit, render) {
       ({tag,title,value,left,unit,right,main,foot,color:color || p.accent,ink:ink || p.accentInk,
         kind:'panel',meta,status,slots:[],focus:0,danger:p.danger,weight:'',count:'',detail:'',next:'',percent:0,
         card:p.card,edge:p.cardBorder,btn:p.btn,track:p.restTrack,badge:p.restBg,
+        soft:p.accentSoft,text:p.accentText,muted:p.muted,
         running:mode==='local'||(remote&&active(s)),linked:remote})
     if (broken) page = panel('来硬的','读取记录失败','请重开','','保留原数据','','','',p.danger)
     else if (menu === 'history') {
@@ -128,6 +129,7 @@ export default function createWatch(raw, save, transmit, render) {
       page = panel(status,'组间休息',timeText(Math.ceil((s.restUntil-now())/1000)),'−10','秒','+10',
         '跳过','总览',p.rest,p.restInk)
       page.kind='rest'
+      page.text=p.restText
       const remaining=Math.max(0,s.restUntil-now())
       page.percent=Math.min(100,Math.ceil(remaining*100/Math.max(1,s.restUntil-s.restStarted)))
       page.next=cur?'下一组 · '+cur.group.name:'训练进度'
@@ -211,7 +213,7 @@ export default function createWatch(raw, save, transmit, render) {
       next.queue=keep
       next.phone=state
     }
-    const repaint=(frame.theme||'volt')!==data.theme || JSON.stringify(frame.watchTheme||null)!==JSON.stringify(data.palette)
+    const repaint=(frame.theme||'dark')!==data.theme || JSON.stringify(frame.watchTheme||null)!==JSON.stringify(data.palette)
     const offset=frame.at-Date.now()
     last=Date.now()
     if (!changed && !match && !repaint && Math.abs(offset-data.offset)<2000) {
@@ -219,7 +221,7 @@ export default function createWatch(raw, save, transmit, render) {
       tick()
       return
     }
-    next.offset=offset;next.theme=frame.theme||'volt';next.palette=frame.watchTheme||null
+    next.offset=offset;next.theme=frame.theme||'dark';next.palette=frame.watchTheme||null
     commit(next,()=>{
       if (match) retry=0
       if (changed) { menu='';reps=false }

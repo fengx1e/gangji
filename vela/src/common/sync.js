@@ -10,7 +10,7 @@ const ONLINE_MS = 16000
 
 function emptyCache() {
   return { client: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 13),
-    seq: 0, state: null, pending: [], rejected: [], retired: [], offset: 0, theme: 'volt', watchTheme: null }
+    seq: 0, state: null, pending: [], rejected: [], retired: [], offset: 0, theme: 'dark', watchTheme: null }
 }
 
 class Sync {
@@ -211,7 +211,7 @@ class Sync {
       this.cache.banter = frame.banter === true
       changed = true
     }
-    const prevTheme = this.cache.theme || 'volt'
+    const prevTheme = this.cache.theme || 'dark'
     const prevPalette = this.cache.watchTheme || null
     const nextTheme = typeof frame.theme === 'string' && frame.theme ? frame.theme : prevTheme
     const hasRemotePalette = Object.prototype.hasOwnProperty.call(frame, 'watchTheme')
@@ -399,7 +399,7 @@ class Sync {
 
   state() { return this.cache.solo || preview(this.cache.state, this.cache.pending) }
 
-  theme() { return this.cache.theme || 'volt' }
+  theme() { return this.cache.theme || 'dark' }
 
   watchTheme() { return this.cache.watchTheme || null }
 

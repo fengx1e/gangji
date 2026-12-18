@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const checkOnly = process.argv.includes('--check')
 
-const WATCH_KEYS = ['card', 'cardBorder', 'btn', 'accent', 'accentInk', 'rest', 'restInk', 'restBg', 'restTrack', 'success', 'danger']
+const WATCH_KEYS = ['card', 'cardBorder', 'btn', 'accent', 'accentInk', 'accentSoft', 'accentText', 'rest', 'restInk', 'restBg', 'restText', 'restTrack', 'muted', 'success', 'danger']
 const HEX6 = /^#[0-9A-Fa-f]{6}$/
 
 function luminance(hex) {
@@ -77,7 +77,10 @@ function validateSpec(spec) {
       ['accentInk', w.accentInk, w.accent],
       ['restInk', w.restInk, w.rest],
       ['accent/card', w.accent, w.card],
+      ['accentText/accentSoft', w.accentText, w.accentSoft],
       ['rest/restBg', w.rest, w.restBg],
+      ['restText/restBg', w.restText, w.restBg],
+      ['muted/card', w.muted, w.card],
       ['success/card', w.success, w.card],
       ['danger/btn', w.danger, w.btn]
     ]
@@ -87,6 +90,9 @@ function validateSpec(spec) {
       if (r < 4.5) errors.push(`watch ${theme.id} ${label} contrast ${r.toFixed(2)} < 4.5`)
     }
   }
+  // The watch has one OLED-dark palette (saves power); every phone theme pushes the same colors.
+  const watchSig = t => WATCH_KEYS.map(k => (t.watch || {})[k]).join(',')
+  if (new Set(spec.themes.map(watchSig)).size > 1) errors.push('watch palettes must be identical: the watch is dark-only')
   if (errors.length) throw new Error('Theme validation failed:\n  - ' + errors.join('\n  - '))
   return base
 }
@@ -421,20 +427,9 @@ final class AppTheme {
     }
 
     private static Map<String, String> watch(
-            String card, String cardBorder, String btn, String accent, String accentInk,
-            String rest, String restInk, String restBg, String restTrack, String success, String danger) {
+            ${WATCH_KEYS.map(k => 'String ' + k).join(', ')}) {
         return Map.ofEntries(
-                Map.entry("card", card),
-                Map.entry("cardBorder", cardBorder),
-                Map.entry("btn", btn),
-                Map.entry("accent", accent),
-                Map.entry("accentInk", accentInk),
-                Map.entry("rest", rest),
-                Map.entry("restInk", restInk),
-                Map.entry("restBg", restBg),
-                Map.entry("restTrack", restTrack),
-                Map.entry("success", success),
-                Map.entry("danger", danger)
+${WATCH_KEYS.map(k => '                Map.entry("' + k + '", ' + k + ')').join(',\n')}
         );
     }
 
