@@ -46,3 +46,16 @@ test('mobile course library and independent watch use current IDs and names',()=
   }
   start('fixture',Date.now()).moves.forEach(verify);
 });
+
+test('every exercise, including ones added later, gets same-target replacements first',async()=>{
+  const {createRequire}=await import('node:module');
+  const S=createRequire(import.meta.url)('../../main/assets/stats.js');
+  const list=window.EXERCISE_LIST;
+  for(const x of list){
+    // Fields the ranking reads: body part, main target and the muscle weights (empty for cardio).
+    assert.ok(x.p&&x.t&&x.m,x.k+' needs p, t and m');
+    const recs=S.recommendReplacements(x.k,{catalog:list});
+    assert.ok(recs.length>=5,x.k+' has '+recs.length+' replacements');
+    if(list.some(o=>o!==x&&o.p===x.p&&o.t===x.t))assert.equal(recs[0].ex.t,x.t,x.k);
+  }
+});

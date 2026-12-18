@@ -958,8 +958,12 @@
 
   /**
    * Smart replacement recommendations for `sourceKey`.
-   * Ranks catalog `al` alternatives (with muscle/part fallback), boosts exercises trained within 90 days,
-   * filters by `equipFilter` ('' | 'other' | equipment name), and excludes/demotes exercises already in `excludeKeys`.
+   * Every catalog entry is a candidate, so a new exercise joins as soon as it has the usual fields:
+   * `p` body part, `t` main target, `m` muscle weights; `al` (hand-picked alternatives) is optional.
+   * Order: same main target, then muscle overlap, with `al` position and 90-day use as bonuses.
+   * `part`: '' keeps the source's body part (plus its `al` picks), '全部' drops the part limit, any other value
+   * limits to that part. `equipFilter`: '' | 'other' (not the source's equipment) | equipment name.
+   * Exercises in `excludeKeys` (already in the workout) only fill in when nothing else is left.
    */
   function recommendReplacements(sourceKey, opts) {
     const o = opts || {};
@@ -971,6 +975,8 @@
     const exclude = new Set(Array.from(o.excludeKeys || [], canonicalKey));
     const equipFilter = o.equipFilter || '';
     const limit = o.limit || 12;
+    const part = o.part === '全部' ? '' : (o.part || (source && source.p) || '');
+    const ownPart = !o.part || (source && o.part === source.p);
 
     const recent90 = Object.create(null);
     const lastByKey = Object.create(null);
@@ -990,54 +996,43 @@
       if (equipFilter === 'other') return !source || ex.e !== source.e;
       return ex.e === equipFilter;
     };
+    // Custom exercises without a muscle map have no real target to compare.
+    const target = source && source.t && source.t !== '自定义动作' ? source.t : '';
+    const curated = Object.create(null);
+    if (source && Array.isArray(source.al)) source.al.forEach((k, i) => { if (!(k in curated)) curated[k] = i; });
 
     const scored = [];
-    const seen = new Set();
+    const seen = new Set([sourceKey]);
     if (source) seen.add(source.k);
-    seen.add(sourceKey);
-
-    const addCandidate = (ex, baseScore, fromCurated) => {
-      if (!ex || !ex.k || seen.has(ex.k)) return;
-      if (!matchesEquip(ex)) return;
+    list.forEach((ex, order) => {
+      if (!ex || !ex.k || seen.has(ex.k) || !matchesEquip(ex)) return;
+      const pick = ex.k in curated ? curated[ex.k] : -1;
+      const inPart = !part || ex.p === part;
+      // The source's own picks may cross parts. An explicit other part shows only that part.
+      if (!inPart && !(pick >= 0 && ownPart)) return;
+      const sameTarget = !!target && ex.t === target;
+      const sim = source ? muscleOverlap(source, ex) : 0;
+      // Outside a body part, only exercises that share muscles with the source make sense.
+      if (!part && !sameTarget && !(sim > 0) && pick < 0) return;
       seen.add(ex.k);
-      const isExcluded = exclude.has(ex.k);
+      const isExcluded = exclude.has(canonicalKey(ex.k));
       const isRecent = !!recent90[ex.k];
-      const score = baseScore + (isRecent ? 25 : 0) + (isExcluded ? -120 : 0);
+      const score = (sameTarget ? 50 : 0) + sim * 40 + (pick >= 0 ? 20 + Math.max(0, 10 - pick) : 0) +
+        (isRecent ? 15 : 0) + (isExcluded ? -200 : 0);
       const reasons = [];
-      if (fromCurated) reasons.push(source && ex.t && source.t === ex.t ? '主练' + ex.t : '同模式替代');
-      else if (source && ex.t && source.t === ex.t) reasons.push('主练' + ex.t);
-      else if (source && ex.p === source.p) reasons.push('同为' + ex.p + '动作');
+      if (sameTarget) reasons.push('主练' + ex.t);
+      else if (sim >= 0.5) reasons.push('肌群相近');
+      else if (pick >= 0) reasons.push('同模式替代');
+      else if (ex.p) reasons.push('同为' + ex.p + '动作');
       if (source && ex.e && ex.e !== source.e) reasons.push('换用' + ex.e);
       else if (ex.e) reasons.push(ex.e);
       scored.push({
-        key: ex.k, ex, score, curated: fromCurated, recent: isRecent, excluded: isExcluded,
+        key: ex.k, ex, score, order, curated: pick >= 0, recent: isRecent, excluded: isExcluded,
         reason: reasons.join(' · '), last: lastByKey[ex.k] || null,
       });
-    };
+    });
 
-    // 1. Curated alternatives from catalog.js `al`
-    const al = (source && Array.isArray(source.al)) ? source.al : [];
-    for (let i = 0; i < al.length; i++) {
-      const cand = map[al[i]];
-      if (cand) addCandidate(cand, 100 - i * 4, true);
-    }
-
-    // 2. Fallback / supplement when curated candidates are sparse (custom exercise or strict equipment filter)
-    const activeCount = () => scored.filter(c => !c.excluded).length;
-    if (activeCount() < Math.min(6, limit)) {
-      const fallback = [];
-      for (const ex of list) {
-        if (!ex || !ex.k || seen.has(ex.k) || !matchesEquip(ex)) continue;
-        if (source && source.p && ex.p !== source.p) continue;
-        const sim = source ? muscleOverlap(source, ex) : 0;
-        const sameTarget = source && source.t && ex.t === source.t ? 15 : 0;
-        fallback.push({ ex, base: Math.round(sim * 45) + sameTarget + (source && ex.e !== source.e ? 5 : 0) });
-      }
-      fallback.sort((a, b) => b.base - a.base);
-      for (const f of fallback.slice(0, 24)) addCandidate(f.ex, f.base, false);
-    }
-
-    scored.sort((a, b) => b.score - a.score);
+    scored.sort((a, b) => b.score - a.score || a.order - b.order);
     const nonExcluded = scored.filter(c => !c.excluded);
     const pool = nonExcluded.length > 0 ? nonExcluded : scored;
     return pool.slice(0, limit);

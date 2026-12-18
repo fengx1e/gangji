@@ -53,7 +53,9 @@
   const STATS = window.GangjiStats;
   const T = window.GangjiTools;
   const MUSCLES = window.GangjiMuscles;
-  function muscleLabels(ex) { return MUSCLES.html(ex, esc); }
+  // Lists show the roles on one line. The detail sheet keeps the full labels, focus included.
+  function muscleLabels(ex) { return MUSCLES.line(ex, esc); }
+  function muscleDetail(ex) { return MUSCLES.html(ex, esc); }
 
   // The user's own exercises, shaped like catalog entries so lists, details and pickers treat them alike.
   let CUSTOM = Object.create(null);
@@ -700,7 +702,7 @@
         '<div class="rest-inner">' +
           '<div style="min-width:0;">' +
             '<div style="display:flex;align-items:baseline;gap:8px;">' +
-              '<span style="font-size:12px;font-weight:800;color:var(--rest);">组间休息</span>' +
+              '<span class="rest-label">组间休息</span>' +
               '<span class="rest-time tabular">' + formatDur(remain * 1000) + '</span>' +
             '</div>' +
             '<div class="rest-next">' + (cur ? ('下一组 · ' + esc(cur.group.name) + ' 第 ' + (cur.si + 1) + ' 组') : '全部组已完成') + '</div>' +
@@ -1039,6 +1041,7 @@
 
             const pace = meta.log === 'distance_time' && dist >= 400 && s[2] > 0 ? formatPace(s[2] / (dist / 1000)) : '';
             return (
+              '<div class="set-item' + (done ? ' done' : isFoc ? ' focused' : '') + '">' +
               '<div class="' + cls + '">' +
                 '<button type="button" class="set-idx tabular' + sideCls + '" data-act="focusSet" data-id="' + s[0] + '">' +
                   '<span>' + labels[si] + '</span>' +
@@ -1053,7 +1056,8 @@
                 (switchSideHint ? '<div class="set-sub-note side-next-hint">已完成左侧，请直接换右侧</div>' : '') +
               '</div>' +
               '<div class="tool-set">'+T.html('set',g,gi,s)+'</div>' +
-              (tActive ? inlineTimerHtml(tActive) : '')
+              (tActive ? inlineTimerHtml(tActive) : '') +
+              '</div>'
             );
           }).join('');
 
@@ -1082,7 +1086,7 @@
               '</div>' +
               T.html('group',w,g,gi) +
               setHeadHtml(meta, false, showTW, splitGroup) +
-              rows +
+              '<div class="set-table">' + rows + '</div>' +
               '<div class="add-set-row">' +
                 (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="addWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
                 '<button type="button" class="add-set-btn" data-act="addSet" data-gi="' + gi + '">＋ 添加一组</button>' +
@@ -1106,13 +1110,12 @@
         (ui.model.personal?.banter ? '<div id="coach" class="coach-line" role="status">' + coachLine(w, c.done, Date.now()) + '</div>' : '') +
         '<div class="metric-strip">' +
           '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(T.elapsed(w)) + '</span></div>' +
-          '<div class="metric-box"><span class="metric-label">' + metric.label + '</span><span class="metric-val lime tabular">' + metric.value.replace(" ","") + '</span></div>' +
+          '<div class="metric-box"><span class="metric-label">' + metric.label + (vs.total.previous > 0 ? ' · ' + (liveVs(vs.total) || '<span class="vs-pct down">还没开始</span>') : '') + '</span><span class="metric-val lime tabular">' + metric.value.replace(" ","") + '</span></div>' +
           '<div class="metric-box"><span class="metric-label">进度</span><span class="metric-val tabular">' + c.done + '/' + c.total + '</span></div>' +
         '</div>' +
-        (vs.total.previous > 0 ? '<div class="vs-line tabular">比上次「' + esc(w.name) + '」 ' + (liveVs(vs.total) || '<span class="vs-pct down">还没开始</span>') +
-          '<span>本次 ' + volText(vs.total.now) + ' / 上次 ' + volText(vs.total.previous) + '</span></div>' : '') +
       '</header>' +
       '<div class="scroll-pane"><div class="workout-list">' +
+        (vs.total.previous > 0 ? '<div class="vs-line tabular">比上次「' + esc(w.name) + '」<span>本次 ' + volText(vs.total.now) + ' / 上次 ' + volText(vs.total.previous) + '</span></div>' : '') +
         tools + (w.pausedAt ? '<div class="card">暂停期间不计入有效训练时长</div>' : movesHtml) +
         '<div class="workout-footer-grid">' +
           '<button type="button" class="btn btn-accent-soft" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
@@ -1294,7 +1297,7 @@
         html +=
           '<button type="button" class="lib-item" data-act="' + itemAct + '" data-key="' + esc(ex.k) +
             '"><span aria-hidden="true">' + gifHtml(ex.k, 'gif-grid') + '</span>' +
-            '<span class="lib-item-name">' + esc(ex.n) + '</span>' + muscleLabels(ex) + (ex.custom ? '<span class="custom-badge">自定义</span>' : '') + '</button>';
+            '<span class="lib-item-name">' + esc(ex.n) + '</span>' + MUSCLES.line(ex, esc, true) + (ex.custom ? '<span class="custom-badge">自定义</span>' : '') + '</button>';
       }
       html += '</div></section>';
     }
@@ -2015,7 +2018,7 @@
           '</div>' +
           '<div class="sheet-body">' +
             T.html('detail',ex) +
-            muscleLabels(ex) +
+            muscleDetail(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
               (bundledMotions.has(ex.k) ? '<div style="font-size:11px;color:var(--dim);">来硬的 · 动作演示预览，部分画面仍在校对</div>' : '') +
@@ -2156,11 +2159,20 @@
       const qTrim = (ov.query || '').trim();
       const showRecs = !!(isRep && repMove && !ov.showAll && !qTrim && STATS && STATS.recommendReplacements);
 
+      // Body part first (the source's own part leads and is the default), then equipment.
+      const srcPart = repSource && PARTS.includes(repSource.p) ? repSource.p : '';
+      ov.srcPart = srcPart;
+      const recPart = ov.recPart || srcPart || '全部';
+      const partBtn = p => '<button type="button" class="replace-chip' + (recPart === p ? ' on' : '') +
+        '" data-act="pickRecPart" data-part="' + esc(p) + '">' + esc(p === srcPart ? p + ' · 当前' : p === '全部' ? '全部部位' : p) + '</button>';
       const chipBtn = (val, label) => '<button type="button" class="replace-chip' + ((ov.equipFilter || '') === val ? ' on' : '') +
         '" data-act="pickEquip" data-equip="' + esc(val) + '">' + esc(label) + '</button>';
       const chipsHtml = showRecs
-        ? '<div class="replace-chips">' +
-            chipBtn('', '全部推荐') +
+        ? '<div class="replace-chips replace-parts">' +
+            (srcPart ? partBtn(srcPart) : '') + PARTS.filter(p => p !== srcPart).map(partBtn).join('') +
+          '</div>' +
+          '<div class="replace-chips">' +
+            chipBtn('', '全部器械') +
             (repSource && repSource.e ? chipBtn('other', '换器械') : '') +
             EQUIPS.map(eq => chipBtn(eq, eq)).join('') +
           '</div>'
@@ -2175,6 +2187,7 @@
           history: ui.model.history || [],
           excludeKeys: repExclude,
           equipFilter: ov.equipFilter || '',
+          part: ov.recPart || '',
           limit: 12
         });
         const itemsHtml = recs.length ? recs.map(r => {
@@ -2204,11 +2217,11 @@
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
             '</button>'
           );
-        }).join('') : '<div class="card" style="text-align:center;color:var(--muted);padding:20px;">当前筛选下暂无推荐动作，可切换其他器械或展开全量动作库</div>';
+        }).join('') : '<div class="card" style="text-align:center;color:var(--muted);padding:20px;">当前筛选下暂无推荐动作，可切换部位、器械或展开全量动作库</div>';
 
         bodyHtml =
           '<div class="replace-pane">' +
-            '<div class="replace-sec-head"><span>为你推荐（按肌群与动作模式匹配）</span><span class="tabular">' + recs.length + ' 个</span></div>' +
+            '<div class="replace-sec-head"><span>' + (recPart === srcPart ? '为你推荐 · 同主练肌群优先' : esc(recPart === '全部' ? '全部部位' : recPart) + ' · 按肌群相近排序') + '</span><span class="tabular">' + recs.length + ' 个</span></div>' +
             itemsHtml +
             '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">展开动作库 ▾</button>' +
           '</div>';
@@ -3326,8 +3339,19 @@
       renderOverlay();
       return;
     }
+    if (act === 'pickRecPart' && ui.overlay?.type === 'picker') {
+      ui.overlay.recPart = btn.dataset.part === ui.overlay.srcPart ? '' : btn.dataset.part;
+      ui.overlay.showAll = false;
+      renderOverlay();
+      return;
+    }
     if (act === 'pickToggleAll' && ui.overlay?.type === 'picker') {
       ui.overlay.showAll = btn.dataset.all === '1';
+      // The full library opens on the part being browsed: the chosen one, else the exercise's own.
+      if (ui.overlay.showAll) {
+        const want = ui.overlay.recPart || ui.overlay.srcPart;
+        if (want && PARTS.includes(want)) { ui.overlay.part = want; ui.overlay.limit = PAGE_SIZE; }
+      }
       renderOverlay();
       return;
     }

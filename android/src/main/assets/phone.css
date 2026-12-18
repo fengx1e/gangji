@@ -891,7 +891,7 @@ button {
   margin-top: 2px;
 }
 
-.lib-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0 9px 7px; }
+.lib-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:0 6px 7px; }
 .lib-more { display:block; width:calc(100% - 18px); margin:6px 9px 0; }
 .lib-grid .lib-item { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:7px; min-width:0; margin:0; padding:5px; text-align:center; }
 .lib-grid .gif-box { width:100%; height:auto; aspect-ratio:1; border-radius:10px; }

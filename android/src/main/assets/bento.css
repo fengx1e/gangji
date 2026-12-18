@@ -149,38 +149,56 @@
 .cal-card { border: 0; border-radius: 22px; box-shadow: var(--shadow-card); }
 
 /* ---------- 训练中 ---------- */
-.active-header { background: var(--bg); border-bottom: 0; padding: 12px 14px 6px; gap: 10px; }
-.active-name { font-size: 16px; font-weight: 900; }
+/* The header stays on screen during the whole workout, so it holds one title row and one tile row. */
+.active-header { background: var(--bg); border-bottom: 0; padding: 8px 14px 6px; gap: 8px; }
+.active-center { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.active-name { font-size: 16px; font-weight: 900; min-width: 0; }
+.watch-pill { margin-top: 0; flex: none; padding: 3px 8px; }
 .watch-pill.offline { background: var(--surface-2); color: var(--muted); }
-.metric-strip { gap: 8px; }
+.active-header .coach-line { font-size: 12px; line-height: 1.3; margin-top: -2px; }
+.metric-strip {
+  gap: 0; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-card);
+  grid-template-columns: 0.8fr 1.3fr 0.8fr;
+}
 .metric-box {
-  background: var(--surface); border: 0; border-radius: 18px; padding: 10px 12px;
-  box-shadow: var(--shadow-card);
+  background: transparent; border: 0; border-radius: 0; padding: 7px 12px; min-width: 0;
   flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 0;
 }
-.metric-val { font-size: 21px; font-weight: 900; line-height: 1.15; }
+.metric-box + .metric-box { border-left: 1px solid var(--border-subtle); }
+.metric-val { font-size: 18px; font-weight: 900; line-height: 1.2; }
 .metric-val.lime { color: var(--ink-strong); }
-.metric-label { font-size: 11px; font-weight: 700; }
-.workout-list { padding: 8px 14px 26px; }
+.metric-label { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.metric-label .vs-pct { font-size: 11px; }
+.workout-list { padding: 4px 14px 26px; }
+.workout-list > .vs-line { margin: 0; padding: 0 4px; font-size: 12px; color: var(--muted); flex-wrap: wrap; row-gap: 0; }
+.workout-list > .vs-line span:last-child { margin-left: auto; }
 .ex-card { border: 0; border-radius: 24px; padding: 14px 12px 12px; box-shadow: var(--shadow-card); gap: 8px; }
 .ex-card-collapsed { padding: 12px 14px; }
 .ex-card-collapsed.all-done { background: var(--surface); border: 0; }
 .ex-name { font-size: 16px; font-weight: 900; }
 .tool-chip { border-radius: 999px; padding: 5px 10px; background: var(--surface-2); }
+/* One table per exercise: the sets sit together, each set's notes stay on its own row. */
 .set-head { color: var(--muted); }
-.set-row { border: 0; border-radius: 16px; background: var(--surface-2); padding: 6px 8px; }
-.set-row.focused { background: var(--accent-soft); border: 0; }
+.set-table { background: var(--surface-2); border-radius: 16px; overflow: hidden; }
+.set-item + .set-item { border-top: 1px solid var(--border-subtle); }
+.set-item.focused { background: var(--accent-soft); }
+.set-row { border: 0; border-radius: 0; background: transparent; padding: 4px 8px; }
+.set-row.focused { background: transparent; border: 0; }
 .set-row.focused::before { content: none; }
 .set-row.focused .set-idx { color: var(--accent-text); }
-.set-row.focused .val-btn { background: var(--surface); color: var(--accent-text); border: 0; font-size: 18px; font-weight: 900; padding: 9px 4px; border-radius: 12px; }
-.set-row.done { background: var(--surface-2); border: 0; }
-.set-row.done .set-idx { color: var(--ink); }
-.set-row.done .val-btn { background: transparent; }
+.set-row.focused .val-btn { background: var(--surface); color: var(--accent-text); border: 0; font-size: 18px; font-weight: 900; padding: 8px 4px; border-radius: 12px; }
+.set-row.done { background: transparent; border: 0; }
+.set-row.done .set-idx { color: var(--muted); }
+.set-row.done .val-btn { background: transparent; color: var(--ink-soft); }
 .set-row.warmup .set-idx { color: var(--muted); }
 .val-btn { border: 0; background: transparent; font-size: 16px; }
-.done-btn { border: 1.5px solid var(--border-strong); background: transparent; color: var(--muted); border-radius: 12px; height: 34px; }
-.done-btn.checked { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
-.set-row.focused .done-btn:not(.checked) { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.set-item .tool-set { padding: 0 8px 5px 46px; gap: 0 4px; }
+.set-item .tool-set .tool-history, .set-item .tool-set .tool-link, .set-item .tool-set [data-tool] { padding: 2px 4px; font-size: 11px; }
+.set-item .tool-set .tool-note { margin: 0; font-size: 11px; }
+/* Pending: an empty outline. Current: an accent outline. Done: filled. Never fill a set that is not done. */
+.done-btn { border: 1.5px solid var(--border-strong); background: transparent; color: transparent; border-radius: 12px; height: 34px; }
+.done-btn.checked { background: var(--ink-strong); color: var(--bg); border-color: transparent; }
+.set-row.focused .done-btn:not(.checked) { background: transparent; color: var(--accent-text); border: 2px solid var(--accent); }
 .add-set-btn { border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); padding: 10px; font-size: 13px; }
 .add-set-row .add-set-btn:first-child { border: 0; color: var(--ink); }
 .workout-footer-grid .btn[data-act="openRestSetting"] { background: var(--rest-soft); color: var(--rest-text); }
@@ -196,6 +214,7 @@
 .rest-fill { border-radius: 2px; }
 .rest-inner { padding: 12px 12px 8px 18px; }
 .rest-time { font-size: 30px; color: var(--rest-text); }
+.rest-label { font-size: 12px; font-weight: 800; color: var(--rest-text); white-space: nowrap; flex: none; }
 .rest-next { color: var(--rest-text); opacity: 0.82; }
 .rest-btns { gap: 6px; }
 .rest-btns .btn { min-width: 52px; min-height: 44px; border-radius: 999px; font-size: 14px; background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--rest-text); }
@@ -206,9 +225,10 @@
 .sheet { border-radius: 26px 26px 0 0; }
 
 /* Volume against last time: one quiet line under the tiles */
-.active-header .vs-line { margin-top: 0; padding: 0 4px; flex-wrap: wrap; row-gap: 2px; }
-.active-header .vs-line span:last-child { margin-left: 0; flex-basis: 100%; }
-.workout-list > .tool-row .tool-link { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); border-radius: 999px; font-weight: 700; }
+.workout-list > .tool-row .tool-link { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); border-radius: 999px; font-weight: 700; padding: 8px 4px; font-size: 13px; }
+.ex-card .tool-row { margin: 0; }
+.ex-card .tool-row .tool-link { padding: 7px 4px; font-size: 13px; }
+.ex-card > .tool-note { margin: 0 2px; }
 .inline-timer.done-alert .inline-timer-clock { color: var(--rest-text); }
 
 /* The rest color means rest only. Other marks that used it take neutral or accent tones. */
