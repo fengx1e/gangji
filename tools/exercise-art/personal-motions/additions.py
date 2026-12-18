@@ -16,10 +16,25 @@ class FloorPull(PulleyBody):
     ground_contacts = ("hand.R", "trunk")
     correct_fold = PlateCore.correct_fold
 
+    def setup(self):
+        from assemblies import RADIUS
+        from hand_grip import apply_anatomical_grip
+        super().setup()
+        # Fit the four phalange chains independently to the 29 mm stirrup sleeve.
+        flexions = ((46, 52, 19), (55, 51, 22), (56, 42, 17), (50, 30, 11))
+        angles = {
+            f"finger{digit}-{joint}": (angle, 0, splay if joint == 1 else 0)
+            for digit, (chain, splay) in enumerate(zip(flexions, (-3.5, -1, 2, 5)), 2)
+            for joint, angle in enumerate(chain, 1)
+        }
+        apply_anatomical_grip(self.rig, "L", RADIUS, style="pulldown", angles_override=angles)
+        update()
+
     def config(self):
+        self.skin_patches = ("leg.L",)
         spread_hand(self.p, "R", -1)
         self.h = .094
-        self.ankles = {k: Vector((s*.154, -.724, .067)) for k,s in SIDES}
+        self.ankles = {k: Vector((s*.119, -.506, .067)) for k,s in SIDES}
         self.place(0)
         self.h += .001 - float(patch(self, "trunk")[:,2].min())
         for k,s in SIDES:
@@ -29,13 +44,13 @@ class FloorPull(PulleyBody):
         self.p.set_pelvis((0,0,self.h), pitch_deg=-17)
         self.p.set_spine(flex_x_deg=6, head_pitch_deg=-5)
         for k,s in SIDES:
-            bent_leg(self.p,k,self.ankles[k],unit(.11*s,0,1),0,.08)
+            bent_leg(self.p,k,self.ankles[k],unit(.018*s,0,1),0,.04)
         self.p.set_clavicle("L",12-15*u,7-13*u)
         self.p.set_clavicle("R",-2,0)
         update()
 
     def outlet(self, side):
-        return (.227,-.979,1.944), (0,-1,0)
+        return (.247,-.734,1.944), (0,-1,0)
 
     def free_arm(self, u):
         m = flat_frame(-1, 104)
@@ -44,24 +59,61 @@ class FloorPull(PulleyBody):
 
     def path(self, side, s, u):
         shoulder = self.joint("upperarm01",side)
-        axis = unit(-s,0,0)
-        # Thumb towards the outside, palm facing the athlete at the bottom.
         a, b = self.p.upper_arm_len, self.p.lower_arm_len
-        top = shoulder + unit(0,-.75,.76)*(.974*(a+b))
-        bottom = shoulder + Vector((.073,-.225,-.068))
+        top = shoulder + unit(.065,-.495,.87)*(.987*(a+b))
+        bottom = shoulder + Vector((.083,-.210,.039))
         wrist = top.lerp(bottom,u)
-        wrist.y -= .067*4*u*(1-u)
-        pole = unit(.415,-.36,-1)
+        wrist.y -= .059*4*u*(1-u)
+        pole = unit(.415,-.32,-1)
         elbow = solve_two_bone_ik(shoulder,wrist,a,b,pole)
-        # Let the D handle swivel. Its crossbar stays perpendicular to the forearm.
+        # Project the direction to the torso onto the plane normal to the forearm.
+        # With the thumb on the lateral end, the palm faces back towards the chest.
         aim = (wrist-elbow).normalized()
-        axis = (axis - aim*axis.dot(aim)).normalized()
+        inward = unit(-.24*s,1,0)
+        axis = aim.cross(inward).normalized()*s
         turn = palm_rotation(self.rig,side,axis,aim,s)
         pt = wrist + turn@self.offsets[side]
         return pt,axis,turn,pole
 
     def camera(self, scene):
-        frame_camera(scene,(5.8,3.25,1.66),(.035,-.503,.964),4.97,69)
+        frame_camera(scene,(5.15,3.89,1.45),(.052,-.394,.981),4.85,69)
+
+    def measure(self, u, p, ids, patches, pen, contact):
+        import bpy
+        from qa_check import signed
+        super().measure(u,p,ids,patches,pen,contact)
+        for region in ("hand.L","fore.L","upper.L"):
+            pen[region+" / knee"] = 1000*patches[region].overlap(patches["leg.L"])
+        if not hasattr(self, "digits"):
+            # Cache indices only. Each check uses the deformed skin of the current frame.
+            mesh = self.body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+            # Non-bone masks (including "body") can have weight 1 on each fingertip.
+            groups = {g.index: g.name.split("-")[0] for g in self.body.vertex_groups
+                      if g.name.startswith(("finger","metacarpal","wrist")) and g.name.endswith(".L")}
+            self.digits = {f"finger{i}": [] for i in range(1,6)}
+            for i in ids["hand.L"]:
+                weights = mesh.vertices[int(i)].groups
+                group = max((g for g in weights if g.group in groups), key=lambda g:g.weight, default=None)
+                if group and groups[group.group] in self.digits:
+                    self.digits[groups[group.group]].append(int(i))
+        for name, indices in self.digits.items():
+            gap = signed(p[indices], self.gear.grips["L"].surface).min()
+            contact[name+" / grip"] = abs(float(gap))*1000
+
+    def sample_metrics(self, p, ids):
+        from math import degrees
+        from hand_grip import _palm_frame_in_wrist_local
+        # Check the evaluated wrist and fingers, not just the requested IK rotation.
+        basis = self.rig.matrix_world.to_3x3() @ self.rig.pose.bones["wrist.L"].matrix.to_3x3()
+        _, finger, palm, _ = _palm_frame_in_wrist_local(self.rig,"L")
+        aim = self.joint("wrist","L") - self.joint("lowerarm01","L")
+        line = self.runs["L"].anchor - self.runs["L"].eye.matrix_world.translation
+        return {
+            "palm_to_body": (basis@palm).normalized().y,
+            "thumb_side_mm": 1000*(self.joint("finger2-1","L").x-self.joint("finger5-1","L").x),
+            "wrist_offset_deg": degrees(aim.angle(basis@finger)),
+            "cable_vertical_deg": degrees(line.angle(Vector((0,0,1)))),
+        }
 
 
 class DeclinePlate(PlateCore):

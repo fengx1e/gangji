@@ -40,6 +40,13 @@ def check_support(key, records):
         required = {"foot.L", "foot.R", "ground / trunk", "ground / hand.R", "grip_center.L"}
         for r in records:
             require(required <= r["contact_mm"].keys(), "Missing seated or grip contact")
+            sample = r["motion_sample"]
+            require(sample["palm_to_body"] > .8 and sample["thumb_side_mm"] > 0,
+                    f"Missing underhand grip on frame {r['frame']}")
+            require(sample["wrist_offset_deg"] < 5 and sample["cable_vertical_deg"] < 31,
+                    f"Check wrist or cable angle on frame {r['frame']}")
+            require(all(r["contact_mm"][f"finger{i} / grip"] < 2 for i in range(1,6)),
+                    f"Finger off handle on frame {r['frame']}")
             require(set(r["lines_mm"]) == {"L"} and r["sync_mm"] is not None,
                     "Expected one driven cable")
             require(r["cable_skin_hits"] == {}, "Cable intersects the body")
