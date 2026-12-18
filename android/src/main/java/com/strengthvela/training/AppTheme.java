@@ -30,18 +30,21 @@ final class AppTheme {
     }
 
     private static Map<String, String> watch(
-            String card, String cardBorder, String btn, String accent, String accentInk,
-            String rest, String restInk, String restBg, String restTrack, String success, String danger) {
+            String card, String cardBorder, String btn, String accent, String accentInk, String accentSoft, String accentText, String rest, String restInk, String restBg, String restText, String restTrack, String muted, String success, String danger) {
         return Map.ofEntries(
                 Map.entry("card", card),
                 Map.entry("cardBorder", cardBorder),
                 Map.entry("btn", btn),
                 Map.entry("accent", accent),
                 Map.entry("accentInk", accentInk),
+                Map.entry("accentSoft", accentSoft),
+                Map.entry("accentText", accentText),
                 Map.entry("rest", rest),
                 Map.entry("restInk", restInk),
                 Map.entry("restBg", restBg),
+                Map.entry("restText", restText),
                 Map.entry("restTrack", restTrack),
+                Map.entry("muted", muted),
                 Map.entry("success", success),
                 Map.entry("danger", danger)
         );
@@ -49,9 +52,9 @@ final class AppTheme {
 
     private static final Map<String, AppTheme> THEMES = Map.ofEntries(
             Map.entry("light", new AppTheme("light", 0xfff2f1ee, 0xff2f5bd3, 0xff5b3fc2, true,
-                    watch("#15171C", "#2A2E38", "#1D2027", "#7C9DFF", "#0A1430", "#A88BFF", "#180F33", "#211A38", "#2C2349", "#4CC38A", "#FF8A7E"))),
+                    watch("#15171C", "#22252C", "#1D2027", "#7C9DFF", "#0A1430", "#1C2643", "#BCCDFF", "#A88BFF", "#180F33", "#211A38", "#D2C4FF", "#2C2349", "#9A9DA5", "#4CC38A", "#FF8A7E"))),
             Map.entry("dark", new AppTheme("dark", 0xff0e0f11, 0xff7c9dff, 0xffa88bff, false,
-                    watch("#15171C", "#2A2E38", "#1D2027", "#7C9DFF", "#0A1430", "#A88BFF", "#180F33", "#211A38", "#2C2349", "#4CC38A", "#FF8A7E")))
+                    watch("#15171C", "#22252C", "#1D2027", "#7C9DFF", "#0A1430", "#1C2643", "#BCCDFF", "#A88BFF", "#180F33", "#211A38", "#D2C4FF", "#2C2349", "#9A9DA5", "#4CC38A", "#FF8A7E")))
     );
 
     static final List<String> ALL_IDS = List.of("light", "dark");

@@ -16,7 +16,7 @@ export function createProbe(raw, persist, preset=1) {
   }
   if (!saved) reset()
   function snapshot(ack) {
-    return JSON.stringify({v:VERSION,type:'state',at:Date.now(),state:saved.state,theme:'volt',ack:ack||null})
+    return JSON.stringify({v:VERSION,type:'state',at:Date.now(),state:saved.state,theme:'dark',ack:ack||null})
   }
   function apply(event) {
     const s=saved.state

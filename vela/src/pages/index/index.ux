@@ -18,7 +18,7 @@
 
     <!-- REST VIEW -->
     <div if="{{ view === 'rest' }}" class="panel panel-{{ form }}">
-      <text class="restBadge restBadge-{{ form }}" style="background-color: {{ tRestBg }}; color: {{ tRest }};">{{ restLabel }}</text>
+      <text class="restBadge restBadge-{{ form }}" style="background-color: {{ tRestBg }}; color: {{ tRestText }};">{{ restLabel }}</text>
       <text class="clock clock-{{ form }}">{{ timer }}</text>
       <text class="next next-{{ form }}">下一组 · {{ title }}</text>
       <text class="subLabel subLabel-{{ form }}">{{ nextSet }}</text>
@@ -41,15 +41,15 @@
       <text class="heading heading-{{ form }}">{{ title }}</text>
       <text class="subLabel subLabel-{{ form }}">{{ setLabel }}</text>
       <div class="metrics metrics-{{ form }}">
-        <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editWeight">
+        <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCard }};" onclick="editWeight">
           <text class="caption caption-{{ form }}">{{ leftLabel }}</text>
           <text class="value value-{{ form }}">{{ weight }}</text>
-          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">{{ leftUnit }}</text>
+          <text class="unit unit-{{ form }}" style="color: {{ tMuted }};">{{ leftUnit }}</text>
         </div>
-        <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCardBorder }};" onclick="editReps">
+        <div class="metric metric-{{ form }}" style="background-color: {{ tCard }}; border-color: {{ tCard }};" onclick="editReps">
           <text class="caption caption-{{ form }}">{{ rightLabel }}</text>
           <text class="value value-{{ form }}">{{ reps }}</text>
-          <text class="unit unit-{{ form }}" style="color: {{ tAccent }};">{{ rightUnit }}</text>
+          <text class="unit unit-{{ form }}" style="color: {{ tMuted }};">{{ rightUnit }}</text>
         </div>
       </div>
       <div if="{{ isPill }}" class="actions actions-pill">
@@ -64,11 +64,11 @@
 
     <!-- EDIT VALUE VIEW -->
     <div elif="{{ view === 'edit' }}" class="panel panel-{{ form }}">
-      <text class="editTag editTag-{{ form }}" style="color: {{ tAccent }};">{{ editTitle }} · {{ editUnit }}</text>
+      <text class="editTag editTag-{{ form }}" style="color: {{ tAccentText }};">{{ editTitle }} · {{ editUnit }}</text>
       <text class="headingSmall headingSmall-{{ form }}">{{ title }}</text>
       <div class="stepper stepper-{{ form }}">
         <text class="stepBtn stepBtn-{{ form }}" style="background-color: {{ tBtn }};" onclick="decrement">−</text>
-        <text class="editVal editVal-{{ form }}" style="color: {{ tAccent }}; background-color: {{ tCard }};" onclick="openPad">{{ editValue }}</text>
+        <text class="editVal editVal-{{ form }}" style="color: {{ tAccentText }}; background-color: {{ tAccentSoft }};" onclick="openPad">{{ editValue }}</text>
         <text class="stepBtn stepBtn-{{ form }}" style="background-color: {{ tBtn }};" onclick="increment">+</text>
       </div>
       <div if="{{ isPill }}" class="actions actions-pill">
@@ -83,7 +83,7 @@
 
     <!-- KEYPAD VIEW: type the value; weight takes one decimal -->
     <div elif="{{ view === 'pad' }}" class="padPanel padPanel-{{ form }}">
-      <text class="padValue padValue-{{ form }}" style="color: {{ tAccent }};">{{ padShown }}</text>
+      <text class="padValue padValue-{{ form }}" style="color: {{ tAccentText }};">{{ padShown }}</text>
       <div class="padRow padRow-{{ form }}">
         <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('1')">1</text>
         <text class="padKey padKey-{{ form }}" style="background-color: {{ tBtn }};" onclick="key('2')">2</text>
@@ -116,7 +116,7 @@
 
     <div elif="{{ view === 'cardio' }}" class="panel panel-{{ form }}">
       <text class="headingSmall headingSmall-{{ form }}">{{ title }}</text>
-      <text class="duration duration-{{ form }}" style="color: {{ running ? tAccent : tRest }};">{{ timer }}</text>
+      <text class="duration duration-{{ form }}" style="color: {{ running ? tAccentText : tRestText }};">{{ timer }}</text>
       <text if="{{ stepLabel }}" class="subLabel subLabel-{{ form }}" onclick="editSteps">{{ stepLabel }}</text>
       <div class="actions actions-{{ form }}">
         <text class="btn btn-{{ form }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};" onclick="toggleTimer">{{ running ? '暂停' : '继续' }}</text>
@@ -132,11 +132,11 @@
       <scroll id="wheel" class="wheel wheel-{{ form }}" scroll-y="true" bounces="false" onscroll="wheelScroll" ontouchstart="wheelTouchStart" ontouchend="wheelTouchEnd" ontouchcancel="wheelTouchEnd">
         <div class="wheelPad wheelPad-{{ form }}"></div>
         <div for="{{ wheelRows }}" class="slot slot-{{ form }}" onclick="tapSlot($idx)">
-          <div if="{{ $item.type === 'move' }}" class="{{ $idx === focus ? cardOn : cardOff }}" style="background-color: {{ $idx === focus ? tCardBorder : tCard }}; border-color: {{ $idx === focus ? tAccent : tCard }};">
+          <div if="{{ $item.type === 'move' }}" class="{{ $idx === focus ? cardOn : cardOff }}" style="background-color: {{ $idx === focus ? tAccentSoft : tCard }}; border-color: {{ $idx === focus ? tAccentSoft : tCard }};">
             <text class="{{ $idx === focus ? nameOn : nameOff }}">{{ $item.name }}</text>
-            <text class="{{ $idx === focus ? countOn : countOff }}" style="color: {{ $item.state === 'done' ? tSuccess : $item.state === 'started' ? tAccent : '#8F9AA9' }};">{{ $item.count }}</text>
+            <text class="{{ $idx === focus ? countOn : countOff }}" style="color: {{ $item.state === 'done' ? tMuted : $item.state === 'started' ? tAccentText : '#F2F2F4' }};">{{ $item.count }}</text>
           </div>
-          <text elif="{{ $item.type === 'plan' || $item.type === 'back' }}" class="{{ $idx === focus ? btnOn : btnOff }}" style="background-color: {{ $idx === focus ? tAccent : tBtn }}; color: {{ $idx === focus ? tAccentInk : '#FFFFFF' }};">{{ $item.name }}</text>
+          <text elif="{{ $item.type === 'plan' || $item.type === 'back' }}" class="{{ $idx === focus ? btnOn : btnOff }}" style="background-color: {{ $idx === focus ? tAccent : tBtn }}; color: {{ $idx === focus ? tAccentInk : '#F2F2F4' }};">{{ $item.name }}</text>
           <text elif="{{ $item.type === 'resume' || $item.type === 'finish' }}" class="{{ $idx === focus ? btnOn : btnOff }}" style="background-color: {{ tAccent }}; color: {{ tAccentInk }};">{{ $item.name }}</text>
           <text elif="{{ $item.type === 'discard' }}" class="{{ $idx === focus ? btnOn : btnOff }}" style="background-color: {{ $idx === focus ? tCardBorder : tBtn }}; color: {{ tDanger }};">{{ $item.name }}</text>
           <text else class="planHint planHint-{{ form }}">{{ $item.name }}</text>
@@ -301,18 +301,22 @@ export default {
     buzzToken: 0,
     buzzLastSec: 9999,
     buzzZeroDone: true,
-    activeTheme: 'volt',
-    tCard: '#141820',
-    tCardBorder: '#2B3340',
-    tBtn: '#1C212A',
-    tAccent: '#C8FF2E',
-    tAccentInk: '#080B08',
-    tRest: '#FF9F0A',
-    tRestInk: '#0A0C0E',
-    tRestBg: '#2B1F0B',
-    tRestTrack: '#30220D',
-    tSuccess: '#30D158',
-    tDanger: '#FF9F9D'
+    activeTheme: '',
+    tCard: '#15171C',
+    tCardBorder: '#22252C',
+    tBtn: '#1D2027',
+    tAccent: '#7C9DFF',
+    tAccentInk: '#0A1430',
+    tAccentSoft: '#1C2643',
+    tAccentText: '#BCCDFF',
+    tRest: '#A88BFF',
+    tRestInk: '#180F33',
+    tRestBg: '#211A38',
+    tRestText: '#D2C4FF',
+    tRestTrack: '#2C2349',
+    tMuted: '#9A9DA5',
+    tSuccess: '#4CC38A',
+    tDanger: '#FF8A7E'
   },
 
   onInit() {
@@ -534,10 +538,14 @@ export default {
     this.tBtn = p.btn
     this.tAccent = p.accent
     this.tAccentInk = p.accentInk
+    this.tAccentSoft = p.accentSoft
+    this.tAccentText = p.accentText
     this.tRest = p.rest
     this.tRestInk = p.restInk
     this.tRestBg = p.restBg
+    this.tRestText = p.restText
     this.tRestTrack = p.restTrack
+    this.tMuted = p.muted
     this.tSuccess = p.success
     this.tDanger = p.danger
   },
@@ -895,7 +903,7 @@ export default {
   width: 248px;
   height: 28px;
   text-align: center;
-  color: #9AA5B4;
+  color: #9A9DA5;
   font-size: 22px;
   font-weight: bold;
   lines: 1;
@@ -909,7 +917,7 @@ export default {
   justify-content: center;
 }
 
-.brandIcon { width: 80px; height: 80px; border-radius: 22px; margin-bottom: 6px; }
+.brandIcon { width: 80px; height: 80px; border-radius: 40px; margin-bottom: 6px; }
 .soloStart {
   margin-top: 18px;
   width: 280px;
@@ -959,7 +967,7 @@ export default {
   width: 301px;
   height: 34px;
   text-align: center;
-  color: #8F9AA9;
+  color: #9A9DA5;
   font-size: 24px;
   lines: 1;
   text-overflow: ellipsis;
@@ -980,8 +988,8 @@ export default {
   height: 128px;
   border-radius: 22px;
   border-width: 2px;
-  border-color: #2B3340;
-  background-color: #141820;
+  border-color: #22252C;
+  background-color: #15171C;
   flex-direction: column;
   justify-content: center;
   align-items: center;
@@ -990,7 +998,7 @@ export default {
 .caption {
   width: 120px;
   height: 26px;
-  color: #8F9AA9;
+  color: #9A9DA5;
   text-align: center;
   font-size: 21px;
 }
@@ -1008,7 +1016,7 @@ export default {
 .unit {
   width: 120px;
   height: 26px;
-  color: #C8FF2E;
+  color: #7C9DFF;
   text-align: center;
   font-size: 21px;
   font-weight: bold;
@@ -1026,20 +1034,20 @@ export default {
   width: 150px;
   height: 60px;
   border-radius: 30px;
-  background-color: #1C212A;
-  color: #E2E8F0;
+  background-color: #1D2027;
+  color: #E4E5E9;
   text-align: center;
   font-size: 28px;
   font-weight: bold;
 }
 
 .primary {
-  background-color: #C8FF2E;
-  color: #080B08;
+  background-color: #7C9DFF;
+  color: #0A1430;
 }
 
 .danger {
-  color: #FF9F9D;
+  color: #FF8A7E;
 }
 
 /* Rest View */
@@ -1047,8 +1055,8 @@ export default {
   width: 144px;
   height: 37px;
   border-radius: 16px;
-  background-color: #2B1F0B;
-  color: #FF9F0A;
+  background-color: #211A38;
+  color: #D2C4FF;
   text-align: center;
   font-size: 23px;
   font-weight: bold;
@@ -1073,8 +1081,8 @@ export default {
   center-x: 225px;
   center-y: 225px;
   radius: 215px;
-  color: #FF9F0A;
-  layer-color: #30220D;
+  color: #A88BFF;
+  layer-color: #2C2349;
   stroke-width: 14px;
   start-angle: 0deg;
   total-angle: 360deg;
@@ -1110,7 +1118,7 @@ export default {
   font-size: 27px;
   text-align: center;
   font-weight: bold;
-  color: #F2F5FA;
+  color: #F2F2F4;
   lines: 1;
   text-overflow: ellipsis;
 }
@@ -1128,7 +1136,7 @@ export default {
   width: 80px;
   height: 58px;
   border-radius: 25px;
-  background-color: #1C212A;
+  background-color: #1D2027;
   color: #FFFFFF;
   text-align: center;
   font-size: 27px;
@@ -1137,8 +1145,8 @@ export default {
 
 .restPrimary {
   width: 86px;
-  background-color: #FF9F0A;
-  color: #0A0C0E;
+  background-color: #A88BFF;
+  color: #180F33;
 }
 
 /* Pill-only rest controls: full-width skip on top, -10/+10 below */
@@ -1155,8 +1163,8 @@ export default {
   width: 410px;
   height: 102px;
   border-radius: 51px;
-  background-color: #FF9F0A;
-  color: #0A0C0E;
+  background-color: #A88BFF;
+  color: #180F33;
   text-align: center;
   font-size: 46px;
   font-weight: bold;
@@ -1174,7 +1182,7 @@ export default {
   width: 196px;
   height: 98px;
   border-radius: 49px;
-  background-color: #1C212A;
+  background-color: #1D2027;
   color: #FFFFFF;
   text-align: center;
   font-size: 44px;
@@ -1186,7 +1194,7 @@ export default {
   width: 250px;
   height: 28px;
   text-align: center;
-  color: #C8FF2E;
+  color: #7C9DFF;
   font-size: 21px;
   font-weight: bold;
 }
@@ -1205,7 +1213,7 @@ export default {
   width: 74px;
   height: 74px;
   border-radius: 37px;
-  background-color: #1C212A;
+  background-color: #1D2027;
   color: #FFFFFF;
   text-align: center;
   font-size: 38px;
@@ -1217,7 +1225,7 @@ export default {
   height: 70px;
   border-radius: 18px;
   text-align: center;
-  color: #C8FF2E;
+  color: #7C9DFF;
   font-size: 44px;
   font-weight: bold;
 }
@@ -1270,7 +1278,7 @@ export default {
   height: 56px;
   border-radius: 26px;
   text-align: center;
-  color: #E2E8F0;
+  color: #E4E5E9;
   font-size: 26px;
   font-weight: bold;
 }
@@ -1335,7 +1343,7 @@ export default {
 }
 
 .wName {
-  color: #F2F5FA;
+  color: #F2F2F4;
   font-weight: bold;
   lines: 1;
   text-overflow: ellipsis;
@@ -1395,7 +1403,7 @@ export default {
   width: 320px;
   height: 40px;
   text-align: center;
-  color: #8F9AA9;
+  color: #9A9DA5;
   font-size: 25px;
 }
 
@@ -1404,7 +1412,7 @@ export default {
   height: 24px;
   text-align: center;
   font-size: 18px;
-  color: #6B7688;
+  color: #8E919A;
   lines: 1;
   text-overflow: ellipsis;
 }
@@ -1454,7 +1462,7 @@ export default {
 .wBtnOn-rect { width: 424px; height: 110px; border-radius: 55px; font-size: 40px; }
 .wBtnOff-rect { width: 384px; height: 90px; border-radius: 45px; font-size: 32px; }
 .wCard-rect { border-width: 3px; }
-.wName-rect { color: #F2F5FA; }
+.wName-rect { color: #F2F2F4; }
 .wCount-rect { text-align: right; }
 .wBtn-rect { text-align: center; }
 .planHint-rect { width: 400px; height: 46px; font-size: 28px; }
@@ -1505,7 +1513,7 @@ export default {
 .wBtnOn-compact { width: 430px; height: 120px; border-radius: 60px; font-size: 44px; }
 .wBtnOff-compact { width: 392px; height: 100px; border-radius: 50px; font-size: 36px; }
 .wCard-compact { border-width: 3px; }
-.wName-compact { color: #F2F5FA; }
+.wName-compact { color: #F2F2F4; }
 .wCount-compact { text-align: right; }
 .wBtn-compact { text-align: center; }
 .planHint-compact { width: 400px; height: 52px; font-size: 30px; }

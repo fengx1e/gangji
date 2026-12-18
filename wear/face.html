@@ -7,27 +7,28 @@
 html,body,main{width:100%;height:100%;margin:0;background:#000;color:white;overflow:hidden}
 body{font-family:system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
 main,section,button.metric{display:flex;flex-direction:column;align-items:center;justify-content:center}
-main{position:relative;--accent:#c8ff2e;--ink:#080b08;--card:#141820;--edge:#2b3340;--btn:#1c212a}
+main{position:relative;--accent:#7c9dff;--ink:#0a1430;--card:#15171c;--edge:#22252c;--btn:#1d2027;--soft:#1c2643;--text:#bccdff;--muted:#9a9da5}
 [hidden],button:empty{display:none!important}
 section{width:100%;z-index:1}
 button,div,header,small,strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-button{outline:none;border:0;font:inherit;padding:0;color:#e2e8f0;font-weight:700;background:var(--btn);border-radius:50vmin;cursor:pointer}
+button{outline:none;border:0;font:inherit;padding:0;color:#e4e5e9;font-weight:700;background:var(--btn);border-radius:50vmin;cursor:pointer}
 button:active{filter:brightness(1.4);transform:scale(.96)}
 button:focus-visible{outline:1px solid white;outline-offset:-2px}
 button.plain{background:none;border-radius:0}
 header{font-size:8vmin;font-weight:700;width:68%;line-height:1.32}
-#meta{font-size:4.7vmin;color:#9aa5b4;width:62%;height:7vmin;margin-bottom:1.2vmin}
-small{font-size:5.1vmin;color:#8f9aa9;width:70%;line-height:1.4}
+#meta{font-size:4.7vmin;color:var(--muted);width:62%;height:7vmin;margin-bottom:1.2vmin}
+small{font-size:5.1vmin;color:var(--muted);width:70%;line-height:1.4}
 .row{display:flex;align-items:center;justify-content:space-between;width:68%;margin-top:2vmin}
 .row button,#main{height:13.5vmin;font-size:6vmin;width:47.5%}
 button.primary{background:var(--accent);color:var(--ink)}
 .metrics{width:72.5%;margin:1.6vmin 0 .6vmin}
-.metrics button.metric{height:28vmin;width:48%;background:var(--card);border:.42vmin solid var(--edge);border-radius:5vmin;color:white}
-.metric span,.metric b{font-size:4.6vmin;line-height:1.25;color:#8f9aa9;font-weight:400}
-.metric b,.accent{color:var(--accent);font-weight:700}
+.metrics button.metric{height:28vmin;width:48%;background:var(--card);border:0;border-radius:5vmin;color:white}
+.metric span,.metric b{font-size:4.6vmin;line-height:1.25;color:var(--muted);font-weight:400}
+.metric b{font-weight:700}
+.accent{color:var(--text);font-weight:700}
 .metric strong{font-size:10.2vmin;line-height:1.2;letter-spacing:-.045em}
 .metric strong.long{font-size:8.9vmin}
-#badge{height:8vmin;line-height:8vmin;background:var(--badge);color:var(--accent);padding:0 4vmin;font-size:4.8vmin;border-radius:8vmin}
+#badge{height:8vmin;line-height:8vmin;background:var(--badge);color:var(--text);padding:0 4vmin;font-size:4.8vmin;border-radius:8vmin}
 #timer{font-size:17vmin;line-height:1.15;color:white;letter-spacing:-.04em}
 #next{font-size:5.8vmin;font-weight:bold;width:72%}
 #rest .row{width:62%}
@@ -38,7 +39,7 @@ svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
 #edit header{font-size:6.6vmin;margin:1vmin 0}
 #edit .step{margin:3vmin 0}
 #edit .step button{width:23.5%;height:16vmin;font-size:8vmin}
-#edit .step .accent{width:50%;font-size:9vmin;background:var(--card);border-radius:4vmin}
+#edit .step .accent{width:50%;font-size:9vmin;background:var(--soft);border-radius:4vmin}
 #pad .row{margin:0;width:64%;height:13vmin}
 #pad .row button{width:31%;height:11.8vmin;border-radius:4vmin;font-size:6.6vmin}
 #pad .bottom{width:54%}
@@ -50,7 +51,7 @@ svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
 #panel .row button.plain{width:50%;font-size:5.4vmin}
 #panel #main{width:66%}
 #tag,#foot{width:60%;font-size:5.1vmin;height:9vmin}
-#foot{margin-top:1vmin;color:#c3cdd8}
+#foot{margin-top:1vmin;color:#c9cbd1}
 #value{font-size:12vmin;line-height:1.16;letter-spacing:-.03em}
 #panel header{margin:1vmin 0}
 @media(max-aspect-ratio:94/100){
@@ -117,10 +118,10 @@ svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
 #wheel::-webkit-scrollbar{display:none}
 .slot{display:flex;align-items:center;justify-content:center;flex:none;scroll-snap-align:center}
 .slot button{background:var(--card);padding:0 4vw;opacity:.62}
-.slot.focus button{opacity:1;background:var(--edge)}
+.slot.focus button{opacity:1;background:var(--soft)}
 .slot button.resume,.slot button.finish{background:var(--accent);color:var(--ink)}
 .slot button.discard{color:var(--danger)}
-.slot.focus button.move{border:.5vw solid var(--accent)}
+.slot.focus button.move{color:white}
 /*VELA*/
 #meta,.actions,#edit header,#pad .bottom{margin:0}
 #badge{padding:0;line-height:1}
@@ -136,7 +137,7 @@ html[data-form=pill] #meta{font-size:8vw}
 html[data-form=pill] #edit .step button.accent{font-size:11vw}
 html[data-form=round] #group .metric strong.long{font-size:9vw}
 html #meta{margin-bottom:1.4vw}
-#status{color:#8f9aa9;font-weight:400;margin-top:1.4vw}
+#status{color:var(--muted);font-weight:400;margin-top:1.4vw}
 #confirm small{margin:1vw 0 4vw}
 html[data-form=pill] #edit small{font-size:7.7vw}
 html[data-form=pill] #confirm small{font-size:7.5vw}
@@ -276,7 +277,7 @@ const watch=createWatch(raw,(data,done)=>{
     if(el.textContent!==text)el.textContent=text
     if(el.dataset.text==='weight')el.classList.toggle('long',text.length>4)
   }
-  for(const k of ['ink','card','edge','track','btn','badge','danger'])root.style.setProperty('--'+k,p[k])
+  for(const k of ['ink','card','edge','track','btn','badge','danger','soft','text','muted'])if(p[k])root.style.setProperty('--'+k,p[k])
   root.style.setProperty('--accent',p.color)
   document.querySelector('svg').toggleAttribute('hidden',p.kind!=='rest')
   document.querySelector('#progress').setAttribute('stroke-dasharray',p.percent+' 100')

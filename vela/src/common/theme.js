@@ -1,32 +1,40 @@
 // Generated from themes/themes.json via scripts/sync-themes.mjs.
 export const DEFAULT_THEME = "light"
-export const PALETTE_KEYS = ["card","cardBorder","btn","accent","accentInk","rest","restInk","restBg","restTrack","success","danger"]
+export const PALETTE_KEYS = ["card","cardBorder","btn","accent","accentInk","accentSoft","accentText","rest","restInk","restBg","restText","restTrack","muted","success","danger"]
 const HEX6 = /^#[0-9A-Fa-f]{6}$/
 
 const PALETTES = {
   "light": {
     card: "#15171C",
-    cardBorder: "#2A2E38",
+    cardBorder: "#22252C",
     btn: "#1D2027",
     accent: "#7C9DFF",
     accentInk: "#0A1430",
+    accentSoft: "#1C2643",
+    accentText: "#BCCDFF",
     rest: "#A88BFF",
     restInk: "#180F33",
     restBg: "#211A38",
+    restText: "#D2C4FF",
     restTrack: "#2C2349",
+    muted: "#9A9DA5",
     success: "#4CC38A",
     danger: "#FF8A7E"
   },
   "dark": {
     card: "#15171C",
-    cardBorder: "#2A2E38",
+    cardBorder: "#22252C",
     btn: "#1D2027",
     accent: "#7C9DFF",
     accentInk: "#0A1430",
+    accentSoft: "#1C2643",
+    accentText: "#BCCDFF",
     rest: "#A88BFF",
     restInk: "#180F33",
     restBg: "#211A38",
+    restText: "#D2C4FF",
     restTrack: "#2C2349",
+    muted: "#9A9DA5",
     success: "#4CC38A",
     danger: "#FF8A7E"
   }

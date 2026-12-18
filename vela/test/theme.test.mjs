@@ -51,8 +51,9 @@ test('phone-pushed watchTheme applies brand-new themes without RPK update and ig
     danger: '#FB7185'
   }
   const resolved = resolveWatchTheme('future-violet', custom)
-  assert.deepEqual(resolved, custom)
-  assert.notEqual(paletteSignature('future-violet', custom), paletteSignature('volt', null))
+  // An older phone sends only the original keys; the newer tint keys keep the built-in dark values.
+  assert.deepEqual(resolved, Object.assign({}, resolveWatchTheme(DEFAULT_THEME), custom))
+  assert.notEqual(paletteSignature('future-violet', custom), paletteSignature('dark', null))
 
   // Malformed entries are ignored while valid entries still override the fallback.
   assert.equal(sanitizeWatchPalette({ accent: 'javascript:alert(1)', card: '#123' }), null)
