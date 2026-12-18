@@ -23,13 +23,14 @@ window.GangjiGymIndex = (() => {
   }
 
   const aliases = {
+    decline:'下斜卷腹凳 下斜仰卧起坐凳 腹肌板',
     incline:'可调凳 上斜凳', rack:'卧推架 深蹲架', cable:'龙门架 绳索站', legpress:'腿举机 倒蹬机',
     pull:'引体向上', trx:'TRX', bb:'杠铃', bike:'动感单车', db:'哑铃', fly:'夹胸机 蝴蝶夹胸 pec fly',
     reverse:'反向蝴蝶机 后束 rear delt', curl:'肱二头肌 牧师凳弯举 二头机 biceps',
     extension:'肱三头肌 三头机 triceps', adduct:'内收机 夹腿机', abduct:'外展机 开腿机',
     press:'器械推胸 平板推胸机 水平推胸机 坐姿推胸机', lyingpress:'平躺卧推机 器械卧推',
     row:'器械划船机 分动式划船 坐姿划船', highrow:'高位分动划船 分动式高位划船 high row',
-    dips:'坐姿下压 双杠臂屈伸', hinge:'硬拉机'
+    dips:'坐姿下压 双杠臂屈伸', pendulum:'悍马机深蹲 V 字深蹲 V-Squat', hinge:'硬拉机'
   };
   const searchKey = code=>(labels[code]+' '+(aliases[code]||'')).toLowerCase();
   function searchText(station) {
