@@ -44,8 +44,13 @@ def check_support(key, records):
             require(sample["post_height_m"] > .45 and sample["post_forward_m"] > .35
                     and sample["post_wrist_deg"] < 10 and "ground / hand.R" not in r["contact_mm"],
                     f"Missing forward post support on frame {r['frame']}")
-            require(sample["palm_to_body"] > .90 and sample["thumb_side_mm"] > 0,
-                    f"Missing underhand grip on frame {r['frame']}")
+            require(sample["post_index_below_pinky_mm"] > 40
+                    and sample["post_thumb_below_center_mm"] > 10,
+                    f"Expected thumb-down grip on the fixed post on frame {r['frame']}")
+            require(sample["pull_palm_medial"] > .95
+                    and abs(sample["pull_palm_fore_aft"]) < .15
+                    and sample["pull_index_behind_pinky_mm"] > 40,
+                    f"Expected neutral grip on the moving handle on frame {r['frame']}")
             for side in ("L", "R"):
                 require(70 < r["joints"]["knee_" + side] < 105
                         and 20 < r["joints"]["hip_abd_" + side] < 40,

@@ -6,7 +6,7 @@ from bench_mat import Decline
 from freebody import rot
 from plate_core import PlateCore
 from pulley_body import PulleyBody
-from rigging import SIDES, palm_rotation, solve
+from rigging import SIDES, grip_axis, palm_rotation, solve
 from static_pose import solve_two_bone_ik
 from studio import frame_camera, update
 from variants import patch
@@ -77,13 +77,16 @@ class FloorPull(PulleyBody):
                         (sign*.202,.056,height), parent=root)
 
         # Fixed front post for the other hand. Only the stirrup drives the stack.
-        self.post_grip("R", (-.123, -.452, .557), (-.174, -.54), upright=True)
+        if self.params["support_grip"] != "thumb_down" or self.grip != "neutral":
+            raise ValueError("Expected reverse grip on the post and neutral grip on the cable")
+        self.post_grip("R", (-.123, -.452, .54), (-.174, -.54),
+                       axis=unit(0, 0, 1), upright=True)
 
     def free_arm(self, u):
-        # Fit the supporting wrist to the vertical grip with the thumb up.
+        # Fit the supporting wrist to the vertical grip with the thumb down.
         side, pos, axis, offset = self.brace
         shoulder = self.joint("upperarm01", side)
-        pole = unit(-1, .2, -.15)
+        pole = unit(-1, .2, .015)
         aim = pos - shoulder
         for _ in range(6):
             turn = palm_rotation(self.rig, side, axis, aim, -1)
@@ -105,17 +108,15 @@ class FloorPull(PulleyBody):
         wrist.y -= .059*4*u*(1-u)
         pole = unit(.36,-.27,-1)
         elbow = solve_two_bone_ik(shoulder,wrist,a,b,pole)
-        # Project the direction to the torso onto the plane normal to the forearm.
-        # With the thumb on the lateral end, the palm faces back towards the chest.
+        # Neutral pulling hand: palm faces medially, handle runs front to back.
         aim = (wrist-elbow).normalized()
-        inward = unit(-.035*s,1,0)
-        axis = aim.cross(inward).normalized()*s
+        axis = grip_axis(aim, self.grip, s)
         turn = palm_rotation(self.rig,side,axis,aim,s)
         pt = wrist + turn@self.offsets[side]
         return pt,axis,turn,pole
 
     def camera(self, scene):
-        frame_camera(scene,(6,1.92,1.58),(0,-.245,1.01),4.98,69)
+        frame_camera(scene,(6,1.42,1.58),(0,-.245,1.01),4.98,69)
 
     def measure(self, u, p, ids, patches, pen, contact):
         import bpy
@@ -160,8 +161,11 @@ class FloorPull(PulleyBody):
             "post_wrist_deg": degrees(arm_r.angle(support@fingers_r)),
             "post_height_m": post.z,
             "post_forward_m": self.joint("upperarm01","R").y - post.y,
-            "palm_to_body": (basis@palm).normalized().y,
-            "thumb_side_mm": 1000*(self.joint("finger2-1","L").x-self.joint("finger5-1","L").x),
+            "post_index_below_pinky_mm": 1000*(self.joint("finger5-1","R").z-self.joint("finger2-1","R").z),
+            "post_thumb_below_center_mm": 1000*(post.z-self.joint("finger1-3","R").z),
+            "pull_palm_medial": -(basis@palm).normalized().x,
+            "pull_palm_fore_aft": (basis@palm).normalized().y,
+            "pull_index_behind_pinky_mm": 1000*(self.joint("finger2-1","L").y-self.joint("finger5-1","L").y),
             "wrist_offset_deg": degrees(aim.angle(basis@finger)),
             "cable_vertical_deg": degrees(line.angle(Vector((0,0,1)))),
         }

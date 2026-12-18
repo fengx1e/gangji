@@ -99,7 +99,7 @@ test('alternate names and initials find the restored rows without conflating mov
 test('floor and decline variations preserve the old forms and history keys',()=>{
   const floor=active.get('floor-seated-underhand-single-arm-pulldown');
   assert.equal(floor.sd,'single');
-  assert.match(floor.s.join(''),/坐在地面.*反握.*掌心朝向自己.*另一手握住身前的固定立杆.*换另一侧/);
+  assert.match(floor.s.join(''),/坐在地面.*支撑手拇指朝下.*反握身前的固定立杆.*发力手侧握绳索把手.*掌心朝向身体中线.*换另一侧/);
   assert.match(active.get('single-arm-lat-pulldown').s.join(''),/膝垫/);
   for(const key of ['decline-otis-up','decline-russian-twist','decline-crunch']){
     const row=active.get(key);

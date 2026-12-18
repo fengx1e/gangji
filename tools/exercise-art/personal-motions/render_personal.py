@@ -35,7 +35,7 @@ def new_exercise(key):
     if key=="floor-seated-underhand-single-arm-pulldown":
         ex.scene="坐地单臂高位下拉"
         ex.weights={"lats":1,"biceps":.5,"forearm":.5}
-        p.update(grip="supinated",support="floor_mat",machine_layout="cable_station",arm_path="diagonal")
+        p.update(grip="neutral",support_grip="thumb_down",support="floor_mat",machine_layout="cable_station",arm_path="diagonal")
     elif key in ("decline-otis-up","decline-russian-twist","decline-crunch","bodyweight-russian-twist"):
         ex.asset_group="small_props"
         p.update(equipment="plate",grip="neutral")
