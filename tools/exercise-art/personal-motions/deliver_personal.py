@@ -41,9 +41,13 @@ def check_support(key, records):
         for r in records:
             require(required <= r["contact_mm"].keys(), "Missing seated or grip contact")
             sample = r["motion_sample"]
-            require(sample["palm_to_body"] > .8 and sample["thumb_side_mm"] > 0,
+            require(sample["palm_to_body"] > .90 and sample["thumb_side_mm"] > 0,
                     f"Missing underhand grip on frame {r['frame']}")
-            require(sample["wrist_offset_deg"] < 5 and sample["cable_vertical_deg"] < 31,
+            for side in ("L", "R"):
+                require(70 < r["joints"]["knee_" + side] < 105
+                        and 20 < r["joints"]["hip_abd_" + side] < 40,
+                        f"Expected bent, separated legs on frame {r['frame']}")
+            require(sample["wrist_offset_deg"] < 5 and sample["cable_vertical_deg"] < 13,
                     f"Check wrist or cable angle on frame {r['frame']}")
             require(all(r["contact_mm"][f"finger{i} / grip"] < 2 for i in range(1,6)),
                     f"Finger off handle on frame {r['frame']}")

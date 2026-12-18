@@ -34,49 +34,73 @@ class FloorPull(PulleyBody):
         self.skin_patches = ("leg.L",)
         spread_hand(self.p, "R", -1)
         self.h = .094
-        self.ankles = {k: Vector((s*.119, -.506, .067)) for k,s in SIDES}
+        # Plant the feet on either side of the narrow tower, clear of its base.
+        self.ankles = {k: Vector((s*.35, -.59, .067)) for k,s in SIDES}
         self.place(0)
         self.h += .001 - float(patch(self, "trunk")[:,2].min())
         for k,s in SIDES:
             self.ankles[k].z += .001 - float(patch(self, "foot."+k)[:,2].min())
 
     def place(self, u):
-        self.p.set_pelvis((0,0,self.h), pitch_deg=-17)
+        self.p.set_pelvis((0,0,self.h), pitch_deg=-23)
         self.p.set_spine(flex_x_deg=6, head_pitch_deg=-5)
         for k,s in SIDES:
-            bent_leg(self.p,k,self.ankles[k],unit(.018*s,0,1),0,.04)
+            bent_leg(self.p,k,self.ankles[k],unit(.36*s,0,1),0,.28)
         self.p.set_clavicle("L",12-15*u,7-13*u)
         self.p.set_clavicle("R",-2,0)
         update()
 
     def outlet(self, side):
-        return (.247,-.734,1.944), (0,-1,0)
+        return (0,-.408,1.944), (0,-1,0)
+
+    def construct(self):
+        super().construct()
+        # Bridge the carriage rails to the uprights behind the pulley.
+        run = self.runs["L"]
+        root = run.stack.parent
+        # Align the high outlet with the working shoulder, leaving the stack
+        # between the feet. Move the physical wheel and its cable exit together.
+        offset = Vector((.19, .145, 0))
+        carriage = [part for part in root.children
+                    if part.name.startswith(("Cable trolley", "Pulley rim", "Pulley axle"))]
+        if len(carriage) != 3:
+            raise ValueError("Expected trolley, pulley rim and axle on the single stack")
+        for part in carriage:
+            part.location += offset
+        run.anchor += offset
+        height = run.anchor.z
+        self.pf.box("Pulley crosspiece", (.426,.04,.062), (0,.113,height), parent=root)
+        self.pf.box("Pulley extension", (.072,offset.y,.062),
+                    (offset.x,.113 + offset.y/2,height), parent=root)
+        for _, sign in SIDES:
+            self.pf.box("Rail bracket", (.04,.112,.062),
+                        (sign*.202,.056,height), parent=root)
 
     def free_arm(self, u):
         m = flat_frame(-1, 104)
-        self.palm("R", Vector((-.313,.100,.0274)), unit(-1,.75,0),
+        self.palm("R", Vector((-.30,.189,.0274)), unit(-1,.75,0),
                   m @ unit(0,-1,0), m @ unit(0,0,-1), True)
 
     def path(self, side, s, u):
         shoulder = self.joint("upperarm01",side)
         a, b = self.p.upper_arm_len, self.p.lower_arm_len
-        top = shoulder + unit(.065,-.495,.87)*(.987*(a+b))
-        bottom = shoulder + Vector((.083,-.210,.039))
+        top = shoulder + unit(.055,-.385,.92)*(.987*(a+b))
+        bottom = shoulder + Vector((.067,-.205,.045))
         wrist = top.lerp(bottom,u)
         wrist.y -= .059*4*u*(1-u)
-        pole = unit(.415,-.32,-1)
+        pole = unit(.36,-.27,-1)
         elbow = solve_two_bone_ik(shoulder,wrist,a,b,pole)
         # Project the direction to the torso onto the plane normal to the forearm.
         # With the thumb on the lateral end, the palm faces back towards the chest.
         aim = (wrist-elbow).normalized()
-        inward = unit(-.24*s,1,0)
+        inward = unit(-.035*s,1,0)
         axis = aim.cross(inward).normalized()*s
         turn = palm_rotation(self.rig,side,axis,aim,s)
         pt = wrist + turn@self.offsets[side]
         return pt,axis,turn,pole
 
     def camera(self, scene):
-        frame_camera(scene,(5.15,3.89,1.45),(.052,-.394,.981),4.85,69)
+        frame_camera(scene,(5.84,2.92,1.58),(0,-.245,1.02),4.98,69)
 
     def measure(self, u, p, ids, patches, pen, contact):
         import bpy
