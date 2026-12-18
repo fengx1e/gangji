@@ -37,10 +37,13 @@ def check_otis_press(records):
 
 def check_support(key, records):
     if key == "floor-seated-underhand-single-arm-pulldown":
-        required = {"foot.L", "foot.R", "ground / trunk", "ground / hand.R", "grip_center.L"}
+        required = {"foot.L", "foot.R", "ground / trunk", "grip_center.R", "grip_surface.R", "grip_center.L"}
         for r in records:
             require(required <= r["contact_mm"].keys(), "Missing seated or grip contact")
             sample = r["motion_sample"]
+            require(sample["post_height_m"] > .45 and sample["post_forward_m"] > .35
+                    and sample["post_wrist_deg"] < 10 and "ground / hand.R" not in r["contact_mm"],
+                    f"Missing forward post support on frame {r['frame']}")
             require(sample["palm_to_body"] > .90 and sample["thumb_side_mm"] > 0,
                     f"Missing underhand grip on frame {r['frame']}")
             for side in ("L", "R"):
@@ -49,7 +52,8 @@ def check_support(key, records):
                         f"Expected bent, separated legs on frame {r['frame']}")
             require(sample["wrist_offset_deg"] < 5 and sample["cable_vertical_deg"] < 13,
                     f"Check wrist or cable angle on frame {r['frame']}")
-            require(all(r["contact_mm"][f"finger{i} / grip"] < 2 for i in range(1,6)),
+            require(all(r["contact_mm"][f"finger{i} / {target}"] < 2
+                        for i in range(1,6) for target in ("grip", "post")),
                     f"Finger off handle on frame {r['frame']}")
             require(set(r["lines_mm"]) == {"L"} and r["sync_mm"] is not None,
                     "Expected one driven cable")

@@ -3,17 +3,17 @@ import numpy as np
 from mathutils import Vector
 from batch_templates import bent_leg, unit
 from bench_mat import Decline
-from freebody import flat_frame, rot, spread_hand
+from freebody import rot
 from plate_core import PlateCore
 from pulley_body import PulleyBody
-from rigging import SIDES, palm_rotation
+from rigging import SIDES, palm_rotation, solve
 from static_pose import solve_two_bone_ik
 from studio import frame_camera, update
 from variants import patch
 
 
 class FloorPull(PulleyBody):
-    ground_contacts = ("hand.R", "trunk")
+    ground_contacts = ("trunk",)
     correct_fold = PlateCore.correct_fold
 
     def setup(self):
@@ -27,12 +27,12 @@ class FloorPull(PulleyBody):
             for digit, (chain, splay) in enumerate(zip(flexions, (-3.5, -1, 2, 5)), 2)
             for joint, angle in enumerate(chain, 1)
         }
-        apply_anatomical_grip(self.rig, "L", RADIUS, style="pulldown", angles_override=angles)
+        for side, _ in SIDES:
+            apply_anatomical_grip(self.rig, side, RADIUS, style="pulldown", angles_override=angles)
         update()
 
     def config(self):
-        self.skin_patches = ("leg.L",)
-        spread_hand(self.p, "R", -1)
+        self.skin_patches = ("leg.L", "leg.R")
         self.h = .094
         # Plant the feet on either side of the narrow tower, clear of its base.
         self.ankles = {k: Vector((s*.35, -.59, .067)) for k,s in SIDES}
@@ -47,7 +47,7 @@ class FloorPull(PulleyBody):
         for k,s in SIDES:
             bent_leg(self.p,k,self.ankles[k],unit(.36*s,0,1),0,.28)
         self.p.set_clavicle("L",12-15*u,7-13*u)
-        self.p.set_clavicle("R",-2,0)
+        self.p.set_clavicle("R",6,11)
         update()
 
     def outlet(self, side):
@@ -76,16 +76,31 @@ class FloorPull(PulleyBody):
             self.pf.box("Rail bracket", (.04,.112,.062),
                         (sign*.202,.056,height), parent=root)
 
+        # Fixed front post for the other hand. Only the stirrup drives the stack.
+        self.post_grip("R", (-.123, -.452, .557), (-.174, -.54), upright=True)
+
     def free_arm(self, u):
-        m = flat_frame(-1, 104)
-        self.palm("R", Vector((-.30,.189,.0274)), unit(-1,.75,0),
-                  m @ unit(0,-1,0), m @ unit(0,0,-1), True)
+        # Fit the supporting wrist to the vertical grip with the thumb up.
+        side, pos, axis, offset = self.brace
+        shoulder = self.joint("upperarm01", side)
+        pole = unit(-1, .2, -.15)
+        aim = pos - shoulder
+        for _ in range(6):
+            turn = palm_rotation(self.rig, side, axis, aim, -1)
+            wrist = pos - turn @ offset
+            elbow = solve_two_bone_ik(shoulder, wrist, self.p.upper_arm_len, self.p.lower_arm_len, pole)
+            aim = wrist - elbow
+        solve(self.p, side, wrist, turn, pole)
+        goal = self.goals[side]
+        goal.location = wrist - pos
+        goal.rotation_mode = "QUATERNION"
+        goal.rotation_quaternion = turn.to_quaternion()
 
     def path(self, side, s, u):
         shoulder = self.joint("upperarm01",side)
         a, b = self.p.upper_arm_len, self.p.lower_arm_len
         top = shoulder + unit(.055,-.385,.92)*(.987*(a+b))
-        bottom = shoulder + Vector((.067,-.205,.045))
+        bottom = shoulder + Vector((.067,-.205,.063))
         wrist = top.lerp(bottom,u)
         wrist.y -= .059*4*u*(1-u)
         pole = unit(.36,-.27,-1)
@@ -100,29 +115,34 @@ class FloorPull(PulleyBody):
         return pt,axis,turn,pole
 
     def camera(self, scene):
-        frame_camera(scene,(5.84,2.92,1.58),(0,-.245,1.02),4.98,69)
+        frame_camera(scene,(6,1.92,1.58),(0,-.245,1.01),4.98,69)
 
     def measure(self, u, p, ids, patches, pen, contact):
         import bpy
         from qa_check import signed
         super().measure(u,p,ids,patches,pen,contact)
-        for region in ("hand.L","fore.L","upper.L"):
-            pen[region+" / knee"] = 1000*patches[region].overlap(patches["leg.L"])
+        for side, _ in SIDES:
+            for part in ("hand", "fore", "upper"):
+                region = part + "." + side
+                pen[region+" / knee"] = 1000*patches[region].overlap(patches["leg."+side])
         if not hasattr(self, "digits"):
             # Cache indices only. Each check uses the deformed skin of the current frame.
             mesh = self.body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
             # Non-bone masks (including "body") can have weight 1 on each fingertip.
-            groups = {g.index: g.name.split("-")[0] for g in self.body.vertex_groups
-                      if g.name.startswith(("finger","metacarpal","wrist")) and g.name.endswith(".L")}
-            self.digits = {f"finger{i}": [] for i in range(1,6)}
-            for i in ids["hand.L"]:
-                weights = mesh.vertices[int(i)].groups
-                group = max((g for g in weights if g.group in groups), key=lambda g:g.weight, default=None)
-                if group and groups[group.group] in self.digits:
-                    self.digits[groups[group.group]].append(int(i))
-        for name, indices in self.digits.items():
-            gap = signed(p[indices], self.gear.grips["L"].surface).min()
-            contact[name+" / grip"] = abs(float(gap))*1000
+            self.digits = {}
+            for side, _ in SIDES:
+                groups = {g.index: g.name.split("-")[0] for g in self.body.vertex_groups
+                          if g.name.startswith(("finger","metacarpal","wrist")) and g.name.endswith("."+side)}
+                digits = self.digits[side] = {f"finger{i}": [] for i in range(1,6)}
+                for i in ids["hand."+side]:
+                    weights = mesh.vertices[int(i)].groups
+                    group = max((g for g in weights if g.group in groups), key=lambda g:g.weight, default=None)
+                    if group and groups[group.group] in digits:
+                        digits[groups[group.group]].append(int(i))
+        for side, digits in self.digits.items():
+            for name, indices in digits.items():
+                gap = signed(p[indices], self.gear.grips[side].surface).min()
+                contact[name+(" / grip" if side == "L" else " / post")] = abs(float(gap))*1000
 
     def sample_metrics(self, p, ids):
         from math import degrees
@@ -131,8 +151,15 @@ class FloorPull(PulleyBody):
         basis = self.rig.matrix_world.to_3x3() @ self.rig.pose.bones["wrist.L"].matrix.to_3x3()
         _, finger, palm, _ = _palm_frame_in_wrist_local(self.rig,"L")
         aim = self.joint("wrist","L") - self.joint("lowerarm01","L")
+        support = self.rig.matrix_world.to_3x3() @ self.rig.pose.bones["wrist.R"].matrix.to_3x3()
+        _, fingers_r, _, _ = _palm_frame_in_wrist_local(self.rig, "R")
+        arm_r = self.joint("wrist","R") - self.joint("lowerarm01","R")
+        post = self.gear.grips["R"].target.matrix_world.translation
         line = self.runs["L"].anchor - self.runs["L"].eye.matrix_world.translation
         return {
+            "post_wrist_deg": degrees(arm_r.angle(support@fingers_r)),
+            "post_height_m": post.z,
+            "post_forward_m": self.joint("upperarm01","R").y - post.y,
             "palm_to_body": (basis@palm).normalized().y,
             "thumb_side_mm": 1000*(self.joint("finger2-1","L").x-self.joint("finger5-1","L").x),
             "wrist_offset_deg": degrees(aim.angle(basis@finger)),
