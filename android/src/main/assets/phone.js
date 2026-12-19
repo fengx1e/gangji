@@ -2251,11 +2251,41 @@
           );
         }).join('') : '<div class="card" style="text-align:center;color:var(--muted);padding:20px;">当前筛选下暂无推荐动作，可切换部位、器械或展开全量动作库</div>';
 
+        // Once a part or equipment chip is tapped, the rest of the library under that filter follows the
+        // recommendations directly, so there is no need to open the full library to see it.
+        let libHtml = '';
+        if (ov.browsed) {
+          const part = recPart, equip = ov.equipFilter || '';
+          const skip = new Set(recs.map(r => r.ex.k).concat(repExclude, repSource ? [repSource.k] : []));
+          const rest = LIST.concat(customList).filter(ex => !skip.has(ex.k) && allowed(ex) &&
+            (part === '全部' || ex.p === part) &&
+            (!equip || (equip === 'other' ? !repSource || ex.e !== repSource.e : ex.e === equip)));
+          const shown = rest.slice(0, ov.libShown || PAGE_SIZE);
+          const label = [part === '全部' ? '全部部位' : part, equip === 'other' ? '换器械' : equip || '全部器械'].join(' · ');
+          libHtml =
+            '<div class="replace-sec-head"><span>动作库 · ' + esc(label) + '</span><span class="tabular">' + rest.length + ' 个</span></div>' +
+            (shown.length ? shown.map(ex =>
+              '<button type="button" class="replace-item" data-act="chooseEx" data-key="' + esc(ex.k) + '">' +
+                '<div class="replace-item-main">' +
+                  gifHtml(ex.k, 'gif-md') +
+                  '<div class="replace-item-info">' +
+                    '<div class="replace-item-top"><span class="replace-item-name">' + esc(ex.n) + '</span></div>' +
+                    muscleLabels(ex) +
+                    '<div class="replace-item-reason tabular">' + esc(ex.p + ' · ' + ex.e) + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>' +
+              '</button>').join('')
+              : '<div class="card" style="text-align:center;color:var(--muted);padding:20px;">这个部位和器械下没有其他动作</div>') +
+            (rest.length > shown.length ? '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickMoreLib">再显示 ' + Math.min(PAGE_SIZE, rest.length - shown.length) + ' 个</button>' : '');
+        }
+
         bodyHtml =
           '<div class="replace-pane">' +
             '<div class="replace-sec-head"><span>' + (recPart === srcPart ? '为你推荐 · 同主练肌群优先' : esc(recPart === '全部' ? '全部部位' : recPart) + ' · 按肌群相近排序') + '</span><span class="tabular">' + recs.length + ' 个</span></div>' +
             itemsHtml +
-            '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">展开动作库 ▾</button>' +
+            libHtml +
+            '<button type="button" class="btn btn-wide replace-expand-btn" data-act="pickToggleAll" data-all="1">' + (ov.browsed ? '按部位分组浏览完整动作库 ▾' : '展开动作库 ▾') + '</button>' +
           '</div>';
       } else {
         const rails = PARTS.map(p =>
@@ -3369,13 +3399,26 @@
     if (act === 'pickEquip' && ui.overlay?.type === 'picker') {
       ui.overlay.equipFilter = btn.dataset.equip || '';
       ui.overlay.showAll = false;
+      ui.overlay.browsed = true;
+      ui.overlay.libShown = PAGE_SIZE;
       renderOverlay();
       return;
     }
     if (act === 'pickRecPart' && ui.overlay?.type === 'picker') {
       ui.overlay.recPart = btn.dataset.part === ui.overlay.srcPart ? '' : btn.dataset.part;
       ui.overlay.showAll = false;
+      ui.overlay.browsed = true;
+      ui.overlay.libShown = PAGE_SIZE;
       renderOverlay();
+      return;
+    }
+    if (act === 'pickMoreLib' && ui.overlay?.type === 'picker') {
+      const pane = overlayEl.querySelector('.replace-pane');
+      const top = pane ? pane.scrollTop : 0;
+      ui.overlay.libShown = (ui.overlay.libShown || PAGE_SIZE) + PAGE_SIZE;
+      renderOverlay();
+      const next = overlayEl.querySelector('.replace-pane');
+      if (next) next.scrollTop = top;
       return;
     }
     if (act === 'pickToggleAll' && ui.overlay?.type === 'picker') {
