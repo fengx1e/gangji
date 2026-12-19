@@ -43,7 +43,18 @@ def audit(key, folder, recipe):
     require(qa["exercise"] == key and ex.name == qa["name"] and ex.weights == qa["weights"], "Wrong source")
     require(all(qa["params"].get(k) == v for k, v in ex.params.items()), "Unexpected change to parameters")
     frames(qa)
-    material(ex, qa, item)
+    if recipe.get("contralateral"):
+        require(key == "kettlebell-suitcase-carry" and recipe["contralateral"] == "obliques"
+                and ex.params["grasp"] in ("L","R"), "Unexpected asymmetric prescription")
+        side = ex.params["grasp"]
+        opposite = "R" if side == "L" else "L"
+        expected = {side:{k:v for k,v in ex.weights.items() if k!="obliques"},
+                    opposite:{"obliques":ex.weights["obliques"]}}
+        require(qa["materials"] == {side:expected}, "Check the loaded arm and opposite obliques")
+        require(qa["frame_sides"] == [side]*90 and qa["frame_strength"] == [1.0]*90,
+                "Suitcase side timing error")
+    else:
+        material(ex, qa, item)
     result = {"key": key, "name": ex.name, "recipe": recipe, "folder": folder.relative_to(ART).as_posix()}
     from drive_check import check
     result["mechanism"] = check(qa, recipe)
@@ -71,7 +82,11 @@ def run(args, key, recipe):
             raise FileExistsError(f"New tag required for {key}")
         write(recipe_file, recipe)
         print("Start", key, flush=True)
-        cmd = [os.environ["BLENDER"], "-b", "-t", str(args.threads), "--factory-startup",
+        # Keep evaluation of linked arm constraints deterministic. Use separate
+        # Blender processes for throughput instead of sharing a dependency graph.
+        threads = 1 if recipe.get("serial_pose") else args.threads
+        status["threads"] = threads
+        cmd = [os.environ["BLENDER"], "-b", "-t", str(threads), "--factory-startup",
                "--python-exit-code", "1", "--python", str(HERE / "render_revision.py"),
                "--", "--key", key, "--mode", args.mode, "--out", str(base)]
         with log.open("w", encoding="utf8") as f:
@@ -95,7 +110,8 @@ def run(args, key, recipe):
             traceback.print_exc(file=f)
     status["seconds"] = round(time.monotonic() - t, 1)
     write(receipt, status)
-    print(key, status["seconds"], status.get("error", "OK"), str(status.get("violations", {}))[:210], flush=True)
+    verdict = status.get("error") or ("QA failed" if status.get("violations") else "OK")
+    print(key, status["seconds"], verdict, str(status.get("violations", {}))[:210], flush=True)
     return not status.get("error") and not status.get("violations")
 
 
@@ -106,7 +122,7 @@ if __name__ == "__main__":
     p.add_argument("keys", nargs="+")
     p.add_argument("--alternatives", action="store_true")
     p.add_argument("--jobs", type=int, default=4)
-    p.add_argument("--threads", type=int, default=3)
+    p.add_argument("--threads", type=int, default=1)
     args = p.parse_args()
     recipes = read(REV / ("other-versions.json" if args.alternatives else "recipes.json"))
     queue = read(REV / "queue.json")

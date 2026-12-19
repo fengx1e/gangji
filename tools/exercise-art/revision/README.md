@@ -64,3 +64,52 @@ python -I -B -X utf8 "$r/validate_preview.py"
 - `实机核对.csv` 记录产品网页和核对位置。器械几何为程序自建，网页仅供查看结构，比例、联动、外壳和画面均有简化。
 - `配对清理.csv` 区分文字改配、待人工确认和撤下。历史淘汰编号见 `historical.json`。
 - `approved.json` 只供本地预览选择已过机器检查的主版。它不代表人工验收，也不替换正式发布清单。
+
+## 继续处理剩余反馈
+
+在原有完整核验的基础上，将 `REVISION` 设为 ART 下单独的目录。本轮使用 `revision-3`。脚本只读上一版的发布记录。机器通过与人工验收分开记录。
+
+1. `prepare_round.py` 合并文字反馈、旧审核和配对变更。它会重查总表每一项的凳面倾角和支撑类型，找出漏掉的下斜凳，不把脚抬高的俯卧撑、坐姿下推等纳入卡腿组。新发现的同类动作追加到原来编号之后。已修订过的主版只有在清单注明被替换的确切目录时才能更新。旧目录和备选保留。
+2. `scope.json` 记录本轮范围。外部 `recipes.json` 决定每项的适配器和机位，`extra-angles.json` 记录可选第二机位的 view 和 tag。输入文件、渲染及复核页都留在 ART 下。首次在空目录初始化用 `prepare_round.py --init`，已有清单时不带参数运行，仅检查是否一致。
+3. 各个 `refine_*.py` 在独立 Blender 进程内装配。双滚垫复用 `personal-motions/leg_lock.py`，双侧分别核对膝弯、脚背、胫前接触、膝屈角和脚部漂移。`skin_support.py` 为需要的支撑动作增加末端、停留阶段或全程的接触检查。描述在 `pose_review.py`，接触区和三角网格方法有采样误差。
+4. 主版运行方式同上。默认每个 Blender 进程单线程，使用 jobs 并行多个动作。凳上臂屈伸、爆发式俯卧撑测试在多线程重建时出现过单帧骨长误差，参数 serial_pose 固定这两项为单线程。改动适配器后，更新影响范围内的参数修订号，重新出片。按回执归档，失败批次不参与发布。
+
+```powershell
+$r = 'tools/exercise-art/revision'
+$env:REVISION = Join-Path $env:ART 'revision-3'
+python -I -B -X utf8 "$r/prepare_round.py"
+# 在新目录重建主版时运行。已有成片时从 release 重新检查即可。
+python -I -B -X utf8 "$r/run.py" main01 full geometry path muscles camera --jobs 3
+python -I -B -X utf8 "$r/release.py" --recheck --require-all
+if ($LASTEXITCODE) { throw '主版核验未通过' }
+# 第二机位按外部清单里的批次名生成，已有对应输出时跳过本循环。
+$angles = Get-Content -Raw -Encoding UTF8 "$env:REVISION/extra-angles.json" | ConvertFrom-Json
+foreach ($tag in ($angles.PSObject.Properties.Value.tag | Sort-Object -Unique)) {
+    python -I -B -X utf8 "$r/muscle_views.py" --tag $tag --jobs 3
+    if ($LASTEXITCODE) { throw "请检查批次 $tag" }
+}
+python -I -B -X utf8 "$r/muscle_views.py" --recheck
+if ($LASTEXITCODE) { throw '机位配对未通过' }
+# 下面是额外的侧视静帧。不产生核验回执，也不覆盖已有的图。
+foreach ($key in (Get-Content -Raw -Encoding UTF8 "$env:REVISION/decline-keys.json" | ConvertFrom-Json)) {
+    if (Test-Path "$env:REVISION/study/decline01/$key/090-05.png") { continue }
+    & $env:BLENDER -b --factory-startup -t 1 --python-exit-code 1 --python "$r/study_views.py" -- decline01 $key "90,5" --frame 19
+    if ($LASTEXITCODE) { throw "侧视图未完成 $key" }
+}
+python -I -B -X utf8 "$r/dashboard.py" --require-all
+if ($LASTEXITCODE) { throw '总览核验未通过' }
+python -I -B -X utf8 "$r/review_examples.py"
+if ($LASTEXITCODE) { throw '对照图生成失败' }
+# 把生成的对照图和两组动图链接加入总览。
+python -I -B -X utf8 "$r/dashboard.py" --require-all
+if ($LASTEXITCODE) { throw '总览刷新失败' }
+node --test "$r/dashboard.test.mjs"
+if ($LASTEXITCODE) { throw '复核页脚本测试失败' }
+python -I -B -X utf8 "$r/validate_preview.py"
+if ($LASTEXITCODE) { throw '成片路径或复核链接异常' }
+python -I -B -X utf8 "$r/visibility.py"
+```
+
+打开本地 `总览.html`，筛选“下斜凳卡腿”或“双机位”。第二机位只改变观察位置，按动作、肌群、90 帧行程和关节角度与主版配对。它不替代主版，不计入插片和挂片等器材备选。两种机位之间切换时保留视频时间。下斜凳分组也包含沿用原片并复查的动作。网页中的实机链接用于说明结构，模型没有嵌入厂商的图片。
+
+`下斜凳核验.csv` 记录双侧最大接触偏差。`本轮器械参照.csv` 按键列出设备结构来源和改动。`visibility.json` 按帧估算主色可见面积，只用于筛选需要再看的角度。姿势本身可能挡住高亮区域，颜色覆盖面积不能代替动作判断。

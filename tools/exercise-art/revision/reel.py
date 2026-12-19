@@ -20,7 +20,8 @@ def reel(name, tiles):
     letters = ImageDraw.Draw(base)
     for i, (k, version, label) in enumerate(tiles):
         record = manifest[k]
-        folder = (ART / record[version]).resolve()
+        media = read(REV/"secondary.json")[k] if version == "secondary" else record[version]
+        folder = (ART / media).resolve()
         require(record["revised"] and folder.name == k and folder.is_relative_to(ART), k)
         x, y = gap+(i % 2)*(w+gap), (i // 2)*(w+bar)
         letters.text((x+5, y+9), label, font=font, fill="#d4fa9b")

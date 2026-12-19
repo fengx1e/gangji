@@ -57,6 +57,14 @@ def cable(records, recipe):
 
 
 def check(qa, recipe):
+    if recipe.get("adapter") or qa["exercise"] in {
+        "gj_0129", "bird-dog", "gj_0221", "gj_0100", "gj_0343"
+    }:
+        from pose_review import observe
+        result = observe(qa, recipe)
+        if recipe.get("fix") == "rack":
+            result.update(linear(qa, True))
+        return result
     if recipe.get("columns"):
         return columns(qa, recipe["columns"])
     fix = recipe.get("fix")

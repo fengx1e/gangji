@@ -10,7 +10,6 @@ from evidence import ART, DATA, REV, base_exercise, read
 from inputs import Handoff, stem
 from profiles import install
 from revisions import install_v2
-from rigging import bind
 
 import series_blender
 import studio
@@ -24,7 +23,7 @@ def raw_series(key, recipe):
     scene, pose, body = studio.open_studio(ART / "body-v3-v3")
     item = load_item(COVER / "plan.json", key)
     design = item["design"]
-    design["params"].update(recipe.get("params", {}))
+    design.setdefault("params", {}).update(recipe.get("params", {}))
     ex = exercise(Handoff(DATA), key, item)
     ex = replace(ex, weights=recipe.get("weights", ex.weights))
     ex = display_mask(ex, design, recipe)
@@ -34,13 +33,8 @@ def raw_series(key, recipe):
 
 
 def study(key, views, frame, target, alternative=False):
-    import bar_motion
-    import lever_frame
-    import pulley_body
-    import smith_frame
-    import sled_frame
-
-    recipe = read(REV / ("other-versions.json" if alternative else "recipes.json"))[key]
+    import upper
+    recipe = read(REV / ("other-versions.json" if alternative else "recipes.json")).get(key, {})
     if read(REV/"queue.json")[key]["family"] != "v2":
         scene, body, ex, side = raw_series(key, recipe)
         return render_views(scene, body, ex, recipe, side, target, views, frame)
@@ -49,12 +43,15 @@ def study(key, views, frame, target, alternative=False):
     install(key)
     ex = replace(ex, params={**ex.params, **recipe.get("params", {})}, weights=recipe.get("weights", ex.weights))
     install_v2(ex, recipe)
-    ctor = {"sled_station": sled_frame.sled_template, "smith_rack": smith_frame.smith_template, "cables": pulley_body.cable_constructor,
-            "lever_station": lever_frame.machine_template, "barbells": bar_motion.bar_constructor}
-    machine = ctor[ex.asset_group](ex)(scene, pose, body, ex)
-    bind(scene, pose, body, machine.pf, machine.sample, machine.goals, machine.alternating,
-         getattr(machine, "open_palm", False), getattr(machine, "balanced", False))
-    render_views(scene, body, ex, recipe, "L" if ex.unilateral else "both", target, views, frame)
+    # Use the same factory as the production renderer, including free weights
+    # and floor exercises. Study frames have no QA report or release receipt.
+    original = upper.check
+    try:
+        upper.check = lambda *args: None
+        _, _, _, side_at = upper.build(scene, pose, body, ex, target)
+    finally:
+        upper.check = original
+    render_views(scene, body, ex, recipe, side_at(frame), target, views, frame)
 
 
 def render_views(scene, body, ex, recipe, side, target, views, frame):

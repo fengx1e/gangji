@@ -2,6 +2,9 @@
 
 
 def install_series(ex, design, recipe):
+    if recipe.get("adapter"):
+        from refine import adapt
+        adapt(ex, recipe, design)
     if recipe.get("fix") == "sun":
         from series_flow import Dog
         base = Dog.configure
@@ -46,6 +49,9 @@ def install_v2(ex, recipe):
     import run_blender
     import series_blender
 
+    if recipe.get("adapter"):
+        from refine import adapt
+        adapt(ex, recipe)
     if recipe.get("fix") in ("row_pair", "kneel"):
         import rows
         rows.install(ex, recipe)
@@ -72,6 +78,17 @@ def install_v2(ex, recipe):
         install_jack()
     elif recipe.get("fix"):
         raise ValueError(recipe["fix"])
+    if recipe.get("poses"):
+        import upper
+        base = upper.build
+
+        def build(*args):
+            control, _, shadow, side_at = base(*args)
+            poses = tuple(recipe["poses"])
+            if len(poses) != 3 or not all(isinstance(f, int) and 1 <= f <= 90 for f in poses):
+                raise ValueError(poses)
+            return control, poses, shadow, side_at
+        upper.build = build
     if "columns" in recipe:
         import cable_station
         cable_station.install(ex, recipe)

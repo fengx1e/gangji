@@ -17,7 +17,7 @@ button:hover{border-color:var(--soft)}button[aria-pressed=true],.main{background
 <div>器械主版<b class="metric" id="machine"></b><small>按动作编号计</small></div>
 <div>原有器械备选<b class="metric" id="options"></b><small id="extra"></small></div>
 <div>旧版几何问题<b class="metric" id="geometry"></b><small>包含器械和非器械</small></div>
-<div>本轮通过机器核验<b class="metric" id="checked"></b><small id="assets"></small></div>
+<div>累计通过机器核验<b class="metric" id="checked"></b><small id="assets"></small></div>
 </div>
 <p id="summary" class="notice"></p>
 <nav id="filters"></nav>
@@ -49,9 +49,10 @@ label('extra','另新增 '+s.additional_options+' 个备选');
 label('geometry',s.geometry_ready+' / '+s.geometry_total);
 label('checked',s.total+' 份');
 label('assets',s.revised+' 个主版 · '+s.alternatives+' 个备选');
-label('summary','定稿库 '+s.current+' 个动作。'+s.qa.frames.toLocaleString('zh-CN')+' 帧已核验。'+(s.deep?'已重新解码成片。':'')+'机器通过后仍需人工判断动作和器械是否符合预期。');
-const filters={'器械主版':r=>!!r.machine,'挂片与插片备选':r=>r.media.some(m=>m.version==='备选'),'本轮修订':r=>r.changed,'原几何问题':r=>r.geometry,'配对清理':r=>!!r.pair,'其余有反馈':r=>!r.changed&&!r.pair&&!!r.note,'全库':()=>true};
-let choice='器械主版', list=[],index=-1, buttons=[];
+label('summary',(s.round_total?'本轮已核验 '+s.round_ready+' / '+s.round_total+' 个，'+s.round_reference+' 个附器械参照。':'')+'定稿库 '+s.current+' 个动作。'+s.qa.frames.toLocaleString('zh-CN')+' 帧已核验。'+(s.deep?'已重新解码成片。':'')+'机器通过后仍需人工判断动作和器械是否符合预期。');
+const filters={...(s.round_total?{'本轮已出片':r=>r.current,...(s.decline?{'下斜凳卡腿':r=>r.decline}:{}),...(s.angles?{'双机位':r=>!!r.angle}:{}),'本轮待完成':r=>r.targeted&&!r.current,'本轮有实机参照':r=>r.current&&r.media.some(m=>m.reference)}:{}),'器械主版':r=>!!r.machine,'挂片与插片备选':r=>r.media.some(m=>m.version==='备选'),'全部修订':r=>r.changed,'原几何问题':r=>r.geometry,'配对清理':r=>!!r.pair,'其余有反馈':r=>!r.changed&&!r.pair&&!!r.note,'全库':()=>true};
+const requested=new URLSearchParams(location.search).get('group');
+let choice=requested==='decline'&&s.decline?'下斜凳卡腿':requested==='angles'&&s.angles?'双机位':s.round_total?'本轮已出片':'器械主版', list=[],index=-1, buttons=[];
 function action(text,parent,click){
  const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=click;parent.append(b);return b
 }
@@ -62,31 +63,44 @@ function select(i,scroll=true){
  index=(i+list.length)%list.length;const r=list[index];
  buttons[index].setAttribute('aria-current','true');
  if(scroll){const b=buttons[index],dest=$('results');if(b.offsetTop<dest.offsetTop+dest.scrollTop||b.offsetTop+b.offsetHeight>dest.offsetTop+dest.scrollTop+dest.clientHeight)dest.scrollTop=b.offsetTop-dest.offsetTop-50}
- label('count',(index+1)+' / '+list.length);label('name',r.name);label('state',r.stage);label('sub',r.batch+'　'+r.key+'　'+r.en);
+ label('count',(index+1)+' / '+list.length);label('name',r.name);label('state',r.stage);if(scroll&&location.hash!==('#'+r.key))history.replaceState(null,'','#'+r.key);label('sub',r.batch+'　'+r.key+'　'+r.en);
  label('note',r.note);$('history').hidden=!r.note;$('history').open=false;
  label('basis',[r.pair,r.basis].filter(Boolean).join(' · '));link('compare','comparison.html#'+r.key);
  const tabs=$('versions');tabs.replaceChildren();
- const variants=[...r.media,{group:'旧版',version:'原片',folder:r.old}];
+ const variants=[...r.media];
+ if(r.angle)variants.push({group:'发力面',version:'第二机位',folder:r.angle,secondary:true,basis:r.angleNote,reference:r.media[0].reference});
+ variants.push({group:'旧版',version:'原片',folder:r.old});
+ let last=null;
  function switchTo(j){
   const v=variants[j], root=v.folder+'/'+r.key+'-';
   [...tabs.children].forEach((b,z)=>b.setAttribute('aria-pressed',String(j===z)));
-  const video=$('movie');video.src=root+'720.mp4';video.play().catch(()=>{});
-  label('mechanism',v.basis||'');link('reference',v.reference);
-  link('topView',v.views&&v.views+'/overhead.png');link('sideView',v.views&&v.views+'/side.png');
-  link('pair',v.link);link('webp',root+'360.webp');link('mp4',root+'720.mp4');link('check',v.link&&v.folder+'/qa-report.json')
+  const video=$('movie');
+  // Both cameras follow the same 90-frame signal. Keep the paused frame while inspecting form.
+  const matched=last!==null && r.angle && [last, v].every(it=>it.secondary||it.version==='主版');
+  const t=matched?video.currentTime:0, resume=!matched||!video.paused;
+  last=v;
+  video.autoplay=resume;
+  video.onloadedmetadata=()=>{
+   if(t>0)video.currentTime=Math.min(t,Math.max(0,video.duration-1/30));
+   if(resume)video.play().catch(()=>{});else video.pause();
+  };
+  video.src=root+'720.mp4';
+  label('mechanism',[v.basis,r.fixture&&(!r.changed||v.link)?r.fixture:''].filter(Boolean).join(' '));link('reference',v.reference);
+  link('topView',v.views&&v.views+'/overhead.png');link('sideView',v.views?v.views+'/side.png':(!r.changed||v.link)&&r.legView);
+  link('pair',v.link);link('webp',root+'360.webp');link('mp4',root+'720.mp4');link('check',(v.link||r.decline||v.secondary)&&v.folder+'/qa-report.json')
  }
- variants.forEach((v,j)=>action(v.link?v.version+' · '+v.group:'原主版',tabs,()=>switchTo(j)));
+ variants.forEach((v,j)=>action(v.link||v.secondary?v.version+' · '+v.group:'原主版',tabs,()=>switchTo(j)));
  const preferred=$('group').value;
  switchTo(choice==='挂片与插片备选'?Math.max(0,variants.findIndex(v=>v.version==='备选')):Math.max(0,variants.findIndex(v=>v.group===preferred)))
 }
 function filter(){
  const q=$('search').value.trim().toLowerCase(),g=$('group').value;
- list=rows.filter(r=>filters[choice](r)&&(!g||r.media.some(v=>v.group===g))&&[r.name,r.en,r.key,r.batch,r.machine].join(' ').toLowerCase().includes(q));
+ list=rows.filter(r=>filters[choice](r)&&(!g||r.media.some(v=>v.group===g))&&[r.name,r.en,r.key,r.batch,r.machine,r.category].join(' ').toLowerCase().includes(q));
  $('results').replaceChildren();$('results').scrollTop=0;index=-1;
  buttons=list.map((r,i)=>{const b=action(r.name,$('results'),()=>select(i,false));const t=document.createElement('small');
- t.textContent=[r.batch,r.group||r.stage,r.pair,r.media.length>1?'含备选':''].filter(Boolean).join(' · ');b.append(t);return b});
+ t.textContent=[r.batch,r.group||r.stage,r.pair,r.angle?'双机位':r.media.length>1?'含备选':''].filter(Boolean).join(' · ');b.append(t);return b});
  $('view').hidden=!list.length;$('back').disabled=$('next').disabled=list.length<2;
- if(list.length)select(0,false);else{$('movie').pause();label('count','没有匹配结果')}
+ if(list.length)select(0,false);else{$('movie').onloadedmetadata=null;$('movie').pause();label('count','没有匹配结果')}
 }
 for(const [key,fn] of Object.entries(filters)){
  const b=action(key+' '+rows.filter(fn).length,$('filters'),()=>{choice=key;for(const t of $('filters').children)t.setAttribute('aria-pressed',String(t===b));$('group').value='';filter()});
@@ -96,5 +110,8 @@ for(const g of [...new Set(rows.flatMap(r=>r.media.map(v=>v.group)))].sort((a,b)
 $('group').onchange=filter;$('search').oninput=filter;$('back').onclick=()=>select(index-1);$('next').onclick=()=>select(index+1);
 document.addEventListener('keydown',e=>{if(['SELECT','INPUT','VIDEO'].includes(e.target.tagName))return;
  if(e.key==='ArrowRight')select(index+1);if(e.key==='ArrowLeft')select(index-1)});
-filter()
+const target=rows.find(r=>r.key===decodeURIComponent(location.hash.slice(1)));
+if(target&&!filters[choice](target))Array.from($('filters').children).at(-1).click();
+filter();
+if(target)select(list.indexOf(target))
 </script></html>

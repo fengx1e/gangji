@@ -201,7 +201,7 @@ def collect(queue, recipes, deep):
     for path in sorted((REV / "passes").glob("*/*.result.json"), key=lambda p: p.stat().st_mtime_ns):
         r = read(path)
         k = r["key"]
-        if r["mode"] != "full" or k not in recipes:
+        if r["mode"] != "full" or k not in recipes or r.get("recipe",{}).get("secondary"):
             continue
         require(path.name == k + ".result.json" and path.parent.name == r["tag"], k)
         desired = dict(family=queue[k]["family"], **recipes[k])
@@ -248,6 +248,13 @@ def main():
     recipes = read(REV / "recipes.json")
     if not set(recipes) <= set(queue):
         raise ValueError("Unrecognized exercise key")
+    scoped = (REV/"scope.json").exists()
+    scope = read(REV/"scope.json") if scoped else {}
+    if scoped:
+        if not set(recipes) <= set(scope):
+            raise ValueError("Unrelated action in the selected revision")
+        if args.require_all and set(scope) != set(recipes):
+            raise ValueError(f"Missing recipes for {len(set(scope)-set(recipes))} exercises")
     results, pending = collect(queue, recipes, args.recheck)
     extras = REV / "other-versions.json"
     options = read(extras) if extras.exists() else {}
@@ -272,13 +279,19 @@ def main():
             primary[k] = r["folder"]
         else:
             variants[k] = r["folder"]
-        reference, caption = annotate(k, config, r["mechanism"])
+        if scoped:
+            from equipment_refs import description
+            from pose_review import caption as measured
+            reference, caption = description(k, config, scope[k])
+            caption += measured(r["mechanism"])
+        else:
+            reference, caption = annotate(k, config, r["mechanism"])
         folder = ART / r["folder"]
         qa = read(folder / "qa-report.json")
         screen = folder / f"{k}-360.webp"
         az = config.get("view")
         angle = f" · 机位 {az[0]}° / {az[1]}°" if az else ""
-        old = queue[k]["old"]
+        old = queue[k]["source" if scoped else "old"]
         if version == "备选":
             if k in alternatives:
                 old = alternatives[k]
@@ -301,6 +314,9 @@ def main():
     csv_out("修订核验.csv", [["动作编号", "动作", "版本", "组别", "反馈批次", "依据或待修项",
                             "机器核验", "帧数", "最大穿入 mm", "接触偏差 mm", "脚部偏差 mm",
                             "主高亮峰值 px", "360 字节", "成片目录"]] + table)
+    if scoped:
+        for key in set(scope) - set(recipes):
+            pending[key] = "待重制"
     summary = f"{len(primary)} 个主版 · {len(variants)} 个备选 · 每个 90 帧 · 待人工确认"
     page(REV, "杠迹 · 动作修订复核", summary, items, "修订预览")
     for i in range(0, len(items), 6):

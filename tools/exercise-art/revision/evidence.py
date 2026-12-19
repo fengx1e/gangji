@@ -43,8 +43,10 @@ def base_exercise(handoff, key):
 def display_mask(ex, design, recipe):
     """A directional trunk rotation can still load both legs symmetrically."""
     if recipe.get("pair_legs"):
-        if design["rig"] != "revolve" or recipe.get("side") != "both":
-            raise ValueError("Bilateral leg mask requires the two-foot chair stance")
+        rack = (design["rig"] == "rack" and design["params"].get("pattern") == "squat"
+                and design["params"].get("grasp") == "L")
+        if (design["rig"] != "revolve" and not rack) or recipe.get("side") != "both":
+            raise ValueError("Bilateral leg mask requires a supported two-foot stance")
         from dataclasses import replace
         return replace(ex, unilateral=False)
     return ex
