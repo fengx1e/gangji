@@ -27,12 +27,14 @@ function workout(date, groups, minutes = 60) {
 }
 const at = (y, m, d, h = 18) => new Date(y, m - 1, d, h);
 
-test('warm-up sets are left out of volume, sets and records', () => {
+test('warm-up sets count toward volume but not toward sets, muscle load or records', () => {
   const w = workout(at(2026, 3, 2), [['ex_0025', [[20, 10, 1, 'warmup'], [60, 5, 1, 'warmup'], [100, 5], [100, 5, 0], [80, 10, 1, 'drop', 9]]]]);
   const sum = S.summary(w, CATALOG);
   assert.equal(sum.sets, 2);
   assert.equal(sum.warmups, 2);
-  assert.equal(sum.volume, 1300);
+  // 200 + 300 warm-up + 500 + 800 working; the unfinished set never counts
+  assert.equal(sum.volume, 1800);
+  assert.equal(sum.exercises[0].volume, 1800);
   assert.equal(sum.duration, 3600000);
   assert.deepEqual(sum.muscles, { chest: 2, triceps: 1, deltoids: 1 });
   assert.equal(sum.best.e1rm, 116.7);
@@ -272,22 +274,22 @@ test('volume is compared per exercise with its last session and in total with th
   const now = workout(at(2026, 3, 6), [['ex_0025', [[20, 10, 1, 'warmup'], [110, 5], [110, 5, 0]]], ['ex_0043', [[150, 5]]], ['ex_0662', [[50, 10]]]]);
   now.name = '推';
   const vs = S.compareVolumes(now, [a, b, now]);
-  // total: against the last 推 (a = 1000 + 600), warm-ups and unfinished sets left out (550 + 750 + 500)
+  // total: against the last 推 (a = 1000 + 600), warm-ups in and unfinished sets left out (200 + 550 + 750 + 500)
   assert.equal(vs.total.previous, 1600);
-  assert.equal(vs.total.now, 1800);
-  assert.equal(vs.total.pct, 13);
+  assert.equal(vs.total.now, 2000);
+  assert.equal(vs.total.pct, 25);
   // bench: last done in a; squat: last done in b (another plan); new exercise: nothing to compare with
-  assert.deepEqual([vs.byKey.ex_0025.previous, vs.byKey.ex_0025.now, vs.byKey.ex_0025.pct], [1000, 550, -45]);
+  assert.deepEqual([vs.byKey.ex_0025.previous, vs.byKey.ex_0025.now, vs.byKey.ex_0025.pct], [1000, 750, -25]);
   assert.deepEqual([vs.byKey.ex_0043.previous, vs.byKey.ex_0043.pct], [700, 7]);
   assert.equal(vs.byKey.ex_0662.pct, null);
   // the first workout has nothing before it
   assert.equal(S.compareVolumes(a, [a, b, now]).total.pct, null);
 });
 
-test('template volume counts planned working sets only', () => {
+test('template volume counts every planned set, warm-ups included', () => {
   const tpl = { moves: [{ key: 'ex_0025', sets: [[0, 400, 10, 0, 'warmup'], [0, 1000, 5, 0], [0, 1000, 5, 0]] },
     { key: 'ex_0043', sets: [[0, 1225, 8, 0]] }] };
-  assert.equal(S.templateVolume(tpl), 1980);
+  assert.equal(S.templateVolume(tpl), 2380);
   assert.equal(S.templateVolume({ moves: [] }), 0);
 });
 

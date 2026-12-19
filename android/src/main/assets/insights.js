@@ -484,7 +484,7 @@
     }
 
     const exNotes = [];
-    if (sum.warmups) exNotes.push('热身 ' + sum.warmups + ' 组未计入');
+    if (sum.warmups) exNotes.push('容量含热身 ' + sum.warmups + ' 组');
     if (sum.recoverySets) exNotes.push('恢复 ' + sum.recoverySets + ' 组不计入热力图');
     html += '<section class="card"><div class="ins-card-head"><h2>动作</h2>' +
       (exNotes.length ? '<span class="profile-note">' + exNotes.join(' · ') + '</span>' : '') + '</div>' +
@@ -1275,7 +1275,7 @@
       }
       y += 30;
       text((d.vs && Object.values(d.vs.byKey).some(v => v.pct != null) ? '动作后的百分比：比上次做这个动作的容量' : '') +
-        (sum.warmups ? (d.vs && Object.values(d.vs.byKey).some(v => v.pct != null) ? ' · ' : '') + '热身 ' + sum.warmups + ' 组未计入容量' : ''), P, y, 11, c.muted, 400);
+        (sum.warmups ? (d.vs && Object.values(d.vs.byKey).some(v => v.pct != null) ? ' · ' : '') + '容量含热身 ' + sum.warmups + ' 组' : ''), P, y, 11, c.muted, 400);
       text('来硬的 · 力量训练记录', W - P, y, 11, c.dim, 400, 'right');
       return y + P;
     }
