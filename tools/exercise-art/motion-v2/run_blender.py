@@ -1,0 +1,110 @@
+"""Validate a complete 90-frame scene before any Eevee render."""
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+from time import perf_counter
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "motion-v1"), str(HERE.parent / "body-v3")]
+
+import bpy
+import lat
+import studio
+from inputs import Handoff, stem
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--key", required=True)
+    for path in ("data", "body", "out"):
+        cli.add_argument("--" + path, required=True, type=Path)
+    cli.add_argument("--check-only", action="store_true")
+    args = cli.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if args.out.resolve().is_relative_to(HERE.parents[2]):
+        raise ValueError("Output must be outside the checkout")
+    ex = Handoff(args.data).exercise(args.key)
+    out = args.out.resolve() / stem(ex.key)
+    out.mkdir(parents=True, exist_ok=True)
+    start = perf_counter()
+    scene, poser, body = studio.open_studio(args.body)
+    if ex.motion == "高位下拉":
+        control, poses, shadow = lat.build(scene, poser, body, ex, out)
+        side_at = lambda frame: "both"
+    else:
+        from upper import build
+
+        control, poses, shadow, side_at = build(scene, poser, body, ex, out)
+    report_path = out / "qa-report.json"
+    report = json.loads(report_path.read_text(encoding="utf8"))
+    report.update(
+        exercise=ex.key,
+        name=ex.name,
+        motion=ex.motion,
+        scene=ex.scene,
+        asset_group=ex.asset_group,
+        weights=ex.weights,
+        defaults=ex.defaults,
+        params=ex.params,
+        deferred=[
+            k for k in ex.unused_null if ex.defaults.get(k, {}).get("value") is None
+        ],
+        portrayal=[side_at(f) for f in (1, 16, 31, 60, 90)],
+        poses=list(poses),
+        check_seconds=round(perf_counter() - start, 2),
+    )
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8"
+    )
+    if not report["passed"] or len(report["frames"]) != 90 or report["violations"]:
+        raise RuntimeError(f"{ex.key} did not pass the full geometry checks")
+    if args.check_only:
+        return
+    render_start = perf_counter()
+    studio.eevee(scene, shadow)
+    current = None
+
+    def side(frame):
+        nonlocal current
+        which = side_at(frame)
+        if current != which:
+            old = body.data.materials[0]
+            studio.material(body, ex, which)
+            if old.users == 0:
+                bpy.data.materials.remove(old)
+            current = which
+
+    if ex.motion == "高位下拉":
+        side(16)
+        lat.compare_background(scene, out)
+    frames = out / "frames"
+    frames.mkdir(exist_ok=True)
+    seen = {}
+    for f in range(1, 91):
+        scene.frame_set(f)
+        side(f)
+        code = (round(float(control["travel"]), 8), current)
+        file = frames / f"{f:03}.png"
+        if code not in seen:
+            studio.render_raw(scene, file, 720)
+            studio.composite(file, studio.BRIGHT)
+            seen[code] = file
+        else:
+            shutil.copyfile(seen[code], file)
+    for label, f in zip(("start", "middle", "end"), poses, strict=True):
+        scene.frame_set(f)
+        side(f)
+        file = out / f"{stem(ex.key)}-{label}.png"
+        studio.render_raw(scene, file, 1024)
+        studio.composite(file, studio.BRIGHT)
+    report["render_seconds"] = round(perf_counter() - render_start, 2)
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8"
+    )
+
+
+if __name__ == "__main__":
+    main()

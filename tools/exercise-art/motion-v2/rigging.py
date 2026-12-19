@@ -1,0 +1,156 @@
+"""Single scalar driver, sampled analytic IK, and rigid contact constraints."""
+
+from math import cos, pi, radians
+
+from hand_grip import _palm_frame_in_wrist_local
+from mathutils import Matrix
+from pulldown import drive, travel
+from static_pose import solve_two_bone_ik
+from studio import update
+
+SIDES = (("L", 1), ("R", -1))
+
+
+def signal(frame, alternating):
+    if not alternating:
+        return travel(frame)
+    # Each half begins and ends at the extended pose, with a short handover.
+    f = frame - 1
+    if f < 44:
+        return (1 - cos(2 * pi * f / 44)) / 2
+    return -(1 - cos(2 * pi * (f - 44) / 45)) / 2
+
+
+def wrist_goal(pose, factory, side, target):
+    goal = factory.empty("IK wrist." + side)
+    c = goal.constraints.new("CHILD_OF")
+    c.target = target
+    c.inverse_matrix = Matrix.Identity(4)
+    c.use_rotation_x = c.use_rotation_y = c.use_rotation_z = False
+    c.use_scale_x = c.use_scale_y = c.use_scale_z = False
+    return goal
+
+
+def lock(pose, factory, name):
+    target = factory.empty("Locked " + name)
+    target.matrix_world = pose.rig.matrix_world @ pose.pose[name].matrix
+    c = pose.pose[name].constraints.new("COPY_TRANSFORMS")
+    c.target = target
+    c.name = "Static contact"
+    return target
+
+
+def bone_limits(pose, pushup):
+    # Bounds in the MPFB local rest basis, including the differing palm setup
+    # of open-hand and cylinder-grip exercises.
+    limits = {
+        "upperarm01": (115, 95, 150),
+        "lowerarm01": (110, 70, 106),
+        "wrist": (114, 94, 112) if pushup else (93, 84, 103),
+        "upperleg01": (126, 80, 100),
+        "lowerleg01": (136, 52, 62),
+        "foot": (82, 55, 64),
+    }
+    for side, _ in SIDES:
+        for prefix, bounds in limits.items():
+            bone = pose.pose[prefix + "." + side]
+            c = bone.constraints.new("LIMIT_ROTATION")
+            c.name = "MPFB local motion envelope"
+            c.owner_space = "LOCAL"
+            c.euler_order = "XYZ"
+            for axis, maximum in zip("xyz", bounds, strict=True):
+                setattr(c, "use_limit_" + axis, True)
+                setattr(c, "min_" + axis, -radians(maximum))
+                setattr(c, "max_" + axis, radians(maximum))
+
+
+def palm_rotation(rig, side, axis, finger, sign):
+    u, v, w, _ = _palm_frame_in_wrist_local(rig, side)
+    axis = axis.normalized()
+    finger = (finger - axis * finger.dot(axis)).normalized()
+    normal = axis.cross(finger) * sign
+    return Matrix((axis, finger, normal)).transposed() @ Matrix((u, v, w))
+
+
+def solve(pose, side, wrist, rotation, pole):
+    sh = pose.bone_world_head("upperarm01." + side)
+    elbow = solve_two_bone_ik(sh, wrist, pose.upper_arm_len, pose.lower_arm_len, pole)
+    pose._orient_arm_segments(side, sh, elbow, wrist, pole, rotation)
+    return elbow
+
+
+def bind(scene, pose, body, factory, setup, goals, alternating, pushup):
+    from corrective import elbow_delta
+
+    control = factory.empty("Rep drive")
+    control["travel"] = 0.0
+    control.id_properties_ui("travel").update(min=-1.0 if alternating else 0.0, max=1.0)
+    transforms = {}
+    rig = pose.rig
+    correction_knots = {0.0, 0.22, 0.4, 0.6, 0.78, 0.9, 1.0}
+    if alternating:
+        correction_knots |= {-u for u in correction_knots}
+    values = sorted({signal(f, alternating) for f in range(1, 91)} | correction_knots)
+    # The elbow correction operates in original topology. QA re-enables
+    # the mask and samples the rendered subdivision surfaces.
+    names = ("Hide helpers", "Subdivision")
+    for name in names:
+        body.modifiers[name].show_viewport = False
+    corrections = {}
+
+    def store(obj):
+        for prop in ("location", "rotation_quaternion", "scale"):
+            if prop == "rotation_quaternion" and obj.rotation_mode != "QUATERNION":
+                continue
+            v = getattr(obj, prop).copy()
+            series = transforms.setdefault((obj, prop), [])
+            if prop == "rotation_quaternion" and series and series[-1][1].dot(v) < 0:
+                v.negate()
+            series.append((u, v))
+
+    for u in values:
+        objects = setup(u)
+        for obj in [rig, *rig.pose.bones, *objects]:
+            store(obj)
+        if u in correction_knots:
+            corrections[u] = elbow_delta(body, pose)
+
+    for name in names:
+        body.modifiers[name].show_viewport = True
+    basis = body.shape_key_add(name="Basis", from_mix=False)
+    import numpy as np
+
+    neutral = np.empty((len(basis.data), 3), np.float32)
+    basis.data.foreach_get("co", neutral.ravel())
+    for u, delta in corrections.items():
+        sk = body.shape_key_add(name=f"Elbow fold {u:+.2f}", from_mix=False)
+        sk.data.foreach_set("co", (neutral + delta).ravel())
+        drive(
+            sk,
+            "value",
+            None,
+            control,
+            table=[(k, float(k == u)) for k in sorted(corrections)],
+        )
+    for (obj, prop), samples in transforms.items():
+        for dim in range(len(samples[0][1])):
+            table = [(u, value[dim]) for u, value in samples]
+            if max(v for _, v in table) - min(v for _, v in table) > 1e-8:
+                drive(obj, prop, dim, control, table=table)
+            else:
+                getattr(obj, prop)[dim] = table[0][1]
+    bone_limits(pose, pushup)
+    for side, goal in goals.items():
+        c = rig.pose.bones["wrist." + side].constraints.new("COPY_TRANSFORMS")
+        c.target = goal
+        c.name = "IK wrist from grip/contact"
+    scene.frame_start, scene.frame_end = 1, 90
+    scene.render.fps, scene.render.fps_base = 30, 1
+    for f in range(1, 91):
+        control["travel"] = signal(f, alternating)
+        control.keyframe_insert(data_path='["travel"]', frame=f)
+    for point in control.animation_data.action.fcurves[0].keyframe_points:
+        point.interpolation = "LINEAR"
+    scene.frame_set(1)
+    update()
+    return control

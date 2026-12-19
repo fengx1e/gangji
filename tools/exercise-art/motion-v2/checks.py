@@ -1,0 +1,192 @@
+"""Full evaluated-skin checks for reusable motion templates."""
+
+import json
+
+import numpy as np
+from assemblies import RADIUS, THICKNESS
+from hand_grip import _palm_frame_in_wrist_local
+from qa_check import (
+    Patch,
+    _joint_angles,
+    geometry,
+    machine_distances,
+    segmentation,
+    signed,
+)
+from rigging import SIDES, signal
+
+
+def check(scene, pose, body, control, template, out):
+    rig = pose.rig
+    sub = body.modifiers["Subdivision"]
+    level, sub.levels = sub.levels, sub.render_levels
+    solids = [
+        o
+        for o in scene.objects
+        if o.type == "MESH" and o != body and o.name != "StudioFloor"
+    ]
+    if any("solid" not in o for o in solids):
+        raise ValueError("Unchecked equipment mesh")
+    rows, violations, cache = [], [], {}
+    push = template.kind == "bodyweight"
+    grips = template.gear.grips
+
+    def h(b):
+        return rig.matrix_world @ rig.pose.bones[b].head
+
+    def matrices():
+        return np.array(
+            [list(map(list, rig.matrix_world @ b.matrix)) for b in rig.pose.bones]
+        )
+
+    def err(frame, test, pair, value):
+        violations.append(
+            {"frame": frame, "test": test, "pair": pair, "value": float(value)}
+        )
+
+    for f in range(1, 91):
+        scene.frame_set(f)
+        travel = float(control["travel"])
+        if abs(travel - signal(f, template.alternating)) > 1e-6:
+            err(f, "driver", "scalar", travel)
+        if f == 1:
+            mesh, p = geometry(body)
+            ids, parts = segmentation(body, mesh)
+            initial = matrices()
+            feet = {s: h("foot." + s) for s, _ in SIDES}
+        cache_key = round(travel, 7)
+        if cache_key in cache:
+            row = dict(cache[cache_key], frame=f)
+        else:
+            _, p = geometry(body)
+            pen = machine_distances(p, solids)
+            pen["skin / floor"] = float(max(0.0, -p[:, 2].min()) * 1000)
+            patches = {k: Patch(p, v) for k, v in parts.items()}
+            contact = {}
+            drift = 0.0
+            for side, _ in SIDES:
+                for a, b in [
+                    ("upper." + side, "trunk"),
+                    ("upper." + side, "fore." + side),
+                    ("hand." + side, "head"),
+                    ("hand." + side, "trunk"),
+                ]:
+                    pen[a + " / " + b] = patches[a].overlap(patches[b]) * 1000
+                foot = p[ids["foot." + side]]
+                z = template.high_foot if push else 0
+                contact["foot." + side] = float(abs(foot[:, 2].min() - z) * 1000)
+                if push and template.high_foot:
+                    contact["foot_platform." + side] = float(
+                        abs(signed(foot, template.pad).min()) * 1000
+                    )
+                drift = max(drift, (h("foot." + side) - feet[side]).length * 1000)
+                hand = p[ids["hand." + side]]
+                if side in grips:
+                    g = grips[side]
+                    _, v, w, c = _palm_frame_in_wrist_local(rig, side)
+                    anchor = (
+                        rig.matrix_world
+                        @ rig.pose.bones["wrist." + side].matrix
+                        @ (c + v * 0.004 + w * (RADIUS + THICKNESS))
+                    )
+                    contact["grip_center." + side] = (
+                        anchor - g.target.matrix_world.translation
+                    ).length * 1000
+                    contact["grip_surface." + side] = float(
+                        abs(signed(hand, g.surface).min()) * 1000
+                    )
+                if push:
+                    contact["palm." + side] = float(
+                        abs(hand[:, 2].min() - template.high_hand) * 1000
+                    )
+                    if template.high_hand:
+                        contact["hand_platform." + side] = float(
+                            abs(signed(hand, template.pad).min()) * 1000
+                        )
+            if template.chest_pad is not None:
+                contact["chest_pad"] = float(
+                    abs(signed(p[ids["trunk"]], template.chest_pad).min()) * 1000
+                )
+            prop_floor = {}
+            for obj in solids:
+                if obj.name.startswith(
+                    (
+                        "Bar plate",
+                        "Bar collar",
+                        "Bar shaft",
+                        "Dumbbell",
+                        "Cable grip",
+                        "Handle bail",
+                    )
+                ):
+                    mat = np.asarray(obj.matrix_world)
+                    local = np.asarray([tuple(v.co) for v in obj.data.vertices])
+                    prop_floor[obj.name] = float(
+                        max(0.0, -(local @ mat[2, :3] + mat[2, 3]).min()) * 1000
+                    )
+            pen.update({key + " / floor": depth for key, depth in prop_floor.items()})
+            joints = _joint_angles(rig)
+            sync = None
+            if template.gear.cord:
+                pulley, tip, _, _, stack, _, base = template.gear.cord
+                span = (tip.matrix_world.translation - pulley).length
+                sync = abs(stack.location.z - base - (span - template.rest_cord)) * 1000
+            row = {
+                "frame": f,
+                "travel": travel,
+                "penetration_mm": pen,
+                "contact_mm": contact,
+                "joints": joints,
+                "sync_mm": sync,
+                "drift_mm": drift,
+            }
+            cache[cache_key] = row
+        rows.append(row)
+        for test, limit in (("penetration_mm", 5), ("contact_mm", 10)):
+            for part, depth in row[test].items():
+                if depth > limit:
+                    err(f, test, part, depth)
+        if row["drift_mm"] > 1:
+            err(f, "drift_mm", "feet", row["drift_mm"])
+        if row["sync_mm"] is not None and row["sync_mm"] > 1:
+            err(f, "sync_mm", "cable / stack", row["sync_mm"])
+        for side, _ in SIDES:
+            angle = row["joints"]["elbow_" + side]
+            if not 2 <= angle <= 147:
+                err(f, "angle_deg", "elbow." + side, angle)
+        if f in (1, 16, 31, 60, 90):
+            print(
+                "QA",
+                f,
+                "depth",
+                max(row["penetration_mm"].items(), key=lambda x: x[1]),
+                "contact",
+                max(row["contact_mm"].items(), key=lambda x: x[1]),
+                flush=True,
+            )
+    loop = float(np.abs(matrices() - initial).max())
+    if loop > 1e-6:
+        err(90, "loop_matrix", "skeleton", loop)
+    summary = {
+        "frames": len(rows),
+        "distinct_samples": len(cache),
+        "loop_matrix_delta": loop,
+        "equipment_parts": len(solids),
+        "max_contact_mm": max(max(r["contact_mm"].values()) for r in rows),
+        "max_penetration_mm": max(max(r["penetration_mm"].values()) for r in rows),
+        "max_drift_mm": max(r["drift_mm"] for r in rows),
+    }
+    print("SUMMARY", summary, "violations", len(violations), violations[:8], flush=True)
+    result = {
+        "passed": not violations,
+        "method": (
+            "Full render subdivision. Analytic solid envelopes and skin-patch BVH depth, "
+            "cylinder/palm/foot contacts, planted feet, angle envelopes, synchronized cable stroke and loop. "
+            "Identical driver poses reuse measurements. Checks cover discrete frames."
+        ),
+        "summary": summary,
+        "frames": rows,
+        "violations": violations,
+    }
+    (out / "qa-report.json").write_text(json.dumps(result, indent=2), encoding="utf8")
+    sub.levels = level
