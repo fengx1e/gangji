@@ -43,6 +43,7 @@
 .btn-accent-soft { background: var(--accent-soft); color: var(--accent-text); border: 0; }
 .btn-danger { background: transparent; color: var(--danger); border: 0; }
 .btn-end { background: var(--surface); color: var(--danger); box-shadow: var(--shadow-card); font-weight: 800; }
+.btn-discard { color: var(--danger); font-weight: 700; }
 .tool-link { color: var(--accent-text); }
 
 /* ---------- Segments & tab bar (lens = accent tint) ---------- */
@@ -153,12 +154,18 @@
 .active-header { background: var(--bg); border-bottom: 0; padding: 8px 14px 6px; gap: 8px; }
 .active-center { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .active-name { font-size: 16px; font-weight: 900; min-width: 0; }
-.watch-pill { margin-top: 0; flex: none; padding: 3px 8px; }
-.watch-pill.offline { background: var(--surface-2); color: var(--muted); }
+/* The watch link: a small round status button beside 结束, the dot says whether it is connected. */
+.watch-pill { position: relative; margin-top: 0; flex: none; width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; background: var(--surface); color: var(--ink-soft); box-shadow: var(--shadow-card); }
+.watch-pill svg { width: 19px; height: 19px; }
+.watch-pill .dot { position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border: 1.5px solid var(--surface); box-sizing: content-box; }
+.watch-pill.online { background: var(--surface); color: var(--ink-soft); }
+.watch-pill.online .dot { background: var(--success); }
+.watch-pill.offline { background: var(--surface); color: var(--muted); }
+.watch-pill.offline .dot { background: var(--border-strong); }
 .active-header .coach-line { font-size: 12px; line-height: 1.3; margin-top: -2px; }
 .metric-strip {
   gap: 0; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-card);
-  grid-template-columns: 0.8fr 1.3fr 0.8fr;
+  grid-template-columns: 0.72fr 1.56fr 0.72fr;
 }
 .metric-box {
   background: transparent; border: 0; border-radius: 0; padding: 7px 12px; min-width: 0;
@@ -169,9 +176,9 @@
 .metric-val.lime { color: var(--ink-strong); }
 .metric-label { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .metric-label .vs-pct { font-size: 11px; }
+/* Volume: done / planned, the planned part smaller. */
+.metric-vol .metric-val small { font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 1px; }
 .workout-list { padding: 4px 14px 26px; }
-.workout-list > .vs-line { margin: 0; padding: 0 4px; font-size: 12px; color: var(--muted); flex-wrap: wrap; row-gap: 0; }
-.workout-list > .vs-line span:last-child { margin-left: auto; }
 .ex-card { border: 0; border-radius: 24px; padding: 14px 12px 12px; box-shadow: var(--shadow-card); gap: 8px; }
 .ex-card-collapsed { padding: 12px 14px; }
 .ex-card-collapsed.all-done { background: var(--surface); border: 0; }

@@ -30,8 +30,8 @@ test('overview reports range and current week/month, without personal fields', a
   assert.deepEqual(result.dataRange, { from: '2025-01-01', to: '2026-01-01' });
   assert.equal(result.workouts, 6);
   assert.equal(result.latestWorkout.session, 'jan-thu');
-  assert.deepEqual(result.week, { workouts: 3, volumeKg: 1498, sets: 6 });
-  assert.deepEqual(result.month, { workouts: 1, volumeKg: 1136, sets: 4 });
+  assert.deepEqual(result.week, { workouts: 3, volumeKg: 2258, sets: 6 });
+  assert.deepEqual(result.month, { workouts: 1, volumeKg: 1896, sets: 4 });
   assert.equal(result.latestWorkout.durationMs, 30 * 60 * 1000);
   assert.doesNotMatch(JSON.stringify(result), /虚构姓名|模拟置顶备注|measurements/);
 });
@@ -50,9 +50,10 @@ test('list_workouts sorts by local date and makes both bounds inclusive', async 
   await assert.rejects(call('list_workouts', { from: '2026-01-01', to: '2025-12-31' }), { code: 'INVALID_ARGUMENTS' });
 });
 
-test('get_workout shows kept, warmup, drop, failure, incomplete and RPE while totals exclude two rows', async () => {
+test('get_workout shows kept, warmup, drop, failure, incomplete and RPE while set totals exclude two rows and volume keeps the warm-up', async () => {
   const result = await call('get_workout', { session: 'jan-thu' });
-  assert.equal(result.volumeKg, 1136);
+  // volume includes the 95 kg × 8 warm-up (760 kg); sets leave out the warm-up and the unfinished row
+  assert.equal(result.volumeKg, 1896);
   assert.equal(result.sets, 4);
   assert.equal(result.totalSetRows, 6);
   assert.equal(result.nextOffset, null);
@@ -100,7 +101,7 @@ test('periods match Monday and calendar year boundaries, and compare the previou
   assert.equal(year.from, '2026-01-01');
   assert.equal(year.previous.workouts, 5);
   assert.equal(year.sameSpan.workouts, 1);
-  assert.equal(year.current.volumeKg, 1136);
+  assert.equal(year.current.volumeKg, 1896);
   const month = await call('get_period_stats', { period: 'month' });
   assert.equal(month.previous.workouts, 4);
   const all = await call('get_period_stats', { period: 'all' });

@@ -72,6 +72,7 @@ function phoneAssets(hap) {
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('gangji.browser.demo.v1')).history.length === 1);
     await page.reload();
     await tap('startBlank');
+    await tap('openFinish');
     await tap('openDiscard');
     await tap('doDiscard');
     await page.reload();

@@ -462,10 +462,16 @@
       : '<span class="vs-pct down">达上次 ' + Math.round(v.now / v.previous * 100) + '%</span>';
   }
 
-  function groupSetVolume(w, g, row) {
-    if (!row || row[3] !== 1) return 0;
+  /** Volume of every set in the workout as planned right now, done or not, warm-ups included: the 「/ 总量」 in the header. */
+  function plannedVolume(w) {
+    let v = 0;
+    for (const g of w.moves || []) for (const row of g.sets || []) v += groupSetVolume(w, g, row, true);
+    return Math.round(v);
+  }
+
+  function groupSetVolume(w, g, row, planned) {
+    if (!row || (!planned && row[3] !== 1)) return 0;
     const mark = (w.marks || {})[row[0]] || {};
-    if (mark.t === 'warmup') return 0;
     const meta = moveMeta(g);
     if (STATS && STATS.setVolume) {
       return STATS.setVolume({ weight: row[1] / 10, reps: row[2], log: meta.log, sides: meta.sides, load: meta.load, side: mark.side || '' });
@@ -480,8 +486,9 @@
     for (const s of g.sets || []) {
       if (s[3] !== 1) continue;
       const m = marks[s[0]] || {};
-      if (m.t === 'warmup') continue;
       const obj = { weight: s[1] / 10, reps: s[2], distance: m.d || 0, log: meta.log, sides: meta.sides, load: meta.load, side: m.side || '' };
+      // Warm-ups add to volume, like everywhere else; reps, time and distance stay working-set totals.
+      if (m.t === 'warmup') { vol += STATS ? STATS.setVolume(obj) : (s[1] / 10) * s[2]; continue; }
       if (STATS) {
         vol += STATS.setVolume(obj);
         reps += STATS.setReps(obj);
@@ -1101,31 +1108,46 @@
           '<button type="button" class="icon-btn" data-act="minimizeActive" aria-label="收起">‹</button>' +
           '<div class="active-center">' +
             '<div class="active-name">' + esc(w.name) + '</div>' +
-            '<button type="button" class="watch-pill ' + (online ? 'online' : 'offline') + '" data-act="bridge" data-cmd="reconnect">' +
-              '<span class="dot"></span><span>连接手表</span>' +
-            '</button>' +
           '</div>' +
+          // The watch link is a small status button: green dot when connected, tap to reconnect.
+          '<button type="button" class="watch-pill ' + (online ? 'online' : 'offline') + '" data-act="bridge" data-cmd="reconnect" aria-label="手表连接 · 点按重连" title="手表连接 · 点按重连">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6l.8 3.2A6 6 0 0 1 18 10v4a6 6 0 0 1-2.2 4.8L15 22H9l-.8-3.2A6 6 0 0 1 6 14v-4a6 6 0 0 1 2.2-4.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v3l2 1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+            '<span class="dot"></span>' +
+          '</button>' +
           '<button type="button" class="btn btn-pill btn-sm btn-end" data-act="openFinish">结束</button>' +
         '</div>' +
         (ui.model.personal?.banter ? '<div id="coach" class="coach-line" role="status">' + coachLine(w, c.done, Date.now()) + '</div>' : '') +
         '<div class="metric-strip">' +
           '<div class="metric-box"><span class="metric-label">用时</span><span id="active-elapsed" class="metric-val tabular">' + formatDur(T.elapsed(w)) + '</span></div>' +
-          '<div class="metric-box"><span class="metric-label">' + metric.label + (vs.total.previous > 0 ? ' · ' + (liveVs(vs.total) || '<span class="vs-pct down">还没开始</span>') : '') + '</span><span class="metric-val lime tabular">' + metric.value.replace(" ","") + '</span></div>' +
+          volumeBox(w, metric, vs.total) +
           '<div class="metric-box"><span class="metric-label">进度</span><span class="metric-val tabular">' + c.done + '/' + c.total + '</span></div>' +
         '</div>' +
       '</header>' +
       '<div class="scroll-pane"><div class="workout-list">' +
-        (vs.total.previous > 0 ? '<div class="vs-line tabular">比上次「' + esc(w.name) + '」<span>本次 ' + volText(vs.total.now) + ' / 上次 ' + volText(vs.total.previous) + '</span></div>' : '') +
         tools + (w.pausedAt ? '<div class="card">暂停期间不计入有效训练时长</div>' : movesHtml) +
         '<div class="workout-footer-grid">' +
           '<button type="button" class="btn btn-accent-soft" data-act="openPicker" data-mode="add">＋ 添加动作</button>' +
           '<button type="button" class="btn tabular" data-act="openRestSetting">休息 · ' + (w.restSeconds ? w.restSeconds + 's' : '关闭') + '</button>' +
         '</div>' +
-        '<button type="button" class="btn btn-danger btn-wide" data-act="openDiscard">放弃本次训练</button>' +
       '</div></div>';
 
     const nextScroll = bodyEl.querySelector('.scroll-pane');
     if (nextScroll && savedTop) nextScroll.scrollTop = savedTop;
+  }
+
+  /** Header volume: done / planned (warm-ups in), with last time's total of this plan under it. */
+  function volumeBox(w, metric, total) {
+    const planned = plannedVolume(w);
+    if (metric.label !== '容量' || !(planned > 0)) {
+      return '<div class="metric-box"><span class="metric-label">' + metric.label + '</span><span class="metric-val lime tabular">' + metric.value.replace(' ', '') + '</span></div>';
+    }
+    const num = v => v >= 10000 ? (v / 1000).toFixed(1) + 't' : Math.round(v).toLocaleString('en-US');
+    const unit = Math.max(total.now, planned) >= 10000 ? '' : 'kg';
+    const last = total.previous > 0
+      ? ' · 上次 ' + num(total.previous) + (total.now >= total.previous ? ' ' + pctHtml(total.pct) : '')
+      : '';
+    return '<div class="metric-box metric-vol"><span class="metric-label tabular">容量' + last + '</span>' +
+      '<span class="metric-val lime tabular">' + num(total.now) + '<small>/' + num(Math.max(planned, total.now)) + unit + '</small></span></div>';
   }
 
   function renderTemplateEditor() {
@@ -1137,6 +1159,7 @@
       const showTW = hasTimeWeight(g, meta);
       const gridCls = setGridClass(meta, true, showTW);
       const split = g.sets.some(s => s[6]);
+      const ex = resolveEx(g.key);
       const labels = setLabels(g.sets, s => s[4], s => s[6]);
       const rows = g.sets.map((s, si) => {
         const dist = s[5] || 0;
@@ -1164,31 +1187,40 @@
             '<button type="button" class="val-btn tabular" data-act="openPad" data-target="draft" data-gi="' + gi + '" data-si="' + si + '" data-field="reps">' + s[2] + '</button>';
         }
         return (
+          '<div class="set-item">' +
           '<div class="set-row ' + gridCls + (labels[si] === '热' ? ' warmup' : '') + '">' +
             '<div class="set-idx tabular">' + labels[si] + '</div>' +
             cells +
             '<button type="button" class="del-set-btn" data-act="draftRemoveSet" data-gi="' + gi + '" data-si="' + si + '" ' + (g.sets.length <= 1 ? 'disabled style="opacity:0.35;"' : '') + '>×</button>' +
-          '</div>' + T.html('target',g,gi,s,si)
+          '</div>' +
+          '<div class="tool-set">' + T.html('target',g,gi,s,si) + '</div>' +
+          '</div>'
         );
       }).join('');
       return (
         '<section class="ex-card drag-item">' +
           '<div class="ex-head" data-drag-handle>' +
+            // Same head as in a workout: tools on the name's row, so 主/辅 muscles get the full width below.
             '<div class="ex-id-group" data-act="exDetail" data-key="' + esc(g.key) + '">' +
               gifHtml(g.key, 'gif-sm') +
-              '<div class="ex-text"><div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
-                muscleLabels(resolveEx(g.key)) + '</div>' +
-            '</div>' +
-            '<div class="ex-tools">' +
-              '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
-              '<button type="button" class="tool-chip" data-act="openMoveMenu" data-target="draft" data-gi="' + gi + '" aria-label="记录设置">⋯</button>' +
-              '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
+              '<div class="ex-text">' +
+                '<div class="ex-title-row">' +
+                  '<div class="ex-name">' + (gi + 1) + '. ' + esc(g.name) + '</div>' +
+                  '<div class="ex-tools">' +
+                    '<button type="button" class="tool-chip" data-act="openPicker" data-mode="draftReplace" data-gi="' + gi + '">换</button>' +
+                    '<button type="button" class="tool-chip" data-act="openMoveMenu" data-target="draft" data-gi="' + gi + '" aria-label="记录设置">⋯</button>' +
+                    '<button type="button" class="tool-chip danger" data-act="draftRemoveMove" data-gi="' + gi + '">✕</button>' +
+                  '</div>' +
+                '</div>' +
+                (ex ? '<div class="ex-sub tabular">' + esc(ex.p + ' · ' + ex.e) + ' · ' + g.sets.length + ' 组</div>' : '') +
+                muscleLabels(ex) +
+              '</div>' +
             '</div>' +
           '</div>' +
           metaBadgesHtml(meta, split) +
           T.html("draftGroup",g,gi) +
           setHeadHtml(meta, true, showTW, split) +
-          rows +
+          '<div class="set-table">' + rows + '</div>' +
           '<div class="add-set-row">' +
             (supportsWarmup(meta.log) ? '<button type="button" class="add-set-btn" data-act="draftAddWarmup" data-gi="' + gi + '">＋ 热身组</button>' : '') +
             '<button type="button" class="add-set-btn" data-act="draftAddSet" data-gi="' + gi + '">＋ 添加一组</button>' +
@@ -2361,6 +2393,7 @@
           (changed ? '<button type="button" class="btn btn-primary btn-wide" style="padding:13px;" data-act="doFinish" data-upd="1">保存记录并同步更新模板</button>' : '') +
           '<button type="button" class="btn ' + (changed ? '' : 'btn-primary') + ' btn-wide" style="padding:13px;" data-act="doFinish" data-upd="0">保存本次训练记录</button>' +
           '<button type="button" class="btn btn-ghost btn-wide" data-act="closeOverlay">继续训练</button>' +
+          '<button type="button" class="btn btn-ghost btn-wide btn-discard" data-act="openDiscard">放弃本次训练（不保存）</button>' +
         '</div>';
       return;
     }

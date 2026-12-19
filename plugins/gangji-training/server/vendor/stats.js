@@ -1,7 +1,7 @@
 /*
  * 杠迹 statistics: pure functions over finished workouts (the `history` frame), no DOM.
- * A workout row is [id, weight × 10, reps, done]; warm-up sets (marks[id].t === 'warmup') never count
- * toward volume, sets or records. Dates are local; weeks start on Monday.
+ * A workout row is [id, weight × 10, reps, done]; warm-up sets (marks[id].t === 'warmup') count toward
+ * volume (the load lifted) but never toward working sets, muscle load or records. Dates are local; weeks start on Monday.
  * Loaded by phone.html as window.GangjiStats and by node tests through module.exports.
  */
 (function (root) {
@@ -247,6 +247,12 @@
     const map = catalogMap(catalog);
     const exercises = [], byKey = Object.create(null), parts = {};
     let volume = 0, reps = 0, resistanceSets = 0, recoverySets = 0, best = null;
+    const warm = Object.create(null);
+    for (const s of all) if (s.type === 'warmup') {
+      const vol = setVolume(s);
+      volume += vol;
+      warm[s.key] = (warm[s.key] || 0) + vol;
+    }
     for (const s of work) {
       const vol = setVolume(s), r = setReps(s), rec = isRecovery(s.key, map);
       volume += vol;
@@ -277,7 +283,7 @@
       const est = e1rm(s.weight, s.reps, s.log);
       if (est > 0 && (!best || est > best.e1rm)) best = { key: s.key, name: s.name, weight: s.weight, reps: s.reps, e1rm: est };
     }
-    for (const ex of exercises) ex.volume = Math.round(ex.volume);
+    for (const ex of exercises) ex.volume = Math.round(ex.volume + (warm[ex.key] || 0));
     const load = muscleLoad(w, map);
     return {
       session: w.session, name: w.name, startedAt: w.startedAt, endedAt: w.endedAt,
@@ -289,10 +295,10 @@
 
   // ---- volume compared with last time ----------------------------------------
 
-  /** Working-set volume (kg) of each exercise in `w`, warm-ups left out. */
+  /** Volume (kg) of each exercise in `w`, warm-ups included. */
   function exerciseVolumes(w) {
     const out = Object.create(null);
-    for (const s of working(w)) out[s.key] = (out[s.key] || 0) + setVolume(s);
+    for (const s of sets(w)) out[s.key] = (out[s.key] || 0) + setVolume(s);
     for (const k in out) out[k] = Math.round(out[k]);
     return out;
   }
@@ -304,7 +310,7 @@
 
   /**
    * How `w` compares with earlier workouts in `list`. The total is against the last workout with the same name
-   * (the same plan); each exercise is against the last workout, of any plan, in which it had working volume.
+   * (the same plan); each exercise is against the last workout, of any plan, in which it had volume.
    * Works for a workout still in progress: it then compares what is done so far.
    */
   function comparisonBase(w, list) {
@@ -313,10 +319,10 @@
     const earlier = (list || []).filter(x => x && x.session !== w.session && when(x) < t).sort((a,b) => when(b) - when(a));
     for (const x of earlier) {
       const sums = new Map(), byKey = Object.create(null);
-      for (const s of working(x)) {
+      for (const s of sets(x)) {
         const id = s.key + '/' + s.log;
         byKey[s.key] = (byKey[s.key] || 0) + setVolume(s);
-        if (metrics.has(id)) continue;
+        if (s.type === 'warmup' || metrics.has(id)) continue;
         const n = sums.get(id) || 0;
         if (s.log === 'assisted_reps') {
           if (s.weight > 0) sums.set(id, n ? Math.min(n, s.weight) : s.weight);
@@ -379,13 +385,12 @@
     return out.length <= 30 ? out : null;
   }
 
-  /** Planned working volume of a template: respects log, load (per_hand ×2) and sides (single/alternating ×2); warm-ups left out. */
+  /** Planned volume of a template: respects log, load (per_hand ×2) and sides (single/alternating ×2); warm-ups included. */
   function templateVolume(tpl) {
     let v = 0;
     for (const g of (tpl && tpl.moves) || []) {
       const meta = groupMeta(g);
       for (const row of g.sets || []) {
-        if (row.length > 4 && row[4] === 'warmup') continue;
         v += setVolume({ weight: row[1] / 10, reps: row[2], log: meta.log, sides: meta.sides, load: meta.load, side: row[6] || '' });
       }
     }
@@ -561,6 +566,7 @@
         if (p > 0 && (!bestPace || p < bestPace)) bestPace = p;
         if (s.log === 'assisted_reps' && s.weight > 0 && (!minAssist || s.weight < minAssist)) minAssist = s.weight;
       }
+      for (const s of sets(w)) if (s.type === 'warmup' && s.key === key) volume += setVolume(s);
       points.push({
         session: w.session, date: when(w), log: own[0].log, sets: own.length, reps, volume: Math.round(volume),
         duration, distance, bestPace, minAssist,
@@ -585,9 +591,16 @@
     for (const w of list) {
       days[dayKey(when(w))] = true;
       duration += Math.max(0, (w.endedAt || w.startedAt) - w.startedAt - (w.pausedMs || 0));
-      for (const s of working(w)) {
-        const vol = setVolume(s), r = setReps(s), rec = isRecovery(s.key, map);
+      for (const s of sets(w)) {
+        const vol = setVolume(s);
         volume += vol;
+        if (s.type === 'warmup') {
+          // Warm-ups add their volume only: no sets, reps or muscle load.
+          const ex = exercises[s.key] || (exercises[s.key] = { key: s.key, name: s.name, sets: 0, volume: 0 });
+          ex.volume += vol;
+          continue;
+        }
+        const r = setReps(s), rec = isRecovery(s.key, map);
         reps += r;
         if (rec) {
           recoverySets++;
@@ -869,7 +882,7 @@
     let count = 0, tonnes = 0, wi = 0, ti = 0;
     for (const w of chronological(history)) {
       count++;
-      for (const s of working(w)) tonnes += setVolume(s) / 1000;
+      for (const s of sets(w)) tonnes += setVolume(s) / 1000;
       while (wi < MILESTONE_WORKOUTS.length && count >= MILESTONE_WORKOUTS[wi]) {
         reached.push({ kind: 'workouts', value: MILESTONE_WORKOUTS[wi++], session: w.session, date: when(w) });
       }
