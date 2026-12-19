@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>杠迹 · 文字配对复核</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.6 "Microsoft YaHei",sans-serif;color:#ebefed;background:#121719;margin:auto;padding:22px;max-width:1220px}
+header,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}h1,h2,p{margin:6px 0}h1{font-size:23px}h2{font-size:19px}
+nav{margin:15px 0}button,input,select{font:inherit;padding:8px;background:#21282c;border:1px solid #475057;color:inherit;border-radius:9px;max-width:100%}
+button{cursor:pointer}#pick{flex:1;min-width:150px}b{color:#c3f780}#filter{color:#c3f780}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{min-width:0}video,#target{width:100%;aspect-ratio:1;max-height:55vh;border-radius:12px;object-fit:contain;background:#f9f8f6;display:block}
+#target{display:flex;align-items:center;justify-content:center;background:#20292e;color:#c2c9cd;text-align:center;overflow:hidden}
+#target video{height:100%}#target p{padding:20px}small,summary{color:#a9b6be}#info{margin-top:10px}details{margin:12px 0}
+@media(max-width:610px){body{padding:10px;font-size:13px}header,nav{gap:5px}section{gap:6px}h2{font-size:15px}}
+</style>
+<header><h1>杠迹 · 全库配对复核</h1><small id="total"></small></header>
+<nav><select id="filter" aria-label="范围"><option>清理的配对</option><option>文字改配</option><option>需确认</option><option>已撤下</option><option>已修订动图</option><option>全部</option></select>
+<input type="search" id="q" placeholder="动作、编号或批次"><button id="prev">‹</button><select id="pick" aria-label="动作"></select><button id="next">›</button></nav>
+<section>
+<article><video id="own" autoplay loop muted controls playsinline></video><h2 id="title"></h2><small id="key"></small></article>
+<article><div id="target"></div><h2 id="ref"></h2><b id="state"></b></article>
+</section>
+<p id="info"></p><nav><button id="load">由我打开本地对照</button><button id="sync">一起重播</button>
+<label><input type="checkbox" id="keep" autocomplete="off"> 切换时继续在本机显示对照</label></nav>
+<ol id="steps"></ol><details><summary>原反馈</summary><p id="feedback"></p></details>
+<small>配对只根据名称、动作步骤与历史反馈。待确认项只作候选。已撤下的文件不会自动选回。此页不修改审核状态。</small>
+<script>
+const {rows,base}=__PAIRS__,$=id=>document.getElementById(id);
+// A fresh opening must wait for an explicit click, even after form restoration.
+$('keep').checked=false;
+let shown=[],n=0;
+function reset(){
+ const f=$('filter').value,k=$('q').value.trim().toLowerCase();
+ shown=rows.filter(x=>(f==='全部'||f==='清理的配对'&&x.reason||f==='已修订动图'&&x.revised||x.state===f)
+ &&[x.key,x.name,x.en,x.batch,x.label,x.id].join(' ').toLowerCase().includes(k));
+ $('pick').replaceChildren(...shown.map((x,i)=>new Option((i+1)+' / '+shown.length+'　'+x.name,i)));
+ $('total').textContent=rows.length+' 个现行动作 · '+shown.length+' 个筛选结果';
+ if(shown.length){show(0);return}
+ $('own').pause();$('own').removeAttribute('src');$('own').load();$('target').replaceChildren();$('title').textContent='没有结果';
+ for(let id of ['key','steps','info','feedback','state','ref'])$(id).textContent='';$('load').disabled=true
+}
+function show(i){
+ if(!shown.length)return;
+ n=(i+shown.length)%shown.length;$('pick').value=n;
+ const x=shown[n];$('own').src=x.file;$('title').textContent=x.name+(x.revised?' · 修订版':'');
+ $('key').textContent=x.batch+' · '+x.key;$('ref').textContent=x.id?x.id+' · '+x.label:'不强行配对';
+ $('state').textContent=x.state;$('info').textContent=x.reason;
+ $('feedback').textContent=x.note||'没有文字意见';$('steps').replaceChildren(...x.steps.map(t=>{let li=document.createElement('li');li.textContent=t;return li}));
+ $('load').disabled=!x.id;$('target').textContent=x.id?'本地对照尚未打开':'暂无可靠对应，请按左侧动作和定稿步骤复核';
+ if(x.id&&$('keep').checked)load()
+}
+function load(){
+ const x=shown[n];if(!x?.id)return;
+ const v=document.createElement('video');v.controls=v.autoplay=v.muted=v.loop=v.playsInline=true;
+ v.onerror=()=>{if(v.isConnected)$('target').textContent='本地对照目录不可用，文件编号 '+x.id};
+ v.src=base+'clip/'+x.id+'.mp4';$('target').replaceChildren(v);$('own').currentTime=0;$('own').play().catch(()=>{})
+}
+$('pick').onchange=e=>show(+e.target.value);$('load').onclick=load;$('sync').onclick=()=>document.querySelectorAll('video').forEach(v=>{v.currentTime=0;v.play().catch(()=>{})});
+$('prev').onclick=()=>show(n-1);$('next').onclick=()=>show(n+1);$('filter').onchange=reset;$('q').oninput=reset;
+$('keep').onchange=e=>e.target.checked?load():show(n);
+onkeydown=e=>{if(['SELECT','INPUT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')show(n+1);if(e.key==='ArrowLeft')show(n-1)};
+function navigate(){
+ const key=location.hash.slice(1);
+ if(key && rows.some(r=>r.key===key)){
+  $('filter').value='全部';$('q').value='';reset();show(shown.findIndex(r=>r.key===key))
+ }else reset()
+}
+window.addEventListener('hashchange',navigate);
+navigate();
+</script></html>
