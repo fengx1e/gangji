@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>杠迹 · 器械与动作复核</title>
+<style>
+:root{color-scheme:dark;--base:#101415;--p:#1a2021;--rule:#313a3c;--ink:#f5f6ee;--soft:#a7b6b8;--lime:#c6f775;--warm:#fcbe72}
+*{box-sizing:border-box}body{background:var(--base);color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;max-width:1320px;margin:auto;padding:26px 4vw 60px}a{text-decoration:none;color:var(--lime)}a:hover{text-decoration:underline}header,nav,.row,.spread,footer{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.spread,header{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,30px);font-weight:680;letter-spacing:.02em}h2{font-size:21px}small,.soft,footer{color:var(--soft);font-size:13px}
+button,input,select{padding:9px 12px;font:inherit;background:var(--p);border:1px solid var(--rule);border-radius:9px;color:inherit;cursor:pointer}
+button:hover{border-color:var(--soft)}button[aria-pressed=true],.main{background:var(--lime);border-color:var(--lime);color:#182014}button:disabled{opacity:.45}input[type=search]{cursor:text;flex:1;min-width:155px}nav{margin-block:13px;gap:7px}nav button{font-size:14px}.info{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:23px 0 12px}.info div,aside,section{background:var(--p);border:1px solid var(--rule);border-radius:15px;min-width:0}.info div{padding:13px 18px}.metric{font-size:26px;display:block;color:var(--lime);font-weight:650;font-variant-numeric:tabular-nums}main{display:grid;grid-template-columns:minmax(330px,.92fr) 1.4fr;gap:14px}aside,section{padding:16px}aside header{margin:9px 0 6px}#results{overflow:auto;max-height:66vh;min-height:290px;scrollbar-color:#465253 var(--p)}#results button{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-bottom-color:var(--rule);border-radius:0;padding:10px 9px}#results button[aria-current=true]{background:#2d3829;border-radius:8px;color:var(--lime)}#results button:hover{background:#252e31}#results small{display:block;font-size:12px;color:var(--soft)}.tag{font-size:12px;color:var(--warm)}.row a{font-size:14px}.versions{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.versions button{padding:5px 11px;font-size:14px}.player{background:#f8f7f6;border-radius:12px;display:grid;place-items:center;overflow:hidden}.player video{width:100%;max-height:min(47vh,510px);aspect-ratio:1/1;object-fit:contain;background:#f8f7f6}.sub{margin-top:13px;overflow-wrap:anywhere}.sub .row{margin-bottom:6px}details{margin-top:9px;border-top:1px solid var(--rule);padding-top:10px;color:#c7d1ce}summary{cursor:pointer;color:var(--soft)}footer{margin:16px 0}.notice{font-size:13px;color:var(--soft);margin:7px 0 0}#view[hidden]{display:none}
+@media(max-width:820px){body{padding:16px}.info{grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}.info div{padding:8px 12px}.metric{font-size:21px}main{grid-template-columns:1fr}#results{min-height:0;max-height:23vh}aside,section{padding:11px}header .row{gap:9px}nav{gap:4px}nav button{font-size:13px;padding:7px}aside header{margin:6px 0}}
+</style>
+<header><div><small>杠迹　/　动作全库</small><h1>器械与动作复核</h1></div>
+<div class="row"><a href="../side-stack/index.html">侧置插片</a><a href="../side-stack/三视图.jpg">三视图</a><a href="index.html">新旧对拍</a><a href="comparison.html">配对复核</a></div></header>
+<div class="info">
+<div>器械主版<b class="metric" id="machine"></b><small>按动作编号计</small></div>
+<div>原有器械备选<b class="metric" id="options"></b><small id="extra"></small></div>
+<div>旧版几何问题<b class="metric" id="geometry"></b><small>包含器械和非器械</small></div>
+<div>本轮通过机器核验<b class="metric" id="checked"></b><small id="assets"></small></div>
+</div>
+<p id="summary" class="notice"></p>
+<nav id="filters"></nav>
+<main>
+<aside>
+<div class="row"><input id="search" type="search" placeholder="中文、英文或编号" aria-label="筛选动作"><select id="group" aria-label="筛选类别"><option value="">所有组别</option></select></div>
+<header><small id="count" aria-live="polite"></small><div class="row"><button id="back">上一项</button><button id="next">下一项</button></div></header>
+<div id="results"></div>
+</aside>
+<section id="view">
+<header><h2 id="name"></h2><span id="state" class="tag"></span></header><small id="sub"></small>
+<div id="versions" class="versions"></div>
+<div class="player"><video controls autoplay muted playsinline loop id="movie"></video></div>
+<div class="sub">
+<div class="row"><a id="pair">新旧同步播放 ↗</a><a id="webp">360 动图 ↗</a><a id="mp4">720 视频 ↗</a><a id="check">逐帧记录 ↗</a><a id="compare">名称与步骤 ↗</a></div>
+<div class="row"><a id="reference" target="_blank" rel="noreferrer">查看实机 ↗</a><a id="topView" target="_blank">俯视图 ↗</a><a id="sideView" target="_blank">正侧图 ↗</a></div>
+<p class="notice" id="mechanism"></p><p class="notice" id="basis"></p>
+<details id="history"><summary>原始反馈</summary><p id="note"></p></details>
+</div>
+</section></main>
+<footer><a href="器械联动.webp">配重联动</a><a href="结构区分.webp">结构区分</a><a href="总览对拍.jpg">改前改后</a><a href="插片与挂片.jpg">插片和挂片</a><a href="实机核对.csv">实机核对表</a><a href="合并核验.csv">合并核验表</a><a href="全库处理记录.csv">全库处理记录</a><a href="配对清理.csv">配对清理</a><a href="汇总.json">统计数据</a><span>仅供本机复核 · 未替换安装包</span></footer>
+<script>
+'use strict';
+const {rows,stats:s}=__DATA__, $=id=>document.getElementById(id);
+const label=(id,t)=>$(id).textContent=t;
+label('machine',s.machine_ready+' / '+s.machine_total);
+label('options',s.machine_options_ready+' / '+s.machine_options);
+label('extra','另新增 '+s.additional_options+' 个备选');
+label('geometry',s.geometry_ready+' / '+s.geometry_total);
+label('checked',s.total+' 份');
+label('assets',s.revised+' 个主版 · '+s.alternatives+' 个备选');
+label('summary','定稿库 '+s.current+' 个动作。'+s.qa.frames.toLocaleString('zh-CN')+' 帧已核验。'+(s.deep?'已重新解码成片。':'')+'机器通过后仍需人工判断动作和器械是否符合预期。');
+const filters={'器械主版':r=>!!r.machine,'挂片与插片备选':r=>r.media.some(m=>m.version==='备选'),'本轮修订':r=>r.changed,'原几何问题':r=>r.geometry,'配对清理':r=>!!r.pair,'其余有反馈':r=>!r.changed&&!r.pair&&!!r.note,'全库':()=>true};
+let choice='器械主版', list=[],index=-1, buttons=[];
+function action(text,parent,click){
+ const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=click;parent.append(b);return b
+}
+function link(id,url){$(id).hidden=!url;if(url)$(id).href=url;else $(id).removeAttribute('href')}
+function select(i,scroll=true){
+ if(!list.length)return;
+ if(buttons[index])buttons[index].removeAttribute('aria-current');
+ index=(i+list.length)%list.length;const r=list[index];
+ buttons[index].setAttribute('aria-current','true');
+ if(scroll){const b=buttons[index],dest=$('results');if(b.offsetTop<dest.offsetTop+dest.scrollTop||b.offsetTop+b.offsetHeight>dest.offsetTop+dest.scrollTop+dest.clientHeight)dest.scrollTop=b.offsetTop-dest.offsetTop-50}
+ label('count',(index+1)+' / '+list.length);label('name',r.name);label('state',r.stage);label('sub',r.batch+'　'+r.key+'　'+r.en);
+ label('note',r.note);$('history').hidden=!r.note;$('history').open=false;
+ label('basis',[r.pair,r.basis].filter(Boolean).join(' · '));link('compare','comparison.html#'+r.key);
+ const tabs=$('versions');tabs.replaceChildren();
+ const variants=[...r.media,{group:'旧版',version:'原片',folder:r.old}];
+ function switchTo(j){
+  const v=variants[j], root=v.folder+'/'+r.key+'-';
+  [...tabs.children].forEach((b,z)=>b.setAttribute('aria-pressed',String(j===z)));
+  const video=$('movie');video.src=root+'720.mp4';video.play().catch(()=>{});
+  label('mechanism',v.basis||'');link('reference',v.reference);
+  link('topView',v.views&&v.views+'/overhead.png');link('sideView',v.views&&v.views+'/side.png');
+  link('pair',v.link);link('webp',root+'360.webp');link('mp4',root+'720.mp4');link('check',v.link&&v.folder+'/qa-report.json')
+ }
+ variants.forEach((v,j)=>action(v.link?v.version+' · '+v.group:'原主版',tabs,()=>switchTo(j)));
+ const preferred=$('group').value;
+ switchTo(choice==='挂片与插片备选'?Math.max(0,variants.findIndex(v=>v.version==='备选')):Math.max(0,variants.findIndex(v=>v.group===preferred)))
+}
+function filter(){
+ const q=$('search').value.trim().toLowerCase(),g=$('group').value;
+ list=rows.filter(r=>filters[choice](r)&&(!g||r.media.some(v=>v.group===g))&&[r.name,r.en,r.key,r.batch,r.machine].join(' ').toLowerCase().includes(q));
+ $('results').replaceChildren();$('results').scrollTop=0;index=-1;
+ buttons=list.map((r,i)=>{const b=action(r.name,$('results'),()=>select(i,false));const t=document.createElement('small');
+ t.textContent=[r.batch,r.group||r.stage,r.pair,r.media.length>1?'含备选':''].filter(Boolean).join(' · ');b.append(t);return b});
+ $('view').hidden=!list.length;$('back').disabled=$('next').disabled=list.length<2;
+ if(list.length)select(0,false);else{$('movie').pause();label('count','没有匹配结果')}
+}
+for(const [key,fn] of Object.entries(filters)){
+ const b=action(key+' '+rows.filter(fn).length,$('filters'),()=>{choice=key;for(const t of $('filters').children)t.setAttribute('aria-pressed',String(t===b));$('group').value='';filter()});
+ b.setAttribute('aria-pressed',String(choice===key))
+}
+for(const g of [...new Set(rows.flatMap(r=>r.media.map(v=>v.group)))].sort((a,b)=>a.localeCompare(b,'zh'))) $('group').add(new Option(g,g));
+$('group').onchange=filter;$('search').oninput=filter;$('back').onclick=()=>select(index-1);$('next').onclick=()=>select(index+1);
+document.addEventListener('keydown',e=>{if(['SELECT','INPUT','VIDEO'].includes(e.target.tagName))return;
+ if(e.key==='ArrowRight')select(index+1);if(e.key==='ArrowLeft')select(index-1)});
+filter()
+</script></html>
