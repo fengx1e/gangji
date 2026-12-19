@@ -37,6 +37,8 @@
 /* Under an exercise's name (workout and template editor) nothing is cut: 辅 moves to the next line when it does not fit. */
 .ex-text .muscle-line { display: flex; flex-wrap: wrap; gap: 0 10px; white-space: normal; overflow: visible; }
 .ex-text .muscle-line .muscle-role + .muscle-role { margin-left: 0; }
+/* Template editor: 主 and 辅 each on their own line. */
+.editor-pane .ex-text .muscle-line { flex-direction: column; }
 /* Tiles: 主 and 辅 on their own lines, each cut to one line. Narrow tiles (tall full-screen phones) use short names. */
 .lib-grid .lib-item { container-type: inline-size; font-size: 11px; }
 .lib-grid .muscle-line {

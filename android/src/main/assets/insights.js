@@ -70,7 +70,8 @@
   function minutes(ms) { return Math.max(0, Math.round(ms / 60000)); }
   function duration(ms) {
     const m = minutes(ms);
-    return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') : m + ' 分钟';
+    // 「1:03」 reads like a minute and three seconds, so hours are spelled out: 1小时3分.
+    return m >= 60 ? Math.floor(m / 60) + '小时' + (m % 60 ? m % 60 + '分' : '') : m + ' 分钟';
   }
   function hours(ms) { const h = ms / 3600000; return (h >= 10 ? Math.round(h) : h.toFixed(1)) + ' 小时'; }
   function clock(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
