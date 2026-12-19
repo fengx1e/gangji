@@ -135,7 +135,15 @@ test('Blender views and thumbnails cover every machine, loading system and close
   keys.push('detail-pin','detail-plate');
   assert.deepEqual(manifest.filter(m=>!m.parked).map(x=>x.key).sort(),keys.sort());
   assert.deepEqual(manifest.filter(m=>m.parked).map(m=>m.key).sort(),['donkey-pin','hinge-pin','shrug-pin','twist-plate']);
-  assert.equal(manifest.reduce((a,m)=>a+m.handholds,0),321);
+  assert.equal(manifest.reduce((a,m)=>a+m.handholds,0),315);
+  const scene=id=>manifest.find(m=>m.key===id);
+  assert.equal(scene('press-pin').handholds,2);
+  assert.equal(scene('decline').handholds,2);
+  assert.equal(scene('sand').handholds,0);
+  for(const id of ['upperpress-pin','lowerpress-pin','press-plate']){
+    assert.notEqual(scene(id).reference,scene('press-pin').reference);
+    assert.equal(scene(id).handholds,4);
+  }
   assert.equal(manifest.filter(m=>m.handholds).length,111);
   const css=readFileSync(new URL('gear-models.css',assets),'utf8');
   const files=[];

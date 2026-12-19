@@ -1,6 +1,6 @@
 """Benches, racks and bodyweight stations."""
 
-from math import radians as deg
+from math import cos, radians as deg, sin, sqrt
 
 from geometry import (
     beam,
@@ -51,44 +51,85 @@ def bench():
 
 
 def incline():
-    chassis(-0.45, 0.603, 0.41, 0.59)
-    beam((-0.445, 0, 0.074), (-0.161, 0, 0.362))
-    box((-0.152, 0, 0.345), (0.364, 0.078, 0.066))
-    beam((-0.17, 0, 0.347), (0.149, 0, 0.068))
-    seat(-0.283, 0, 0.456, 0.316, 0.315, 0.093, deg(13), n="Seat")
-    box((-0.296, 0, 0.38), (0.288, 0.18, 0.064), ry=deg(13))
-    pivot(-0.098, 0, 0.364, 0.258)
+    # Rogue 3.0, depicted at 45 degrees on the back and 15 on the seat.
+    chassis(-0.464, 0.91, 0.297, 0.624)
+    beam((-0.464, 0, 0.069), (-0.127, 0, 0.342))
+    beam((-0.127, 0, 0.342), (0.051, 0, 0.071))
+    pivot(-0.127, 0, 0.342, 0.264)
+    seat(-0.31, 0, 0.468, 0.324, 0.286, 0.085, deg(15), n="Seat")
+    beam((-0.458, 0, 0.428), (-0.129, 0, 0.34), 0.074, 0.074)
+    # Locate each ladder notch by solving for the foot of the same length strut.
+    def stop(angle):
+        x = -0.127 + 0.44 * cos(deg(angle))
+        z = 0.342 + 0.44 * sin(deg(angle))
+        return x + sqrt(0.663**2 - (z - 0.156)**2)
+
     for a in sides:
-        beam((-0.096, a * 0.103, 0.365), (0.449, a * 0.103, 0.918), 0.042, 0.061)
-        beam((0.257, a * 0.103, 0.717), (0.433, a * 0.103, 0.16), 0.043, 0.043, satin)
-        pivot(0.26, a * 0.103, 0.716, 0.056, 0.032)
-        for j in range(6):
-            box((0.11 + 0.085 * j, a * 0.086, 0.12), (0.031, 0.076, 0.093), ry=deg(-12), n="Incline stop")
-        box((0.351, a * 0.076, 0.077), (0.6, 0.069, 0.057))
-        cross(0.628, a * 0.228, 0.067, 0.053, 0.059, black, "Transport wheel")
-        bolt(0.627, a * 0.259, 0.068)
-    cross(0.432, 0, 0.158, 0.294, 0.018, chrome, "Adjustment bar")
-    for y in sides:
-        cross(0.432, 0.15 * y, 0.158, 0.014, 0.019, lime, "Release")
-    pad((-0.121, 0, 0.454), (0.45, 0, 1.041), 0.314, 0.093)
+        y = a * 0.102
+        beam((-0.127, y, 0.342), (0.53, y, 0.999), 0.046, 0.067)
+        beam((0.184, y, 0.653), (stop(45), y, 0.156), 0.041, 0.042, satin)
+        pivot(0.184, y, 0.653, 0.06, 0.032)
+        box((0.476, 0.069 * a, 0.098), (0.996, 0.045, 0.07))
+        for angle in (0, 15, 30, 37.5, 45, 52.5, 60, 67.5, 75, 85):
+            box((stop(angle) + 0.031, a * 0.069, 0.146), (0.02, 0.044, 0.074),
+                ry=deg(12), n="Incline stop")
+        box((-0.226, y, 0.328), (0.208, 0.019, 0.096), ry=deg(14), n="Seat bracket")
+        for j in (0, 15, 30):
+            cross(-0.228, y, 0.299 + 0.102 * sin(deg(j)), 0.022, 0.008, black, "Seat setting")
+        cross(0.949, a * 0.232, 0.066, 0.053, 0.061, black, "Transport wheel")
+        bolt(0.949, a * 0.261, 0.066)
+    cross(-0.228, 0, 0.325, 0.248, 0.012, chrome, "Seat lock")
+    pin(-0.228, -0.123, 0.325)
+    cross(stop(45), 0, 0.156, 0.294, 0.02, chrome, "Adjustment bar")
+    for a in sides:
+        cross(stop(45), 0.15 * a, 0.156, 0.014, 0.023, lime, "Release")
+    pad((-0.169, 0, 0.417), (0.528, 0, 1.114), 0.286, 0.085)
     rod((-0.449, 0, 0.059), (-0.572, 0, 0.133), 0.016, gun)
     cross(-0.572, 0, 0.135, 0.25, 0.017, black, "Transport grip")
 
 
 def decline():
-    chassis(-0.59, 0.559, 0.57, 0.47)
-    beam((-0.586, 0, 0.06), (-0.451, 0, 0.494))
-    beam((0.552, 0, 0.06), (0.481, 0, 0.248))
-    beam((-0.506, 0, 0.494), (0.587, 0, 0.224), 0.09, 0.085)
-    seat(0.136, 0, 0.421, 0.944, 0.332, 0.089, 0.242, "Sloping pad")
-    seat(-0.465, 0, 0.568, 0.256, 0.339, 0.089, 0.242, "Seat")
-    beam((-0.414, 0, 0.439), (-0.72, 0, 0.483))
-    box((-0.717, 0, 0.554), (0.067, 0.069, 0.307))
-    roller(-0.712, 0, 0.713, 0.46, 0.073, "Knee roller")
-    beam((-0.722, 0, 0.499), (-0.888, 0, 0.317), 0.052, 0.062, satin)
-    roller(-0.888, 0, 0.317, 0.46, 0.067, "Ankle roller")
-    pin(-0.687, -0.049, 0.493)
-    bolt(-0.475, -0.04, 0.422)
+    # Adjustable decline bench shown at -20 degrees, with a separate head cushion.
+    base(-0.714, 0.715)
+    base(0.668, 0.537)
+    path([(-0.714, 0, 0.057), (-0.563, 0, 0.399), (-0.27, 0, 0.54),
+          (0.668, 0, 0.057)], 0.081, 0.089)
+    pivot(-0.27, 0, 0.54, 0.147)
+    beam((-0.27, 0, 0.54), (-0.27, 0, 0.67), 0.062, 0.069)
+    angle = deg(20)
+
+    def rail(t):
+        return (t * cos(angle), 0, 0.56 - t * sin(angle))
+
+    beam(rail(-0.598), rail(0.709), 0.082, 0.077)
+    for t, length, name in [(-0.068, 1.038, "Sloping pad"), (0.589, 0.241, "Head pad")]:
+        x, _, z = rail(t)
+        seat(x + 0.087 * sin(angle), 0, z + 0.087 * cos(angle), length, 0.333, 0.088, angle, name)
+
+    # The detent sector rotates about the deck hinge, the pin stays on the base.
+    def sector(degrees):
+        return (-0.27 + 0.486 * cos(deg(degrees)), 0, 0.54 + 0.486 * sin(deg(degrees)))
+
+    path([sector(d) for d in range(-2, -63, -4)], 0.046, 0.029, satin, 0.004, "Index arc", 0.003)
+    for d in range(-17, -58, -10):
+        x, _, z = sector(d)
+        cross(x, 0, z, 0.048, 0.011, black, "Index hole")
+    x, _, z = sector(-27)
+    pin(x, -0.049, z)
+
+    path([rail(-0.536), (-0.636, 0, 0.804), (-0.711, 0, 0.91)], 0.057, 0.064)
+    beam((-0.711, 0, 0.91), (-0.921, 0, 0.662), 0.048, 0.061, satin)
+    for x, z, name in [(-0.711, 0.91, "Knee roller"), (-0.921, 0.662, "Ankle roller")]:
+        cross(x, 0, z, 0.475, 0.017, chrome, "Roller spindle")
+        for a in sides:
+            roller(x, a * 0.143, z, 0.193, 0.072, name)
+    rod((-0.711, 0, 0.91), (-0.731, 0, 1.001), 0.015, chrome)
+    grip((-0.731, 0, 0.997), (-0.764, 0, 1.144))
+    for a in sides:
+        cross(-0.755, a * 0.27, 0.054, 0.043, 0.053, black, "Transport wheel")
+        bolt(-0.755, a * 0.294, 0.054)
+    rod((0.664, 0, 0.063), (0.849, 0, 0.121), 0.016, gun)
+    cross(0.849, 0, 0.121, 0.234, 0.017, black, "Transport grip")
 
 
 def preacher():

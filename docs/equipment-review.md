@@ -24,11 +24,15 @@
 | 髋内收机、髋外展机 | 静态照片中的挡垫间距不足以判断动作方向。提示区分挡垫接触大腿的哪一侧，能切换的机型可以两项都选。见 [Life Fitness 两用机](https://www.lifefitness.com/en-us/catalog/strength-training/selectorized/insignia-series-hip-abductor-adductor)。 |
 | 后踢腿机、驴式提踵机 | 分开检查膝部支撑、活动脚踏和髋部承重垫，避免将两种前倾支撑的机器混淆。见 [Precor GPL0363](https://static.precor.com/sell-sheet/all/GPL/GPL0363-Kneeling-Glute-Isolator-DEU.pdf#page=1) 和 [Panatta Donkey Calf](https://www.panattasport.com/en/free-weight-special/donkey-calf/)。 |
 
+## 动作实机参照
+
+[第三轮对照表](equipment-motion-references.md)按动作主版的实际出处核对器材。下斜凳新增起身扶手和搬运提把，水平插片推胸机改用两根横向握把，抱持沙袋去掉六个提把。三组两用机继续共用各自的机身。动作里未注明的器材沿用独立建模资料。
+
 ## 复核范围与资源维护
 
 建模参考为公开的实物照片、产品目录和安装图。按器材类别概括典型结构，在 Blender 中单独创建几何、材质和灯光。模型没有复用厂商网格、照片贴图或标识。同一类别的不同机型可以有不同的外形、姿势和传动方式。静态模型用于辅助识别，未测量真机，不能据此判断承重、制造尺寸、安装方法或完整运动轨迹。
 
-- 每个视角都检查器材轮廓、支点、接触垫、握把、踏板与配重的可见性。[修订记录](../tools/gear-studio/review.json)列出具体调整。111 个场景共检查 321 段握持区，含备用款的 8 段。按模型对接触位置、握持段长、周围间隙和两个机位的可见性复查，未将调节插销计为训练手柄。
+- 每个视角都检查器材轮廓、支点、接触垫、握把、踏板与配重的可见性。[修订记录](../tools/gear-studio/review.json)列出具体调整。111 个场景共检查 315 段握持区，含备用款的 8 段。按模型对接触位置、握持段长、周围间隙和两个机位的可见性复查，未将调节插销计为训练手柄。
 - [建模脚本](../tools/gear-studio/README.md)按类别拆分。装配检查比较预期独立件数、支撑、关键部件、长梁端点与外露配重的网格相交情况。单独进程重新打开每个场景，检查模型、材质、相机取景和渲染文件。检查只涵盖约定的静态项目。
 - [场景清单](../tools/gear-studio/models.json)记录稳定代码、参考链接、复核要点和两个机位。表格的「场景」列对应同名的 `.blend` 和主图。第二视角追加 `-side`，列表缩略图追加 `-thumb`。
 - Android 读取 `gear-models/` 和 `gear-photos/` 本地 WebP。鸿蒙和单文件预览把图片内嵌到样式中。照片仅表示器材类别，保留原始许可。新增实拍需要同步 `gear-photos.js`、`licenses/gear-photos.txt` 和 `gyms.css`。
@@ -42,9 +46,9 @@
 
 | 器材与功能 | 场景 | 动作数 | 握段 | 识别与核对要点 | 参考 | 实拍 |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| 哑铃 | `db` | 169 | 2 | 两只独立六角哑铃，短握把居中。 | [roguefitness.com](https://www.roguefitness.com/gb/rogue-kg-dumbbells) | [原图](https://commons.wikimedia.org/wiki/File:Kurzhanteln_2_x_15_kg_2v2.jpg) |
+| 哑铃 | `db` | 174 | 2 | 两只独立六角哑铃，短握把居中。 | [roguefitness.com](https://www.roguefitness.com/gb/rogue-kg-dumbbells) | [原图](https://commons.wikimedia.org/wiki/File:Kurzhanteln_2_x_15_kg_2v2.jpg) |
 | 杠铃套装 | `bb` | 105 | 2 | 长直杆两端有套筒、对称杠铃片和卡箍。 | [LF / HS · PDF 104](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=104) | [原图](https://commons.wikimedia.org/wiki/File:Olympic_barbell.jpg) |
-| 杠铃片 | `plate` | 16 | — | 两片分离的圆盘，钢质衬套中心贯通。 | [LF / HS · PDF 102](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=102) | [原图](https://commons.wikimedia.org/wiki/File:Weight_plates_in_gym_20180112.jpg) |
+| 杠铃片 | `plate` | 22 | — | 两片分离的圆盘，钢质衬套中心贯通。 | [LF / HS · PDF 102](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=102) | [原图](https://commons.wikimedia.org/wiki/File:Weight_plates_in_gym_20180112.jpg) |
 | 曲杆 | `ez` | 22 | 4 | 曲杆有成对倾斜的握持区与两端直套筒。 | [LF / HS · PDF 101](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=101) | [原图](https://commons.wikimedia.org/wiki/File:Curl_Bar_weight.jpg) |
 | 壶铃 | `kb` | 90 | 1 | 扁平底座、铸铁壶体和弧形一体手柄。 | [LF / HS · PDF 105](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=105) | [原图](https://commons.wikimedia.org/wiki/File:Competition_kettlebell_16_kilo.jpg) |
 | 六角杠 | `trap` | 3 | 4 | 杠身闭合成六边形，两侧有高低中立握把。 | [roguefitness.com](https://www.roguefitness.com/rogue-tb-2-trap-bar) | [原图](https://commons.wikimedia.org/wiki/File:Hex_bar.webp) |
@@ -56,8 +60,8 @@
 | 器材与功能 | 场景 | 动作数 | 握段 | 识别与核对要点 | 参考 | 实拍 |
 | --- | --- | ---: | ---: | --- | --- | --- |
 | 平板凳 | `bench` | 109 | — | 长平垫与横向稳定脚，整张凳无调角机构。 | [LF / HS · PDF 92](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=92) | [原图](https://commons.wikimedia.org/wiki/File:Weight_lifting_bench_20180112.jpg) |
-| 可调上斜凳 | `incline` | 30 | 1 | 坐垫与背垫分离，背架可落在底部不同档位上。 | [LF / HS · PDF 92](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=92) | [原图](https://commons.wikimedia.org/wiki/File:Weight_benches.webp) |
-| 下斜凳 | `decline` | 10 | — | 脚端高于头端，膝部和踝部有两组滚垫。 | [LF / HS · PDF 92](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=92) | [原图](https://commons.wikimedia.org/wiki/File:Negative_bench.jpg) |
+| 可调上斜凳 | `incline` | 30 | 1 | 座垫与靠背分别调节，双侧梯架各有十档，前有提把，后有滚轮。 | [roguefitness.com](https://www.roguefitness.com/rogue-adjustable-bench-3-0) · [补图](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=92) | [原图](https://commons.wikimedia.org/wiki/File:Weight_benches.webp) |
+| 下斜凳 | `decline` | 12 | 2 | 脚端双组分体滚垫，中间有起身扶手，弧形调节板与锁销位于凳面下方。 | [lifefitness.com](https://www.lifefitness.com/en-gb/catalog/strength-training/benches/life-fitness-adjustable-decline-bench) · [补图](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=92) | [原图](https://commons.wikimedia.org/wiki/File:Negative_bench.jpg) |
 | 深蹲/卧推架 | `rack` | 40 | 3 | 四根立柱带密排档孔，杠铃放在独立托钩上，保护杆跨接前后立柱。 | [LF / HS · PDF 86](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=86) | [原图](https://commons.wikimedia.org/wiki/File:Life_Fitness,_Barbell,_Spain,_2016.JPG) |
 | 史密斯机 | `smith` | 23 | 2 | 两端滑套套住导杆，杠杆和滑座一起运动，后方设储片杆。 | [LF / HS · PDF 76](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=76) | [原图](https://commons.wikimedia.org/wiki/File:Smith_machine.webp) |
 | 牧师凳 | `preacher` | 7 | — | 斜托垫在座位与放杠托钩之间，不带配重臂。 | [Life Fitness · PDF 24](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=24) | — |
@@ -71,9 +75,9 @@
 
 | 器材与功能 | 场景 | 动作数 | 握段 | 识别与核对要点 | 参考 | 实拍 |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| 龙门架/绳索站 | `cable` | 73 | 4 | 双侧可调滑轮、两根独立拉索与开放站位。 | [LF / HS · PDF 46](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=46) | [原图](https://commons.wikimedia.org/wiki/File:Weight_machine.webp) |
-| 高位下拉机 · 挂片式 | `pulldown-plate` | 1 | 4 | 左右独立高位拉臂、反侧配重片与座前压腿垫。 | [LF / HS · PDF 73](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=73) | [原图](https://commons.wikimedia.org/wiki/File:Back_Pull_down.jpg) |
-| 高位下拉机 · 插片式 | `pulldown-pin` | 8 | 4 | 横向长杆悬在座位上方，前侧有压腿滚垫，拉索连向配重塔。 | [LF / HS · PDF 80](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=80) | [原图](https://commons.wikimedia.org/wiki/File:Back_Pull_down.jpg) |
+| 龙门架/绳索站 | `cable` | 74 | 4 | 双侧可调滑轮、两根独立拉索与开放站位。 | [LF / HS · PDF 46](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=46) | [原图](https://commons.wikimedia.org/wiki/File:Weight_machine.webp) |
+| 高位下拉机 · 挂片式 | `pulldown-plate` | 2 | 4 | 左右独立高位拉臂、反侧配重片与座前压腿垫。 | [LF / HS · PDF 73](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=73) | [原图](https://commons.wikimedia.org/wiki/File:Back_Pull_down.jpg) |
+| 高位下拉机 · 插片式 | `pulldown-pin` | 9 | 4 | 横向长杆悬在座位上方，前侧有压腿滚垫，拉索连向配重塔。 | [LF / HS · PDF 80](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=80) | [原图](https://commons.wikimedia.org/wiki/File:Back_Pull_down.jpg) |
 | 坐姿绳索划船机 | `lowrow` | 3 | 2 | 坐垫是长凳，两脚踏之间穿出低位拉索和对握把手。 | [medicsport.dk](https://medicsport.dk/life-fitness-pwr-play-dual-cable-row) | — |
 | 胸托划船机 · 挂片式 | `row-plate` | 5 | 4 | 两支独立拉臂在胸垫两侧，握把和挂片杆分处不同支臂。 | [LF / HS · PDF 72](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=72) | [原图](https://commons.wikimedia.org/wiki/File:Back_Machine.jpg) |
 | 胸托划船机 · 插片式 | `row-pin` | 5 | 4 | 胸垫在座位和连杆握把之间，转轴与配重塔联动。 | [Life Fitness · PDF 17](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=17) | [原图](https://commons.wikimedia.org/wiki/File:Back_Machine.jpg) |
@@ -82,7 +86,7 @@
 | T杠划船机 · 挂片式 | `tbar-plate` | 2 | 4 | 斜垫承胸，踏板分列长杆两侧，对握从前端伸向身体，宽握手柄延伸出横杆。 | [gymleco.com](https://gymleco.com/products/116-incline-t-bar-row) · [补图](https://www.msffit.com/products/t-bar-rowing-with-chest-support-plate-loaded) | — |
 | T杠划船机 · 插片式 | `tbar-pin` | 1 | 4 | 斜垫承胸，踏板分列长杆两侧，对握从前端伸向身体，宽握手柄延伸出横杆。 | [strangestrength.com](https://strangestrength.com/products/6-1) · [补图](https://www.msffit.com/products/t-bar-rowing-with-chest-support-plate-loaded) | — |
 | 坐姿平推机 · 挂片式 | `press-plate` | 2 | 4 | 胸前握把，左右独立的推臂各有挂片套筒。 | [LF / HS · PDF 72](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=72) | — |
-| 坐姿平推机 · 插片式 | `press-pin` | 1 | 4 | 把手位于胸前，摆臂近竖直，初始轨迹向前。 | [LF / HS · PDF 80](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=80) | — |
+| 坐姿平推机 · 插片式 | `press-pin` | 1 | 2 | 侧置插片塔，左右推臂从底座向上伸，两根横握把在胸前朝内。 | [shop.lifefitness.com](https://shop.lifefitness.com/products/insignia-series-chest-press) · [补图](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=80) | — |
 | 仰卧推胸机 · 挂片式 | `lyingpress-plate` | 1 | 2 | 长凳平放，握把在仰卧者胸部上方两侧，左右独立摆臂外端挂片，前方可落脚。 | [shop.lifefitness.com](https://shop.lifefitness.com/products/hammer-strength-plate-loaded-iso-lateral-horizontal-bench-press) | — |
 | 上斜推胸机 · 挂片式 | `upperpress-plate` | 2 | 4 | 靠背后倾，转轴高于握把并在握把后方，初始轨迹斜向上。 | [LF / HS · PDF 73](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=73) | — |
 | 上斜推胸机 · 插片式 | `upperpress-pin` | 2 | 4 | 双侧独立配重塔、倾斜靠背和向前上方摆动的握把。 | [lifefitness.com](https://www.lifefitness.com/en-eu/catalog/strength-training/selectorized/hammer-strength-mts-iso-lateral-incline-press) | — |
@@ -137,7 +141,7 @@
 | 坐姿提踵机 · 插片式 | `seatcalf-pin` | 2 | 2 | 座垫、双压膝垫和窄脚踏上下相对，前方为插片塔。 | [gymleco.com](https://gymleco.com/products/345-seated-calf-press) | [原图](https://commons.wikimedia.org/wiki/File:Seated_calf_machine.jpg) |
 | 驴式提踵机 · 挂片式 | `donkey-plate` | 1 | 2 | 前方分体肘托与后侧活动压髋垫分离，负重片在摆臂上。 | [panattasport.com](https://www.panattasport.com/en/free-weight-special/donkey-calf/) | — |
 | 腰带深蹲机 | `belt` | 1 | 2 | 平台中缝的链条连接腰带和下方杠杆，扶手位于前方。 | [LF / HS · PDF 75](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=75) | — |
-| 钟摆深蹲机 | `pendulum` | 1 | 3 | 高位铰点、长摆臂与肩背组件相连，下方为固定踏板。 | [LF / HS · PDF 75](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=75) | — |
+| 钟摆深蹲机 / V字深蹲机 | `pendulum` | 2 | 3 | 高位铰点、长摆臂与肩背组件相连，下方为固定踏板。 | [LF / HS · PDF 75](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=75) | — |
 | 西斯深蹲架 | `sissy` | 2 | — | 双踝前有滚筒，小腿后有立垫，底部有防滑站台。 | [titan.fitness](https://titan.fitness/products/scratch-dent-sissy-squat-machine-black) | [原图](https://commons.wikimedia.org/wiki/File:Sissy_squat_machine.jpg) |
 | 罗马尼亚硬拉机 · 挂片式 | `hinge-plate` | 1 | 4 | 活动臂绕后方高轴转动，前端高低两组握把与挂片杆相连。后侧另设存片杆。 | [strengthwarehouseusa.com](https://strengthwarehouseusa.com/products/muscle-d-plv2-deadlift-shrug) | — |
 | 臀腿训练器 | `ghd` | 1 | 2 | 分体拱形髋垫、两层四个踝部滚垫、可调滑座和竖直足挡板。 | [roguefitness.com](https://www.roguefitness.com/rogue-abram-glute-ham-developer-2-0) | — |
@@ -151,13 +155,13 @@
 
 | 器材与功能 | 场景 | 动作数 | 握段 | 识别与核对要点 | 参考 | 实拍 |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| 弹力带 | `band` | 42 | — | 闭合扁带，三圈展示不同宽度和阻力级别。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
+| 弹力带 | `band` | 42 | — | 长环带配两条短环带，按长度和用途区分。 | [roguefitness.com](https://www.roguefitness.com/rogue-monster-bands) · [补图](https://www.roguefitness.com/rogue-loop-bands) | — |
 | 健腹轮 | `wheel` | 1 | 2 | 单个宽轮、三根轮辐和贯穿轮芯的双侧防滑手柄。 | [roguefitness.com](https://www.roguefitness.com/ab-wheel) | [原图](https://commons.wikimedia.org/wiki/File:Ab_roller.webp) |
 | 健身球 | `ball` | 9 | — | 大号充气球，表面有环形压纹，顶部留气塞。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
-| 药球 | `med` | 6 | — | 小直径实心训练球，外层分区防滑，弧形接缝沿球面延伸。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
+| 药球 | `med` | 7 | — | 小直径实心训练球，外层分区防滑，弧形接缝沿球面延伸。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
 | 悬挂带 | `trx` | 51 | 2 | 上端单锚点分出两条可调织带，三角手柄下方各有一条脚环。 | [trxtraining.com](https://www.trxtraining.com/products/home-gym) | — |
 | 吊环 | `rings` | 9 | 2 | 两只木质圆环分开悬挂，独立扁带绕过环顶并配调节扣。 | [roguefitness.com](https://www.roguefitness.com/rogue-wood-rings) | — |
-| 泡沫轴 | `roller` | 9 | — | 两端可见硬质空心管，外侧是带凸纹的泡棉套。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
+| 泡沫轴 | `roller` | 9 | — | 实心高密度泡沫轴，外表平滑，端面封闭。 | [roguefitness.com](https://www.roguefitness.com/rogue-high-density-foam-roller) · [补图](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
 | 筋膜球 | `massage` | 1 | — | 单颗软木筋膜球，颗粒纹理，放大展示。与药球和大型健身球大小不同。 | [sunayoga.co.uk](https://sunayoga.co.uk/products/cork-massage-balls-10cm) | — |
 | 训练棍 | `stick` | 1 | 1 | 长直木杆两端圆滑，无杠铃挂片套筒。 | [decathlon.mt](https://www.decathlon.mt/p/304999-227329-wooden-gym-mobility-bar.html) | — |
 | 滑盘 | `slide` | 3 | — | 成对薄圆盘，一片朝上展示防滑面，另一片翻转展示光滑底。 | [decathlon.co.uk](https://www.decathlon.co.uk/p/mp/dual-sided-gliding-discs/fc2c4ad0-f800-48a7-bfd7-678675204ef3/c1) | — |
@@ -170,7 +174,7 @@
 | 战绳 | `battle` | 2 | 2 | 大直径三股绳盘绕叠放，两端有独立包胶握段。 | [roguefitness.com](https://www.roguefitness.com/bodyweight-gymnastics/ropes/conditioning-ropes) | — |
 | 攀爬绳 | `climb` | 1 | 1 | 自然纤维绳顶端编接成挂眼，下方余绳盘落地面。 | [roguefitness.com](https://www.roguefitness.com/climbing-ropes) | — |
 | 雪橇 | `sled` | 3 | 2 | 两条低滑橇、中央竖向挂片柱、成对推杆和前方拖曳环。 | [roguefitness.com](https://www.roguefitness.com/es/dog-sled-1-2-eu) | [原图](https://commons.wikimedia.org/wiki/File:Tank_sled.webp) |
-| 沙袋 | `sand` | 1 | 6 | 训练沙袋的加固织带绕包体一周，顶部和侧面配有多个提把。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
+| 沙袋 | `sand` | 1 | — | 抱持式沙袋，袋身粗短，两端有缝边，拉链盖贴合袋身。 | [roguefitness.com](https://www.roguefitness.com/rogue-strongman-sandbags) · [补图](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
 | 轮胎 | `tire` | 2 | — | 大尺寸翻胎用轮胎，中心贯穿、两排交错人字越野胎纹。 | [kulturistika.com](https://www.kulturistika.com/de/magazin/training/training-von-strongman-jirka-vytiska-tire-flip-3) | — |
 | 大锤 | `hammer` | 1 | 1 | 体能训练用长柄锤，钝头横置，长直握把带防滑段。 | [roguefitness.com](https://www.roguefitness.com/gb/sisu-war-hammer-eu) | — |
 | 敏捷梯 | `ladder` | 1 | — | 柔性双边带平铺地面，横向扁平踏档均匀排列。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
