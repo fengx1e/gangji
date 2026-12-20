@@ -1,7 +1,8 @@
 <resources>
     <string name="widget_title">来硬的 · 本周训练</string>
     <string name="widget_plans">查看计划</string>
-    <string name="widget_continue">继续训练 ›</string>
-    <string name="widget_next">下一练 · %1$s</string>
-    <string name="widget_week">来硬的 · 本周 %1$d 次</string>
+    <string name="plan_widget_label">开练指定计划</string>
+    <string name="plan_widget_start">开练 ›</string>
+    <string name="plan_widget_description">选一个计划，点一下直接开练</string>
+    <string name="training_widget_label">本周训练</string>
 </resources>

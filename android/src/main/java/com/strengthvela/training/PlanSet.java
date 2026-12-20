@@ -27,6 +27,12 @@ final class PlanSet {
         if(min<0 || max<min || max>Workout.MAX_REPS ||
             effort!=0 && (effort<6 || effort>10 || effort*2!=Math.rint(effort*2)))throw new IllegalArgumentException("组目标无效");
         JSONObject target=Wire.object("min",min,"max",max,"effort",effort);
+        if(raw.has("pct")){
+            // Weight written as a share of the estimated 1RM; the page resolves it when a workout starts.
+            int pct=raw.optInt("pct",-1);
+            if(pct<30||pct>110)throw new IllegalArgumentException("1RM 百分比无效");
+            Wire.put(target,"pct",pct);
+        }
         if(raw.has("rest")){
             int rest=raw.optInt("rest",-1);
             if(rest<0||rest>900)throw new IllegalArgumentException("组间休息无效");

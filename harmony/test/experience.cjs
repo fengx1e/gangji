@@ -14,6 +14,8 @@ const { resolve } = require('node:path');
     const tap=s=>p.locator(s).first().click();
     const tab=id=>tap('[data-tab="'+id+'"]');
     const tool=id=>tap('[data-tool="'+id+'"]');
+    // Progression now sits in each plan card's tools sheet.
+    const progress=async id=>{await tap('[data-tool=planTools][data-ref="'+id+'"]');await tap('.tool-panel [data-tool=progress]');};
     const goto=async name=>p.goto(pathToFileURL(resolve('build/Gangji-'+name+'.html')).href);
     const mode=async(sample)=>p.waitForFunction(value=>!!window.GangjiExperience?.storage===value&&!!document.querySelector('#preview-bar'),sample);
     const normal='gangji.browser.phone.v1',demo='gangji.browser.experience.v1';
@@ -38,18 +40,18 @@ const { resolve } = require('node:path');
       return [...history,...templates].every(w=>w.moves.every(g=>byKey.get(g.key)===g.name));
     }));
     for(const [id,match] of [[1,'47.5'],[2,'37.5']]){
-      await tap('[data-tool=progress][data-ref="'+id+'"]');
+      await progress(id);
       const group=p.locator(id===1?'.pg-group.up':'.pg-group.down');
       assert.equal(await group.locator('.pg-move').count(),5);
       assert.equal(await group.locator('.pg-pair strong').first().innerText(),match);
       assert.equal(await group.locator('.pg-pair small').first().innerText(),'4 组');
       await tool('close');
     }
-    await tap('[data-tool=progress][data-ref="4"]');
+    await progress(4);
     assert.match(await p.locator('.pg-title').innerText(),/保持原计划/);
     assert.equal(await p.locator('#t-ok').count(),0);
     await tool('close');
-    await tap('[data-tool=progress][data-ref="1"]');
+    await progress(1);
     await tap('#t-ok');
     assert.equal(await p.inputValue('#draft-name'),d.templates[0].name);
     assert.match(await p.locator('#body').innerText(),/47\.5/);

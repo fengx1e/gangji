@@ -1249,6 +1249,7 @@
             '<span style="font-size:13px;font-weight:700;">计划容量</span>' +
             '<span class="tabular tpl-vol" id="draft-volume">' + volText(planVolume(d)) + '</span>' +
           '</div>' +
+          T.html('draftPlan', d) +
         '</div>' +
         (d.moves.length > 1 ? '<div class="drag-hint editor-hint">长按动作名称可拖动调整顺序</div>' : '') +
         (movesHtml ? '<div class="drag-list" data-list="draft">' + movesHtml + '</div>'
@@ -2410,7 +2411,8 @@
     if (ov.type === 'finish') {
       const w = ui.model.workout;
       const c = calcCounts(w);
-      const changed = hasTemplateChanged(w);
+      // Workouts adjusted for the week or today's time must not rewrite their plan.
+      const changed = hasTemplateChanged(w) && !(T.planLocked && T.planLocked(w));
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="closeOverlay"></div>' +
         '<div class="sheet">' +
@@ -2432,7 +2434,8 @@
       const w = (ui.model.history || []).find(r => r.session === ov.session);
       if (!w) { ui.overlay = null; renderOverlay(); return; }
       const c = calcCounts(w);
-      const changed = hasTemplateChanged(w);
+      // Workouts adjusted for the week or today's time must not rewrite their plan.
+      const changed = hasTemplateChanged(w) && !(T.planLocked && T.planLocked(w));
       overlayEl.innerHTML =
         '<div class="overlay-backdrop" data-act="watchDone" data-skip="1"></div>' +
         '<div class="sheet">' +
@@ -2891,7 +2894,7 @@
       const name = SHARE.freeName(plan.name, (ui.model.templates || []).map(t => t.name));
       const custom = plan.custom.filter(c => !BY_KEY[c.k]);
       if (!ui.model.app?.manualPlan) syncCustom(customList.concat(custom.filter(c => !CUSTOM[c.k])));
-      bridgeSend('importPlan', { template: { id: 0, name, restSeconds: plan.restSeconds, moves: plan.moves }, custom });
+      bridgeSend('importPlan', { template: { id: 0, name, restSeconds: plan.restSeconds, moves: plan.moves, ...(plan.cycle ? { cycle: plan.cycle } : {}) }, custom });
       closeOverlay();
       if (ui.mode === 'tabs') { ui.tab = 'train'; ui.profilePage = null; if (INS) INS.reset(); render(); }
       return;

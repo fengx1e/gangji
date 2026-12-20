@@ -977,6 +977,7 @@
    * `part`: '' keeps the source's body part (plus its `al` picks), '全部' drops the part limit, any other value
    * limits to that part. `equipFilter`: '' | 'other' (not the source's equipment) | equipment name.
    * Exercises in `excludeKeys` (already in the workout) only fill in when nothing else is left.
+   * `allow(ex)`: optional filter, e.g. what the current gym can do.
    */
   function recommendReplacements(sourceKey, opts) {
     const o = opts || {};
@@ -1018,7 +1019,7 @@
     const seen = new Set([sourceKey]);
     if (source) seen.add(source.k);
     list.forEach((ex, order) => {
-      if (!ex || !ex.k || seen.has(ex.k) || !matchesEquip(ex)) return;
+      if (!ex || !ex.k || seen.has(ex.k) || !matchesEquip(ex) || (o.allow && !o.allow(ex))) return;
       const pick = ex.k in curated ? curated[ex.k] : -1;
       const inPart = !part || ex.p === part;
       // The source's own picks may cross parts. An explicit other part shows only that part.

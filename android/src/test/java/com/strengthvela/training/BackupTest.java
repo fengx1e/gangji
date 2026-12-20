@@ -6,6 +6,7 @@ import org.junit.Test;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.*;
@@ -84,6 +85,38 @@ public class BackupTest {
         JSONObject b = Templates.parse(LegacyFixture.defaultTemplate().put("name", "A").put("restSeconds", 90).put("id", 9), false);
         assertTrue(Templates.same(a, b));
         assertFalse(Templates.same(a, Templates.parse(LegacyFixture.defaultTemplate().put("name", "A").put("restSeconds", 60), false)));
+    }
+
+
+    @Test public void restoreOnAnotherPhoneRelinksHistoryToItsPlans() throws Exception {
+        JSONObject push = Templates.parse(LegacyFixture.defaultTemplate().put("name", "推").put("restSeconds", 90).put("id", 7), false);
+        JSONObject pull = Templates.parse(LegacyFixture.defaultTemplate().put("name", "拉").put("restSeconds", 90).put("id", 8), false);
+        Workout a = new Workout(), b = new Workout(), loose = finished(START + 9_000_000L);
+        a.start(push, START); a.end(START + 3_600_000L, true);
+        b.start(pull, START + 86_400_000L); b.end(START + 90_000_000L, true);
+        loose.templateId = 42; // its plan was deleted before the backup
+        JSONObject file = new JSONObject(Backup.build(Wire.object("version", "0.5.5"), new JSONArray().put(push).put(pull),
+                List.of(a, b, loose), new JSONObject(), START).toString());
+        assertEquals(7, file.getJSONArray("templates").getJSONObject(0).getLong("ref"));
+
+        // New phone that already has 「拉」 under another id.
+        JSONObject mine = Templates.parse(LegacyFixture.defaultTemplate().put("name", "拉").put("restSeconds", 90).put("id", 3), false);
+        Backup.Restore restore = Backup.read(file, new HashSet<>(), new JSONArray().put(mine));
+        assertEquals(1, restore.templates().size());
+        assertEquals(0L, restore.templates().get(0).optLong("id"));
+        assertFalse(restore.templates().get(0).has("ref"));
+        for (Workout w : restore.history()) assertEquals(0, w.templateId);
+
+        Map<String, Long> links = Backup.relink(restore, List.of(11L));
+        assertEquals(Long.valueOf(11), links.get(a.session));
+        assertEquals(Long.valueOf(3), links.get(b.session));
+        assertFalse(links.containsKey(loose.session));
+
+        // Older backups without refs restore as before: no links.
+        JSONObject old = new JSONObject(file.toString());
+        for (int i = 0; i < old.getJSONArray("templates").length(); i++) old.getJSONArray("templates").getJSONObject(i).remove("ref");
+        Backup.Restore legacy = Backup.read(old, new HashSet<>(), new JSONArray());
+        assertTrue(Backup.relink(legacy, List.of(1L, 2L)).isEmpty());
     }
 
     private static Workout finished(long start) {

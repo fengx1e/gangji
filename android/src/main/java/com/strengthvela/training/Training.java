@@ -383,7 +383,7 @@ final class Training implements XiaomiLink.Listener {
                 "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId,
                 "theme", theme.id, "watchTheme", theme.watchPalette(), "banter", personalData.banter());
         if (!state.active() && hello != null && hello.has("plansTag")) {
-            JSONObject snapshot = WatchPlans.snapshot(store.templates());
+            JSONObject snapshot = WatchPlans.snapshot(store.templates(), personalData.tools().optJSONObject("watchPlans"), now);
             if (!snapshot.optString("tag").equals(hello.optString("plansTag"))) {
                 Wire.put(frame, "library", snapshot);
             }

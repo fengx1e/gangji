@@ -168,7 +168,12 @@ function createPhone(core, disk, now, render, demo) {
         nextWire = result.wire;
         if (cmd.action === 'finish') {
           next.history.unshift(copy(next.workout));
-          if (result.plan) savePlan(result.plan);
+          if (result.plan) {
+            // A finished workout knows nothing of the plan's weeks; keep them, as the Android store does.
+            const old = next.templates.find(t => t.id === result.plan.id);
+            if (old && old.cycle && !result.plan.cycle) result.plan.cycle = old.cycle;
+            savePlan(result.plan);
+          }
         }
         break;
       }

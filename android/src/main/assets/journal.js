@@ -13,9 +13,31 @@ GangjiTools.register(T=>{
     });
     send('journal',{changes:payload});close();ctx.dismiss();
   }
+  // Long histories go out in several messages of whole workouts; one undo removes them all.
+  const LIMIT=60000;
+  function batches(list){
+    const out=[];let part=[],size=0;
+    for(const c of list){
+      const n=JSON.stringify(c).length;
+      if(n>LIMIT)throw Error((c.name||'一次训练')+' · '+stats.dayKey(c.startedAt)+' 内容过长，请删掉部分组后再导入。');
+      if(part.length&&size+n>LIMIT){out.push(part);part=[];size=0;}
+      part.push(c);size+=n;
+    }
+    if(part.length)out.push(part);
+    return out;
+  }
+  function commitMany(changes){
+    if(changes.some(c=>record(c.session)))return commit(changes);
+    const parts=batches(changes.map(c=>({...c})));
+    backup=changes.map(c=>({session:c.session,expected:1,remove:true}));
+    for(const part of parts)send('journal',{changes:part});
+    close();ctx.dismiss();
+    return parts.length;
+  }
   set('undoJournal',()=>{
     if(!backup||!backup.every(item=>record(item.session)?.rev===item.expected))throw Error('记录已变化，无法撤销。');
-    send('journal',{changes:backup});backup=null;ctx.refresh();
+    for(const part of batches(backup))send('journal',{changes:part});
+    backup=null;ctx.refresh();
   });
   slot('history',day=>row(btn('logDay','＋ 补录训练',day),backup?btn('undoJournal','撤销上次修改'):'',T.html('archive')));
   slot('record',r=>note(r.notes?._session)+Object.entries(r.notes||{}).filter(([k])=>k!=='_session').map(([k,v])=>
@@ -90,5 +112,5 @@ GangjiTools.register(T=>{
     set('appendEntry',k=>{flush();const x=ctx.resolve(k);r.moves.push({key:k,name:x.n,...ctx.meta(x),sets:[[next++,0,10,1]]});draw();});
     draw();
   }
-  T.journal={commit,template,record};
+  T.journal={commit,commitMany,batches,template,record};
 });

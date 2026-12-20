@@ -14,7 +14,7 @@
 
   const viewerEl = document.getElementById('photo-viewer');
   let ctx = null;
-  const state = { open: false, id: '', index: 0, confirm: false, drag: null, sig: '' };
+  const state = { open: false, id: '', index: 0, confirm: false, drag: null, sig: '', compare: null };
 
   function esc(s) { return ctx.esc(s); }
 
@@ -47,6 +47,7 @@
       '<button type="button" class="btn btn-primary" data-act="photoTake">' +
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>拍照</button>' +
       '<button type="button" class="btn" data-act="photoPick">从相册导入</button></div>' +
+      (list.length >= 2 ? '<button type="button" class="btn btn-accent-soft photo-compare-btn" data-act="photoCompare">前后对比 · 第一张和最新一张</button>' : '') +
       '<p class="profile-note">照片按拍摄时间自动标注日期，只保存在本机，不会进入数据备份或 ChatGPT 同步。' +
       (list.length ? '共 ' + list.length + ' 张' + (spanText(list) ? '，' + spanText(list) : '') + '。' : '') + '</p></section>';
     if (!list.length) {
@@ -88,6 +89,8 @@
     viewerEl.innerHTML =
       '<div class="pv-top"><button type="button" class="icon-btn pv-btn" data-act="photoClose" aria-label="关闭">✕</button>' +
       '<div class="pv-head"></div>' +
+      '<button type="button" class="icon-btn pv-btn" data-act="photoCompareHere" aria-label="和另一张对比">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18"/></svg></button>' +
       '<button type="button" class="icon-btn pv-btn" data-act="photoDelete" aria-label="删除这张照片">' +
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>' +
       '<div class="pv-stage"></div>' +
@@ -173,6 +176,7 @@
 
   function close() {
     state.open = false;
+    state.compare = null;
     state.confirm = false;
     state.drag = null;
     viewerEl.classList.add('hidden');
@@ -196,6 +200,65 @@
     top.classList.remove('bounce-left', 'bounce-right');
     void top.offsetWidth;
     top.classList.add(delta > 0 ? 'bounce-right' : 'bounce-left');
+  }
+
+  // ---------------------------------------------------------------- before / after
+
+  /**
+   * Two photos over each other with a divider to drag (滑动), or side by side (并排). `a` is the earlier one.
+   * Thumbnail rows below pick each side; the divider position is kept while photos change.
+   */
+  function compare(aId, bId) {
+    const list = photos();
+    if (list.length < 2) return;
+    let a = list.findIndex(p => p.id === aId), b = list.findIndex(p => p.id === bId);
+    if (a < 0) a = 0;
+    if (b < 0 || b === a) b = a === list.length - 1 ? 0 : list.length - 1;
+    if (a > b) [a, b] = [b, a];
+    state.compare = { a: list[a].id, b: list[b].id, mode: state.compare ? state.compare.mode : 'slide', pos: state.compare ? state.compare.pos : 50 };
+    state.open = true;
+    state.confirm = false;
+    viewerEl.classList.remove('hidden');
+    viewerEl.setAttribute('aria-hidden', 'false');
+    paintCompare();
+  }
+
+  function paintCompare() {
+    const list = photos(), c = state.compare;
+    const A = list.find(p => p.id === c.a), B = list.find(p => p.id === c.b);
+    if (!A || !B) { if (list.length >= 2) compare('', ''); else close(); return; }
+    const days = Math.round((startOfDay(B.takenAt) - startOfDay(A.takenAt)) / DAY);
+    const short = p => { const d = new Date(p.takenAt); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); };
+    const img = (p, cls) => '<img class="' + cls + '" alt="' + esc(dateText(p.takenAt)) + '" decoding="async" src="' + full(p) + '">';
+    const strip = (side, chosen) => '<div class="pc-strip" role="group" aria-label="' + (side === 'a' ? '之前' : '之后') + '"><b>' + (side === 'a' ? '之前' : '之后') + '</b><div>' +
+      list.map(p => '<button type="button" class="pc-thumb' + (p.id === chosen ? ' on' : '') + '" data-act="photoSide" data-side="' + side + '" data-id="' + esc(p.id) + '">' +
+        '<img loading="lazy" alt="' + esc(dateText(p.takenAt)) + '" src="' + thumb(p) + '"><span>' + (new Date(p.takenAt).getMonth() + 1) + '/' + new Date(p.takenAt).getDate() + '</span></button>').join('') + '</div></div>';
+    viewerEl.innerHTML =
+      '<div class="pv-top"><button type="button" class="icon-btn pv-btn" data-act="photoClose" aria-label="关闭">✕</button>' +
+      '<div class="pv-head"><div class="pv-date"><b>前后对比</b><span>' + short(A) + ' → ' + short(B) + ' · ' + (days > 0 ? '相隔 ' + days + ' 天' : '同一天') + '</span></div></div>' +
+      '<span class="pv-btn pc-gap"></span></div>' +
+      '<div class="pc-seg ins-seg">' + [['slide', '滑动对比'], ['side', '并排']].map(([k, l]) =>
+        '<button type="button" class="ins-seg-btn' + (c.mode === k ? ' on' : '') + '" data-act="photoMode" data-mode="' + k + '">' + l + '</button>').join('') + '</div>' +
+      (c.mode === 'slide'
+        ? '<div class="pc-stage pc-slide" style="--pos:' + c.pos + '%">' + img(B, 'pc-after') + '<div class="pc-before">' + img(A, '') + '</div>' +
+          '<div class="pc-line"><i></i></div><span class="pc-tag pc-tag-a">之前 ' + short(A) + '</span><span class="pc-tag pc-tag-b">之后 ' + short(B) + '</span></div>'
+        : '<div class="pc-stage pc-side"><figure>' + img(A, '') + '<figcaption>之前 ' + short(A) + '</figcaption></figure>' +
+          '<figure>' + img(B, '') + '<figcaption>之后 ' + short(B) + '</figcaption></figure></div>') +
+      '<div class="pc-pick">' + strip('a', c.a) + strip('b', c.b) + '</div>';
+    const stage = viewerEl.querySelector('.pc-slide');
+    if (stage) {
+      const move = ev => {
+        const r = stage.getBoundingClientRect();
+        c.pos = Math.max(0, Math.min(100, Math.round((ev.clientX - r.left) / r.width * 100)));
+        stage.style.setProperty('--pos', c.pos + '%');
+      };
+      stage.addEventListener('pointerdown', ev => { stage.setPointerCapture?.(ev.pointerId); stage.dataset.drag = '1'; move(ev); });
+      stage.addEventListener('pointermove', ev => { if (stage.dataset.drag) move(ev); });
+      const end = () => { delete stage.dataset.drag; };
+      stage.addEventListener('pointerup', end);
+      stage.addEventListener('pointercancel', end);
+    }
+    for (const side of ['a', 'b']) viewerEl.querySelector('.pc-thumb.on[data-side="' + side + '"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
   // ---------------------------------------------------------------- swipe
@@ -239,6 +302,21 @@
       case 'photoPick': ctx.bridge('pickPhotos'); return;
       case 'photoOpen': open(btn.dataset.id); return;
       case 'photoClose': close(); return;
+      case 'photoCompare': { const list = photos(); compare(list[0]?.id, list[list.length - 1]?.id); return; }
+      case 'photoCompareHere': {
+        // From the stack: the photo in front against the first one (or the latest, when the front one is the first).
+        const list = photos(), p = current(list);
+        if (!p || list.length < 2) return;
+        compare(state.index ? list[0].id : p.id, state.index ? p.id : list[list.length - 1].id);
+        return;
+      }
+      case 'photoMode': state.compare.mode = btn.dataset.mode; paintCompare(); return;
+      case 'photoSide': {
+        const c = state.compare, other = btn.dataset.side === 'a' ? c.b : c.a;
+        if (btn.dataset.id === other) return;
+        if (btn.dataset.side === 'a') compare(btn.dataset.id, c.b); else compare(c.a, btn.dataset.id);
+        return;
+      }
       case 'photoPrev': step(-1); return;
       case 'photoNext': step(1); return;
       case 'photoDelete': state.confirm = true; layout(); return;
@@ -265,6 +343,11 @@
   /** Called after every model update: the viewer follows additions and deletions. */
   function sync() {
     if (!state.open) return;
+    if (state.compare) {
+      const sig = 'c' + photos().map(p => p.id).join(',');
+      if (sig !== state.sig) { state.sig = sig; paintCompare(); }
+      return;
+    }
     const sig = photos().map(p => p.id).join(',');
     if (sig === state.sig) return;
     state.sig = sig;
@@ -273,6 +356,7 @@
 
   function back() {
     if (!state.open) return false;
+    if (state.compare) { close(); return true; }
     if (state.confirm) { state.confirm = false; layout(); return true; }
     close();
     return true;

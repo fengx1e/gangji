@@ -9,7 +9,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -39,14 +41,28 @@ final class Backup {
                 "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
     }
 
-    record Restore(List<Workout> history, List<JSONObject> templates, JSONObject personal, int skipped) {}
+    /**
+     * `plans` keeps each restored workout's plan id on the old phone, `refs` the old id of each new template and
+     * `matched` old ids whose plan this phone already has, so the store can link history to the restored plans.
+     */
+    record Restore(List<Workout> history, List<JSONObject> templates, JSONObject personal, int skipped,
+                   Map<String, Long> plans, List<Long> refs, Map<Long, Long> matched) {
+        Restore(List<Workout> history, List<JSONObject> templates, JSONObject personal, int skipped) {
+            this(history, templates, personal, skipped, Map.of(), List.of(), Map.of());
+        }
+    }
 
     static JSONObject build(JSONObject app, JSONArray templates, List<Workout> history, JSONObject personal, long now) {
         JSONArray plans = new JSONArray(), records = new JSONArray();
         for (int i = 0; i < templates.length(); i++) {
             JSONObject plan = templates.optJSONObject(i);
-            if (plan != null) plans.put(Wire.object("name", plan.optString("name"), "restSeconds", plan.optInt("restSeconds"),
-                    "moves", plan.optJSONArray("moves")));
+            if (plan == null) continue;
+            JSONObject entry = Wire.object("name", plan.optString("name"), "restSeconds", plan.optInt("restSeconds"),
+                    "moves", plan.optJSONArray("moves"));
+            // The old phone's id, only to link restored history back to this plan; never stored as an id.
+            if (plan.optLong("id") > 0) Wire.put(entry, "ref", plan.optLong("id"));
+            if (plan.has("cycle")) Wire.put(entry, "cycle", plan.opt("cycle"));
+            plans.put(entry);
         }
         for (Workout record : history) records.put(record.json());
         return Wire.object("format", FORMAT, "version", VERSION, "exportedAt", now, "app", app,
@@ -60,23 +76,55 @@ final class Backup {
         if (version > VERSION) throw new IllegalArgumentException("备份来自更新的来硬的，请先更新应用");
         int skipped = 0;
         List<Workout> history = new ArrayList<>();
+        Map<String, Long> links = new HashMap<>();
         JSONArray records = file.optJSONArray("history");
         if (records != null) for (int i = 0; i < records.length(); i++) {
-            Workout record = finished(records.optJSONObject(i));
+            JSONObject data = records.optJSONObject(i);
+            Workout record = finished(data);
             if (record == null) skipped++;
-            else if (sessions.add(record.session)) history.add(record);
+            else if (sessions.add(record.session)) {
+                history.add(record);
+                long old = data.optLong("templateId");
+                if (old > 0) links.put(record.session, old);
+            }
         }
         List<JSONObject> templates = new ArrayList<>();
+        List<Long> refs = new ArrayList<>();
+        Map<Long, Long> matched = new HashMap<>();
         JSONArray plans = file.optJSONArray("templates");
         if (plans != null) for (int i = 0; i < plans.length(); i++) {
-            JSONObject plan;
+            JSONObject plan, source = plans.optJSONObject(i);
             try { plan = Templates.parse(plans.getJSONObject(i), false); }
             catch (JSONException | IllegalArgumentException invalid) { skipped++; continue; }
             Wire.put(plan, "id", 0L);
-            if (!contains(localTemplates, templates, plan)) templates.add(plan);
+            long ref = source == null ? 0 : source.optLong("ref");
+            JSONObject local = find(localTemplates, plan);
+            if (local != null) { if (ref > 0) matched.put(ref, local.optLong("id")); continue; }
+            int earlier = indexOf(templates, plan);
+            if (earlier >= 0) { if (ref > 0 && refs.get(earlier) == 0) refs.set(earlier, ref); continue; }
+            templates.add(plan);
+            refs.add(ref);
         }
         JSONObject personal = file.optJSONObject("personal");
-        return new Restore(history, templates, personal == null ? new JSONObject() : personal, skipped);
+        return new Restore(history, templates, personal == null ? new JSONObject() : personal, skipped, links, refs, matched);
+    }
+
+    /**
+     * The plan id each restored workout should point to on this phone, given the ids the new templates got.
+     * Workouts whose old plan is not in the backup keep no plan, as before.
+     */
+    static Map<String, Long> relink(Restore restore, List<Long> savedIds) {
+        Map<Long, Long> ids = new HashMap<>(restore.matched());
+        for (int i = 0; i < restore.refs().size() && i < savedIds.size(); i++) {
+            long ref = restore.refs().get(i);
+            if (ref > 0 && savedIds.get(i) > 0) ids.putIfAbsent(ref, savedIds.get(i));
+        }
+        Map<String, Long> result = new HashMap<>();
+        for (Map.Entry<String, Long> link : restore.plans().entrySet()) {
+            Long id = ids.get(link.getValue());
+            if (id != null) result.put(link.getKey(), id);
+        }
+        return result;
     }
 
     /** A finished workout with valid exercises and sets, or null. */
@@ -132,9 +180,16 @@ final class Backup {
         return true;
     }
 
-    private static boolean contains(JSONArray local, List<JSONObject> added, JSONObject plan) {
-        for (int i = 0; i < local.length(); i++) if (Templates.same(local.optJSONObject(i), plan)) return true;
-        for (JSONObject other : added) if (Templates.same(other, plan)) return true;
-        return false;
+    private static JSONObject find(JSONArray local, JSONObject plan) {
+        for (int i = 0; i < local.length(); i++) {
+            JSONObject other = local.optJSONObject(i);
+            if (other != null && Templates.same(other, plan)) return other;
+        }
+        return null;
+    }
+
+    private static int indexOf(List<JSONObject> added, JSONObject plan) {
+        for (int i = 0; i < added.size(); i++) if (Templates.same(added.get(i), plan)) return i;
+        return -1;
     }
 }

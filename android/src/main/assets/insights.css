@@ -248,9 +248,9 @@
 .ins-persona p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
 .ins-persona em { font-style: normal; font-weight: 900; color: var(--accent); }
 
-.ins-legend { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
-.ins-legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-left: 4px; }
-.ins-legend i.was { background: transparent; border: 1.5px solid var(--muted); }
+span.ins-legend { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+span.ins-legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-left: 4px; }
+span.ins-legend i.was { background: transparent; border: 1.5px solid var(--muted); }
 .ins-db-list { display: flex; flex-direction: column; gap: 9px; }
 .ins-db { display: grid; grid-template-columns: 36px 1fr 58px; align-items: center; gap: 10px; }
 .ins-db-name { font-size: 13px; font-weight: 700; color: var(--ink); }
@@ -449,3 +449,18 @@ button.ins-pr { appearance: none; width: 100%; border: 0; background: transparen
 .vs-pct.up { color: var(--accent); }
 .vs-pct.down { color: var(--muted); }
 .vs-total { margin-top: 6px; }
+
+/* 力量水平: a five-band scale with a marker; band names stay visible so the level never depends on shade. */
+.ins-sl-row { padding: 10px 0; border-top: 1px solid var(--border); }
+.ins-sl-row:first-of-type { border-top: 0; }
+.ins-sl-name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: 0;
+  background: none; color: var(--ink-strong); font: inherit; text-align: left; }
+.ins-sl-name span { color: var(--muted); font-size: 12px; }
+.ins-sl-scale { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 8px; padding-top: 8px;
+  background: linear-gradient(var(--border), var(--border)) 0 0 / 100% 4px no-repeat; border-radius: 2px; }
+.ins-sl-scale span { font-size: 10px; color: var(--muted); text-align: center; border-left: 1px solid var(--border); }
+.ins-sl-scale span:first-child { border-left: 0; }
+.ins-sl-scale i { position: absolute; top: -3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.ins-sl-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.ins-sl-foot b { color: var(--accent); }

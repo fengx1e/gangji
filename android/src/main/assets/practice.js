@@ -1,6 +1,7 @@
 'use strict';
 const Practice = (() => {
-  function reference(history,w,scope,stats){
+  // `place(h)`: where a workout happened ('' unknown); `fixed(key)`: a machine whose loads differ between gyms.
+  function reference(history,w,scope,stats,place,fixed){
     const sig=(g,m)=>{
       const {log,sides,load}=stats.groupMeta(g);
       return [stats.canonicalKey(g.key),log,sides,load,m.side||'',m.t==='warmup'?'warm':'work'].join('/');
@@ -8,7 +9,9 @@ const Practice = (() => {
     const values=new Map();
     for(const h of history){
       if(!h.endedAt||h.startedAt>=w.startedAt||scope && (!w.templateId||h.templateId!==w.templateId))continue;
+      const where=place?place(h):'',here=place?place(w):'';
       for(const s of stats.sets(h)){
+        if(here&&where&&where!==here&&fixed?.(s.key))continue;
         const key=sig(s,{side:s.side,t:s.type});
         if(!values.has(key)||values.get(key).at<h.startedAt)values.set(key,{at:h.startedAt,sets:[]});
         const list=values.get(key);
@@ -45,8 +48,10 @@ GangjiTools.register(T=>{
   let cache,previous;
   function prepare(w){
     const h=model().history,scope=!!prefs().samePlan;
-    if(cache?.history!==h||cache.session!==w.session||cache.scope!==scope)
-      cache={history:h,scope,session:w.session,lookup:Practice.reference(h||[],w,scope,stats)};
+    const place=T.gymOf?(r=>r.session===w.session?GangjiGyms.current(model().personal)?.id||'':T.gymOf(r)):null;
+    const here=place?place(w):'';
+    if(cache?.history!==h||cache.session!==w.session||cache.scope!==scope||cache.here!==here)
+      cache={history:h,scope,here,session:w.session,lookup:Practice.reference(h||[],w,scope,stats,place,T.fixedMachine)};
     previous=cache.lookup(w);
   }
   const tool=(g,index,tool,values)=>send('sessionTool',{tool,session:work().session,rev:work().rev,key:g.key,index,...values});
@@ -96,12 +101,33 @@ GangjiTools.register(T=>{
     select('scope','逐组上次表现',{all:'全部训练',same:'仅同一计划'},prefs().samePlan?'same':'all')+
     select('simple','训练显示',{0:'完整',1:'简洁 · 隐藏上次和组目标提示'},+!!prefs().simple)+
     select('alert','休息到点提醒',{none:'关闭',sound:'声音',buzz:'振动',both:'声音和振动',voice:'语音'},prefs().alert||'none')+
-    note(model().app?.localOnly?'声音、语音及振动提醒当前仅在 Android 手机生效。':'提醒遵循系统声音和后台设置。')+T.html('settings'),
+    note(model().app?.localOnly?'声音、语音及振动提醒当前仅在 Android 手机生效。':'提醒遵循系统声音和后台设置。')+
+    (model().app?.localOnly?'':reminderFields())+
+    select('lang','语言 · Language',{zh:'中文',en:'English',auto:'跟随系统 · System'},prefs().lang||'zh')+
+    note('英文界面覆盖按钮、表单、提示和动作名称；动作的详细说明和器械图鉴暂时只有中文。')+T.html('settings'),
     '保存设置',()=>{
       T.html('saveSettings');
-      save('samePlan',val('scope')==='same');save('simple',val('simple')==='1');save('alert',val('alert'));close();
+      save('samePlan',val('scope')==='same');save('simple',val('simple')==='1');save('alert',val('alert'));
+      if(!model().app?.localOnly){
+        const at=val('remindAt'),next=at?{at,gap:+val('remindGap')}:null;
+        if(JSON.stringify(next)!==JSON.stringify(prefs().reminder??null))save('reminder',next);
+      }
+      if(val('lang')!==(prefs().lang||'zh'))save('lang',val('lang'));
+      close();
     }));
+  // Training-day reminder: a time of day, and for rotations or no schedule, how many days without training.
+  function reminderFields(){
+    const r=prefs().reminder||{},times={'':'关闭'};
+    for(let m=6*60;m<=22*60;m+=30){const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');times[t]=t;}
+    const fixed=prefs().schedule&&prefs().schedule.method!=='rotate';
+    return select('remindAt','训练日提醒',times,r.at||'')+
+      select('remindGap',fixed?'按周排程时只在训练日提醒':'隔几天没练时提醒',{0:'不按间隔提醒',2:'隔 2 天',3:'隔 3 天',4:'隔 4 天',7:'隔 7 天'},r.gap??2)+
+      note(fixed?'按周排程：到点提醒当天的计划，通知里可以直接开练；当天已练过就不提醒。':
+        '轮换或没有排程：到点时如果已经隔了设定的天数没练，就提醒下一练。当天已练过或正在训练时不提醒。');
+  }
   slot('profile',()=>btn('settings','训练设置'));
+  // The saved language wins over the copy the page kept for its first paint.
+  slot('frame',f=>{window.GangjiLang?.set(f?.personal?.tools?.lang||'zh');});
   slot('pad',ov=>btn('plates','配片',ctx.pad(ov)/10));
   set('plates',target=>{
     const r=T.rack();
@@ -123,8 +149,10 @@ GangjiTools.register(T=>{
   set('ramp',i=>{
     const w=work(),g=w.moves[i],{bar,step,pin}=T.machine(g);
     if(g.sets.some(s=>w.marks?.[s[0]]?.t==='warmup'))throw Error('已有热身组，请先检查现有记录。');
+    const load=T.loads?T.loads(g):null;
     const plan=stats.warmup(g.sets[0][1]/10,{bar,step}).map(p=>{
       if(pin?.length)p.weight=pin.filter(v=>v<=p.weight).at(-1)||0;
+      else if(load?.list)p.weight=load.floor(p.weight);
       return p;
     }).filter((p,j,all)=>p.weight>0&&(!j||p.weight>all[j-1].weight));
     if(!plan.length||plan.length+g.sets.length>30)throw Error('请检查首组重量、步进或组数。');

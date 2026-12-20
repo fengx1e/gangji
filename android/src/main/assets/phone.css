@@ -836,6 +836,10 @@ button {
   pointer-events: auto;
 }
 .equip-mark.on { color: var(--accent-ink, var(--bg)); background: var(--lime); }
+/* English labels are longer than the one- and two-character Chinese ones these rails were sized for. */
+html[lang="en"] .muscle-rail, html[lang="en"] .muscle-rail.glass-track { width: 64px; }
+html[lang="en"] .rail-btn { font-size: 10px; padding-inline: 2px; letter-spacing: -0.01em; }
+html[lang="en"] .equip-mark { font-size: 9px; letter-spacing: -0.02em; }
 .equip-bubble {
   position: absolute;
   right: 32px;
