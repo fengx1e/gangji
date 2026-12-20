@@ -1,7 +1,7 @@
 'use strict';
 
 (function () {
-  const {stations, owner, searchKey, searchText, styles, types, names, filter, coverage, requirements, needsType} = window.GangjiGymIndex;
+  const {stations, owner, searchKey, searchText, styles, types, names, filter, coverage, requirements, needsType, lacking} = window.GangjiGymIndex;
   const {groups} = window.GangjiEquipment;
   const defaults = { active:'', items:[] };
   const inventory = personal => personal?.gyms || defaults;
@@ -206,5 +206,5 @@
     if (items.length) list(); else edit();
   }
 
-  window.GangjiGyms = { current, names, filter, coverage, selector, mount, requirements, needsType };
+  window.GangjiGyms = { current, names, filter, coverage, selector, mount, requirements, needsType, lacking };
 })();

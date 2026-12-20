@@ -23,3 +23,29 @@ test('Strong and Hevy sample columns and duration parsing',()=>{
    assert.deepEqual(w.moves[0].sets[0],[1,200,10,1]);
  }
 });
+test('weight columns with units are read, pounds converted, blanks counted instead of silently zero',()=>{
+ const row=h=>csv.parse('Date,Workout Name,Duration,Exercise Name,'+h+',Reps\n2026-12-15 06:00:00,t,30m,卧推,60,10');
+ for(const h of ['Weight','weight_kg','Weight (kg)','重量（kg）','重量(kg)','重量','WEIGHT [KG]'])
+   assert.equal(csv.convert(row(h),resolve)[0].moves[0].sets[0][1],600,h);
+ for(const h of ['Weight (lbs)','weight_lbs','重量（磅）']){
+   const w=csv.convert(row(h),resolve)[0];
+   assert.equal(w.moves[0].sets[0][1],272,h);
+   assert.equal(w.marks[1].lb,600,h);
+ }
+ const rows=csv.parse('Date,Workout Name,Duration,Exercise Name,Weight,Weight Unit,Reps,Notes\n'+
+   '2026-12-15 06:00:00,t,30m,a,100,lbs,10,x\n2026-12-15 06:00:00,t,30m,a,,kg,8,x');
+ const out=csv.convert(rows,resolve);
+ assert.equal(out[0].moves[0].sets[0][1],454);
+ assert.equal(out[0].moves[0].sets[1][1],0);
+ assert.equal(out.blank,1);
+ const cols=csv.columns(rows);
+ assert.equal(cols.weight,true);
+ assert.deepEqual(cols.ignored,['Notes']);
+ assert.equal(csv.columns(csv.parse('Date,Workout Name,Duration,Exercise Name,Reps\n2026-12-15 06:00:00,t,30m,a,10')).weight,false);
+});
+test('own export round-trips through the new header reader',()=>{
+ const w={session:'s1',startedAt:100000,endedAt:160000,name:'A',marks:{2:{lb:1350}},moves:[{key:'test',name:'测试',sets:[[1,600,10,1],[2,612,8,1]]}]};
+ const back=csv.convert(csv.parse(csv.write([w])),resolve)[0];
+ assert.deepEqual(back.moves[0].sets.map(s=>s[1]),[600,612]);
+ assert.equal(back.marks[2].lb,1350);
+});

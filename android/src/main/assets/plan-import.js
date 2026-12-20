@@ -1,9 +1,24 @@
 'use strict';
 // Parse only explicit data. Numbers become editable targets, never completed sets.
-function parseSuggestedPlan(text, catalog, meta) {
-  const match=String(text).match(/GANGJI-JSON\s*([\s\S]*?)\s*END-GANGJI/);
-  if(!match)throw Error('请粘贴含 GANGJI-JSON 与 END-GANGJI 的单次计划。');
-  const p=JSON.parse(match[1]);
+// A week comes as {"plans":[…]} in one block, or as several blocks; one plan as a plain object, as before.
+function parseSuggestedPlans(text, catalog, meta) {
+  const blocks=[...String(text).matchAll(/GANGJI-JSON\s*([\s\S]*?)\s*END-GANGJI/g)];
+  if(!blocks.length)throw Error('请粘贴含 GANGJI-JSON 与 END-GANGJI 的计划。');
+  const list=[];
+  for(const [,body] of blocks){
+    let p;
+    try{p=JSON.parse(body);}catch(e){throw Error('计划 JSON 格式有误，请让模型重新输出。');}
+    if(Array.isArray(p?.plans))list.push(...p.plans);else list.push(p);
+  }
+  if(list.length>7)throw Error('一次最多导入 7 个计划。');
+  return list.map((p,i)=>{
+    try{return parseSuggestedPlan.one(p,catalog,meta);}
+    catch(e){throw Error((list.length>1?'第 '+(i+1)+' 个计划 · ':'')+e.message);}
+  });
+}
+function parseSuggestedPlan(text, catalog, meta) { return parseSuggestedPlans(text, catalog, meta)[0]; }
+parseSuggestedPlan.all=parseSuggestedPlans;
+parseSuggestedPlan.one=function(p, catalog, meta) {
   function check(n,min,max){
     if(!Number.isInteger(n)||n<min||n>max)throw Error('请核对计划中的数字和单位。');
     return n;
@@ -31,9 +46,11 @@ if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
   const {ctx,slot,set,show,btn,note,val,esc,close}=T;
   slot('connections',()=>btn('pastePlan','粘贴 AI 计划'));
   set('pastePlan',(_,text)=>T.previewSuggestion(text||''));
-  T.previewSuggestion=text=>show('预览单次计划',note('粘贴提示词生成的 GANGJI-JSON。请核对动作、每只或总重、组次与时间。仅打开新草稿，未保存可直接放弃。')+
-    '<textarea id="t-suggestion" maxlength="60000">'+esc(text)+'</textarea>','打开草稿',()=>{
-      const plan=parseSuggestedPlan(val('suggestion'),ctx.list(),ctx.meta);
-      close();ctx.dismiss();ctx.draft(plan);
+  T.previewSuggestion=text=>show('预览 AI 计划',note('粘贴提示词生成的 GANGJI-JSON。一次训练打开为草稿；一周的多次训练可一起导入成一个文件夹。请核对动作、每只或总重、组次与时间。')+
+    '<textarea id="t-suggestion" maxlength="60000">'+esc(text)+'</textarea>','下一步',()=>{
+      const plans=parseSuggestedPlan.all(val('suggestion'),ctx.list(),ctx.meta);
+      if(plans.length===1){close();ctx.dismiss();ctx.draft(plans[0]);return;}
+      const d=new Date();
+      T.importPlans('AI 计划 '+(d.getMonth()+1)+'.'+d.getDate(),plans);
     });
 });

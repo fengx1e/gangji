@@ -46,7 +46,37 @@ final class Templates {
         }
         JSONObject plan = Wire.object("id", input.optLong("id"), "name", name, "restSeconds", seconds, "moves", result);
         if (input.has("position")) Wire.put(plan, "position", Math.max(0, Math.min(MAX_POSITION, input.optInt("position"))));
+        JSONObject cycle = cycle(input.optJSONObject("cycle"));
+        if (cycle != null) Wire.put(plan, "cycle", cycle);
         return plan;
+    }
+
+    static final int MAX_WEEKS = 16;
+
+    /**
+     * A multi-week plan: from `since` (ms), week n uses weeks[n % length]: `load` percent of the planned working
+     * weights (40–120), `sets` working sets added or removed (−5…5) and an optional target `rpe` (6–10 in halves).
+     * Null when absent; invalid cycles are refused.
+     */
+    static JSONObject cycle(JSONObject raw) throws JSONException {
+        if (raw == null) return null;
+        long since = raw.optLong("since");
+        JSONArray weeks = raw.optJSONArray("weeks"), clean = new JSONArray();
+        if (since <= 0 || weeks == null || weeks.length() < 1 || weeks.length() > MAX_WEEKS) throw new IllegalArgumentException("周期无效");
+        for (int i = 0; i < weeks.length(); i++) {
+            JSONObject week = weeks.getJSONObject(i);
+            String name = week.optString("name").trim();
+            int load = week.optInt("load", -1), sets = week.optInt("sets", 0);
+            double rpe = week.optDouble("rpe", 0);
+            if (name.isEmpty() || name.length() > 12 || load < 40 || load > 120 || sets < -5 || sets > 5
+                    || rpe != 0 && (rpe < 6 || rpe > 10 || rpe * 2 != Math.rint(rpe * 2)))
+                throw new IllegalArgumentException("周期第 " + (i + 1) + " 周无效");
+            JSONObject entry = Wire.object("name", name, "load", load, "sets", sets);
+            // Optional target effort for the week's working sets, so a block can ramp RPE 7 → 9 and back off.
+            if (rpe != 0) Wire.put(entry, "rpe", rpe);
+            clean.put(entry);
+        }
+        return Wire.object("since", since, "weeks", clean);
     }
 
     static final int MAX_POSITION = 9999;
@@ -87,6 +117,7 @@ final class Templates {
     /** Same name, rest and exercises: the id does not matter. */
     static boolean same(JSONObject a, JSONObject b) {
         return a.optString("name").equals(b.optString("name")) && a.optInt("restSeconds") == b.optInt("restSeconds")
-                && String.valueOf(a.optJSONArray("moves")).equals(String.valueOf(b.optJSONArray("moves")));
+                && String.valueOf(a.optJSONArray("moves")).equals(String.valueOf(b.optJSONArray("moves")))
+                && String.valueOf(a.optJSONObject("cycle")).equals(String.valueOf(b.optJSONObject("cycle")));
     }
 }

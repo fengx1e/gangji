@@ -67,7 +67,7 @@ GangjiTools.register(T=>{
     if(g===edge||g.circuit&&g.circuit===edge.circuit)throw Error('已到边界');
     change(i,'move',{dir});close();
   });
-  const goal=t=>t?[t.min?(t.min===t.max?t.min:t.min+'–'+t.max)+' 次':'',t.effort?'目标 RPE '+t.effort:'',t.rest!=null?'休息 '+t.rest+'s':''].filter(Boolean).join(' · '):'';
+  const goal=t=>t?[t.min?(t.min===t.max?t.min:t.min+'–'+t.max)+' 次':'',t.pct?'1RM '+t.pct+'%':'',t.effort?'目标 RPE '+t.effort:'',t.rest!=null?'休息 '+t.rest+'s':''].filter(Boolean).join(' · '):'';
   slot('set',(g,i,s)=>{
     if(prefs().simple&&unit(g.key)!=='lb')return '';
     const m=work().marks?.[s[0]]||{};
@@ -86,12 +86,13 @@ GangjiTools.register(T=>{
     const range=!/time|distance/.test(g.log||'');
     show('计划 · 第 '+(j+1)+' 组',select('type','组型',types,s[4])+select('effort','目标用力程度',levels,t.effort||0)+
       (range?row(input('lo','最低次数',t.min||s[2],'number'),input('hi','最高次数',t.max||s[2],'number')):'')+
+      ((g.log||'weight_reps')==='weight_reps'?input('pct','按 1RM 百分比定重量 · 留空不用',t.pct??'','number','placeholder="例如 75"'):'')+
       input('singleRest','单组休息秒数 · 留空继承',t.rest??'','number')+
       input('rest','动作休息秒数 · 留空继承',g.rest??'','number'),'应用到计划',()=>{
         const min=range?num('lo',0,999):0,max=range?num('hi',min,999):0;
         if(val('rest'))g.rest=num('rest',0,900);else delete g.rest;
         if(range)s[2]=min;s[4]=val('type');s[5]??=0;s[6]??='';
-        s[7]={min,max,effort:+val('effort'),...(val('singleRest')?{rest:num('singleRest',0,900)}:{})};close();ctx.refresh();
+        s[7]={min,max,effort:+val('effort'),...(val('pct')?{pct:num('pct',30,110)}:{}),...(val('singleRest')?{rest:num('singleRest',0,900)}:{})};close();ctx.refresh();
       });
   });
 

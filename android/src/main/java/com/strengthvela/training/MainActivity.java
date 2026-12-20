@@ -91,6 +91,7 @@ public final class MainActivity extends Activity {
         personal = new PersonalData(this);
         app = Backup.appInfo(this);
         LegacyExerciseCleanup.start(getApplicationContext());
+        Reminders.schedule(this);
         photos = new ProgressPhotos(this);
         photoList = photos.list();
         customMedia = new CustomMedia(this);
@@ -203,6 +204,15 @@ public final class MainActivity extends Activity {
         clip.getDescription().setExtras(extras);
         clipboard.setPrimaryClip(clip);
         if (Build.VERSION.SDK_INT < 33) toast("已复制训练提示词");
+    }
+
+    /** Sends text to an app the user picks (ChatGPT, Claude, 豆包…), and copies it for apps that open without it. */
+    private void shareText(String text, String title) {
+        if (text.trim().isEmpty() || text.length() > 20_000) { toast("内容为空或过长"); return; }
+        copyReview(text);
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        try { startActivity(Intent.createChooser(send, title.isEmpty() || title.length() > 20 ? "分享" : title)); }
+        catch (ActivityNotFoundException none) { toast("没有可用于分享的应用，已复制"); }
     }
 
     private void copyText(String text) {
@@ -342,6 +352,13 @@ public final class MainActivity extends Activity {
     }
 
     private void openWorkoutFromNotification() {
+        long plan = ready ? getIntent().getLongExtra(PlanWidget.START_PLAN, 0) : 0;
+        if (plan > 0) {
+            // From the plan widget or a training-day reminder: the page starts it, with its checks and this week.
+            getIntent().removeExtra(PlanWidget.START_PLAN);
+            web.evaluateJavascript("window.strengthStartPlan&&window.strengthStartPlan(" + plan + ")", null);
+            return;
+        }
         if (!ready || !getIntent().getBooleanExtra(WorkoutNotification.OPEN_WORKOUT, false)) return;
         getIntent().removeExtra(WorkoutNotification.OPEN_WORKOUT);
         web.evaluateJavascript("window.strengthShowWorkout()", null);
@@ -388,7 +405,15 @@ public final class MainActivity extends Activity {
             case "remote" -> RemoteCommands.perform(this,command,this::reply);
             case "davStatus" -> reply("status",DavJob.status(this));
             case "journal" -> { training.store.journal(command.getJSONArray("changes")); sendState(); }
-            case "preference" -> { personal.preference(command); sendState(); }
+            case "preference" -> {
+                personal.preference(command);
+                if ("reminder".equals(command.optString("key"))) {
+                    Reminders.schedule(this);
+                    if (command.optJSONObject("value") != null) requestNotificationPermission();
+                }
+                if ("lang".equals(command.optString("key"))) { Lang.reset(); TrainingWidget.update(this, training.store, training.state); }
+                sendState();
+            }
             case "editHistory" -> {
                 Workout record = training.store.historyEntry(command.getString("session"));
                 if (record == null) throw new IllegalArgumentException("找不到这条训练记录");
@@ -438,6 +463,7 @@ public final class MainActivity extends Activity {
             }
             case "copyReview" -> copyReview(command.getString("text"));
             case "copyText" -> copyText(command.optString("text"));
+            case "shareText" -> shareText(command.optString("text"), command.optString("title", "分享"));
             case "readClipboard" -> checkClipboard(true);
             case "importPlan" -> {
                 JSONObject plan = Templates.parse(command.getJSONObject("template"), false);
@@ -492,7 +518,7 @@ public final class MainActivity extends Activity {
                 Intent intent = getPackageManager().getLaunchIntentForPackage("com.mi.health");
                 if (intent == null) intent = getPackageManager().getLaunchIntentForPackage("com.xiaomi.wearable");
                 if (intent != null) startActivity(intent);
-                else Toast.makeText(this, "请打开小米运动健康确认手表在线", Toast.LENGTH_LONG).show();
+                else Toast.makeText(this, Lang.of(this).t("请打开小米运动健康确认手表在线"), Toast.LENGTH_LONG).show();
             }
             case "saveProfile" -> { personal.saveProfile(command); sendState(); toast("个人信息已保存"); }
             case "editMeasurement" -> {
@@ -567,7 +593,7 @@ public final class MainActivity extends Activity {
                         || "creativecommons.org".equals(url.getHost()) || "github.com".equals(url.getHost()))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, url)); }
                     catch (ActivityNotFoundException ignored) {
-                        Toast.makeText(this,"未找到可打开来源链接的浏览器",Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this,Lang.of(this).t("未找到可打开来源链接的浏览器"),Toast.LENGTH_SHORT).show();
                     }
                 }
             }
@@ -720,7 +746,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
+    private void toast(String message) { Toast.makeText(this, Lang.of(this).t(message), Toast.LENGTH_SHORT).show(); }
 
     /** The system camera writes into CameraProvider's single capture file; the result moves it into the wall. */
     @SuppressWarnings("deprecation")
@@ -986,7 +1012,7 @@ public final class MainActivity extends Activity {
     private void restoreText(String text) {
         try {
             Backup.Restore restore = Backup.read(new JSONObject(text), training.store.sessions(), training.store.templates());
-            int workouts = training.store.restore(restore.history(), restore.templates());
+            int workouts = training.store.restore(restore);
             int previousGyms = personal.gyms().getJSONArray("items").length();
             int days = personal.restore(restore.personal());
             int gyms = personal.gyms().getJSONArray("items").length() - previousGyms;

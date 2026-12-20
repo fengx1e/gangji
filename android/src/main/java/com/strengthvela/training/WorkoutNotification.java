@@ -46,7 +46,7 @@ final class WorkoutNotification {
     }
 
     private void ensureChannel() {
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "训练进行中", NotificationManager.IMPORTANCE_DEFAULT);
+        NotificationChannel channel = new NotificationChannel(CHANNEL, Lang.of(app).t("训练进行中"), NotificationManager.IMPORTANCE_DEFAULT);
         channel.setDescription("训练时常驻一条：组间休息倒计时，或接下来要做的一组");
         channel.setSound(null, null);
         channel.enableVibration(false);
@@ -125,15 +125,15 @@ final class WorkoutNotification {
                         .setStyle(new Notification.BigTextStyle().bigText(
                                 (rest.groupNumber() == 0 ? "" : "下一组 · ") + rest.nextTitle() + "\n" + rest.nextDetail()));
             }
-            return card.build();
+            return Lang.localize(app, card.build());
         }
         card.setSmallIcon(R.drawable.ic_training).setColor(colors.accent);
         if (!workout.active()) {
-            return card.setContentTitle("训练已结束").setContentText("正在把结果同步到手表").build();
+            return Lang.localize(app, card.setContentTitle("训练已结束").setContentText("正在把结果同步到手表").build());
         }
         // The system counts the workout time up from the start, so this card needs no ticking.
-        return card.setContentTitle(summary(workout)).setContentText(detail(workout)).setSubText(progress(workout))
-                .setWhen(workout.startedAt).setShowWhen(true).setUsesChronometer(true).build();
+        return Lang.localize(app, card.setContentTitle(summary(workout)).setContentText(detail(workout)).setSubText(progress(workout))
+                .setWhen(workout.startedAt).setShowWhen(true).setUsesChronometer(true).build());
     }
 
     /** One diagnostic line per rest about whether the system promoted the card; null when nothing new. */

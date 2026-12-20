@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/plan_widget_body" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:padding="14dp" android:background="@drawable/widget_surface">
+    <TextView android:id="@+id/plan_widget_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#F2F4F8" android:textStyle="bold" android:textSize="16sp" android:maxLines="2" android:ellipsize="end"
+        android:text="@string/plan_widget_label" />
+    <TextView android:id="@+id/plan_widget_action" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#C8FF2E" android:layout_marginTop="6dp" android:maxLines="1" android:ellipsize="end"
+        android:textSize="13sp" android:text="@string/plan_widget_start" />
+</LinearLayout>

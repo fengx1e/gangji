@@ -31,11 +31,45 @@ const GangjiCsv=(()=>{
       }else field+=c;
     }
     if(quoted||rows.length<2)throw Error('CSV 无数据或引号不完整');
-    const keys=rows.shift().map(k=>k.toLowerCase().trim().replace(/[ _]/g,''));
-    return rows.map((line,i)=>{
+    const raw=rows.shift(),keys=raw.map(header);
+    const out=rows.map((line,i)=>{
       if(line.length!==keys.length)throw Error('第 '+(i+2)+' 行列数不一致。');
       return Object.fromEntries(keys.map((k,j)=>[k,line[j].trim()]));
     });
+    // The preview reports which columns were read and which were left out.
+    out.headers=raw.map((name,j)=>({name:name.trim(),key:keys[j]}));
+    return out;
+  }
+  // Column names from other apps: 「Weight (kg)」「重量（kg）」「weight_lbs」 all name the same column.
+  const WEIGHT=['weight','重量','负重'], REPS=['reps','rep','repetitions','次数'], UNITS=['unit','units','weightunit','单位','重量单位'];
+  function header(name){
+    const flat=String(name).normalize('NFKC').toLowerCase().trim().replace(/[\s_\-]/g,'');
+    const bracket=/^(.*?)[(\[]([^)\]]*)[)\]]$/.exec(flat);
+    let base=bracket?bracket[1]:flat,unit=bracket?bracket[2]:'';
+    const tail=/^(.+?)(kgs?|公斤|千克|lbs?|磅)$/.exec(base);
+    if(!unit&&tail&&WEIGHT.includes(tail[1])){base=tail[1];unit=tail[2];}
+    if(WEIGHT.includes(base)){
+      if(/^(kgs?|公斤|千克)$/.test(unit))return 'kg';
+      if(/^(lbs?|磅)$/.test(unit))return 'lb';
+      return unit?flat:'weight';
+    }
+    if(REPS.includes(base))return 'reps';
+    if(UNITS.includes(base))return 'unit';
+    if(base==='distance'&&unit==='km')return 'distancekm';
+    if(base==='distance'&&(unit==='m'||unit==='米'))return 'meters';
+    return bracket?base:flat;
+  }
+  const POUNDS=/^(lbs?|磅|pounds?)$/i;
+  // kg, or null when the row has no weight at all (blank is not the same as 0).
+  function weightOf(r){
+    const has=v=>v!=null&&v!=='';
+    if(has(r.kg))return {kg:Number(r.kg),lb:has(r.lb)?Number(r.lb):null};
+    if(has(r.lb))return {kg:Number(r.lb)*.45359237,lb:Number(r.lb)};
+    if(has(r.weight)){
+      if(POUNDS.test(r.unit||''))return {kg:Number(r.weight)*.45359237,lb:Number(r.weight)};
+      return {kg:Number(r.weight)};
+    }
+    return null;
   }
   function date(str){
     const m=/^(\d{1,2}) ([A-Za-z]{3}) (\d{4}),? (\d{2}):(\d{2})/.exec(str||'');
@@ -58,6 +92,7 @@ const GangjiCsv=(()=>{
   const label=r=>r.exercise||r.exercisename||r.exercisetitle||r['动作名称'];
   function convert(rows,resolve){
     const sessions=new Map();
+    let blank=0;
     for(const r of rows){
       const start=date(r.start||r.starttime||r.date||r['开始时间']);
       const end=date(r.end||r.endtime||r['结束时间'])||start+duration(r.duration)*1000;
@@ -74,21 +109,37 @@ const GangjiCsv=(()=>{
         g={key:x.k,name:x.n,marker,log,load:r.load||x.ld||'total',sides:r.sides||x.sd||'both',sets:[]};w.moves.push(g);
       }
       const i=w.moves.reduce((sum,g)=>sum+g.sets.length,1);
-      const kg=Number(r.kg||r.weightkg||r.weight||r['重量']||(r.lb||r.weightlbs||0)*.45359237);
+      const weight=weightOf(r),kg=weight?weight.kg:0;
+      if(!weight&&/weight/.test(log))blank++;
       const n=log.includes('time')?duration(r.seconds||r.durationseconds):log==='weight_distance'?0:Number(r.reps||r['次数']||0);
       const d=Number(r.meters||r.distance||(r.distancekm?Number(r.distancekm)*1000:0));
       if(!Number.isFinite(kg)||kg<0||kg>500||!Number.isInteger(n)||n<0||!Number.isFinite(d)||d<0)throw Error('无效的重量、次数或距离');
       g.sets.push([i,Math.round(kg*10),n,r.done==='0'?0:1]);
       const m={},type=r.type||r.settype;
       if(['warmup','drop','failure'].includes(type))m.t=type;
-      if(r.lb||r.weightlbs)m.lb=Math.round(Number(r.lb||r.weightlbs)*10);
+      if(weight?.lb!=null)m.lb=Math.round(weight.lb*10);
       if(r.side&&!['L','R'].includes(r.side))throw Error('左右标记应为 L 或 R');
       if(r.side)m.side=r.side;if(r.rpe)m.rpe=+r.rpe;if(d)m.d=Math.round(d);
       if(Object.keys(m).length)w.marks[i]=m;
     }
-    return Array.from(sessions.values());
+    const result=Array.from(sessions.values());
+    result.blank=blank;
+    return result;
   }
-  return {write,parse,label,convert};
+  // What the preview tells the user about the columns before anything is saved.
+  function columnsOf(rows){
+    const list=rows.headers||[],read=[],ignored=[];
+    const known={kg:'重量 · kg',lb:'重量 · 磅，换算为 kg',weight:'重量 · 未注明单位，按 kg',reps:'次数',unit:'重量单位'};
+    if(list.some(c=>c.key==='unit'))known.weight='重量 · 单位见「'+list.find(c=>c.key==='unit').name+'」列';
+    for(const {name,key} of list)if(known[key])read.push(name+' → '+known[key]);
+    const used=new Set(['session','name','start','end','move','key','exercise','log','load','sides','set','kg','lb','reps','seconds','meters','type','side','rpe','done',
+      'starttime','endtime','date','开始时间','结束时间','duration','workoutname','title','训练名称','exercisename','exercisetitle','动作名称','exerciseindex',
+      'weight','unit','durationseconds','distance','distancekm','settype','setorder','setindex']);
+    for(const {name,key} of list)if(!used.has(key))ignored.push(name);
+    const weight=list.some(c=>['kg','lb','weight'].includes(c.key));
+    return {read,ignored,weight};
+  }
+  return {write,parse,label,convert,columns:columnsOf,header};
 })();
 if(typeof module!=='undefined')module.exports=GangjiCsv;
 if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
@@ -127,10 +178,30 @@ if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
       for(const [i,name] of missing.entries())map.set(name,ctx.resolve(val('map'+i)));
       const drafts=GangjiCsv.convert(rows,r=>r.key&&ctx.resolve(r.key)||map.get(GangjiCsv.label(r)));
       const add=drafts.filter(w=>!model().history.some(h=>h.session===w.session||h.startedAt===w.startedAt&&h.name===w.name));
-      show('导入预览',note('新增 '+add.length+' 次 · 跳过疑似重复 '+(drafts.length-add.length)+' 次。仅当前批次可撤销。')+
-        add.map(w=>'<section>'+esc(w.name)+' · '+T.stats.dayKey(w.startedAt)+note(w.moves.map(g=>g.name+' '+g.sets.length+' 组').join('、'))+'</section>').join(''),
-        '确认导入',add.length?()=>T.journal.commit(add):null);
+      const cols=GangjiCsv.columns(rows),weighted=add.some(w=>w.moves.some(g=>/weight/.test(g.log)));
+      const warn=[];
+      if(weighted&&!cols.weight)warn.push('文件里没有可识别的重量列，负重动作的重量会记为 0。请确认表头，例如 Weight、Weight (kg)、重量（kg）。');
+      else if(drafts.blank)warn.push(drafts.blank+' 组重量为空，会记为 0。');
+      const sets=add.reduce((n,w)=>n+w.moves.reduce((m,g)=>m+g.sets.length,0),0);
+      const volume=add.reduce((n,w)=>n+T.stats.summary(w).volume,0);
+      const line=w=>'<section><b>'+esc(w.name)+'</b> · '+T.stats.dayKey(w.startedAt)+note(w.moves.map(g=>g.name+' '+brief(g,w)).join('\n'))+'</section>';
+      const shown=add.length>12?[...add.slice(0,6),null,...add.slice(-6)]:add;
+      show('导入预览',warn.map(t=>'<div class="tool-note tool-warn">'+esc(t)+'</div>').join('')+
+        note('新增 '+add.length+' 次 · '+sets+' 组 · 总容量 '+Math.round(volume)+' kg · 跳过疑似重复 '+(drafts.length-add.length)+' 次。')+
+        note(cols.read.length?'已读取：'+cols.read.join('；'):'')+note(cols.ignored.length?'未使用的列：'+cols.ignored.join('、'):'')+
+        shown.map(w=>w?line(w):note('… 中间 '+(add.length-12)+' 次省略，导入后可在「记录」页查看')).join('')+
+        note(add.length>1?'内容较多时会自动分批保存。导入后可整批撤销。':'导入后可撤销。'),
+        warn.length?'仍然导入':'确认导入',add.length?()=>T.journal.commitMany(add):null);
     };
+    // 「60kg×10 ×3」 for equal sets in a row, so the weights are visible before saving.
+    function brief(g,w){
+      const meta=T.stats.groupMeta(g),runs=[];
+      for(const s of g.sets){
+        const text=ctx.brief(meta,s[1],s[2],w.marks?.[s[0]]?.d||0,w.marks?.[s[0]]?.side);
+        if(runs.at(-1)?.text===text)runs.at(-1).n++;else runs.push({text,n:1});
+      }
+      return runs.map(r=>r.text+(r.n>1?' ×'+r.n:'')).join('、');
+    }
     if(!missing.length)return review();
     const options={'':'请选择动作',...Object.fromEntries(list.map(x=>[x.k,x.n]))};
     show('确认未匹配动作',missing.map((name,i)=>select('map'+i,name,options,'')).join(''),'查看预览',review);
