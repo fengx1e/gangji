@@ -4,6 +4,13 @@ GangjiTools.register(T=>{
   let mode='',cache,recent;
   const aliases=[['蝴蝶机',/夹胸|蝴蝶/],['龙门架',/绳索|滑轮|龙门/],['绳索下压',/下压/],['潘德勒',/彭德|潘德|pendlay|潘得/i],['倒蹬',/腿举|倒蹬/],['高位下拉',/下拉/]];
   const alternateNames = {
+    'cable-bench-press': ['坐姿绳索推胸', '仰卧绳索推胸', '仰卧绳索卧推'],
+    'cable-bench-chest-fly': ['坐姿绳索飞鸟', '仰卧绳索飞鸟', '平凳绳索飞鸟'],
+    'straight-bar-bench-mid-row': ['凳上俯身杠铃划船', '凳旁俯身杠铃划船'],
+    'cable-single-arm-high-row-bench-supported': ['坐姿单臂绳索高位划船', '坐姿单臂胸托绳索划船'],
+    'gj_0001': ['绳索单边侧拉', '单臂绳索水平外展'],
+    'slider-leg-curl': ['滑盘腿弯举', '单腿滑盘弯举', 'slider leg curl'],
+    'machine-lat-pullover': ['器械直臂下拉', '器械屈肘上拉', '肘垫式上拉'],
     'floor-seated-underhand-single-arm-pulldown': [
       '坐地反握单侧下拉', '坐地反握单臂下拉', '坐地反握单侧高位下拉', '坐地单侧下拉', '坐地单臂下拉',
       '坐地单臂反握下拉', '坐地单侧反握下拉', '坐姿反握单臂下拉', '单臂反握高位下拉', '反握高位下拉（坐地单臂）'
