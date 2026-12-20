@@ -97,6 +97,32 @@ test('machine chest press and seated dips stay separate and inner chest press re
   assert.equal(window.RETIRED_EXERCISES.find(x=>x.k==='ex_1301').n,'器械内侧胸推');
 });
 
+test('motion audit labels match the demonstrated variants without losing old searches',()=>{
+  const T={slot(){},set(){}};
+  runInNewContext(source('initials'),{window});
+  runInNewContext(source('search'),{GangjiInitials:window.GangjiInitials,GangjiTools:{register:f=>f(T)}});
+  for (const [key,oldName,name] of [
+    ['cable-bench-press','坐姿绳索推胸','平板绳索卧推'],
+    ['cable-bench-chest-fly','坐姿绳索飞鸟','平板绳索飞鸟'],
+    ['straight-bar-bench-mid-row','凳上俯身杠铃划船','凳端俯身杠铃划船'],
+    ['cable-single-arm-high-row-bench-supported','坐姿单臂绳索高位划船','胸托坐姿单臂绳索高位划船'],
+    ['gj_0001','绳索单边侧拉','绳索单臂水平侧拉'],
+    ['slider-leg-curl','滑盘腿弯举','单腿滑盘腿弯举'],
+    ['machine-lat-pullover','器械直臂下拉','坐姿器械上拉']
+  ]) {
+    assert.equal(active.get(key)?.n,name,key);
+    assert.ok(T.search.matches(active.get(key),oldName),oldName);
+    assert.equal([...active.values()].filter(x=>x.n===name).length,1);
+  }
+  assert.equal(active.get('slider-leg-curl').en,'Single-Leg Slider Leg Curl');
+  assert.equal(active.get('gj_0001').t,'三角肌后束');
+  assert.match(active.get('gj_0001').s.join(''),/水平拉开/);
+  const shrug = active.get('barbell-behind-the-back-30-degree-shrug').s.join('');
+  assert.match(shrug,/正握（掌心向后）/);
+  assert.doesNotMatch(shrug,/反手/);
+  assert.equal(active.get('cable-decline-bench-press').n,'坐姿下斜绳索推胸');
+});
+
 test('alternate names and initials find the restored rows without conflating movement variants',()=>{
   const T={slot(){},set(){}};
   runInNewContext(source('initials'),{window});

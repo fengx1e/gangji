@@ -1,6 +1,7 @@
 import { readFileSync as read, writeFileSync as write, mkdirSync, copyFileSync, cpSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyVariants } from './variants.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const assets = resolve(root, '../android/src/main/assets');
@@ -50,8 +51,10 @@ if (process.env.LAIYINGDE_MOTION_ASSETS) {
     copyFileSync(join(motions, key+'.webp'), join(target, key+'.webp'));
   }
   copyFileSync(join(motions, 'index.json'), join(target, 'index.json'));
+  const variants = copyVariants(motions, target, keys);
   const host = join(out, 'host.js');
-  write(host, '\'use strict\';\nwindow.LaiyingdeMotions = '+JSON.stringify(keys)+';\n'+read(host, 'utf8'));
+  write(host, '\'use strict\';\nwindow.LaiyingdeMotions = '+JSON.stringify(keys)+';\n'+
+    (variants ? 'window.LaiyingdeMotionVariants = '+JSON.stringify(variants)+';\n' : '')+read(host, 'utf8'));
   files.push('motions');
 }
 if (process.argv.includes('--project')) {

@@ -34,6 +34,8 @@ def upper(recipe, design):
             self.extra_contacts["rear knee"] = ("leg.L", pad)
             return
         setup(self)
+        if recipe.get("glass"):
+            glass_wall(self, action, recipe)
         if two:
             self.balanced = tuple(window(i, 0, 19, 25, 44) - window(i, 45, 64, 70, 89) for i in range(90))
             if action == "wall":
@@ -55,6 +57,16 @@ def upper(recipe, design):
             self.ankle_targets = {"R": Vector((-0.136, -0.641, 0.067)), "L": Vector((0.142, 0.003, 0.499))}
             bent_leg(self.p, "L", self.ankle_targets["L"], unit(0.041, -0.02, -1), 174)
             bent_leg(self.p, "R", self.ankle_targets["R"], unit(-0.131, -1, 0), 0)
+        elif action == "wall" and recipe.get("paired"):
+            d = abs(u)
+            sign = 1 if u >= 0 else -1
+            turn = ease(d, 0.58, 1)
+            self.trunk(
+                (sign * recipe.get("lean_shift", 0.042) * turn, 0.016, 0.845),
+                0,
+                twist=-sign * recipe.get("twist", 22) * turn,
+            )
+            self.feet({k: Vector((s * 0.119, -0.019, 0.067)) for k, s in SIDES}, {})
         elif action == "wall":
             side = 1 if u >= 0 else -1
             yaw = 90 - side * 90 * min(abs(u) / 0.76, 1)
@@ -84,7 +96,9 @@ def upper(recipe, design):
                 self.p.set_clavicle(k, (-6 if action == "trap" else 8) * d if u * s > 0 else 0, 0)
             update()
         elif action == "angel":
-            self.trunk((0, 0.012, 0.853), 0, shrug=9 * u)
+            self.trunk(
+                (0, 0.012, 0.853), recipe.get("lean", 0), shrug=9 * u, head=recipe.get("head_lean", 0)
+            )
             self.feet(self.ankles, {})
         else:
             base(self, u)
@@ -110,9 +124,21 @@ def upper(recipe, design):
                 )
         elif action == "angel":
             for k, s in SIDES:
-                self.open_arm(
-                    k, s, rot(-s * (66 + 76 * u), "Y") @ (-Z), unit(s * (-0.211 + 0.502 * u), -0.028, 1), -Y
-                )
+                d = rot(-s * (66 + 76 * u), "Y") @ (-Z)
+                if recipe.get("glass"):
+                    shoulder = self.joint("upperarm01", k)
+                    end = recipe.get("elbow_plane", 0.008)
+                    d.y = (end - shoulder.y) / self.p.upper_arm_len
+                    d.normalize()
+                    wrist = recipe.get("palm_plane", 0.022)
+                    f = unit(
+                        s * (-0.211 + 0.575 * u),
+                        (wrist - shoulder.y - d.y * self.p.upper_arm_len) / self.p.lower_arm_len,
+                        1,
+                    )
+                    self.open_arm(k, s, d, f, -Y)
+                else:
+                    self.open_arm(k, s, d, unit(s * (-0.211 + 0.502 * u), -0.028, 1), -Y)
         elif two:
             exchange(self, action, u, recipe)
         else:
@@ -150,6 +176,16 @@ def exchange(self, action, u, recipe):
             theta = 17 + 169 * d if s == sign else 17
             arc = rot(-s * theta, "Y")
             self.sweep(k, arc @ (-Z) - 0.07 * Y, unit(0, 0.98, -0.031), face=arc @ (-s * X))
+    elif action == "wall" and recipe.get("paired"):
+        # Opposite faces of one passage. Set the hand before rotating away.
+        for k, s in SIDES:
+            q = min(1, d / 0.714) if sign == s else 0
+            sh = self.joint("upperarm01", k)
+            axis = rot(-s * (13 + 77 * q), "Y")
+            wrist = sh + axis @ unit(0, -0.162, -1) * (0.417 - 0.087 * sin(pi * q))
+            wrist = wrist.lerp(Vector((s * recipe.get("reach", 0.651), 0.043, 1.272)), ease(q, 0.2, 1))
+            hand = rot(-s * (18 + 162 * min(q / 0.84, 1)), "Y")
+            self.brace(k, wrist, unit(0.59 * s, 0.58, -0.479), hand @ (-Z), hand @ (-s * X))
     elif action == "wall":
         for k, s in SIDES:
             sh = self.joint("upperarm01", k)
@@ -204,3 +240,50 @@ def exchange(self, action, u, recipe):
                     unit(-s * (0.264 + 0.684 * reach), 0.110, 0.729 - 1.32 * reach),
                     -Z,
                 )
+
+
+def glass_wall(self, action, recipe):
+    """A transparent demonstration panel retains the original finite collider."""
+    import bpy
+
+    obj = bpy.data.objects["Wall"]
+    if action == "angel":
+        obj.location.y = recipe.get("plane", 0.044) + 0.021
+        wide = 0.797
+        y = obj.location.y
+        self.pf.box("Wall sill", (1.606, 0.051, 0.041), (0, y, 0.021), mat="frame_mid", bevel=0.006)
+        for _, s in SIDES:
+            self.pf.box(
+                "Wall edge", (0.014, 0.043, 1.916), (wide * s, y, 0.958), mat="frame_mid", bevel=0.004
+            )
+    elif action == "wall":
+        self.pf.box("Wall sill", (0.046, 0.906, 0.037), (0.709, 0.022, 0.019), mat="frame_mid", bevel=0.005)
+        for _, s in SIDES:
+            self.pf.box(
+                "Wall edge",
+                (0.043, 0.015, 1.744),
+                (0.709, 0.022 + 0.438 * s, 0.874),
+                mat="frame_mid",
+                bevel=0.004,
+            )
+    else:
+        raise ValueError("No exercise wall")
+    material = bpy.data.materials.new("Frosted wall")
+    material.use_nodes = True
+    bsdf = material.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (0.16, 0.36, 0.45, 1)
+    bsdf.inputs["Alpha"].default_value = recipe.get("opacity", 0.126)
+    material.surface_render_method = "BLENDED"
+    material.use_transparency_overlap = False
+    obj.data.materials[0] = material
+    obj.visible_shadow = False
+    if recipe.get("paired"):
+        for part in list(self.pf.scene.objects):
+            if part.name == "Wall" or part.name.startswith(("Wall sill", "Wall edge")):
+                copy = part.copy()
+                copy.location.x *= -1
+                self.pf.scene.collection.objects.link(copy)
+                if part.name == "Wall":
+                    copy.name = "Opposite wall"
+        update()
+    update()

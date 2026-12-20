@@ -44,6 +44,10 @@ grips = sum(i["handholds"] for i in items)
 
 checks = {v["key"]: v for v in load(out / "verified-library.json")}
 raw = {v["key"]: v for v in load(out / "verified.json")}
+travel = load(out / "travel.json")
+if (travel["failures"] or len(travel["assets"]) != 33 or
+        travel["source_sha256"] != {k: raw[k]["sha256"] for k in travel["assets"]}):
+    raise ValueError("Rerun travel.py against the verified scenes")
 if len(checks) != len(items) or {v["key"] for v in items} != checks.keys() or checks.keys() != raw.keys():
     raise ValueError("Incomplete verification reports")
 table = io.StringIO(newline="")
@@ -154,6 +158,7 @@ explain_models = """
 请将 blender_assets.cats.txt 保留在库中，里面记录了分类。
 
 每个资产集合只含器材。audit 目录有各场景的装配检查记录。
+travel.json 列出 33 个场景的专项检查，原始模型摘要可与 verified.json 对照。
 verified-library.json 是重新打开全部资产后的结果。index.csv 给出场景和渲染图的 SHA-256。
 tools/gear-studio 中是建模源码，运行方式见 README.md。
 图册、手机及鸿蒙预览的生成还需要完整项目中的目录和许可实拍资源。
@@ -189,6 +194,7 @@ def bundle(label, files, explanation):
 
 
 scenes.append(out / "library/blender_assets.cats.txt")
+scenes.extend((out / "travel.json", out / "verified.json"))
 scenes.extend(sorted(here.glob("*.py")))
 scenes.extend(
     here / f

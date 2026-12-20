@@ -6,9 +6,10 @@
 //   node scripts/i18n-extract.mjs --check    exits 1 when keys are missing or an English value still has Chinese
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'android/src/main/assets');
 const java = path.join(root, 'android/src/main/java/com/strengthvela/training');
 // Data that is not interface text: the exercise table (it has its own English names), pinyin initials for search.

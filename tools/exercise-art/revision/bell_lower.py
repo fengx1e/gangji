@@ -59,6 +59,14 @@ def hinge(recipe, design):
 
 
 def split(recipe, design):
+    if design["rig"] == "turn":
+
+        def rotate(self, u):
+            t = ease(u, 0.65, 0.965)
+            self.step_back(ease(u, 0, 0.65), 0, recipe.get("turn", 49) * t, forward=True)
+
+        Split.place = rotate
+        return
     base = Split.each
 
     def each(self, k, s, u):
@@ -113,7 +121,7 @@ def rise(recipe, design):
     Rise.place = bend
 
 
-def split_jerk(self, u):
+def split_jerk(self, u, recipe):
     dip = window(u, 0, 0.116, 0.147, 0.24)
     catch = window(u, 0.241, 0.353, 0.419, 0.665)
     self.throw = window(u, 0.158, 0.361, 0.742, 0.985)
@@ -126,11 +134,17 @@ def split_jerk(self, u):
         "L": Vector(
             (
                 0.141,
-                -0.032 - 0.313 * front,
+                -0.032 - recipe.get("front", 0.313) * front,
                 0.067 + 0.076 * bell_curve(step) + 0.043 * (bell_curve(first) + bell_curve(close)),
             )
         ),
-        "R": Vector((-0.139, -0.032 + 0.372 * back, 0.067 + 0.108 * back + 0.079 * bell_curve(back))),
+        "R": Vector(
+            (
+                -0.139,
+                -0.032 + recipe.get("rear", 0.372) * back,
+                0.067 + recipe.get("lift", 0.108) * back + 0.079 * bell_curve(back),
+            )
+        ),
     }
     self.trunk(
         (
@@ -148,7 +162,7 @@ def power(recipe, design):
 
     def place(self, u):
         if self.action == "split_jerk":
-            return split_jerk(self, u)
+            return split_jerk(self, u, recipe)
         base(self, u)
         if self.swing:
             d = 1 - self.unfold
@@ -159,6 +173,17 @@ def power(recipe, design):
                 head=-12 * d,
             )
             self.feet(self.ankles, {}, 0.884, 0.303)
+        if self.press and recipe.get("close_clean"):
+            # Maintain a hip hinge while the handles pass the knees on the return.
+            d = 1 - ease(self.t, 0.275, 0.725)
+            self.trunk(
+                (0, 0.022 + 0.175 * d, 0.847 - 0.243 * d + 0.12 * self.hike),
+                d * (39 + 17 * self.hike),
+                flex=(24 - 6 * self.hike) * d,
+                head=-12 * d,
+                shrug=9 * window(self.t, 0.382, 0.593, 0.691, 0.874),
+            )
+            self.feet(self.ankles, {}, 0.9, 0.31)
         if self.press:
             catch = window(u, 0.492, 0.588, 0.627, 0.729)
             if catch:
@@ -193,7 +218,13 @@ def power(recipe, design):
             self.balance("R", -1)
 
     def close(self, k, s, u):
-        if self.action != "clean" or self.t <= 0.35 or k not in self.tools:
+        paired = self.press and recipe.get("close_clean")
+        if (
+            not (self.action == "clean" or paired)
+            or self.t <= 0.35
+            or k not in self.tools
+            or (paired and self.t >= 0.999)
+        ):
             return each(self, k, s, u)
         t = self.t
         arm = track(
@@ -208,7 +239,7 @@ def power(recipe, design):
         fore = track(
             t,
             [
-                (0.35, unit(-0.705 * s, 0.79 * self.hike - 0.291, -1)),
+                (0.35, unit(-(0.56 if paired else 0.705) * s, 0.79 * self.hike - 0.291, -1)),
                 (0.53, unit(-0.39 * s, -0.575, -0.612)),
                 (0.727, unit(-0.383 * s, -0.792, 0.421)),
                 (1, unit(-0.226 * s, -0.226, 1)),

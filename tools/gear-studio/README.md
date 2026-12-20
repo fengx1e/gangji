@@ -23,6 +23,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/gear-studio/bui
 # 删除末尾的场景代码即处理完整目录。正式版本必须在独立进程中重新读取
 blender -b --factory-startup --python-exit-code 1 --python tools/gear-studio/build.py --
 blender -b --factory-startup --python-exit-code 1 --python tools/gear-studio/verify.py --
+blender -b --factory-startup --python-exit-code 1 --python tools/gear-studio/travel.py --
 python tools/gear-studio/pack.py
 
 # 添加可拖入的资产集合、分类和缩略图，再次检查并测试追加到空场景
@@ -31,6 +32,8 @@ blender -b --factory-startup --python-exit-code 1 --python tools/gear-studio/lib
 blender -b --factory-startup --python-exit-code 1 --python tools/gear-studio/verify.py -- --library
 
 # 生成图册与两份归档，检查每个视角和实拍
+node tools/gear-studio/gallery.mjs --docs
+node tools/gear-studio/gallery.mjs --check
 node tools/gear-studio/gallery.mjs
 node tools/gear-studio/gallery-check.cjs
 python tools/gear-studio/deliver.py
@@ -53,6 +56,7 @@ node android/src/test/js/gear-viewer.cjs
 - `geometry.py` 提供按米建模的几何和材质。`hardware.py`、`machines.py` 维护复用的垫面、套筒、滚轮、插片塔等组件。动作类别模块只负责装配。`studio.py` 配置灯光、两台正交相机和输出。建模只在独立的后台 Blender 进程中执行，每个场景从空白文件开始。
 - `check.py` 在应用修改器后的网格上复查装配。约 2.5 mm 的接触容差用于处理端盖、嵌件和小间隙。检查独立组件数量、落地情况和标记的梁端，悬挂或墙装件单列。`clearance.py` 对杠铃片、配重片、顶片和插销柄做三角面相交检测，排除明确的连接件和嵌件。
 - `grips.py` 以 90 毫米长的掌部空间检查直把和特定弧段的握持间隙，装饰圈、握纹和感应片单独处理。`sightlines.py` 对每段沿轴取五点，结合视线遮挡和透视缩短评分，要求至少一个机位达到 0.6。数值用于比较图中的可见性。
+- `travel.py` 打开已生成的模型，按器材分别检查活动件与支撑、配重与储片位置、传动方向、吊带或滚垫等高和关键连接。默认结果在 `build/gear-v3/travel.json`。其中 `axis_clearance_mm` 是指定部件组在离散采样点的包围框轴向间隙下界。该值为空时需看网格相交结果，不能解读为间隙为零。
 - `verify.py` 重新打开文件并检查部件、材质、外部依赖、装配、机位、边界、裁切、PNG 尺寸和两个角度的摘要。资产库模式额外核对分类、缩略图、集合成员，并将资产单独追加到空场景。
 - `pack.py` 按复核结果校对原图的 SHA-256，导出 640 像素大图和 216 像素缩略图。`gallery.mjs` 读取手机目录和原有实拍许可，并核对生成文件摘要。`deliver.py` 对照两套检查结果和实际文件生成清单、校验 ZIP。
 - 视觉复核以同类器材的典型结构为准，着重查看人体接触点、支架、握把、脚踏和配重相对位置。静态近似接触和局部相交检查不涵盖全部机械干涉、内部传动、材料强度或完整运动行程。模型用于辅助辨认器材。未经实物测绘或工程验证，请勿用作加工图或安装依据。

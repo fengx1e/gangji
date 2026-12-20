@@ -172,24 +172,22 @@ def arc():
             pivot(x + dx, yi, zfoot, 0.098, 0.045)
         box((0.436 + dx, yi, zfoot), (0.496, 0.061, 0.059), gun, n="Foot link")
         long_pedal(0.437 + dx, yi - 0.044 * s, zfoot + 0.052)
-        # Crank follows the midpoint of the forward suspension.
-        X = -0.641 + dx * 0.5
-        Z = 0.664
-        cross(X, s * 0.236, Z, 0.127, 0.03, chrome, "Crank axle")
-        pivot(X, yi, Z, 0.069, 0.053)
-        beam(
-            (X, yi, Z),
-            (0.196 + dx * 0.5, yi, (1.147 + zfoot) * 0.5),
-            0.038,
-            0.038,
-            gun,
-            0.006,
-            "Connecting link",
-        )
-        pivot(0.196 + dx * 0.5, yi, (1.147 + zfoot) * 0.5, 0.11, 0.039)
+        # Equal pickup radii preserve the length of the tie through the
+        # complete arc. The input crank and rod run in front of the wheel.
+        k = 0.218 / 0.861
+        X, Z = -0.643 + k * dx, 0.664 + k * (zfoot - 1.147)
+        px, pz = 0.195 + k * dx, 1.147 + k * (zfoot - 1.147)
+        cross(-0.643, 0.245 * s, 0.664, 0.158, 0.042, gun, "Input shaft")
+        beam((-0.643, yi, 0.664), (X, yi, Z), 0.052, 0.068, gun, n="Input crank")
+        cross(X, s * 0.259, Z, 0.091, 0.027, chrome, "Crank axle")
+        pivot(X, yi, Z, 0.077, 0.041)
+        beam((X, 0.28 * s, Z), (px, 0.28 * s, pz), 0.026, 0.043,
+             satin, 0.005, "Connecting link")
+        pivot(px, yi, pz, 0.113, 0.041)
         pivot(hx, y, hz, 0.129, 0.057)
-        rod((hx, y, hz), (X, yi, Z), 0.025, steel)
-        Xh = hx - dx
+        beam((hx, y, hz), (-0.643, y, 0.664), 0.059, 0.082, gun, n="Handle drive")
+        # Life Fitness / Cybex Same Side Forward, matching the animated rig.
+        Xh = hx + 0.425 * dx
         handle = cord(
             [
                 (hx, y, hz),

@@ -21,7 +21,6 @@ from geometry import (
     satin,
     sides,
     tau,
-    tube,
 )
 from hardware import bolt, chassis, pin, roller, seat, tread
 from mathutils import Vector as V
@@ -220,51 +219,29 @@ def bag():
 
 
 def sand():
-    # Filled cylinder with a stitched cap and lifting handles on load-bearing bands.
-    outer = material("Filled canvas", (0.212, 0.036, 0.019), 0, 0.625, 470)
-    z = 0.133
-    cross(0, 0, z, 0.586, 0.127, outer, "Sandbag", 96, 0.046)
-    for s in sides:
-        y = 0.178 * s
-        cross(0, 0.286 * s, z, 0.026, 0.105, dark, "End panel", 64, 0.009)
-        circle((0, 0.29 * s, z), (0, 1, 0), 0.099, 0.009, black, "Piping")
-        tube((0, y - 0.031, z), (0, y + 0.031, z), 0.133, 0.125, black, "Load band", 96, 0.003)
-        for d in sides:
-            circle((0, y + 0.026 * d, z), (0, 1, 0), 0.132, 0.0014, edge, "Seam")
-        ribbon(
-            [(-0.093, y, 0.215), (-0.081, y, 0.337), (0.081, y, 0.337), (0.093, y, 0.215)],
-            0.029,
-            0.008,
-            dark,
-            n="Handle strap",
-        )
-        rod((-0.075, y, 0.337), (0.075, y, 0.337), 0.0168, black, 0.005, "Grip")
-        ribbon(
-            [
-                (-0.071, 0.284 * s, z),
-                (-0.078, 0.374 * s, z),
-                (0.078, 0.374 * s, z),
-                (0.071, 0.284 * s, z),
-            ],
-            0.027,
-            0.008,
-            dark,
-            (0, 0, 1),
-            "End loop",
-        )
-        rod((-0.073, 0.374 * s, z), (0.073, 0.374 * s, z), 0.0165, black, 0.004, "End handle")
+    # Strongman carry bag on its side. Reinforced ends and a covered fill opening.
+    canvas = material("Woven shell", (0.036, 0.05, 0.064), 0.0, 0.78, 480)
+    rings = [(-0.164, 0.095), (-0.156, 0.174), (-0.146, 0.192), (-0.125, 0.2),
+             (-0.061, 0.206), (0.037, 0.207), (0.12, 0.201), (0.146, 0.192),
+             (0.155, 0.172), (0.161, 0.096)]
+    verts, faces = [], []
+    count = 144
+    for i, (y, radius) in enumerate(rings):
+        for j in range(count):
+            a = tau * j / count
+            fold = sin(19 * a + 7 * y) + 0.44 * sin(31 * a - 11 * y)
+            r = radius + fold * (0.00045 if i in (2, 7) else 0.0036)
+            verts.append((r * sin(a), y, max(0, 0.195 + r * cos(a))))
+            if i:
+                p = (i - 1) * count
+                q = (j + 1) % count
+                faces.append((p + j, p + q, p + q + count, p + j + count))
+    faces.extend([tuple(reversed(range(count))), tuple(range(len(verts) - count, len(verts)))])
+    meshpart("Sandbag", verts, faces, canvas, smooth=True)
     for a in sides:
-        ribbon(
-            [
-                (0.108 * a, -0.18, 0.19),
-                (0.186 * a, -0.091, 0.2),
-                (0.186 * a, 0.091, 0.2),
-                (0.108 * a, 0.18, 0.19),
-            ],
-            0.026,
-            0.008,
-            dark,
-            (0, 0, 1),
-            "Side loop",
-        )
-        cross(0.186 * a, 0, 0.20, 0.165, 0.016, black, "Side grip")
+        circle((0, a * 0.147, 0.195), (0, 1, 0), 0.191, 0.004, black, "Piping", 128)
+        circle((0, a * 0.157, 0.195), (0, 1, 0), 0.166, 0.0025, edge, "Seam", 112)
+    box((0, -0.164, 0.195), (0.266, 0.017, 0.086), black, 0.008, n="Zipper cover")
+    box((0, -0.173, 0.196), (0.251, 0.006, 0.071), canvas, 0.003, n="Overlap")
+    for s in sides:
+        box((0, -0.176, 0.195 + s * 0.03), (0.236, 0.001, 0.002), edge, 0.0004, n="Stitching")

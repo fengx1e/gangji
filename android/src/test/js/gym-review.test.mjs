@@ -104,9 +104,9 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
 
 test('inventory explains baseline, single-equipment and combined matches',()=>{
   const count=equipment=>gyms.coverage({equipment});
-  assert.deepEqual({...count([])},{base:239,additional:0,matched:239,total:1072});
-  assert.equal(count(['db']).matched,337);
-  assert.equal(count(['db','bench']).matched,393);
+  assert.deepEqual({...count([])},{base:242,additional:0,matched:242,total:1072});
+  assert.equal(count(['db']).matched,340);
+  assert.equal(count(['db','bench']).matched,396);
   assert.equal(count(Object.values(equipment.groups).flatMap(Object.keys)).matched,1072);
 });
 
@@ -135,7 +135,15 @@ test('Blender views and thumbnails cover every machine, loading system and close
   keys.push('detail-pin','detail-plate');
   assert.deepEqual(manifest.filter(m=>!m.parked).map(x=>x.key).sort(),keys.sort());
   assert.deepEqual(manifest.filter(m=>m.parked).map(m=>m.key).sort(),['donkey-pin','hinge-pin','shrug-pin','twist-plate']);
-  assert.equal(manifest.reduce((a,m)=>a+m.handholds,0),321);
+  assert.equal(manifest.reduce((a,m)=>a+m.handholds,0),315);
+  const scene=id=>manifest.find(m=>m.key===id);
+  assert.equal(scene('press-pin').handholds,2);
+  assert.equal(scene('decline').handholds,2);
+  assert.equal(scene('sand').handholds,0);
+  for(const id of ['upperpress-pin','lowerpress-pin','press-plate']){
+    assert.notEqual(scene(id).reference,scene('press-pin').reference);
+    assert.equal(scene(id).handholds,4);
+  }
   assert.equal(manifest.filter(m=>m.handholds).length,111);
   const css=readFileSync(new URL('gear-models.css',assets),'utf8');
   const files=[];
@@ -219,7 +227,7 @@ test('each physical station offers only supported functions and styles',()=>{
 test('canonical and alternative routes agree in both directions',()=>{
   assert.equal(ix.options.size,1072);
   assert.equal(ix.needsType.size,22);
-  assert.equal(Object.keys(equipment.alternatives).length,21);
+  assert.equal(Object.keys(equipment.alternatives).length,23);
   for(const key of Object.keys(equipment.alternatives))assert.ok(ix.options.has(key));
   for(const x of window.EXERCISE_LIST){
     const paths=ix.options.get(x.k);
@@ -233,6 +241,14 @@ test('canonical and alternative routes agree in both directions',()=>{
     }
   }
   const has=(k,...equipment)=>ix.filter({equipment})({k});
+  for (const k of ['long-run','tempo-run']) {
+    assert.ok(has(k) && has(k,'treadmill'));
+    assert.ok(ix.actions('treadmill').some(row=>row.k===k));
+  }
+  for (const k of ['treadmill-run','incline-treadmill-walk']) assert.ok(!has(k) && has(k,'treadmill'));
+  assert.ok(has('eccentric-nordic-assisted'));
+  assert.ok(!ix.actions('nordic').some(row=>row.k==='eccentric-nordic-assisted'));
+  assert.ok(!has('nordic-hamstring-curl') && has('nordic-hamstring-curl','nordic'));
   assert.ok(has('hammer-strength-v-squat','pendulum'));
   assert.ok(!has('hammer-strength-v-squat','hack'));
   assert.ok(has('ex_0641','plate') && has('ex_0641','db'));

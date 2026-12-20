@@ -11,6 +11,8 @@ window.GangjiEquipment = {
   },
   // Each alternative is a complete set of equipment permitted by the catalog instructions.
   alternatives: {
+    'long-run': ['treadmill'],
+    'tempo-run': ['treadmill'],
     'incline-push-up': ['box'],
     'decline-push-up': ['box'],
     'gj_0214': ['box'],
@@ -35,6 +37,7 @@ window.GangjiEquipment = {
   },
   exercises: {
     '': [
+      'long-run', 'tempo-run', 'eccentric-nordic-assisted',
       'ex_0641',
       'gj_0262', 'gj_0216', 'gj_0217', 'push-up',
       'push-up-plus', 'gj_0332', 'ex_0725', 'wide-push-up',
@@ -480,7 +483,7 @@ window.GangjiEquipment = {
       'wall-ball',
     ],
     'nordic': [
-      'nordic-hamstring-curl', 'eccentric-nordic-assisted',
+      'nordic-hamstring-curl',
     ],
     'pendulum': [
       'hammer-strength-v-squat',
@@ -626,7 +629,7 @@ window.GangjiEquipment = {
       'trap-bar-shrug', 'trap-bar-carry', 'trap-bar-deadlift',
     ],
     'treadmill': [
-      'tempo-run', 'incline-treadmill-walk', 'treadmill-run', 'long-run',
+      'incline-treadmill-walk', 'treadmill-run',
     ],
     'trx': [
       'suspension-single-leg-chest-press', 'suspension-single-arm-chest-press', 'suspension-atomic-push-up', 'suspension-chest-press',

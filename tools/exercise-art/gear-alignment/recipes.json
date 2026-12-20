@@ -1,0 +1,462 @@
+{
+  "main": {
+    "calf-raise-seated": {
+      "tag": "main01",
+      "recipe": {
+        "fix": "loaded",
+        "group": "loaded",
+        "design": "legs",
+        "view": [
+          -115,
+          14
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "machine-seated-calf-raises": {
+      "tag": "main01",
+      "recipe": {
+        "fix": "loaded",
+        "group": "loaded",
+        "design": "legs",
+        "view": [
+          -63,
+          13
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "belt-squat": {
+      "tag": "main01",
+      "recipe": {
+        "fix": "loaded",
+        "group": "loaded",
+        "design": "belt",
+        "view": [
+          -118,
+          14
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "anti-gravity-press": {
+      "tag": "main02",
+      "recipe": {
+        "view": [
+          67,
+          12
+        ],
+        "margin": 14,
+        "gear": "incline"
+      }
+    },
+    "arc-trainer": {
+      "tag": "main06",
+      "recipe": {
+        "gear": "arc",
+        "group": "stride",
+        "weights": {
+          "quadriceps": 1,
+          "calves": 0.5,
+          "gluteal": 0.5,
+          "abs": 0.5
+        },
+        "view": [
+          69,
+          13
+        ],
+        "margin": 13
+      }
+    },
+    "lever-incline-single-arm-chest-press": {
+      "tag": "main07",
+      "recipe": {
+        "gear": "incline_press",
+        "group": "incline",
+        "recline": 20,
+        "reach": 0.493,
+        "raise": 0.248,
+        "view": [
+          62,
+          12
+        ],
+        "lens": 82,
+        "margin": 12
+      }
+    },
+    "machine-back-extension": {
+      "tag": "main09",
+      "recipe": {
+        "group": "back",
+        "gear": "back_pin",
+        "view": [
+          128,
+          15
+        ],
+        "lens": 79,
+        "margin": 12
+      }
+    },
+    "prone-lateral-raises": {
+      "tag": "bench02",
+      "recipe": {
+        "group": "chest_bench",
+        "gear": "incline",
+        "view": [
+          134,
+          17
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "dumbbell-lying-single-arm-rear-lateral-raise": {
+      "tag": "bench02",
+      "recipe": {
+        "group": "chest_bench",
+        "gear": "incline",
+        "view": [
+          128,
+          15
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "gj_0163": {
+      "tag": "bench05",
+      "recipe": {
+        "group": "chest_bench",
+        "gear": "incline",
+        "view": [
+          57,
+          12
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "gj_0308": {
+      "tag": "bench05",
+      "recipe": {
+        "group": "chest_bench",
+        "gear": "incline",
+        "view": [
+          153,
+          23
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    }
+  },
+  "alternative": {
+    "ex_0007": {
+      "tag": "alt04",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "equipment": "lever",
+          "trajectory": "fixed_pivot",
+          "resistance": "plate_loaded",
+          "grip": "pronated",
+          "grip_width": "wide",
+          "attachment": "independent_handles",
+          "machine_layout": "split_lever",
+          "pull_style": "unilateral_iso"
+        },
+        "view": [
+          -135,
+          16
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "alternate"
+      }
+    },
+    "hammer-strength-iso-lateral-row": {
+      "tag": "alt02",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "cable_stack"
+        },
+        "view": [
+          126,
+          16
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "direct"
+      }
+    },
+    "hammer-strength-single-arm-iso-lateral-row": {
+      "tag": "alt02",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "cable_stack"
+        },
+        "view": [
+          126,
+          16
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "direct"
+      }
+    },
+    "hammer-strength-high-row": {
+      "tag": "alt02",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "cable_stack"
+        },
+        "view": [
+          126,
+          16
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "direct"
+      }
+    },
+    "hammer-strength-single-arm-high-row": {
+      "tag": "alt02",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "cable_stack"
+        },
+        "view": [
+          126,
+          16
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "direct"
+      }
+    },
+    "chest-supported-t-bar-row": {
+      "tag": "alt03",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "cable_stack"
+        },
+        "view": [
+          102,
+          14
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "tbar"
+      }
+    },
+    "lever-incline-single-arm-chest-press": {
+      "tag": "alt07",
+      "recipe": {
+        "gear": "incline_press",
+        "group": "incline",
+        "recline": 20,
+        "reach": 0.493,
+        "raise": 0.248,
+        "view": [
+          67,
+          11
+        ],
+        "lens": 82,
+        "margin": 12,
+        "alternative": true,
+        "params": {
+          "resistance": "cable_stack"
+        }
+      }
+    },
+    "incline-machine-chest-press": {
+      "tag": "alt06",
+      "recipe": {
+        "gear": "incline_press",
+        "group": "incline",
+        "recline": 20,
+        "reach": 0.493,
+        "raise": 0.248,
+        "view": [
+          62,
+          12
+        ],
+        "lens": 82,
+        "margin": 12,
+        "alternative": true,
+        "params": {
+          "resistance": "plate_loaded"
+        }
+      }
+    },
+    "machine-pec-fly": {
+      "tag": "alt04",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          -53,
+          17
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "fly"
+      }
+    },
+    "reverse-pec-deck": {
+      "tag": "alt04",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          126,
+          18
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "fly"
+      }
+    },
+    "machine-lateral-raise": {
+      "tag": "alt02",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          37,
+          15
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "direct"
+      }
+    },
+    "machine-leg-extension": {
+      "tag": "alt01",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "fix": "loaded",
+        "design": "legs",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          45,
+          14
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "machine-hip-thrust": {
+      "tag": "alt01",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "fix": "loaded",
+        "design": "legs",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          -62,
+          14
+        ],
+        "lens": 79,
+        "margin": 14
+      }
+    },
+    "machine-hip-adduction": {
+      "tag": "alt03",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          -56,
+          21
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "hips"
+      }
+    },
+    "machine-hip-abduction": {
+      "tag": "alt03",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          -57,
+          19
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "hips"
+      }
+    },
+    "machine-crunch": {
+      "tag": "alt03",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          -65,
+          16
+        ],
+        "lens": 79,
+        "margin": 14,
+        "gear": "trunk"
+      }
+    },
+    "machine-back-extension": {
+      "tag": "alt08",
+      "recipe": {
+        "alternative": true,
+        "group": "r4_extra",
+        "params": {
+          "resistance": "plate_loaded"
+        },
+        "view": [
+          -131,
+          17
+        ],
+        "lens": 79,
+        "margin": 12,
+        "gear": "back_plate"
+      }
+    }
+  }
+}

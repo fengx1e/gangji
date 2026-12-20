@@ -45,6 +45,15 @@ def balance(recipe, design):
 
     def configure(self):
         setup(self)
+        if self.action == "touch":
+            self.poses = (16, 46, 75)
+            self.targets = []
+            for i in range(3):
+                offset = rot(90 * i, "Z") @ (-Y) * recipe.get("stride", 0.354)
+                spot = Vector((0.143, -0.195, -0.001)) + offset
+                self.targets.append(
+                    self.pf.cyl("Toe mark", 0.056, 0.002, spot, mat="frame_mid", bevel=0.0004)
+                )
         if self.action == "test":
             self.balanced = "circuit"
             self.poses = (1, 23, 68)
@@ -97,6 +106,21 @@ def balance(recipe, design):
                 },
                 {"R": 124},
             )
+        elif a == "touch":
+            from series_flow import toe_height
+
+            phase = (u * 3) % 1
+            extend = bell_curve(phase)
+            direction = rot(90 * int(u * 3), "Z") @ (-Y)
+            self.trunk((-0.062, 0.021 + 0.034 * extend, 0.822 - 0.07 * extend), 9 * extend)
+            toe = 19
+            target = (
+                Vector((0.12, -0.047, 0.236 + (toe_height(toe) - 0.236) * extend))
+                + direction * recipe.get("stride", 0.354) * extend
+            )
+            self.ankle_targets = {"L": target, "R": Vector((-0.105, -0.031, 0.067))}
+            bent_leg(self.p, "R", self.ankle_targets["R"], unit(-0.127, -1, 0), 0)
+            bent_leg(self.p, "L", target, unit(0.117, -1, 0.121), toe)
         elif a == "tandem":
             self.trunk((0, 0.033, 0.837), 0)
             self.feet(
@@ -151,6 +175,21 @@ def roller(recipe, design):
 
 
 def seated_floor(recipe, design):
+    if design["rig"] == "child":
+        kneel(recipe)
+        return
+    if design["rig"] == "hug":
+
+        def gather(self, u):
+            for k, s in SIDES:
+                knee = self.joint("lowerleg01", k)
+                reach = ease(u, 0.31, 1)
+                wrist = knee + Vector(
+                    (s * (recipe.get("support", 0.096) + 0.096 * (1 - reach)), 0.028, -0.014)
+                )
+                self.brace(k, wrist, unit(s, 0.07, -0.38), unit(-0.13 * s, -1, -0.37), unit(-s, 0.08, -0.1))
+
+        Hip.arms = gather
     base = Hip.place
 
     def place(self, u):
@@ -184,3 +223,58 @@ def seated_floor(recipe, design):
                 bent_leg(self.p, k, ankle, unit(0.087 * s, -0.734, -1), 70, 0.124)
 
     Hip.place = place
+
+
+def kneel(recipe):
+    """Build a fold around planted shins, solving the pelvis from leg lengths."""
+    import rigging
+    from math import radians
+
+    bounds = rigging.bone_limits
+
+    def folded_limits(pose, pushup):
+        bounds(pose, pushup)
+        # A passive kneeling fold needs more local flexion than a standing squat.
+        for k, _ in SIDES:
+            limit = pose.pose["lowerleg01." + k].constraints["MPFB local motion envelope"]
+            limit.max_x = radians(159)
+
+    rigging.bone_limits = folded_limits
+
+    def configure(self):
+        self.free_feet()
+        self.pad = self.pf.pad("Knee mat", (0.793, 1.394, 0.012), (0, -0.012, -0.006))
+        self.hands = "hips"
+
+    def place(self, u):
+        z = recipe.get("hip_end", 0.255) + 0.073 * (1 - u)
+        a = recipe.get("fold", 57) - 13 * (1 - u)
+        self.trunk((0, 0.35, z + 0.049), a, flex=recipe.get("round", 54), head=recipe.get("neck", -4))
+        width = recipe.get("knees", 0.211)
+        shin_z = recipe.get("knee_height", 0.059)
+        feet = recipe.get("heels", 0.09)
+        ankle_z = recipe.get("instep", 0.102)
+        knee_y = 0.466 - sqrt(self.p.lower_leg_len**2 - (width - feet) ** 2 - (shin_z - ankle_z) ** 2)
+        hip = self.joint("upperleg01", "L")
+        self.rig.location.z += z - hip.z
+        hip.z = z
+        y = knee_y + sqrt(self.p.upper_leg_len**2 - (hip.x - width) ** 2 - (hip.z - shin_z) ** 2)
+        self.rig.location.y += y - hip.y
+        update()
+        self.ankle_targets = {}
+        for k, s in SIDES:
+            foot = Vector((feet * s, 0.466, ankle_z))
+            self.ankle_targets[k] = foot
+            pole = Vector((width * s, knee_y, shin_z)) - self.joint("upperleg01", k)
+            bent_leg(self.p, k, foot, pole.normalized(), 132, 0.016)
+
+    def arms(self, u):
+        for k, s in SIDES:
+            sh = self.joint("upperarm01", k)
+            reach = self.p.upper_arm_len + self.p.lower_arm_len - 0.0025
+            down = 0.054
+            reach_y = sqrt(reach * reach - (sh.z - down) ** 2 - (sh.x - 0.225 * s) ** 2)
+            end = Vector((s * 0.225, sh.y - reach_y, down))
+            self.brace(k, end, unit(0.1 * s, 0.23, 0.86), unit(0.063 * s, -1, -0.214))
+
+    Hip.configure, Hip.place, Hip.arms = configure, place, arms

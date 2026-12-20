@@ -33,16 +33,19 @@ from geometry import (
 
 def band():
     # Continuous loops: flat elastomer strips, not hollow resistance tubes.
-    for k, (sx, sy, w, m) in enumerate(
-        ((0.35, 0.223, 0.042, black), (0.307, 0.172, 0.031, blue), (0.236, 0.118, 0.023, lime))
+    # Long resistance loop and two short hip loops, shown at the same scale.
+    for sx, sy, w, thickness, m in (
+        (0.421, 0.226, 0.044, 0.0046, black),
+        (0.124, 0.063, 0.05, 0.002, blue),
+        (0.094, 0.047, 0.05, 0.0015, lime),
     ):
         points = []
         for i in range(165):
             a = i * tau / 165
-            x = cos(a) * sx + 0.036 * sin(2 * a + 0.48 * k)
-            y = sin(a) * sy + 0.021 * cos(3 * a + 0.24 * k)
+            x = sx * (cos(a) + 0.073 * sin(2 * a))
+            y = sy * (sin(a) + 0.074 * cos(3 * a))
             points.append((x, y, w / 2))
-        ribbon(points, w, 0.005, m, (0, 0, 1), "Loop band", True)
+        ribbon(points, w, thickness, m, (0, 0, 1), "Loop band", True)
 
 
 def wheel():
@@ -195,21 +198,16 @@ def slide():
 
 
 def foam():
-    m = material("Textured foam", (0.037, 0.096, 0.154), 0.01, 0.57, 645)
-    r = 0.072
-    tube((0, -0.166, r), (0, 0.166, r), 0.061, 0.049, black, "Hollow core", 104, 0.003)
-    tube((0, -0.164, r), (0, 0.164, r), 0.066, 0.06, m, "Foam sleeve", 104, 0.002)
-    for s in sides:
-        circle((0, s * 0.165, r), (0, 1, 0), 0.054, 0.003, gun, "Lip", 80)
-    for i in range(18):
-        a = tau * i / 18
-        for j in range(6):
-            y = 0.052 * (j - 2.5)
-            box(
-                (0.067 * cos(a), y, r + 0.067 * sin(a)),
-                (0.011, 0.046, 0.019),
-                m,
-                0.004,
-                -a,
-                "Massage ridge",
-            )
+    # Short 18 x 6 inch EPP roller. Solid end faces with a shallow mould line.
+    m = material("Expanded foam", (0.042, 0.055, 0.068), 0.0, 0.78, 315)
+    tree = m.node_tree
+    ramp = tree.nodes.new("ShaderNodeValToRGB")
+    low, high = ramp.color_ramp.elements
+    low.position, low.color = 0.43, (0.024, 0.028, 0.035, 1)
+    high.position, high.color = 0.61, (0.051, 0.059, 0.068, 1)
+    noise = next(node for node in tree.nodes if node.type == "TEX_NOISE")
+    tree.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    tree.links.new(ramp.outputs["Color"], tree.nodes["Principled BSDF"].inputs["Base Color"])
+    cross(0, 0, 0.0762, 0.4572, 0.0762, m, "Foam body", 128, 0.005)
+    for a in sides:
+        circle((0, a * 0.2284, 0.0762), (0, 1, 0), 0.067, 0.00075, m, "Mould seam", 112)

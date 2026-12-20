@@ -54,6 +54,11 @@ def install(ex, recipe, design):
 
         def place(t, u):
             original(t, u)
+            if recipe.get("sit_angle"):
+                hip = t.joint("upperleg01", "L")
+                t.p.set_pelvis(t.pos(0, t.h), pitch_deg=t.tilt - 90 + recipe["sit_angle"] * u)
+                t.rig.location += hip - t.joint("upperleg01", "L")
+                update()
             lock_legs(t)
 
         Decline.setup, Decline.place = setup, place
