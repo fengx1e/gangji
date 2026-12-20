@@ -165,7 +165,13 @@ def row(recipe, design):
             pos = knee + Vector(recipe.get("support", (0.089, 0.033, 0.089)))
             self.palm(k, pos, unit(-0.727, 0.283, -1), unit(0.918, -0.82, -0.525), -Z, True)
         elif self.action == "gorilla":
-            pos = Vector((s * (0.117 + 0.032 * u), -0.327 + 0.062 * u, 0.271 + 0.266 * u))
+            pos = Vector(
+                (
+                    s * (0.117 + 0.032 * u),
+                    -0.327 + recipe.get("row_back", 0.062) * u,
+                    0.271 + recipe.get("row_lift", 0.266) * u,
+                )
+            )
             axis = unit(0.15 * s, 1, 0)
             self.attach(k, pos, axis, -Z, unit(0.831 * s, 1, 0.123))
             along(self.tools[k], pos, axis, -Z)
@@ -268,7 +274,11 @@ def accessory(recipe, design):
                 axis = neutral.lerp(sup, ease(u, 0, 0.438))
             else:
                 axis = neutral if hammer else sup
-            bottom = unit(0.593 * s, -0.159, -1) if hammer else unit(0.154 * s, -0.102 - 0.502 * u, -1)
+            bottom = (
+                unit(recipe.get("bell_cant", 0.593) * s, -0.159, -1)
+                if hammer
+                else unit(0.154 * s, -0.102 - 0.502 * u, -1)
+            )
             self.hand(k, s, upper, fore, axis=axis, bottom=bottom)
 
         Accessory.each = curl

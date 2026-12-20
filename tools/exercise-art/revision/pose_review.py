@@ -53,8 +53,12 @@ def supports(qa):
         "camel": ("hand / waist.", "floor leg.", "floor foot.", "hand / ankle."),
         "baby": ("hand / ankle.",),
         "wall": ("wall palm.",),
+        "angel": ("panel.trunk", "panel.head", "panel.fore.", "panel.upper.", "panel.hand."),
+        "child": ("mat.hand.", "mat.leg.", "mat.foot.", "mat.head"),
+        "hug": ("hand / shin.",),
         "tricep": ("helper / elbow.",),
         "stand": ("elbow support.", "back brace."),
+        "touch": ("support foot", "mark 0", "mark 1", "mark 2"),
         "test": ("hand wall.", "knee wall"),
     }
     maximum = 0.0
@@ -63,12 +67,39 @@ def supports(qa):
             k = part + side
             gaps = [f["contact_mm"][k] for f in records if k in f["contact_mm"]]
             ensure(gaps and all(0 <= v <= 10 for v in gaps), "Missing or loose support " + k)
-            if part in ("hand wall.", "elbow support.", "floor leg.", "floor foot.") or (
-                part == "hand / ankle." and qa["params"]["action"] == "bow"
+            if (
+                part.startswith(("panel.", "mat.hand.", "mat.leg.", "mat.foot."))
+                or part in ("support foot", "hand wall.", "elbow support.", "floor leg.", "floor foot.")
+                or (part == "hand / ankle." and qa["params"]["action"] == "bow")
             ):
                 ensure(len(gaps) == len(records), "Support not tracked throughout the cycle")
             maximum = max(maximum, max(gaps))
     return {"support_peak_mm": round(maximum, 2)}
+
+
+def tracked_walk(records, overhead_count):
+    """Check the moving mesh, including the short events a fixed contact sheet misses."""
+    ensure(len(records) == 90, "Incomplete walk")
+    data = [f["motion_sample"] for f in records]
+    swing = []
+    for sample in data:
+        soles = sample["sole_mm"]
+        ensure(len(soles) == 2 and -5 <= min(soles) <= 5, "Both feet airborne or sunk")
+        wrists = sample["wrists_above_head_mm"]
+        if overhead_count:
+            ensure(len(wrists) == overhead_count and min(wrists) > 200, "Lost overhead lock")
+        for j in range(2):
+            if soles[j] >= 24 and (not swing or swing[-1] != j):
+                swing.append(j)
+    ensure(len(swing) == 4, "Expected four alternating steps")
+    lifts = []
+    for j in range(2):
+        lift = [f["sole_mm"][j] for f in data]
+        y = [f["foot_y"][j] for f in data]
+        ensure(max(lift) > 45 and sum(z > 20 for z in lift) >= 24, "Insufficient swing time")
+        ensure(max(y) - min(y) > 0.32, "Short stride")
+        lifts.append(round(max(lift), 1))
+    return {"steps": len(swing), "peak_sole_mm": lifts}
 
 
 def observe(qa, recipe):
@@ -76,6 +107,21 @@ def observe(qa, recipe):
     records = qa["frames"]
     samples = [r.get("motion_sample", {}) for r in records]
     values = {}
+    if recipe.get("adapter") == "station":
+        from load_path import transmission
+
+        values["stroke_mm"] = round(transmission(records, qa["params"]["limb_mode"]), 2)
+        for side in ("L", "R"):
+            path = [row["handle_xyz"][side] for row in samples]
+            height = max(p[2] for p in path) - path[0][2]
+            forward = path[0][1] - min(p[1] for p in path)
+            ensure(0.24 < height < 0.41 and 0.25 < forward < 0.44, "Check upward press stroke")
+            ensure(all(14 <= row["back_tilt"] <= 32 for row in samples), "Vertical press back")
+            values["rise_mm"] = round(height * 1000, 1)
+    if recipe.get("adapter") == "carry":
+        overhead = qa["params"].get("action") == "overhead"
+        hands = 2 if qa["params"].get("grasp") == "pair" else 1
+        values.update(tracked_walk(records, hands if overhead else 0))
     if recipe.get("flip") and key == "ex_2459":
         values.update(tire_pivot(records))
     if recipe.get("support_revision"):

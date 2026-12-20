@@ -67,10 +67,28 @@ def main():
     if not args.out.resolve().is_relative_to(REV):
         raise ValueError("Use the preview tree")
     recipe = read(args.out / (stem(args.key) + ".recipe.json"))
+    if recipe.get("cage") or recipe.get("sample_path"):
+        from path_samples import install
+
+        install(recipe)
+    mixing = "mix" in recipe and args.mode == "full"
+    if mixing:
+        from highlight_mix import install, verify
+
+        records = install(recipe["mix"])
     if recipe["family"] == "v2":
         v2(args, recipe)
     else:
         series(args, recipe)
+    if mixing:
+        from evidence import write
+
+        path = args.out / stem(args.key) / "qa-report.json"
+        qa = read(path)
+        qa["region_gains_LR"] = [records[i] for i in range(1, 91)]
+        qa["mix"] = recipe["mix"]
+        verify(qa, recipe["mix"])
+        write(path, qa)
 
 
 if __name__ == "__main__":
