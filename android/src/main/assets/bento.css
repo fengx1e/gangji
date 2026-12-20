@@ -246,3 +246,7 @@
 .sc-warning { color: var(--danger); }
 .inline-timer.done-alert { border-color: var(--accent); }
 .inline-timer.done-alert .inline-timer-clock { color: var(--accent-text); }
+/* Place the machine preview on the same sliding selector used in analysis. */
+.detail-stage .motion-choice { width: min(100%, 244px); box-sizing: border-box; }
+.detail-stage .motion-choice button { min-height: 36px; }
+.detail-stage .motion-caption { font-size: 11px; color: var(--dim); text-align: center; }

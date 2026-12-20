@@ -1,4 +1,5 @@
 // Run against the phone APK and HAP. Desktop Chromium simulates only the native bridges.
+const { inspect, checkPairs } = require('./test-motion-variants.cjs')
 const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
 const { readFileSync, mkdtempSync, rmSync } = require('node:fs')
@@ -16,6 +17,7 @@ async function check(browser, archive, snapshot) {
   try {
     execFileSync('tar',['-xf',resolve(archive),'-C',temp,prefix])
     const read = name => readFileSync(join(folder,name))
+    const variants = inspect(folder,snapshot)
     const keys = JSON.parse(read('motions/index.json'))
     assert.doesNotMatch(read('phone.js').toString(), /importExerciseMedia|exercise-media|localMedia|gymvisual/i)
     assert.doesNotMatch(read('phone.html').toString(), /exercise-media/)
@@ -30,9 +32,10 @@ async function check(browser, archive, snapshot) {
     page.on('request', r => { if (/^https?:/.test(r.url())) errors.push(r.url()) })
     page.setDefaultTimeout(8000)
     if (android) {
-      await page.addInitScript(index => {
+      await page.addInitScript(({index, variants}) => {
         window.Strength = {motions:()=>index,ready:()=>{},send:()=>{}}
-      }, JSON.stringify(keys))
+        if (variants) window.Strength.motionVariants = () => JSON.stringify(variants)
+      }, {index:JSON.stringify(keys), variants})
     } else {
       await page.addInitScript(() => {
         window.GangjiDisk = {syncNotice:()=>{},read:()=>'',commit:()=>true}
@@ -74,6 +77,7 @@ async function check(browser, archive, snapshot) {
     const detail = page.locator('.detail-stage img')
     assert.equal(await detail.getAttribute('src'),url)
     await detail.evaluate(img=>img.decode())
+    await checkPairs(page, variants, android ? 'android' : 'harmony')
     assert.deepEqual(errors,[])
     console.log(archive,keys.length,'verified, offline grid and detail OK')
   } finally {

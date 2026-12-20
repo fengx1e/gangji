@@ -285,6 +285,15 @@ public final class MainActivity extends Activity {
                 return "[]";
             }
         }
+        /** Optional local media variants for plate-loaded and selectorized stations. */
+        @JavascriptInterface public String motionVariants() {
+            try {
+                byte[] data = RemoteIO.read(getAssets().open("motions/variants.json"), 64 * 1024);
+                return new JSONObject(new String(data, StandardCharsets.UTF_8)).toString();
+            } catch (java.io.IOException | JSONException ignored) {
+                return "{}";
+            }
+        }
         @JavascriptInterface public void ready() {
             runOnUiThread(() -> {
                 ready = true;

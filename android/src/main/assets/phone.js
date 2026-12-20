@@ -46,6 +46,8 @@
   const WATCH_VERSION = '0.5.0';
   const WATCH_DEVICES = '小米手表 S4 · Redmi Watch 6 · 手环 Pro / 标准版（通用单包）';
   const GYMS = window.GangjiGyms;
+  const demos = window.GangjiMotionVariants.create(bundledMotions, window.GangjiGymIndex);
+  document.addEventListener('error', demos.recover, true);
   const THEMES = window.GangjiThemes;
   const INS = window.GangjiInsights;
   const PHOTOS = window.GangjiPhotos;
@@ -374,11 +376,13 @@
     const ex = resolveEx(key);
     const own = ex && ex.custom ? customMedia[ex.k] : null;
     if (own) return customMediaHtml(own, ex.n, sizeClass);
-    const url = !ex?.custom && bundledMotions.has(ex?.k) ? 'motions/' + ex.k + '.webp' : '';
+    const url = ex && !ex.custom && bundledMotions.has(ex.k)
+      ? demos.source(ex.k, demos.select(ex.k, GYMS.current(ui.model?.personal))) : '';
     if (!url) {
       return '<div class="gif-box gif-empty ' + sizeClass + '">' + (ex && ex.custom ? '<span>自定义</span>' : '—') + '</div>';
     }
-    return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(url) + '" alt="' + esc(ex.n) + '" loading="lazy"></div>';
+    return '<div class="gif-box ' + sizeClass + '"><img src="' + esc(url) + '" data-motion="' + esc(ex.k) +
+      '" alt="' + esc(ex.n) + '" loading="lazy"></div>';
   }
 
   function customStage(ex) {
@@ -2053,7 +2057,8 @@
             muscleDetail(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
-              (bundledMotions.has(ex.k) ? '<div style="font-size:11px;color:var(--dim);">来硬的 · 动作演示预览，部分画面仍在校对</div>' : '') +
+              demos.controls(ex.k, GYMS.current(ui.model?.personal)) +
+              (bundledMotions.has(ex.k) ? '<div class="motion-caption">来硬的 · 动作演示预览，部分画面仍在校对</div>' : '') +
             '</div>') +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
             (tips ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">注意事项</div>' + tips + '</div>' : '') +
@@ -3358,6 +3363,10 @@
     }
     if (act === 'loadMoreLib') {
       loadMore(ui.overlay && ui.overlay.type === 'picker' ? 'pick-right' : 'lib-right');
+      return;
+    }
+    if (act === 'motionType') {
+      demos.switchPreview(btn);
       return;
     }
     if (act === 'exDetail') {
