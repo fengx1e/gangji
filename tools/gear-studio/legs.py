@@ -85,24 +85,30 @@ def seatedpress_plate():
 
 
 def knee_station(curl, stacked):
-    chassis(-0.479, 0.699, 1.023, 0.665)
+    chassis(-0.479, 0.699, 1.023, 0.93 if curl and not stacked else 0.665)
     # The seat has a free front edge. Only the external yoke crosses below the knees.
-    box((0.105, 0, 0.302), (0.094, 0.113, 0.491))
+    box((0.125 if curl else 0.105, 0, 0.302), (0.094, 0.113, 0.491))
     box((0.102, 0, 0.552), (0.536, 0.185, 0.085), ry=0.088)
     seat(0.084, 0, 0.631, 0.481, 0.396, 0.094, 0.088, "Seat")
     pad((0.313, 0, 0.704), (0.533, 0, 1.371), 0.345, 0.101)
     beam((0.366, 0, 0.601), (0.602, 0, 1.344))
     beam((0.668, 0, 0.079), (0.366, 0, 0.665))
     side_handles(0.279, 0.571)
-    box((-0.182, 0, 0.306), (0.078, 0.647, 0.084))
-    beam((-0.408, 0, 0.064), (-0.187, 0, 0.321))
+    if curl:
+        # Support the bearings from under the SEAT. The roller must travel
+        # under the knees, across the full width between the two levers.
+        box((0.107, 0, 0.494), (0.085, 0.562, 0.076), n="Cantilever base")
+        beam((0.365, 0, 0.067), (0.128, 0, 0.47), n="Seat brace")
+    else:
+        box((-0.182, 0, 0.306), (0.078, 0.647, 0.084))
+        beam((-0.408, 0, 0.064), (-0.187, 0, 0.321))
     px = -0.222
     pz = 0.714
     rx, rz = (-0.697, 0.552) if curl else (-0.381, 0.297)
     # Extension presents the pad in front of the shin. A seated curl supports
     # the ankle from below and has a separate upper restraint.
     if curl:
-        box((-0.116, 0.259, 0.586), (0.052, 0.058, 0.561), satin)
+        box((-0.116, 0.249, 0.738), (0.052, 0.058, 0.269), satin, n="Restraint column")
         pin(-0.116, 0.224, 0.679)
         cross(-0.115, 0.069, 0.857, 0.433, 0.021, gun)
         roller(-0.115, 0, 0.856, 0.42, 0.065, "Thigh restraint")
@@ -110,29 +116,33 @@ def knee_station(curl, stacked):
             vertical(-0.119, a * 0.184, 0.925, 0.094, 0.016, chrome)
             grip((-0.119, a * 0.184, 0.964), (0.021, a * 0.184, 1.057))
     if stacked:
-        tower(-0.099, 0.647, 1.615)
-        drive(px, 0.443, pz, -0.325, 0.311, 0.166)
+        tower(0.114 if curl else -0.099, 0.732 if curl else 0.647, 1.615)
+        drive(px, 0.47 if curl else 0.443, pz, 0.125 if curl else -0.325, 0.311, 0.166, positive=not curl)
     for a in sides:
         y = a * 0.292
-        beam((-0.185, y, 0.313), (px, y, pz), 0.058, 0.071)
-        pivot(px, y, pz, 0.135, 0.056)
-        Y = 0.337 * a
+        if curl:
+            beam((0.116, 0.242 * a, 0.49), (px, 0.242 * a, pz), 0.058, 0.074, n="Cantilever")
+            pivot(px, a * (0.302 if stacked else 0.33), pz, 0.185 if stacked else 0.244, 0.056)
+        else:
+            beam((-0.185, y, 0.313), (px, y, pz), 0.058, 0.071)
+            pivot(px, y, pz, 0.135, 0.056)
+        Y = (0.363 if curl else 0.337) * a
         beam((px, Y, pz), (rx, Y, rz), 0.053, 0.074, satin, n="Knee lever")
         bolt(rx, Y + a * 0.029, rz)
         if not stacked:
             # Split rollers allow left and right legs to pivot independently.
             roller(rx, 0.125 * a, rz, 0.212, 0.078, "Ankle pad" if curl else "Shin pad")
-            cross(rx, a * 0.253, rz, 0.193, 0.026, gun)
+            cross(rx, a * 0.253, rz, 0.225 if curl else 0.193, 0.026, gun, "Split spindle")
             lx = 0.093 if curl else -0.531
             lz = 0.319 if curl else 0.387
             if curl:
-                beam((px, Y, pz), (lx, Y, lz), 0.057, 0.067)
+                beam((px, a * 0.421, pz), (lx, a * 0.421, lz), 0.057, 0.067, n="Curl load arm")
             else:
                 beam((rx, Y, rz), (lx, Y, lz), 0.061, 0.069)
-            loaded(lx, 0.391, lz, a, 1, 0.167, 0.249)
+            loaded(lx, 0.472 if curl else 0.391, lz, a, 1, 0.167, 0.249)
     if stacked:
         roller(rx, 0, rz, 0.489, 0.082, "Ankle pad" if curl else "Shin pad")
-        cross(rx, 0, rz, 0.686, 0.018, gun)
+        cross(rx, 0, rz, 0.737 if curl else 0.686, 0.018, gun, "Roller spindle")
 
 
 def quad_plate():

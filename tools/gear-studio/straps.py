@@ -200,6 +200,25 @@ def wrist():
     carabiner((0.018, 0, 0.093), 0.053, 0.099)
 
 
+def belt_clip(side):
+    """A D-shaped quick link tilted through the belt ring, with a hinged screw gate."""
+    top = V((-0.019, side * 0.369, 0.024))
+    along = V((-0.92, -0.392 * side, 0)).normalized()
+    across = V((-0.392, 0.92 * side, -0.8)).normalized()
+
+    def point(u, v):
+        return top + along * u + across * v
+
+    nose, hinge = point(0.031, -0.021), point(0.076, -0.012)
+    cord([nose, point(0.004, -0.025), point(0.001, 0.025),
+          point(0.097, 0.018), point(0.098, -0.012), hinge],
+         0.0056, satin, "Belt clip", rounding=0.016)
+    rod(hinge, nose, 0.0058, chrome, 0.001, "Gate")
+    rod(hinge.lerp(nose, 0.31), hinge.lerp(nose, 0.87), 0.0083, gun, 0.001, "Gate lock")
+    rod(hinge.lerp(nose, 0.77), hinge.lerp(nose, 0.86), 0.0085, lime, 0.001, "Gate index")
+    rod(hinge - across * 0.008, hinge + across * 0.008, 0.0045, gun, 0.001, "Gate hinge")
+
+
 def weight():
     # Flat lay of a padded dip belt and linked chain.
     box((0, 0, 0.016), (0.124, 0.462, 0.032), leather, 0.015, n="Lumbar padding")
@@ -226,12 +245,13 @@ def weight():
             True,
             0.024,
         )
-    radius = 0.455
-    half = 1.025
-    for k in range(31):
-        a = (k - 15) * half / 15
+        belt_clip(i)
+    radius = 0.427
+    half = 0.884
+    for k in range(25):
+        a = (k - 12) * half / 12
         u = V((sin(a), cos(a), 0))
         v = V((cos(a), -sin(a), 0)) if k % 2 else V((0, 0, 1))
-        center = V((radius * (cos(half) - cos(a)), radius * sin(a), 0.012))
+        center = V((-0.111 + radius * (cos(half) - cos(a)), radius * sin(a), 0.01235))
         pts = [center + u * i * 0.0189 + v * j * 0.0088 for i, j in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
         cord(pts, 0.00345, gun, "Chain link", True, 0.0096)

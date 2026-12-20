@@ -51,7 +51,7 @@ def elbow(stacked, extension):
     gx, gz = ex - 0.344 * cos(theta), ez + 0.344 * sin(theta)
     if stacked:
         tower(-0.152, 0.725, 1.662)
-        drive(ex, 0.464, ez, -0.214, 0.323, 0.134)
+        drive(ex, 0.464, ez, -0.214, 0.323, 0.134, positive=not extension)
     for a in sides:
         y = a * 0.323
         beam((-0.142, y, 0.697), (ex, y, ez), 0.054, 0.062)

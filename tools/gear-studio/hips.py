@@ -130,14 +130,22 @@ def drive_station(stacked):
     box((0.393, 0, 0.141), (0.112, 0.902, 0.147))
     if stacked:
         tower(0.041, 0.739, 1.482, 0.303)
-        drive(0.607, 0.543, 0.709, 0.466, 0.43, 0.118)
-        cross(0.602, 0, 0.707, 0.917, 0.031, gun, "Hip spindle")
+        # Raising the front of the hip arm turns it about +Y. A belt on
+        # the front tangent opposes the hip instead of helping it.
+        drive(0.607, 0.543, 0.709, 0.303, 0.43, 0.118, positive=True)
+        # Side trunnions leave the pivoting shoulder cradle unobstructed.
+        for s in sides:
+            cross(0.607, s * 0.414, 0.709, 0.147, 0.031, gun, "Hip spindle")
         seat(0.063, 0, 0.34, 0.346, 0.422, 0.081, n="Start pad")
         box((0.093, 0, 0.252), (0.267, 0.157, 0.121))
-        box((0.113, 0, 0.17), (0.097, 0.939, 0.098))
-        pad((0.221, 0, 0.361), (0.615, 0, 0.946), 0.393, 0.095)
-        beam((0.279, 0, 0.299), (0.707, 0, 0.914), 0.085, 0.108)
-        beam((0.434, 0, 0.207), (0.572, 0, 0.681))
+        box((0.113, 0, 0.143), (0.097, 0.939, 0.124), n="Seat crossmember")
+        # A short rocker supports the shoulder blades. Its axle is independent
+        # of the long resistance arm, leaving the lower back free at the top.
+        seat(0.471, 0, 0.669, 0.384, 0.464, 0.098, -0.356, "Shoulder cradle")
+        box((0.504, 0, 0.577), (0.334, 0.245, 0.085), satin, 0.018, -0.356, "Cradle frame")
+        pivot(0.505, 0, 0.55, 0.352, 0.052)
+        for s in sides:
+            beam((0.407, s * 0.134, 0.155), (0.506, s * 0.134, 0.55), 0.062, 0.076, n="Bearing support")
         roller(-0.044, 0, 0.637, 0.627, 0.084, "Hip restraint")
         cross(-0.044, 0, 0.637, 0.906, 0.023)
     else:
@@ -197,13 +205,13 @@ def kickback(stacked):
     beam((0.721, -0.438, 0.079), (0.075, -0.438, 0.711))
     pivot(px, -0.438, pz, 0.183, 0.059)
     path(
-        [(px, -0.359, pz), (0.49, -0.359, 0.521), (0.571, -0.359, 0.426), (0.571, -0.153, 0.426)],
+        [(px, -0.359, pz), (0.345, -0.359, 0.592), (0.434, -0.359, 0.514), (0.434, -0.153, 0.514)],
         0.073,
         0.072,
         satin,
         n="Kick lever",
     )
-    tread(0.55, -0.152, 0.43, 0.316, 0.201, -1.224, "Kick plate")
+    tread(0.415, -0.152, 0.519, 0.316, 0.201, -1.224, "Kick plate")
     tread(-0.028, -0.194, 0.165, 0.374, 0.211, 0, "Step")
     box((-0.034, -0.119, 0.092), (0.195, 0.251, 0.12))
     if stacked:

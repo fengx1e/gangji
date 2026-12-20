@@ -282,56 +282,65 @@ def pendulum():
 
 
 def belt():
-    # Open gap at centre for a short chain. Both platforms are supported on their inner edges too.
-    base(-0.821, 1.156)
-    base(0.976, 1.11)
+    """Split deck with a free centre exit and a vertical, plate-loaded trolley."""
+    from hardware import pulley
+
+    base(-0.834, 1.156)
+    base(1.064, 1.013)
     for a in sides:
         y = 0.452 * a
-        box((0.077, y, 0.069), (1.876, 0.101, 0.084))
+        box((0.115, y, 0.069), (1.973, 0.101, 0.084), n="Side runner")
         for x in [-0.732, 0.212]:
-            box((x, y, 0.247), (0.071, 0.078, 0.395))
-            box((x, a * 0.292, 0.422), (0.083, 0.499, 0.071))
-        box((-0.261, 0.063 * a, 0.425), (1.032, 0.059, 0.062))
-        tread(-0.252, a * 0.294, 0.481, 1.112, 0.497, 0, "Split deck", 0.051)
-        box((0.258, y, 0.834), (0.073, 0.078, 1.545))
-        beam((0.966, y, 0.071), (0.259, y, 1.071))
-        bolt(0.258, y + 0.04 * a, 1.335)
-        beam((0.251, y, 1.462), (0.086, 0.296 * a, 1.462), 0.054, 0.061)
-        grip((0.089, 0.295 * a, 1.464), (-0.188, 0.295 * a, 1.476))
-        box((0.942, y, 0.317), (0.076, 0.081, 0.488))
-        cross(0.941, 0.582 * a, 0.394, 0.31, 0.022, satin, "Storage")
-    box((0.262, 0, 1.59), (0.079, 0.974, 0.073))
-    box((0.263, 0, 0.92), (0.068, 0.947, 0.066), n="Belt hanger support")
-    rod((0.263, 0, 0.92), (-0.136, 0, 0.92), 0.014, gun, 0.002, "Belt hanger")
-    vertical(-0.136, 0, 0.952, 0.073, 0.014, gun, "Retainer")
-    vertical(-0.136, 0, 0.989, 0.017, 0.016, lime, "Tip")
-    box((0.974, 0, 0.237), (0.092, 0.091, 0.339))
-    pivot(0.961, 0, 0.398, 0.183, 0.069)
-    beam((0.974, 0, 0.402), (-0.296, 0, 0.326), 0.062, 0.077, satin, n="Belt lever")
-    cross(0.534, 0, 0.376, 1.156, 0.031, gun)
+            box((x, y, 0.187), (0.071, 0.078, 0.266), n="Deck support")
+            box((x, a * 0.292, 0.315), (0.083, 0.499, 0.068), n="Deck crossmember")
+        box((-0.261, 0.063 * a, 0.316), (1.032, 0.059, 0.062), n="Inner support")
+        tread(-0.252, a * 0.294, 0.374, 1.112, 0.497, 0, "Split deck", 0.051)
+        box((0.258, y, 0.735), (0.073, 0.078, 1.355), n="Handle column")
+        # End the diagonal well ahead of the lifted plate envelope.
+        beam((0.536, y, 0.071), (0.259, y, 0.883), 0.066, 0.059, n="Column stay")
+        box((0.258, y, 1.296), (0.095, 0.097, 0.152), satin, n="Slider")
+        for z in (0.991, 1.049, 1.107, 1.165):
+            cross(0.258, y, z, 0.083, 0.009, black, "Adjustment index")
+        pin(0.258, y + a * 0.067, 1.294)
+        beam((0.251, y, 1.314), (0.086, 0.296 * a, 1.314), 0.054, 0.061)
+        grip((0.089, 0.295 * a, 1.314), (-0.188, 0.295 * a, 1.326))
+    box((0.258, 0, 1.397), (0.079, 0.974, 0.073))
+    box((0.258, 0, 0.982), (0.068, 0.947, 0.066), n="Belt hanger support")
+    rod((0.263, 0, 0.985), (-0.137, 0, 0.985), 0.014, gun, 0.002, "Belt hanger")
+    vertical(-0.137, 0, 1.013, 0.071, 0.014, gun, "Retainer")
+    vertical(-0.137, 0, 1.057, 0.022, 0.016, lime, "Tip")
+
+    # The wire runs BELOW the standing surface, then up and over the top sheave.
+    # All three axle ends are supported by cheeks connected to the fixed frame.
+    box((0.089, 0, 0.068), (1.988, 0.106, 0.081), n="Spine")
+    box((0.893, 0, 0.11), (0.221, 0.418, 0.118), n="Rail base")
+    box((1.053, 0, 0.905), (0.093, 0.144, 1.695), n="Tower column")
+    box((0.914, 0, 1.767), (0.368, 0.36, 0.081), n="Rail head")
     for a in sides:
-        loaded(0.534, 0.57, 0.376, a, 2)
-        y0 = 0.156 * a
-        box((0.534, y0, 0.146), (0.081, 0.085, 0.219))
-        box((0.533, y0, 0.292), (0.11, 0.105, 0.097), black)
-    box((0.537, 0, 0.074), (0.089, 0.99, 0.088))
-    # Oval links alternate planes so the linkage reads correctly from both sides.
-    for i in range(7):
-        z = 0.39 + i * 0.07
-        with turn((-0.262, 0, z), (0, 0, 1), pi / 2 * (i % 2)):
-            cord(
-                [
-                    (-0.281, 0, z - 0.04),
-                    (-0.281, 0, z + 0.04),
-                    (-0.243, 0, z + 0.04),
-                    (-0.243, 0, z - 0.04),
-                ],
-                0.005,
-                chrome,
-                "Chain link",
-                True,
-                0.021,
-            )
+        vertical(0.896, 0.121 * a, 0.916, 1.675, 0.018, chrome, "Guide rail")
+        vertical(0.896, 0.121 * a, 0.261, 0.201, 0.029, gun, "Bottom stop")
+        vertical(0.896, 0.121 * a, 0.392, 0.063, 0.043, black, "Travel stop")
+        vertical(0.896, 0.121 * a, 0.538, 0.235, 0.039, satin, "Sliding hub")
+        for x in (-0.187, 0.667):
+            box((x, a * 0.034, 0.151), (0.087, 0.019, 0.166), n="Pulley cheek")
+        box((0.819, a * 0.034, 1.676), (0.112, 0.019, 0.173), n="Pulley cheek")
+    for x, z in ((-0.187, 0.206), (0.667, 0.206), (0.819, 1.623)):
+        pulley((x, 0, z), 0.075)
+    rope = [(-0.262, 0, 0.794)]
+    for x, z, theta, sweep in [(-0.187, 0.206, pi, pi/2), (0.667, 0.206, -pi/2, pi/2),
+                                (0.819, 1.623, pi, -pi)]:
+        for i in range(21):
+            t = theta + sweep*i/20
+            rope.append((x + 0.076*cos(t), 0, z + 0.076*sin(t)))
+    rope.append((0.896, 0, 0.625))
+    cord(rope, 0.0065, black, "Lift rope")
+    box((0.896, 0, 0.537), (0.123, 0.373, 0.172), gun, 0.019, n="Trolley")
+    vertical(0.896, 0, 0.632, 0.041, 0.025, chrome, "Cable socket")
+    cross(0.896, 0, 0.537, 0.477, 0.036, satin, "Trolley spindle")
+    for a in sides:
+        loaded(0.896, 0.232, 0.537, a, 2, 0.212, 0.369)
+    vertical(-0.262, 0, 0.786, 0.068, 0.017, chrome, "Ferrule")
+    circle((-0.262, 0, 0.829), (0, 1, 0), 0.027, 0.006, gun, "Swivel")
     circle((-0.262, 0, 0.886), (1, 0, 0), 0.049, 0.009, satin, "Connector")
     ribbon(
         [

@@ -61,7 +61,7 @@ def high_row(stacked):
         box((-0.574, y, 0.072), (0.867, 0.097, 0.081))
         beam((-0.967, y, 0.083), (px, y, pz), 0.096, 0.098)
         beam((-0.217, y, 0.072), (-0.871, y, 1.104), 0.078, 0.082)
-        pivot(px, y, pz, 0.178, 0.064)
+        pivot(px, y, pz, 0.178 if stacked else 0.229, 0.064)
         mid = 0.375 * a
         path(
             [(px, mid, pz), (-0.482, mid, 1.795), (-0.156, 0.314 * a, 1.834)],
@@ -81,12 +81,12 @@ def high_row(stacked):
             stack(x, y, 1.788, a, count=13)
             box((-1.092, y, 0.082), (0.549, 0.097, 0.079), n="Lower housing")
             beam((-1.117, y, 1.269), (-0.856, y, 1.269), 0.077, 0.07, n="Upper tie")
-            drive(px, 0.579 * a, pz, -0.72, 0.457 * a, 0.123)
+            drive(px, 0.579 * a, pz, -0.72, 0.457 * a, 0.123, positive=True)
             box((-0.768, 0.552 * a, 0.083), (0.126, 0.261, 0.09), n="Cable housing")
         else:
-            beam((px, 0.525 * a, pz), (-1.132, 0.525 * a, 1.173), 0.073, 0.077, n="Resistance lever")
-            loaded(-1.132, 0.567, 1.173, a, 1, 0.199)
-            for z in (0.379, 0.741):
+            beam((px, 0.559 * a, pz), (-1.132, 0.559 * a, 1.173), 0.073, 0.077, n="Resistance lever")
+            loaded(-1.132, 0.603, 1.173, a, 1, 0.199)
+            for z in (0.257, 0.741):
                 x = -0.963 + 0.086 * (z - 0.087)
                 cross(x, 0.612 * a, z, 0.345, 0.025, satin, "Storage")
                 cross(x, 0.523 * a, z, 0.039, 0.043, gun, "Collar")

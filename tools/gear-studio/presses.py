@@ -77,11 +77,11 @@ def press_model(style, stacked):
                 with turn((X, Y, 0), (0, 0, 1), -pi / 2):
                     stack(X, Y, 1.854)
                 beam((X, Y, 0.076), (0.698, y, 0.071), 0.086, 0.083)
-                drive(px, 0.603 * a, pz, px, 0.458 * a, 0.106)
+                drive(px, 0.603 * a, pz, px, 0.458 * a, 0.106, positive=True)
                 box(((X + px) / 2, 0.604 * a, 0.079), (X - px + 0.06, 0.096, 0.083), n="Return channel")
             elif a == 1:
                 tower(0.118, 0.794, 1.737)
-                drive(px, 0.584 * a, pz, 0.168, 0.463 * a, 0.114)
+                drive(px, 0.584 * a, pz, 0.168, 0.463 * a, 0.114, positive=True)
         else:
             # The loaded end rises through the first part of the press.
             lx = min(px - 0.305, midx - 0.136) if not shoulder else -0.103
@@ -127,25 +127,27 @@ def press_plate():
 def press_pin():
     # Life Fitness Insignia. The grips travel forwards from independent floor pivots.
     chassis(-0.197, 0.588, 0.703, 0.813)
-    tower(0.129, 0.751, 1.548, join_x=-0.197)
+    tower(0.129, 0.751, 1.548, join_x=-0.102)
     seatpost(0.105, 0.48, width=0.318, depth=0.34)
     path([(0.368, 0, 0.068), (0.368, 0, 0.51), (0.548, 0, 1.296)], 0.081, 0.085)
     pad((0.299, 0, 0.544), (0.457, 0, 1.218), 0.348, 0.108)
     pad((0.459, 0, 1.23), (0.502, 0, 1.412), 0.229, 0.099, "Headrest")
     beam((0.456, 0, 0.898), (0.355, 0.751, 0.898), 0.064, 0.073)
     # Keep the return below the knees, inside the transverse housing.
-    box((-0.197, 0, 0.119), (0.14, 0.749, 0.102), gun, 0.021, n="Drive housing")
+    box((-0.102, 0, 0.119), (0.14, 0.749, 0.102), gun, 0.021, n="Drive housing")
     for a in sides:
         y = a * 0.411
-        beam((-0.197, 0.347 * a, 0.114), (0.588, 0.347 * a, 0.062), 0.074, 0.078)
-        drive(-0.197, 0.326 * a, 0.139, axle_to=y, r=0.096)
-        pivot(-0.197, y, 0.139, 0.086, 0.047)
-        arm = [(-0.197, y, 0.139), (-0.088, y, 0.533), (-0.079, y, 0.62),
-               (-0.086, y, 0.697), (-0.18, y, 1.068)]
+        beam((-0.102, 0.347 * a, 0.114), (0.588, 0.347 * a, 0.062), 0.074, 0.078)
+        drive(-0.102, 0.326 * a, 0.139, axle_to=y, r=0.096)
+        pivot(-0.102, y, 0.139, 0.086, 0.047)
+        # Start behind the front edge of the seat. Slight rear rake keeps
+        # the working tangent close to horizontal across the press stroke.
+        arm = [(-0.102, y, 0.139), (0.097, y, 0.537), (0.109, y, 0.625),
+               (0.103, y, 0.716), (0.055, y, 1.068)]
         path(arm, 0.064, 0.069, satin, 0.012, "Press arm", over=0.006)
-        bolt(-0.173, y + 0.034 * a, 1.036)
-        cross(-0.173, 0.373 * a, 1.036, 0.06, 0.024, chrome, n="Handle spindle")
-        grip((-0.173, 0.351 * a, 1.036), (-0.184, 0.168 * a, 1.052), 0.019)
+        bolt(0.061, y + 0.034 * a, 1.036)
+        cross(0.061, 0.373 * a, 1.036, 0.06, 0.024, chrome, n="Handle spindle")
+        grip((0.061, 0.351 * a, 1.036), (0.05, 0.168 * a, 1.052), 0.019)
 
 
 def upperpress_plate():

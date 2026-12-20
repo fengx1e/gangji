@@ -191,7 +191,7 @@ def lumbar(stacked):
     roller(0.312, 0, 1.101, 0.502, 0.083, "Moving back roller")
     if stacked:
         tower(0.202, 0.698, 1.576, 0.124)
-        drive(0.117, 0.465, 0.824, 0.108, 0.34, 0.143)
+        drive(0.117, 0.465, 0.824, 0.108, 0.34, 0.143, positive=True)
     else:
         # Load horn on the forward side of the axis opposes rearward extension.
         cross(0.116, 0.444, 0.824, 0.12, 0.038, gun, "Lever hub")
@@ -227,22 +227,32 @@ def twist_pin():
         t = i * tau / 14
         vertical(0.052 + 0.188 * cos(t), 0.188 * sin(t), 0.408, 0.004, 0.008, black, "Stop hole", 24)
     seat(0.052, 0, 0.493, 0.398, 0.439, 0.093, n="Rotating seat")
-    box((0.053, 0, 0.418), (0.109, 0.643, 0.061))
+    box((0.053, 0, 0.418), (0.109, 0.643, 0.061), n="Seat crosshead")
+    # Both treads turn with the seat. The front tips stay clear of the
+    # tower even at the end of a 45 degree twist.
+    for s in sides:
+        y = s * 0.221
+        beam((0.049, y, 0.418), (-0.316, y, 0.191), 0.049, 0.056, n="Foot outrigger")
+        box((-0.344, s * 0.154, 0.18), (0.064, 0.177, 0.047), gun, n="Foot tie")
+        tread(-0.374, s * 0.131, 0.218, 0.294, 0.196, 0.052, "Foot rest", 0.042)
+        box((-0.252, s * 0.131, 0.247), (0.021, 0.195, 0.066), black, n="Heel cup")
+        beam((-0.266, y, 0.237), (-0.286, y, 0.459), 0.041, 0.044, satin, n="Shin stay")
+        roller(-0.289, s * 0.148, 0.458, 0.168, 0.045, "Leg restraint")
     for s in sides:
         y = s * 0.303
         box((0.046, y, 0.541), (0.084, 0.061, 0.295))
         with turn((0.038, y, 0.659), (1, 0, 0), s * pi / 2):
             seat(0.038, y, 0.723, 0.267, 0.276, 0.094, n="Hip restraint")
     with turn((0.052, 0, 0), (0, 0, 1), -0.259):
-        box((-0.098, 0, 1.54), (0.386, 0.086, 0.083), satin, n="Pivot arm")
-        beam((-0.247, 0, 1.535), (-0.247, 0, 1.058), 0.057, 0.068, gun)
-        box((-0.233, 0, 1.093), (0.068, 0.548, 0.065), satin, n="Chest rail")
-        seat(-0.157, 0, 1.051, 0.275, 0.335, 0.115, pi / 2, "Chest stop")
+        box((-0.077, 0, 1.54), (0.386, 0.086, 0.083), satin, n="Pivot arm")
+        beam((-0.223, 0, 1.535), (-0.223, 0, 1.058), 0.057, 0.068, gun)
+        box((-0.209, 0, 1.068), (0.068, 0.548, 0.065), satin, n="Chest rail")
+        seat(-0.133, 0, 1.012, 0.275, 0.335, 0.115, pi / 2, "Chest stop")
         for s in sides:
             y = 0.253 * s
-            rod((-0.234, y, 1.095), (-0.295, y, 1.219), 0.019, gun, n="Grip link")
-            cross(-0.298, y, 1.217, 0.069, 0.023, satin, "Grip base")
-            grip((-0.295, y, 1.218), (-0.338, y, 1.011), 0.018)
+            rod((-0.209, y, 1.068), (-0.271, y, 1.178), 0.019, gun, n="Grip link")
+            cross(-0.274, y, 1.176, 0.069, 0.023, satin, "Grip base")
+            grip((-0.271, y, 1.177), (-0.314, y, 0.97), 0.018)
 
 
 def twist_plate():

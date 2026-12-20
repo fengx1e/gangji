@@ -124,8 +124,15 @@ def tower(x, y, height=1.74, join_x=None, face=-1):
         beam((X, y, 0.076), (X, 0, 0.076), 0.104, 0.094, n="Lower housing")
 
 
-def drive(x, y, z, anchor_x=None, axle_to=0, r=0.129):
-    """Side cam and vertical belt to the lower return pulley."""
+def drive(x, y, z, anchor_x=None, axle_to=0, r=0.129, *, positive=False):
+    """Oppose the working rotation about Y, then return through a covered floor channel.
+
+    With a downward pull the sign of torque about the axle is the sign
+    of the horizontal offset. A positive-Y effort needs the -X tangent.
+    """
+    from math import cos, pi, sin
+
+    side = -1 if positive else 1
     cross(x, y, z, 0.043, r, steel, "Drive cam", 72, 0.006)
     for a in sides:
         cross(x, y + a * 0.02, z, 0.009, r * 1.022, gun, "Cam flange", 72)
@@ -135,15 +142,18 @@ def drive(x, y, z, anchor_x=None, axle_to=0, r=0.129):
         cross(x, (y + axle_to) * 0.5, z, abs(axle_to - y) + 0.014, 0.023, satin, "Camshaft")
     if z < 0.34:
         return
-    X = x + r - 0.063
-    pulley((X, y, 0.155), 0.066)
-    box((X, y, 0.096), (0.166, 0.084, 0.093), gun, 0.013, n="Belt cover")
+    tangent = x + side * r
+    X = tangent - side * 0.066
+    pulley((X, y, 0.172), 0.066)
+    box((X, y, 0.109), (0.166, 0.084, 0.102), gun, 0.013, n="Belt cover")
     cord(
-        [(x + r, y, z), (x + r, y, 0.156), (X + 0.041, y, 0.113), (X, y, 0.095)],
-        0.008,
+        [(tangent, y, z)] + [
+            (X + side * 0.066 * cos(i * pi / 24), y, 0.172 - 0.066 * sin(i * pi / 24))
+            for i in range(13)
+        ],
+        0.009,
         black,
         "Transmission",
-        rounding=0.023,
     )
     dst = x if anchor_x is None else anchor_x
     if abs(dst - X) > 0.015:

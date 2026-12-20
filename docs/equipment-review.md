@@ -28,6 +28,15 @@
 
 [第三轮对照表](equipment-motion-references.md)按动作主版的实际出处核对器材。下斜凳新增起身扶手和搬运提把，水平插片推胸机改用两根横向握把，抱持沙袋去掉六个提把。三组两用机继续共用各自的机身。动作里未注明的器材沿用独立建模资料。
 
+## 器材和动作联动复核
+
+第 4 轮对照了 131 份场景和动作总表。保留三组两用卡片。坐姿腿弯举的前撑、横轴和压腿支架退出滚垫行程，腰带深蹲改用带挂架的滑车，坐姿背伸将固定腰垫与活动背滚分开。挂片跪姿腿弯举原有的两只滚垫等高，挂片驴式提踵的换片路径也能通过。这两款只调整观察角度。具体复核方法见[建模和行程检查](../tools/gear-studio/README.md)。
+
+- 以总表的动作姿势、支撑点、发力方向和配重要求判断是否匹配。不同厂商的机架和塔位可能有差异。未找到可靠实机依据时，保留已有器材参照。
+- 在带完整素材的版本中，41 个动作可切换挂片和插片演示。优先匹配当前场地已登记的单一配重，临时切换演示不会修改场地。另有 22 个动作保留特定机型限制。详情见[动画生成和双机型验收](../tools/exercise-art/gear-alignment/README.md)。
+- 长跑和节奏跑可以在户外完成。跑步机为可选器材。伙伴按踝的离心北欧挺不要求固定器，使用器械的北欧挺单独匹配。
+- 弧形训练机采用同侧握把与踏板同向的结构，参见 [Life Fitness 的机型区分](https://support.lifefitness.com/hc/en-us/articles/360036927034-Life-Fitness-Cybex-Arc-Trainer-Handle-and-pedal-movement)。腰带深蹲采用[前置滑车结构](https://www.roguefitness.com/monster-rhino-belt-squat-stand-alone-mg-black)，负重腰带参照[可解开的挂链](https://www.roguefitness.com/rogue-dip-belt)。
+
 ## 复核范围与资源维护
 
 建模参考为公开的实物照片、产品目录和安装图。按器材类别概括典型结构，在 Blender 中单独创建几何、材质和灯光。模型没有复用厂商网格、照片贴图或标识。同一类别的不同机型可以有不同的外形、姿势和传动方式。静态模型用于辅助识别，未测量真机，不能据此判断承重、制造尺寸、安装方法或完整运动轨迹。
@@ -86,10 +95,10 @@
 | T杠划船机 · 挂片式 | `tbar-plate` | 2 | 4 | 斜垫承胸，踏板分列长杆两侧，对握从前端伸向身体，宽握手柄延伸出横杆。 | [gymleco.com](https://gymleco.com/products/116-incline-t-bar-row) · [补图](https://www.msffit.com/products/t-bar-rowing-with-chest-support-plate-loaded) | — |
 | T杠划船机 · 插片式 | `tbar-pin` | 1 | 4 | 斜垫承胸，踏板分列长杆两侧，对握从前端伸向身体，宽握手柄延伸出横杆。 | [strangestrength.com](https://strangestrength.com/products/6-1) · [补图](https://www.msffit.com/products/t-bar-rowing-with-chest-support-plate-loaded) | — |
 | 坐姿平推机 · 挂片式 | `press-plate` | 2 | 4 | 胸前握把，左右独立的推臂各有挂片套筒。 | [LF / HS · PDF 72](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=72) | — |
-| 坐姿平推机 · 插片式 | `press-pin` | 1 | 2 | 侧置插片塔，左右推臂从底座向上伸，两根横握把在胸前朝内。 | [shop.lifefitness.com](https://shop.lifefitness.com/products/insignia-series-chest-press) · [补图](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=80) | — |
+| 坐姿平推机 · 插片式 | `press-pin` | 1 | 2 | 推臂从底部转轴向上伸。横握把位于坐垫前缘上方，起始位靠近胸口。 | [shop.lifefitness.com](https://shop.lifefitness.com/products/insignia-series-chest-press) · [补图](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=80) | — |
 | 仰卧推胸机 · 挂片式 | `lyingpress-plate` | 1 | 2 | 长凳平放，握把在仰卧者胸部上方两侧，左右独立摆臂外端挂片，前方可落脚。 | [shop.lifefitness.com](https://shop.lifefitness.com/products/hammer-strength-plate-loaded-iso-lateral-horizontal-bench-press) | — |
 | 上斜推胸机 · 挂片式 | `upperpress-plate` | 2 | 4 | 靠背后倾，转轴高于握把并在握把后方，初始轨迹斜向上。 | [LF / HS · PDF 73](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=73) | — |
-| 上斜推胸机 · 插片式 | `upperpress-pin` | 2 | 4 | 双侧独立配重塔、倾斜靠背和向前上方摆动的握把。 | [lifefitness.com](https://www.lifefitness.com/en-eu/catalog/strength-training/selectorized/hammer-strength-mts-iso-lateral-incline-press) | — |
+| 上斜推胸机 · 插片式 | `upperpress-pin` | 2 | 4 | 双塔分别带动两侧推臂，侧面能看到凸轮和向下走的钢索。靠背后倾，握把从上胸向前上方推出。 | [lifefitness.com](https://www.lifefitness.com/en-eu/catalog/strength-training/selectorized/hammer-strength-mts-iso-lateral-incline-press) | — |
 | 下斜推胸机 · 挂片式 | `lowerpress-plate` | 1 | 4 | 座位较直立，转轴高于握把并在握把前方，初始轨迹向前下方。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/strength-training/plate-loaded/life-fitness-decline-chest-press) | — |
 | 下斜推胸机 · 插片式 | `lowerpress-pin` | 1 | 4 | 双侧插片塔经侧方传动机构连接上端转轴，握把轨迹向前下方。 | [Life Fitness · MTSDP](https://s3-us-west-2.amazonaws.com/files-hydra/Life%20Fitness/Diagrams/Manuals/MTSDP.PDF#page=3) | — |
 | 两用 · 蝴蝶夹胸 · 挂片式 | `fly-plate` | 1 | 4 | 背靠中间靠垫，左右握把张开至肩外侧，顶置双转盘锁定起点。 | [goimufitness.com](https://goimufitness.com/es/products/dual-function-pec-deck-rear-delt-machine-cf01) · [补图](https://goimufitness.com/es/collections/all-products/products/dual-function-pec-deck-rear-delt-machine-cf01?variant=44895283675206) | [原图](https://commons.wikimedia.org/wiki/File:Fly_machine.webp) |
@@ -121,33 +130,33 @@
 | 哈克深蹲机 | `hack` | 3 | 4 | 踏板固定在底座上，双肩垫和靠背固定在同一个斜轨滑架。 | [LF / HS · PDF 75](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=75) | — |
 | 腿屈伸机 · 挂片式 | `quad-plate` | 3 | 2 | 左右腿有独立小腿滚垫，挂片点在滚垫前方。 | [LF / HS · PDF 76](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=76) | [原图](https://commons.wikimedia.org/wiki/File:Leg_Extension.jpg) |
 | 腿屈伸机 · 插片式 | `quad-pin` | 2 | 2 | 小腿前有一根低位横滚垫，摆臂从座位前沿向下延伸。 | [LF / HS · PDF 81](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=81) | [原图](https://commons.wikimedia.org/wiki/File:Leg_Extension.jpg) |
-| 坐姿腿弯举机 · 挂片式 | `seatedcurl-plate` | 1 | 4 | 压腿垫在座位前缘，脚踝垫在伸出的摆臂端，片架在转轴的另一侧。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/strength-training/plate-loaded/plate-loaded-seated-leg-curl) | — |
-| 坐姿腿弯举机 · 插片式 | `seatedcurl-pin` | 1 | 4 | 上方的大腿固定垫与向前伸的脚踝滚垫相互独立。 | [LF / HS · PDF 81](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=81) | — |
+| 坐姿腿弯举机 · 挂片式 | `seatedcurl-plate` | 1 | 4 | 左右脚踝滚垫独立，沿座椅前方下摆。外置挂片臂与两侧握把分开。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/strength-training/plate-loaded/plate-loaded-seated-leg-curl) | — |
+| 坐姿腿弯举机 · 插片式 | `seatedcurl-pin` | 1 | 4 | 转轴由坐垫下方的悬臂支撑。大腿压垫和脚踝滚垫分离，滚垫可摆入座下。 | [LF / HS · PDF 81](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=81) | — |
 | 俯卧腿弯举机 · 挂片式 | `lyingcurl-plate` | 2 | 2 | 分体后踝滚垫和外侧片架绕膝轴联动，前端为俯卧垫和握把。 | [LF / HS · PDF 76](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=76) | — |
 | 俯卧腿弯举机 · 插片式 | `lyingcurl-pin` | 2 | 2 | 俯卧垫在髋部略高，踝滚筒高于末端。 | [LF / HS · PDF 81](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=81) | — |
-| 跪姿腿弯举机 · 挂片式 | `kneelcurl-plate` | 1 | 2 | 膝部支撑垫低于肘垫，弯举臂带独立挂片杆。 | [LF / HS · PDF 76](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=76) | — |
+| 跪姿腿弯举机 · 挂片式 | `kneelcurl-plate` | 1 | 2 | 膝部支撑垫低于肘垫，左右两只侧分滚垫处于同一高度，弯举臂带独立挂片杆。 | [LF / HS · PDF 76](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=76) | — |
 | 跪姿腿弯举机 · 插片式 | `kneelcurl-pin` | 1 | 2 | 前部托住前臂，中间有单膝支撑，后部为弯举滚垫。 | [atlantisstrength.com](https://atlantisstrength.com/gym-equipment/c118) | — |
 | 臀推机 · 挂片式 | `hip-plate` | 2 | 2 | 肩部横凳与脚踏相对，软腰带跨在髋部，挂片位于两侧活动臂。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/strength-training/plate-loaded/hammer-strength-plate-loaded-glute-drive) | — |
-| 臀推机 · 插片式 | `hip-pin` | 1 | 2 | 斜背垫靠近起始坐垫，髋部滚垫横跨两条侧臂。 | [bodykore.com](https://www.bodykore.com/product/gr624-selectorized-hip-thrust) | — |
+| 臀推机 · 插片式 | `hip-pin` | 1 | 2 | 短靠垫托住肩胛，两臂前端的滚垫横跨髋部。钢索沿转轴靠近踏板的一侧向下。 | [bodykore.com](https://www.bodykore.com/product/gr624-selectorized-hip-thrust) | — |
 | 两用 · 髋内收 · 挂片式 | `adduct-plate` | 1 | 2 | 内收设置下两腿外展，底座传动到座位后方的挂片臂。 | [skelcore.com](https://www.skelcore.com/products/pro-plus-2-0-plate-loaded-abductor-adductor) · [补图](https://www.traningsmaskiner.com/sv/articles/2.453.199607/skelcore-pro-plate-v2-abductoradductor-benmaskin) | — |
 | 两用 · 髋内收 · 插片式 | `adduct-pin` | 1 | 2 | 双腿打开时两侧挡垫在大腿内侧，脚踏向两侧分开。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/strength-training/selectorized/insignia-series-hip-abductor-adductor) · [补图](https://www.lifefitness.com/nl-nl/producten/kracht-training/met-steekgewichten/insignia-series-hip-abductor-adductor) | — |
 | 两用 · 髋外展 · 挂片式 | `abduct-plate` | 1 | 2 | 外展设置下两脚踏平行接近，后方有挂片式配重机构。 | [skelcore.com](https://www.skelcore.com/products/pro-plus-2-0-plate-loaded-abductor-adductor) · [补图](https://www.traningsmaskiner.com/sv/articles/2.453.199607/skelcore-pro-plate-v2-abductoradductor-benmaskin) | [原图](https://commons.wikimedia.org/wiki/File:Hip_abductor_machine.jpg) |
 | 两用 · 髋外展 · 插片式 | `abduct-pin` | 1 | 2 | 初始双腿靠近，挡垫在大腿外侧，背垫后倾。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/strength-training/selectorized/insignia-series-hip-abductor-adductor) · [补图](https://www.lifefitness.com/nl-nl/producten/kracht-training/met-steekgewichten/insignia-series-hip-abductor-adductor) | [原图](https://commons.wikimedia.org/wiki/File:Hip_abductor_machine.jpg) |
-| 跪姿后踢腿机 · 挂片式 | `kickback-plate` | 1 | 2 | 单膝跪垫，前臂搁在左右托垫，竖握把位于手掌前方。另一只脚后蹬，髋部上方留空。 | [protrainingequipmentusa.com](https://www.protrainingequipmentusa.com/strength-machines/ecp-series-plate-loaded/ecp625-kneel-glute-kickback.htm) · [补图](https://www.realleader.co.uk/products/glute-machine-hspro-2007) | — |
+| 跪姿后踢腿机 · 挂片式 | `kickback-plate` | 1 | 2 | 单腿跪在垫上，工作腿屈膝踩住斜踏板。外侧悬臂承载杠铃片。 | [protrainingequipmentusa.com](https://www.protrainingequipmentusa.com/strength-machines/ecp-series-plate-loaded/ecp625-kneel-glute-kickback.htm) · [补图](https://www.realleader.co.uk/products/glute-machine-hspro-2007) | — |
 | 跪姿后踢腿机 · 插片式 | `kickback-pin` | 1 | 2 | 单膝跪垫，前臂搁在左右托垫，竖握把位于手掌前方。另一只脚后蹬，髋部上方留空。 | [precor.com](https://www.precor.com/en-US/products/GSL0360) · [补图](https://www.realleader.co.uk/products/glute-machine-hspro-2007) | — |
 | 站姿提踵机 · 挂片式 | `calf-plate` | 2 | 2 | 踏台位于肩垫下，肩顶支架分叉，头颈上方留空，两侧握把向身前斜下方伸出。 | [realleader.co.uk](https://www.realleader.co.uk/products/standing-calf-raise-rs-1019) | — |
 | 站姿提踵机 · 插片式 | `calf-pin` | 2 | 2 | 踏台位于肩垫下，肩顶支架分叉，头颈上方留空，两侧握把向身前斜下方伸出。 | [LF / HS · PDF 81](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=81) | — |
 | 坐姿提踵机 · 挂片式 | `seatcalf-plate` | 2 | 3 | 核对膝垫、提踵踏台、前端挂片和座下枢轴。 | [LF / HS · PDF 76](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=76) | [原图](https://commons.wikimedia.org/wiki/File:Seated_calf_machine.jpg) |
 | 坐姿提踵机 · 插片式 | `seatcalf-pin` | 2 | 2 | 座垫、双压膝垫和窄脚踏上下相对，前方为插片塔。 | [gymleco.com](https://gymleco.com/products/345-seated-calf-press) | [原图](https://commons.wikimedia.org/wiki/File:Seated_calf_machine.jpg) |
 | 驴式提踵机 · 挂片式 | `donkey-plate` | 1 | 2 | 前方分体肘托与后侧活动压髋垫分离，负重片在摆臂上。 | [panattasport.com](https://www.panattasport.com/en/free-weight-special/donkey-calf/) | — |
-| 腰带深蹲机 | `belt` | 1 | 2 | 平台中缝的链条连接腰带和下方杠杆，扶手位于前方。 | [LF / HS · PDF 75](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=75) | — |
+| 腰带深蹲机 | `belt` | 1 | 2 | 腰带下方的拉索穿过分体站台，连接前方升降滑车。杠铃片从滑车两侧装卸。 | [roguefitness.com](https://www.roguefitness.com/monster-rhino-belt-squat-stand-alone-mg-black) | — |
 | 钟摆深蹲机 / V字深蹲机 | `pendulum` | 2 | 3 | 高位铰点、长摆臂与肩背组件相连，下方为固定踏板。 | [LF / HS · PDF 75](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=75) | — |
 | 西斯深蹲架 | `sissy` | 2 | — | 双踝前有滚筒，小腿后有立垫，底部有防滑站台。 | [titan.fitness](https://titan.fitness/products/scratch-dent-sissy-squat-machine-black) | [原图](https://commons.wikimedia.org/wiki/File:Sissy_squat_machine.jpg) |
 | 罗马尼亚硬拉机 · 挂片式 | `hinge-plate` | 1 | 4 | 活动臂绕后方高轴转动，前端高低两组握把与挂片杆相连。后侧另设存片杆。 | [strengthwarehouseusa.com](https://strengthwarehouseusa.com/products/muscle-d-plv2-deadlift-shrug) | — |
 | 臀腿训练器 | `ghd` | 1 | 2 | 分体拱形髋垫、两层四个踝部滚垫、可调滑座和竖直足挡板。 | [roguefitness.com](https://www.roguefitness.com/rogue-abram-glute-ham-developer-2-0) | — |
 | 卷腹机 · 挂片式 | `crunch-plate` | 1 | 2 | 靠背分为腰垫与活动背垫，手柄位于肩上方，两侧短摆臂装杠铃片。 | [shop.lifefitness.com](https://shop.lifefitness.com/products/hammer-strength-plate-loaded-abdominal-oblique-crunch-1) | — |
 | 卷腹机 · 插片式 | `crunch-pin` | 1 | 2 | 坐姿，肩前双滚垫留出颈部空间，胸前双握把，脚踝钩住下方滚垫。 | [bestsuppliers.com](https://www.bestsuppliers.com/products/jqit5s8ijbyv/professional-new-design-gym-machines-seated-abdominal-crunch-machine-fitness-adjustable-ab-abdominal) · [补图](https://shop.lifefitness.com/products/axiom-series-abdominal) | — |
-| 转体机 · 插片式 | `twist-pin` | 1 | 2 | 胸垫位于旋转座位前方，两手握住胸前竖把。顶架抬高，为头部留空。 | [Life Fitness · PDF 17](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=17) · [补图](https://bestgymequipment.co.uk/products/spirit-rotary-torso) | — |
+| 转体机 · 插片式 | `twist-pin` | 1 | 2 | 胸前有护垫和两根竖握把。座位两侧有夹垫，转座下方延伸出护腿和双脚踏。 | [Life Fitness · PDF 17](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=17) · [补图](https://bestgymequipment.co.uk/products/spirit-rotary-torso) | — |
 | 背伸机 · 挂片式 | `back-plate` | 1 | 2 | 上背大滚垫和低位腰托分开，摆臂另一端为外伸挂片杆。 | [primefitnessusa.com](https://www.primefitnessusa.com/products/plate-loaded-low-back-extension) | — |
 | 背伸机 · 插片式 | `back-pin` | 1 | 2 | 座垫前侧为脚踏，背后下层腰托固定，上层滚垫跟随阻力臂转动。 | [LF / HS · PDF 81](https://www.fitnessbrands.com/wp-content/uploads/2026/04/katalog-lf-hs_en_dub_sd_commercialcatalog_2026_low-res.pdf#page=81) | — |
 
@@ -160,14 +169,14 @@
 | 健身球 | `ball` | 9 | — | 大号充气球，表面有环形压纹，顶部留气塞。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
 | 药球 | `med` | 7 | — | 小直径实心训练球，外层分区防滑，弧形接缝沿球面延伸。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
 | 悬挂带 | `trx` | 51 | 2 | 上端单锚点分出两条可调织带，三角手柄下方各有一条脚环。 | [trxtraining.com](https://www.trxtraining.com/products/home-gym) | — |
-| 吊环 | `rings` | 9 | 2 | 两只木质圆环分开悬挂，独立扁带绕过环顶并配调节扣。 | [roguefitness.com](https://www.roguefitness.com/rogue-wood-rings) | — |
+| 吊环 | `rings` | 9 | 2 | 两只木环等高悬挂，织带分别绕过环顶。上方能看到两条折返带和各自的调节扣。 | [roguefitness.com](https://www.roguefitness.com/rogue-wood-rings) | — |
 | 泡沫轴 | `roller` | 9 | — | 实心高密度泡沫轴，外表平滑，端面封闭。 | [roguefitness.com](https://www.roguefitness.com/rogue-high-density-foam-roller) · [补图](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
 | 筋膜球 | `massage` | 1 | — | 单颗软木筋膜球，颗粒纹理，放大展示。与药球和大型健身球大小不同。 | [sunayoga.co.uk](https://sunayoga.co.uk/products/cork-massage-balls-10cm) | — |
 | 训练棍 | `stick` | 1 | 1 | 长直木杆两端圆滑，无杠铃挂片套筒。 | [decathlon.mt](https://www.decathlon.mt/p/304999-227329-wooden-gym-mobility-bar.html) | — |
 | 滑盘 | `slide` | 3 | — | 成对薄圆盘，一片朝上展示防滑面，另一片翻转展示光滑底。 | [decathlon.co.uk](https://www.decathlon.co.uk/p/mp/dual-sided-gliding-discs/fc2c4ad0-f800-48a7-bfd7-678675204ef3/c1) | — |
 | 卷腕器 | `wrist` | 1 | 2 | 两侧握把共用中心卷筒，扁带末端有挂重扣。 | [roguefitness.com](https://www.roguefitness.com/gb/rogue-wrist-roller-eu) | — |
-| 负重腰带 | `weight` | 2 | — | 承托腰垫两端各装金属环，负重链由交错的椭圆链节连接。 | [roguefitness.com](https://www.roguefitness.com/rogue-dip-belt) | — |
-| 北欧挺固定器 | `nordic` | 2 | — | 低平台上有整块跪垫，末端用可调高度的横滚垫固定脚踝。 | [thetibbros.co.uk](https://thetibbros.co.uk/products/nordic-hamstring-bench) | — |
+| 负重腰带 | `weight` | 2 | — | 链条两端用带锁门的快挂扣，连接到腰垫两端的金属环。 | [roguefitness.com](https://www.roguefitness.com/rogue-dip-belt) | — |
+| 北欧挺固定器 | `nordic` | 1 | — | 低平台上有整块跪垫，末端用可调高度的横滚垫固定脚踝。 | [thetibbros.co.uk](https://thetibbros.co.uk/products/nordic-hamstring-bench) | — |
 | 毛巾 | `towel` | 5 | — | 棉质毛巾部分卷起，侧边露出卷层和缝边。 | [decathlon.hr](https://www.decathlon.hr/p/170251-1736-rucnik-za-fitnes-90-x-50-cm-pamucni-crni.html) | — |
 | 背包 | `bag` | 2 | 3 | 前侧为多层拉链口袋，背侧可见两根肩带和提手。 | [quadrabags.com](https://quadrabags.com/products/qx520-slxr-20-litre-daypack) | — |
 | 跳绳 | `rope` | 2 | 2 | 细绳连接两端可转动的独立手柄，收纳时盘在一起。 | [Life Fitness · PDF 34](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=34) | — |
@@ -193,8 +202,8 @@
 | 椭圆机 | `elliptical` | 1 | 4 | 后部飞轮的曲柄连接脚下长杆，另一端连到前方摇臂，左右脚踏前后错开。 | [Life Fitness · PDF 8](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=8) | [原图](https://commons.wikimedia.org/wiki/File:Gold%27s_Gym_Stride_Trainer_300_Elliptical.JPG) |
 | 垂直攀爬机 | `climber` | 1 | 4 | 倾斜窄立柱上有左右滑动把手和脚踏，腰部另设一对固定扶手。 | [versaclimber.com](https://versaclimber.com/wp-content/uploads/2024/09/TSM_Manual_Sept_2024.pdf) | — |
 | 爬楼机 | `stairs` | 1 | 3 | 多级踏步沿斜面连续排列，两侧是随台阶上扬的固定栏杆。 | [Life Fitness · PDF 8](https://www.lifefitness.com.au/sb-assets/292045577297161/x/cfb4d56763/life-fitness-catalogue-2024-web.pdf#page=8) | [原图](https://commons.wikimedia.org/wiki/File:Stair_stepper.webp) |
-| 弧线滑步机 | `arc` | 1 | 2 | 前置阻力轮、外拱机架，每块踏板由两根平行摆杆从上部悬挂。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/cybex/cybex-products/cybex-r-series-total-body-arc-trainer) | — |
-| 滑雪机 | `ski` | 1 | 2 | 立柱上端分叉，左右各有一根拉绳和握柄，底部是风阻轮与站立板。 | [blkboxfitness.com](https://www.blkboxfitness.com/products/ski-erg-with-floor-stand) | — |
+| 弧线滑步机 | `arc` | 1 | 2 | 踏板由平行摆杆悬挂，前端通过连杆与曲柄带动阻力轮。同侧手柄和踏板一起前移。 | [lifefitness.com](https://www.lifefitness.com/en-us/catalog/cybex/cybex-products/cybex-r-series-total-body-arc-trainer) | — |
+| 滑雪机 | `ski` | 1 | 2 | 站立板前部有短斜撑和风阻轮，后部是完整站立区。顶部双绳分别连接左右握柄。 | [blkboxfitness.com](https://www.blkboxfitness.com/products/ski-erg-with-floor-stand) | — |
 | 泳池 | `pool` | 7 | 10 | 六条泳道、五根分隔浮线，池底有方向标记，起点有出发台，长边设扶梯。 | [archiexpo.com](https://www.archiexpo.com/prod/myrtha-pools/product-52604-2420382.html) | — |
 
 ### 备用机型
