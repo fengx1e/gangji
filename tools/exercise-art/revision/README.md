@@ -113,3 +113,68 @@ python -I -B -X utf8 "$r/visibility.py"
 打开本地 `总览.html`，筛选“下斜凳卡腿”或“双机位”。第二机位只改变观察位置，按动作、肌群、90 帧行程和关节角度与主版配对。它不替代主版，不计入插片和挂片等器材备选。两种机位之间切换时保留视频时间。下斜凳分组也包含沿用原片并复查的动作。网页中的实机链接用于说明结构，模型没有嵌入厂商的图片。
 
 `下斜凳核验.csv` 记录双侧最大接触偏差。`本轮器械参照.csv` 按键列出设备结构来源和改动。`visibility.json` 按帧估算主色可见面积，只用于筛选需要再看的角度。姿势本身可能挡住高亮区域，颜色覆盖面积不能代替动作判断。
+## R4 动作与器械联合复核
+
+本轮对应 1072 个动作的固定目录。旧版发布目录只读，新增动图、原始意见、批次参数、QA、预览页和快照均留在仓库外。总表改名保留旧编号，并在手机端保留旧名称检索。
+
+### 输入与选片
+
+沿用上文的 Python 3.12、Blender 4.5、FFmpeg、Node 24 和只读 V2 工作树。先配置 ART、HANDOFF、BLENDER、V2、AUDIT。以下命令从仓库根目录运行。
+
+```powershell
+$r = 'tools/exercise-art/revision'
+$env:REVISION = Join-Path $env:ART 'revision-4'
+$u = $env:REVISION
+$gear = Join-Path $env:ART 'gear-alignment-r4'
+```
+
+| 本地输入 | 用途 |
+| --- | --- |
+| 旧快照的 manifest.json、sources.json 和 audit-reports | 核对原始文件摘要、报告顺序和需复核的 128 项 |
+| revision-4/queue.json、recipes.json | 选择模板和局部参数，模板源与 Body V3 共用，默认不开启新组件 |
+| revision-4/decisions.json | 按 key 记录 order、tag、decision、reason。original 沿用旧文件，gear 接收器械侧成片，其他 tag 指向批准采用的渲染批次 |
+| revision-4/catalog-updates.json、coordination.json | 更名清单、原始目录、待封存目录和器械侧负责的主版编号 |
+| gear-alignment-r4/coordination.json | 主版、备选、阻力类型及每条成片的来源和摘要 |
+| revision-4/board-notes.json | 按动作 key 记录关键帧、总图选例、高亮复看理由和报告说明 |
+
+定位动作问题时先用定稿步骤和关节轨迹核对。短暂离地、击掌、换手等事件可能落在常规三帧之间。下例只写新的渲染尝试，不自动改变选片。
+
+```powershell
+& $env:BLENDER -b --factory-startup -t 1 --python-exit-code 1 --python "$r/trace_motion.py" -- trace01 gj_0332 --inspect 51 52
+if ($LASTEXITCODE) { throw '轨迹采集失败' }
+python -I -B -X utf8 "$r/run.py" fresh01 check gj_0332 --threads 1
+if ($LASTEXITCODE) { throw '几何检查失败' }
+python -I -B -X utf8 "$r/run.py" fresh02 full gj_0332 --threads 1
+if ($LASTEXITCODE) { throw '成片检查失败' }
+```
+
+渲染过程通过单线程求解骨架，多个动作可用 --jobs 并行。新组件按局部配方启用。行走检查双足接地、交替步数和负重高度。左右换色检查实际材质节点增益和循环接缝。四柱架及卧推组合架按杠铃高度和握点安装，核对托钩、保护臂与杆身。跪姿屈膝范围只在相应的深屈动作进程内调整，接触和穿入限值保持不变。
+
+### 验收与交接
+
+```powershell
+python -I -B -X utf8 "$r/review_snapshot.py" "$u" "$gear"
+if ($LASTEXITCODE) { throw '清单、原片或渲染回执不匹配' }
+python -I -B -X utf8 "$r/review_recheck.py"
+if ($LASTEXITCODE) { throw '逐帧证据或成片复检失败' }
+python -I -B -X utf8 "$r/review_series.py" "$u"
+if ($LASTEXITCODE) { throw '编码检查失败' }
+```
+
+核对 review-128.json、review-all.json 和高亮复看提示。主色面积按实际 360 像素的动图测量，整台器械入镜或某些姿势遮挡目标肌群都会改变像素数。选片变动后重跑上面三步。确认采用的配方会写入 selected-recipes.json，含 family 字段。重新渲染时从 queue.json 取 family，recipes.json 不必重复此字段。
+
+已有快照使用 --verify。首次生成时指定全新目录名，改用 --publish。工具先在相邻临时目录构建并完整解码，成功后才将该目录改为正式名称。新成片或更名均不继承原有的人工确认。
+
+```powershell
+python -I -B -X utf8 "$r/review_snapshot.py" "$u" "$gear" --verify
+if ($LASTEXITCODE) { throw '快照与选片不符' }
+python -I -B -X utf8 "$r/review_board.py" "$u"
+if ($LASTEXITCODE) { throw '本地对照页生成失败' }
+python -I -B -X utf8 -m unittest discover -s "$r" -p 'test_*.py'
+if ($LASTEXITCODE) { throw 'Python 回归测试失败' }
+node --test "$r/dashboard.test.mjs" "$r/review_ui.test.mjs"
+```
+
+双机型目录准备好后，给 review_board.py 追加 --dual 和包含 manifest.json 的目录路径。它会核对所有主版及备选摘要、动作顺序和机型，并为对照页加入器材跳转入口。双机型目录需要客户端已接入机型切换。
+
+直接打开 revision-4/总览.html。页面按同一帧号读取本地无损帧图，使用空格播放、左右方向键逐帧、上下方向键换动作。frames 目录只服务于离线对比。打包时只用通过核验的快照下的 assets 目录，不把预览页、帧图或 QA 数据放进 App。
