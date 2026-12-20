@@ -6,7 +6,17 @@ from series_bands import ease, line, Handles, Legs, RADIUS, SIDES, Vector, Z, ro
 
 def install(ex, recipe, design):
     action = design["rig"]
-    if action == "clam":
+    if action == "chop":
+        from series_bands import X
+
+        def limb(self, k, s, u):
+            axis = rot(-41 + 82 * u, "Z") @ X
+            f = axis.cross(Z)
+            pos = self.shoulders() + recipe.get("span", 0.536) * f - 0.065 * Z + 0.071 * s * axis
+            return self.attach(k, pos, axis * s, f, 0.941 * s * axis - 0.692 * Z - 0.13 * f), axis * s
+
+        Handles.limb = limb
+    elif action == "clam":
         from lateral_floor import Lateral, tilt_sole, bent_leg
 
         old = Lateral.place

@@ -2,9 +2,17 @@
 
 
 def install_series(ex, design, recipe):
+    if recipe.get("cage"):
+        import power_rack
+
+        power_rack.install(ex, recipe)
     if recipe.get("adapter"):
         from refine import adapt
         adapt(ex, recipe, design)
+    if recipe.get("cloth"):
+        import refine_towel
+
+        refine_towel.install(design)
     if recipe.get("fix") == "sun":
         from series_flow import Dog
         base = Dog.configure
@@ -18,10 +26,31 @@ def install_series(ex, design, recipe):
     elif recipe.get("fix") == "turn":
         from series_bells import Split
         base = Split.goblet
+        if recipe.get("shoulder_pole"):
+            from series_bells import Z
+
+            attach = Split.attach
+
+            def rotate_pole(self, side, position, axis, aim, pole, **kw):
+                transverse = (self.joint("upperarm01", "L") - self.joint("upperarm01", "R")).normalized()
+                sagittal = transverse.cross(Z).normalized()
+                pole = transverse * pole[0] - sagittal * pole[1] + Z * pole[2]
+                return attach(self, side, position, axis, aim, pole, **kw)
+
+            Split.attach = rotate_pole
 
         def goblet(self, extend=0, drop=0):
             # Keep the bell centred with enough elbow clearance throughout the turn.
-            base(self, extend+recipe["reach"], drop)
+            if "spread" in recipe:
+                from series_bells import Z
+
+                axis = (self.joint("upperarm01", "L") - self.joint("upperarm01", "R")).normalized()
+                f = axis.cross(Z).normalized()
+                pos = self.shoulders() + f * (0.265 + extend + recipe["reach"]) - Z * (0.002 + drop)
+                self.shared_pose(pos, axis, -Z, f + 0.18 * Z, (recipe["spread"], 0.21, -1))
+            else:
+                base(self, extend + recipe["reach"], drop)
+
         Split.goblet = goblet
     elif recipe.get("fix") == "roller":
         import rollers
@@ -49,6 +78,10 @@ def install_v2(ex, recipe):
     import run_blender
     import series_blender
 
+    if recipe.get("cage"):
+        import power_rack
+
+        power_rack.install(ex, recipe)
     if recipe.get("adapter"):
         from refine import adapt
         adapt(ex, recipe)
@@ -89,6 +122,10 @@ def install_v2(ex, recipe):
                 raise ValueError(poses)
             return control, poses, shadow, side_at
         upper.build = build
+    if recipe.get("balance_cross"):
+        import refine_cross
+
+        refine_cross.install(recipe)
     if "columns" in recipe:
         import cable_station
         cable_station.install(ex, recipe)

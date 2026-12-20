@@ -214,6 +214,8 @@ def install(ex, recipe):
                     tube(self.pf, "Support bracket", [(-0.174, -0.54, height), (-0.174, -0.649, height)], 0.024)
             else:
                 super().construct()
+                if recipe.get("pad_frame"):
+                    support_frame(self)
 
         def outlet(self, side):
             if special:
@@ -228,3 +230,24 @@ def install(ex, recipe):
             return {**(old(points, ids) if old else {}), "carriages": self.carriages, "bridges": self.beams,
                     "leads": {k: run.metrics() for k, run in self.runs.items()}}
     pulley_body.cable_constructor = lambda _: Frame
+
+
+def support_frame(self):
+    """Expose the backing and height adjuster underneath the inclined pad."""
+    from freebody import rot
+
+    frame = rot(30)
+    face = self.chest_pad.location
+    pf = self.pf
+    pf.box(
+        "Chest backplate",
+        (0.227, 0.024, 0.233),
+        face - frame @ Vector((0, 0.043, 0)),
+        (30, 0, 0),
+        mat="frame_mid",
+        bevel=0.009,
+    )
+    center = face - frame @ Vector((0, 0.059, 0.056))
+    mount = center - 0.114 * Z
+    pf.box("Slide sleeve", (0.081, 0.085, 0.128), mount, mat="frame_mid", bevel=0.012)
+    pf.box("Set pin", (0.117, 0.034, 0.026), mount, mat="accent", bevel=0.009)

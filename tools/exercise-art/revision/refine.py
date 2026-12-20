@@ -7,6 +7,8 @@ def adapt(ex, recipe, design=None):
     name = recipe["adapter"]
     if name not in {
         "racks",
+        "power",
+        "station",
         "decline",
         "benches",
         "weights",
@@ -18,6 +20,7 @@ def adapt(ex, recipe, design=None):
         "stretch",
         "elastic",
         "bells",
+        "carry",
         "bars",
         "stride",
         "flow",

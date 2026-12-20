@@ -86,14 +86,23 @@ def install(ex, recipe, design):
     Sling.configure = mounted
     Lean.initialize = initialize
     Lean.place = place
-    install_rings()
-    install_assisted()
+    install_rings(recipe)
+    install_assisted(recipe)
     install_mat()
     install_stretch()
 
 
-def install_rings():
+def install_rings(recipe):
     old_place, old_arms = Rings.place, Rings.arms
+    setup = Rings.initialize
+
+    def initialize(self):
+        setup(self)
+        if self.action == "muscle" and recipe.get("hang"):
+            self.height -= recipe["hang"]
+            self.ring_h -= recipe["hang"]
+
+    Rings.initialize = initialize
 
     def grasp(self, k, s, u):
         if self.action == "muscle":
@@ -110,7 +119,8 @@ def install_rings():
         )
 
     def place(self, u):
-        if self.action not in ("hold", "hang"):
+        muscle = self.action == "muscle" and recipe.get("hang")
+        if self.action not in ("hold", "hang") and not muscle:
             return old_place(self, u)
         old_place(self, 1 if self.action == "hold" else u)
         k = "L"
@@ -119,7 +129,11 @@ def install_rings():
         sh = self.joint("upperarm01", k)
         length = self.p.upper_arm_len + self.p.lower_arm_len - 0.0025 - 0.00065 * u
         dz = sqrt(length * length - (wrist.x - sh.x) ** 2 - (wrist.y - sh.y) ** 2)
-        delta = wrist.z + (-dz if self.action == "hang" else dz) - sh.z
+        delta = wrist.z + (-dz if self.action == "hang" or (muscle and u < 0.5) else dz) - sh.z
+        if muscle:
+            # Only the ends of the motion need full extension. Preserve the
+            # measured ring turnover and the false grip in between.
+            delta = min(0, delta) * (1 - ease(u, 0, 0.175)) if u < 0.5 else max(0, delta) * ease(u, 0.83, 1)
         self.rig.location.z += delta
         for v in self.ankle_targets.values():
             v.z += delta
@@ -185,7 +199,7 @@ def split(self, d):
     self.feet({"L": self.ankles["L"], "R": Vector((-0.132, 0.724, 0.186))}, {"R": 69}, 0.108)
 
 
-def install_assisted():
+def install_assisted(recipe):
     original, old_arms, init = Assisted.place, Assisted.arms, Assisted.initialize
     config = Assisted.configure
 
@@ -256,10 +270,14 @@ def install_assisted():
             extend = ease(u, 0, 0.441)
             twist = ease(u, 0.413, 1)
             self.trunk(
-                (-0.032 - 0.128 * (extend - twist), 0.037, 0.836 - 0.035 * (extend - twist)),
-                roll=-3 - 11 * (extend - twist),
+                (
+                    -0.032 - recipe.get("offset", 0.128) * (extend - twist),
+                    0.037,
+                    0.836 - recipe.get("sink", 0.035) * (extend - twist),
+                ),
+                roll=-3 - recipe.get("lean", 11) * (extend - twist),
                 yaw=11 * twist,
-                twist=36 * twist,
+                twist=recipe.get("sweep", 36) * twist,
             )
             self.feet(self.ankles, {})
         else:
@@ -273,7 +291,11 @@ def install_assisted():
             lateral.z = 0
             lateral.normalize()
             aim = lateral.cross(Z)
-            center = self.shoulders() + aim * (0.325 + 0.162 * extend) - Z * (0.078 - 0.032 * extend)
+            center = (
+                self.shoulders()
+                + aim * (0.325 + recipe.get("reach", 0.162) * extend)
+                - Z * (0.078 - 0.032 * extend)
+            )
             for k, s in SIDES:
                 self.attach(
                     k,

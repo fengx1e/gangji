@@ -58,6 +58,10 @@ def audit(key, folder, recipe):
     result = {"key": key, "name": ex.name, "recipe": recipe, "folder": folder.relative_to(ART).as_posix()}
     from drive_check import check
     result["mechanism"] = check(qa, recipe)
+    if "mix" in recipe:
+        from highlight_mix import verify
+
+        result["max_gain_step"] = verify(qa, recipe["mix"])
     media(folder, key, result)
     screen(qa, result)
     result["peak"] = max(result.pop("primary"))
