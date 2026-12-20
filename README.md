@@ -153,6 +153,8 @@ Android 手机与小米表沿用原包名、签名、备份和计划码。手机
 
 自行构建时，可解压同一版本的鸿蒙 DevEco 工程，将环境变量 `LAIYINGDE_MOTION_ASSETS` 设为解压后的 `entry/src/main/resources/rawfile/phone` 绝对路径。目录应包含 `motions/index.json` 和配套 WebP。Android 和鸿蒙均使用这个变量。
 
+双机型动作包还包含 `motions/variants.json` 和 `motions/plate/`、`motions/pin/` 中的备选演示。保留原目录结构即可。详情页优先显示当前健身房已选的机型，也可以临时切换。仅有主版的动作包仍可使用。生成方法和离线核验见[器材与动作复核](tools/exercise-art/gear-alignment/README.md)。
+
 ## 本地编译
 
 准备 JDK 21、Android SDK 36 / Build Tools 36.0.0、Node.js 24、npm 和 OpenSSL。项目脚本获取小米官方 SDK、编译双包并校验它们使用同一个签名。

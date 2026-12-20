@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' file: data:">
+<title>来硬的 · 器材与动作复核</title>
+<style>
+*{box-sizing:border-box}html{font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;background:#f6f7f9;color:#182538;--dim:#58667a;--blue:#1d51c3;--line:#dfe4ec;--soft:#eef3ff}
+body,h1,h2,h3,p,figure{margin:0}button,input,select{font:inherit;color:inherit;min-width:0}button,select{cursor:pointer}button{border:0;background:transparent;padding:0}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #8aa7ff;outline-offset:2px}a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}svg{vertical-align:middle}
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:19px 30px;background:white;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:13px;align-items:center}.mark{background:var(--blue);border-radius:13px;width:44px;height:44px;display:grid;place-items:center;color:white}.mark svg{width:31px}h1{font-size:20px;letter-spacing:.02em;font-weight:750}.sub{font-size:12px;color:var(--dim);margin-top:1px}header button,.lite,details summary{font-size:13px;font-weight:600;color:var(--blue)}.lite{display:inline-flex;align-items:center;justify-content:center;padding:7px 14px;border-radius:20px;background:var(--soft)}
+.wrap{display:grid;grid-template-columns:310px minmax(0,1fr);gap:26px;max-width:1510px;margin:0 auto;padding:22px 30px 42px}aside{background:white;border-radius:20px;border:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:hidden;position:sticky;top:14px;height:calc(100vh - 126px)}.filter{padding:16px 15px 12px;border-bottom:1px solid var(--line)}.seg{border-radius:14px;background:#edf0f5;padding:4px;display:flex;align-items:stretch;gap:3px}.seg button{flex:1;padding:7px 8px;font-size:13px;border-radius:10px;font-weight:650;color:var(--dim);white-space:nowrap}.seg button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #18294517;color:var(--blue)}.seg button:hover,.entry:hover,.links button:hover,.chip:hover{background:#edf4ff;color:#1543ac}
+.search{display:flex;align-items:center;gap:7px;padding:7px 11px;border-radius:11px;margin:12px 0 10px;background:#f5f6f9;color:#67758d}.search input{flex:1;background:none;border:none;font-size:14px;color:#192a44}.search svg{width:17px}.chips,.links{display:flex;gap:6px;flex-wrap:wrap}.chip,.links button{border-radius:9px;border:1px solid var(--line);padding:5px 9px;font-size:12px;line-height:1.5;color:var(--dim)}.chip[aria-pressed=true]{background:var(--soft);border-color:#c3d5ff;color:var(--blue);font-weight:650}.counter{display:flex;justify-content:space-between;color:var(--dim);font-size:12px;padding:11px 16px 3px}.items{overflow:auto;scrollbar-width:thin;padding:5px 9px 12px}.entry{display:flex;align-items:center;text-align:left;gap:10px;border-radius:12px;width:100%;padding:10px 8px;line-height:1.4}.entry[aria-current=true]{background:#e9efff;color:#164ab9}.entry .thumb{flex:0 0 48px;width:48px;height:48px;object-fit:contain;mix-blend-mode:multiply;border-radius:9px}.entry strong,.entry small{display:block}.entry strong{font-size:14px;font-weight:650}.entry small,.info small{font-size:12px;color:var(--dim);margin-top:4px}.num{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;width:38px;text-align:center;flex-shrink:0}
+main{min-width:0}.eyebrow{font-size:12px;font-weight:650;color:var(--blue);letter-spacing:.03em}.heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:2px 0 14px}h2{font-size:clamp(21px,2vw,29px);line-height:1.4;margin:5px 0;font-weight:750;letter-spacing:-.02em}.id{font:12px/1.5 Consolas,monospace;color:var(--dim);overflow-wrap:anywhere}.flip{display:flex;gap:7px}.flip button{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:white;font-size:20px}.flip button:hover{border-color:var(--blue);color:var(--blue)}
+.card{background:white;border-radius:18px;border:1px solid var(--line);padding:19px 21px;min-width:0}h3{font-size:16px;font-weight:720}.proofs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.proof{padding:14px}.proof h3{font-size:14px}.proof .line,.line{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:35px}.proof .line{min-height:44px;padding:0 3px 10px}.proof .seg{border-radius:11px;padding:3px}.proof .seg button{font-size:12px;padding:4px 10px;border-radius:8px}.plate{background:#f6f6f5;border-radius:12px;display:grid;place-items:center;overflow:hidden;text-decoration:none;min-height:210px}.plate img{display:block;max-height:clamp(236px,37vh,425px);width:100%;aspect-ratio:1;object-fit:contain}.plate img.gear{mix-blend-mode:multiply}.plate .null{color:var(--dim);font-size:14px;text-align:center;padding:34px}.under{margin:11px 2px 0;line-height:1.6;font-size:13px;color:var(--dim);overflow-wrap:anywhere}.under strong{color:#26364e}.pick{margin-bottom:13px;display:flex;gap:9px;align-items:center;flex-wrap:wrap;min-width:0}.pick>label{font-size:13px;color:var(--dim)}select{max-width:100%;background:white;border-radius:10px;padding:7px 10px;border:1px solid #d7deeb;flex:1;min-width:170px;font-weight:600;font-size:14px}
+.tag{font-size:12px;font-weight:650;border-radius:7px;padding:3px 8px;background:var(--soft);color:var(--blue);white-space:nowrap}.tag.ok{color:#10695a;background:#e1f5ee}.tag.warn{color:#995810;background:#fff0d6}.info{font-size:14px}.info p{margin-top:8px;line-height:1.78;overflow-wrap:anywhere}.info p.muted{color:var(--dim)}.info strong{font-weight:700}.links{margin-top:12px}.links button{color:#184fae;border-color:#d1dffa;background:#f7f9ff}.frames{display:inline-block;color:#184f9d;background:#edf3ff;padding:8px 12px;border-radius:12px;font-weight:600;font-size:13px}.checks li{padding:3px 0;line-height:1.65;font-variant-numeric:tabular-nums}.checks ul{padding-left:22px;font-size:14px}.keynotes{color:#234982;background:#edf3ff;border-radius:11px;padding:11px 14px;margin-top:12px;font-size:13px}.keynotes span+span:before{content:' · ';color:#7290bb}details{border-top:1px solid var(--line);margin-top:15px;padding-top:12px}summary{cursor:pointer}footer{font-size:12px;color:var(--dim);margin:14px 4px 0;line-height:1.75}.empty{padding:25px 14px;font-size:14px;color:var(--dim)}dialog{border:1px solid var(--line);padding:24px;border-radius:20px;max-width:min(580px,91vw);box-shadow:0 20px 75px #11172e24;color:inherit}dialog p{margin:11px 0;font-size:14px}dialog::backdrop{background:#14213966}.mobile{display:none}.warnline{background:#ffebce;color:#874807;padding:5px 15px;text-align:center;font-size:13px}
+@media(max-width:1020px){.wrap{grid-template-columns:248px minmax(0,1fr);gap:16px;padding:16px}.card{padding:12px}.proofs{gap:10px}.filter{padding:11px}.seg button{padding:7px 4px}.proof .seg button{padding:4px 6px}.proof .line{flex-wrap:wrap}.entry .thumb{flex-basis:39px;width:39px;height:39px}.chip{padding:4px 7px}}
+@media(max-width:800px){header{padding:13px 15px;gap:8px}.mark{width:36px;height:36px;border-radius:11px}.mark svg{width:26px}.brand{gap:8px}h1{font-size:17px}header .lite{padding:6px 10px;font-size:12px}.sub{font-size:11px}.wrap{display:block;padding:12px}.mobile{display:inline-flex}aside{height:auto;position:static;margin-bottom:15px;border-radius:15px}.filter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;border:0;padding:9px}.chips,.search{grid-column:1/-1}.search{margin:0}aside:not(.open) :is(.search,.chips,.items,.counter){display:none}.items{max-height:42vh}.entry{padding:7px 9px}.heading{margin-bottom:9px}h2{font-size:20px}.pick{gap:7px;margin-bottom:10px}.proof{padding:8px}.proof h3{font-size:13px}.plate{min-height:0;background:#f7f7f7}.plate img{max-height:290px}.under{font-size:12px;margin-top:8px}.proof .line{gap:5px;padding:2px 0 7px}.proof .seg{gap:1px}.proof .seg button{padding:4px 6px;font-size:11px}.flip button{width:31px;height:31px}.proofs{gap:7px}.info{padding:14px}.flip{gap:4px}.null{font-size:12px!important;padding:15px!important}}
+</style></head>
+<body>
+<header><div class="brand"><div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" aria-hidden="true"><path d="M2 16h28M6 10v12M11 6v20m10-20v20m5-16v12"/></svg></div><div><h1>器材与动作复核</h1><p class="sub">来硬的　·　1,072 个动作　/　41 个双机型</p></div></div><button id="help" class="lite">核验范围</button></header>
+<div class="wrap">
+<aside><div class="filter"><nav id="tabs" class="seg" aria-label="核查报告"></nav><button id="menu" class="mobile lite" aria-expanded="false">选条目</button><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.75"/><path d="m15.4 15.4 5.3 5.3"/></svg><input type="search" id="q" aria-label="搜索" placeholder="搜器材、动作、旧名或编号"></label><div class="chips" id="filter"></div></div>
+<div class="counter"><span id="count"></span><span>按报告顺序</span></div><div id="list" class="items"></div></aside>
+<main id="main" aria-live="polite"></main>
+</div><dialog id="dialog"><div class="line"><h3>核验范围</h3><button class="lite" id="done">关闭</button></div><div id="method"></div></dialog>
+<script>
+const db=/*DATABASE*/null
+const $=id=>document.getElementById(id)
+const clean=x=>String(x??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
+const button=(act,value,content,props='')=>'<button type="button" data-'+act+'="'+clean(value)+'" '+props+'>'+content+'</button>'
+const pressed=on=>'aria-pressed="'+Boolean(on)+'"'
+const kind=t=>({plate:'挂片式',pin:'插片式'})[t]||''
+const tags=(text,cls='')=>'<span class="tag '+cls+'">'+clean(text)+'</span>'
+const gear=Object.fromEntries(db.scenes.map(x=>[x.key,x]))
+const problems=Object.fromEntries(db.motions.map(x=>[x.key,x]))
+let tab='scenes', mode='all', focus='', selected='', view='front', version='current', subset=[]
+const primary=k=>'assets/motions/'+k+'.webp'
+const graphic=(s,which='front')=>which.startsWith('prior')?'audit/before/'+s.key+(which==='priorSide'?'-side':'')+'.webp':'audit/models/'+s.key+(which==='side'?'-side':'')+s.ext
+const demo=(k,t)=>t===db.media[k]?.other && t?'assets/motions/'+t+'/'+k+'.webp':primary(k)
+const old=k=>db.media[k].changed?'audit/previous/'+k+'.webp':primary(k)
+const photo=(url,alt,type='')=>'<a class="plate" href="'+clean(url)+'" target="_blank" rel="noopener" title="打开原图"><img class="'+type+'" src="'+clean(url)+'" alt="'+clean(alt)+'"></a>'
+const indexName=k=>[k,db.media[k]?.name,db.media[k]?.oldName].join(' ')
+const ar=()=>tab==='scenes'
+const choices=()=>ar()?[
+  ['all','全部',()=>true],['issue','器材疑点',x=>x.issue],['match','匹配疑点',x=>x.match],['updated','有更新',x=>x.updated],
+  ['double','可切换机型',x=>x.media.some(k=>db.media[k].other)],['parked','备用',x=>x.state==='备用']
+]:[
+  ['all','全部',()=>true],['critical','严重',x=>x.level==='严重'],['linked','关联 01',x=>db.media[x.key].in01],
+  ['new','更新演示',x=>db.media[x.key].changed],['same','沿用原片',x=>!db.media[x.key].changed],['renamed','更名',x=>db.media[x.key].name!==db.media[x.key].oldName]
+]
+function rebuild(){
+  $('tabs').innerHTML=button('tab','scenes','器材 131',pressed(ar()))+button('tab','motions','动作 128',pressed(!ar()))
+  const data=db[tab]
+  const groups=choices()
+  $('filter').innerHTML=groups.map(([id,n,ok])=>button('filter',id,n+' '+data.filter(ok).length,'class="chip" '+pressed(mode===id))).join('')
+  const q=$('q').value.trim().toLowerCase()
+  subset=data.filter(groups.find(x=>x[0]===mode)[2]).filter(x=>{
+    if(!q)return true
+    const fields=ar()?[x.key,x.title,x.id,...x.media.map(indexName),...x.removed.map(indexName)]:[indexName(x.key),...db.media[x.key].gear.map(k=>gear[k].title)]
+    return fields.concat(String(x.num)).join(' ').toLowerCase().includes(q)
+  })
+  if(!subset.find(s=>s.key===focus)) reset(subset[0]?.key||'')
+  $('count').textContent='共 '+subset.length+' 项'
+  $('list').innerHTML=subset.map(item=>{
+    const x=db.media[item.key]
+    const name=ar()?item.title:x.name
+    const sub=ar()?[item.camera?'调整机位':item.updated?'已调整':item.state,item.match?'匹配复核':'',item.media.length?item.media.length+' 个动作':''].filter(Boolean).join(' · '):
+      item.level+' · '+(x.changed?'更新演示':x.name!==x.oldName?'调整名称':'保留原片')
+    const stamp=ar()?'<img class="thumb" loading="lazy" alt="" src="'+graphic(item)+'">':'<span class="num">'+String(item.num).padStart(3,'0')+'</span>'
+    return button('entry',item.key,stamp+'<span><strong>'+clean(name)+'</strong><small>'+clean(sub)+'</small></span>','class="entry" aria-current="'+(item.key===focus)+'"')
+  }).join('')||'<p class="empty">没有匹配项，试试其他名称。</p>'
+  detail()
+}
+function reset(key,action=''){
+  focus=key
+  selected=action || (ar()?gear[key]?.media[0]:key) || ''
+  view='front';version='current'
+}
+function go(key,action=''){
+  reset(key,action)
+  if(!subset.some(x=>x.key===key)){
+    mode='all';$('q').value='';rebuild()
+  }else{
+    for(const el of $('list').children)el.setAttribute('aria-current',String(el.dataset.entry===key))
+    detail()
+  }
+  document.querySelector('.entry[aria-current="true"]')?.scrollIntoView({block:'nearest'})
+  menu(false)
+  if(innerWidth<800||scrollY>90)scrollTo(0,0)
+}
+function jump(type,key,action=''){
+  tab=type;mode='all';$('q').value='';reset(key,action);rebuild();go(key,action)
+}
+function menu(open){
+  document.querySelector('aside').classList.toggle('open',open)
+  $('menu').setAttribute('aria-expanded',String(open))
+  $('menu').textContent=open?'收起':'选条目'
+}
+function heading(id,name,key,extras=''){
+  return '<div class="heading"><div><div class="eyebrow">'+id+'　'+extras+'</div><h2>'+clean(name)+'</h2><div class="id">'+clean(key)+'</div></div><div class="flip">'+button('jump',-1,'‹','aria-label="上一项"')+button('jump',1,'›','aria-label="下一项"')+'</div></div>'
+}
+function proof(title,controls,pic,note){
+  return '<figure class="proof card"><div class="line"><h3>'+clean(title)+'</h3>'+controls+'</div>'+pic+'<figcaption class="under">'+note+'</figcaption></figure>'
+}
+function metrics(s,k){
+  const trace=db.media[k]?.traces?.[s.kind]
+  if(!trace)return ''
+  const range=typeof trace.stroke_mm==='number'?trace.stroke_mm:Math.max(...Object.values(trace.stroke_mm))
+  const list=['动画 '+trace.frames+' 帧','有效负重行程 '+range.toFixed(1)+' mm']
+  if(trace.torso_travel_deg)list.push('回伸 '+trace.torso_travel_deg+'°')
+  else if(trace.joint)list.push(({elbow_L:'屈肘',knee_L:'屈膝',hip_abd_L:'髋外展'})[trace.joint]+'角 '+trace.from_deg+'° → '+trace.to_deg+'°')
+  if(trace.L_peak)list.push('左右峰值在第 '+trace.L_peak+'、'+trace.R_peak+' 帧')
+  if(!db.media[k]?.other)list.push('限定'+kind(s.kind))
+  if(trace.starts_loaded)list.push('从负重抬高位开始')
+  return '<div class="keynotes">'+list.map(t=>'<span>'+clean(t)+'</span>').join('')+'</div>'
+}
+function selector(s){
+  if(!s.media.length)return ''
+  return '<div class="pick"><label for="select">对应动作</label><select id="select">'+s.media.map(k=>'<option value="'+k+'" '+(selected===k?'selected':'')+'>'+clean(db.media[k].name)+'</option>').join('')+'</select>'+
+    (problems[selected]?button('motion',selected,'查看 02 复核','class="lite"'):'')+'</div>'
+}
+function frames(k){
+  const x=db.media[k]
+  if(!db.meta.player||!x)return ''
+  const link=(pair,text)=>'<a class="frames" href="../revision-4/总览.html#key='+encodeURIComponent(k)+(pair?'&amp;variant':'')+'" rel="noopener" target="_blank">'+text+' ↗</a>'
+  const items=(x.decision?link(false,'逐帧看新旧主版'):'')+(x.other?link(true,'逐帧看两种机型'):'')
+  return items?'<div class="links">'+items+'</div>':''
+}
+function gearView(s){
+  const k=selected,x=db.media[k],tag=x?.primary===s.kind?'主版':x?.other===s.kind?'备选':''
+  const views=[['front','主图'],['side','侧面']].concat(s.prior?[['prior','旧主图'],['priorSide','旧侧面']]:[])
+  const controls='<div class="seg">'+views.map(([code,n])=>button('view',code,n,pressed(view===code))).join('')+'</div>'
+  const actions=x?.changed||tag==='备选'?'<div class="seg">'+button('version','current','本版',pressed(version==='current'))+button('version','old','R3 主版',pressed(version==='old'))+'</div>':''
+  const change=version==='old'?'R3 仅显示当时打包的主版':x?.optional||[kind(s.kind),tag,tag==='备选'?'随场地切换':x?.changed?'已更新':'沿用原片'].filter(Boolean).join(' · ')
+  const other=x?.other&&x.gear.find(code=>gear[code].kind&&gear[code].kind!==s.kind&&gear[code].id===s.id)
+  const choose=other?button('gear',other,'对照'+kind(gear[other].kind),'class="lite"'):''
+  const excluded=s.removed.map(id=>'<p><strong>解除必需关联</strong>　<a target="_blank" rel="noopener" href="'+clean(primary(id))+'">'+clean(db.media[id].name)+' ↗</a>　'+clean(db.media[id].optional)+'</p>'+frames(id)).join('')
+  const ref=/^https?:\/\//.test(s.link)?'<a href="'+clean(s.link)+'" rel="noopener noreferrer" target="_blank">实物参考 ↗</a>':''
+  const active=s.state==='备用'?'总表没有适用动作，未开放登记。':'只用于区分挂片与插片结构。'
+  const relation=s.match?'01 提出器材与动画不符':s.issue?'01 提出器材结构问题':'按当前总表核对'
+  const updated=s.camera?'调整机位':s.updated?'已调整模型':s.state==='备用'?'备用机型':'保留模型'
+  const left=proof('器材图',controls,photo(graphic(s,view),s.title,'gear'),clean(view.startsWith('prior')?'上次交付的器材图，用于比较差异。':s.guide))
+  const right=x?proof('动作演示',actions,photo(version==='old'?old(k):demo(k,s.kind),x.name),'<strong>'+clean(version==='old'?x.oldName:x.name)+'</strong><br>'+clean(change)):
+    proof('对应动作','', '<div class="plate"><div class="null">'+clean(active)+'</div></div>',clean(s.state))
+  return heading('01　/　'+String(s.num).padStart(3,'0'),s.title,s.key,tags(updated,s.updated?'ok':''))+
+    selector(s)+'<div class="proofs">'+left+right+'</div><section class="card info"><div class="line"><h3>复核结论</h3>'+choose+'</div>'+
+    (s.fix?'<p>'+clean(s.fix)+'</p>':'')+(s.note?'<p>'+clean(s.note)+'</p>':'')+
+    (!s.note&&!s.fix?'<p>'+clean(s.media.length?'保留现有实物参照和器材登记，按总表列出可用动作。':active)+'</p>':'')+
+    excluded+(x?.finding?'<p><strong>'+clean(x.name)+'</strong>　'+clean(x.finding)+'</p>':'')+
+    (version==='current'?metrics(s,k):'')+frames(k)+
+    (s.tests.length?'<details class="checks"><summary>查看结构测量 · '+s.tests.length+' 项</summary><ul>'+s.tests.map(t=>'<li>'+clean(t)+'</li>').join('')+'</ul><small>间隙按模型中指定部件的包围框逐点估算。只反映已检查的部件与行程。</small></details>':'')+
+    '<details><summary>'+relation+' · 查看原始意见</summary>'+
+    (s.issue?'<p><strong>器材自身　</strong>'+clean(s.issue)+'</p>':'')+'<p>'+clean(s.reason||'未反馈匹配问题。')+'</p></details>'+
+    '<div class="line" style="margin-top:9px"><small>'+s.media.length+' 个关联动作　'+(s.issue?'原评估为'+clean(s.level):'')+'</small>'+ref+'</div></section>'
+}
+function motionView(s){
+  const key=s.key,x=db.media[key],decision=s.decision,changed=x.changed
+  const title=changed?'更新演示':x.name!==x.oldName?'更名并沿用原片':'复核保留'
+  const caption=changed?'已替换动画':'保留原动画'
+  const related=x.gear.map(k=>button('gear',k,clean(gear[k].title)+' ↗')).join('')
+  const proofA=proof('R3 主版',tags('原评估 · '+s.level,'warn'),photo(old(key),x.oldName),clean(x.oldName))
+  const proofB=proof('本版',tags(caption,'ok'),photo(primary(key),x.name),clean(x.name)+(x.primary?'　·　'+kind(x.primary):''))
+  return heading('02　/　'+String(s.num).padStart(3,'0'),x.name,key,tags(title,'ok'))+
+    '<div class="proofs">'+proofA+proofB+'</div><section class="card info"><div class="line"><h3>复核结论</h3>'+
+    tags(({展示:'视角与呈现',动作:'动作修正',保留:'复核保留',更名:'名称调整',器械:'器械修正'})[decision.decision]||'复核')+'</div>'+
+    '<p>'+clean(decision.reason||'等待逐项结论')+'</p>'+
+    (x.name!==x.oldName?'<p>原名「'+clean(x.oldName)+'」可用于搜索，动作编号保持不变。</p>':'')+
+    (decision.qa?'<div class="keynotes">'+decision.qa.frames+' 帧 · 已核对动作循环与画面文件</div>':'')+
+    frames(key)+(related?'<div class="links">'+related+'</div>':'')+
+    '<details open><summary>02 原始意见 · '+clean(s.tags.join('、'))+'</summary><p class="muted">'+clean(s.problem)+'</p></details></section>'
+}
+function detail(){
+  if(!focus){$('main').innerHTML='<p class="empty">清空搜索或更换筛选条件后继续查看。</p>';return}
+  $('main').innerHTML=(ar()?gearView(gear[focus]):motionView(problems[focus]))+
+    '<footer>点图查看原文件。设备外观和支点位置可能因厂商而异。演示仅供识别动作与机型，实物调节以具体机型说明为准。</footer>'
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button')
+  if(!el)return
+  const d=el.dataset
+  if(d.tab){if(d.tab!==tab)jump(d.tab,d.tab==='scenes'?'seatcalf-plate':db.motions[0].key);return}
+  if(d.filter){mode=d.filter;rebuild();$('list').scrollTop=0;return}
+  if(d.entry){go(d.entry);return}
+  if(d.view){view=d.view;detail();return}
+  if(d.version){version=d.version;detail();return}
+  if(d.motion){jump('motions',d.motion);return}
+  if(d.gear){jump('scenes',d.gear,selected);return}
+  if(d.jump){
+    const idx=subset.findIndex(x=>x.key===focus)
+    go(subset[(idx+Number(d.jump)+subset.length)%subset.length].key)
+  }
+})
+$('q').addEventListener('input',()=>{rebuild();$('list').scrollTop=0})
+$('main').addEventListener('change',e=>{
+  if(e.target.id==='select'){selected=e.target.value;version='current';detail()}
+})
+$('menu').onclick=()=>menu($('menu').getAttribute('aria-expanded')!=='true')
+$('help').onclick=()=>$('dialog').showModal()
+$('done').onclick=()=>$('dialog').close()
+const m=db.meta
+$('method').innerHTML='<p><b>器材</b>　131 份 Blender 场景含 125 款在用设备、2 张配重特写和 4 款备用。19 条结构疑点与 35 条匹配疑点有重叠。33 份更新的场景按各自结构检查关键部位，其中 2 份只调整机位，运动间隙为离散采样结果。</p>'+
+  '<p><b>关联</b>　按编号关联 '+m.pairs+' 组器材与动作，涉及 '+m.linked+' 个动作。01 的 35 组匹配问题涉及 '+m.coverage+' 个不同动作，有 '+m.overlap+' 个也在 02 的复核范围内。</p>'+
+  '<p><b>演示</b>　主版 1,072 条，较 R3 更新 '+m.replaced+' 条。41 个动作另有第二种机型，共用动作编号。配重类 104 段动画逐帧检查负重行程与方向。页面仅按场地类型与训练功能对齐，厂商、塔数和转轴位置可能不同。</p>'+
+  '<p><b>审核状态</b>　02 复核覆盖原报告提出疑点的 128 项。原有人工通过标记保留 '+m.approved+' 条，本次复核未改写人工投票。</p>'+
+  (m.draft?'':'<p><a href="audit/01-器材动作匹配明细.csv" download>下载 01 匹配明细（158 组）</a></p>')+
+  '<p><a href="audit/relations.json">逐项记录</a>　<a href="audit/travel.json">结构检查</a>　<a href="drive-traces.json">负重行程</a></p>'
+if(m.draft)document.body.insertAdjacentHTML('afterbegin','<div class="warnline">交互验证样本 · 非最终选片</div>')
+function openLink(){
+  const args=new URLSearchParams(location.hash.slice(1))
+  const id=args.get('key'), model=args.get('gear')
+  const x=Object.hasOwn(db.media,id)?db.media[id]:null
+  if(Object.hasOwn(gear,model))return jump('scenes',model,gear[model].media.includes(id)?id:'')
+  if(!x)return
+  if(x.flagged&&!args.has('variant'))return jump('motions',id)
+  const active=x.gear.find(k=>gear[k].kind===x.primary)||x.gear[0]
+  if(active)return jump('scenes',active,id)
+  if(id==='eccentric-nordic-assisted')jump('scenes','nordic')
+}
+rebuild()
+window.addEventListener('hashchange',openLink)
+openLink()
+</script></body></html>
