@@ -14,6 +14,16 @@ const { create } = require('../../main/assets/i18n.js');
 const names = Object.fromEntries(catalog.window.EXERCISE_LIST.filter(x => x.en).map(x => [x.n, x.en]));
 const { t } = create(box.window.GANGJI_EN, names);
 
+test('machine demos and equipment cues distinguish the two resistance types', () => {
+  const guide = { window: {} };
+  vm.runInNewContext(fs.readFileSync(new URL('gear-guide.js', assets), 'utf8'), guide);
+  assert.match(t(guide.window.GangjiGearGuide.twist), /only selectorized/i);
+  assert.equal(t('切换演示机型'), 'Switch demo machine type');
+  assert.match(t('该演示暂不可用，已显示挂片式演示'), /Plate-loaded/);
+  assert.match(t('该演示暂不可用，已显示插片式演示'), /Selectorized/);
+  assert.doesNotMatch(t('演示暂不可用，可查看下方动作要领'), /[㐀-鿿]/);
+});
+
 test('whole strings with numbers', () => {
   assert.equal(t('5 个动作 · 18 组 · 开练 ›'), '5 exercises · 18 sets · Start ›');
   assert.equal(t('休息 90 秒'), 'Rest 90 s');
