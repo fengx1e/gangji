@@ -19,16 +19,18 @@ public final class TrainingWidget extends AppWidgetProvider {
     }
     static void update(Context context, WorkoutStore store, Workout w) {
         try {
+            PlanWidget.updateAll(context,store.templates());
             AppWidgetManager manager=AppWidgetManager.getInstance(context);
             ComponentName name=new ComponentName(context,TrainingWidget.class);
             if(manager==null||manager.getAppWidgetIds(name).length==0)return;
+            Lang lang=Lang.of(context);
             WidgetSummary summary = WidgetSummary.read(LocalDate.now(), ZoneId.systemDefault(),
                     new PersonalData(context).tools().optJSONObject("schedule"), store.templates(), store.history());
-            String action = w.active() ? context.getString(R.string.widget_continue)
-                    : summary.next() == null ? context.getString(R.string.widget_plans)
-                    : context.getString(R.string.widget_next, summary.next());
+            String action = w.active() ? lang.t("继续训练 ›")
+                    : summary.next() == null ? lang.t("查看计划")
+                    : lang.t("下一练 · ") + summary.next();
             RemoteViews view=new RemoteViews(context.getPackageName(),R.layout.training_widget);
-            view.setTextViewText(R.id.widget_count,context.getString(R.string.widget_week,summary.count()));
+            view.setTextViewText(R.id.widget_count,lang.t("来硬的 · 本周 "+summary.count()+" 次"));
             view.setTextViewText(R.id.widget_action,action);
             Intent open=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(WorkoutNotification.OPEN_WORKOUT,w.active());

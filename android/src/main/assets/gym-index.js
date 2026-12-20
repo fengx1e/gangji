@@ -97,6 +97,21 @@ window.GangjiGymIndex = (() => {
     return ex=>!ex.custom && !!options.get(ex.k)?.some(path=>path.every(id=>
       have.has(id) && (!weighted.has(id) || compatible(ex.k,gym.loading?.[id]))));
   }
+  // Equipment a gym lacks for an exercise, from its cheapest way to do it: [] when it fits, null when unknown.
+  function lacking(gym, key) {
+    if (!gym) return [];
+    const paths = options.get(key);
+    if (!paths) return null;
+    const have = new Set(gym.equipment);
+    if (have.has('incline')) have.add('bench');
+    if (have.has('bb')) have.add('plate');
+    let best = null;
+    for (const path of paths) {
+      const miss = path.filter(id=>!have.has(id) || (weighted.has(id) && !compatible(key,gym.loading?.[id])));
+      if (!best || miss.length < best.length) best = miss;
+    }
+    return (best || []).map(id=>labels[id] + (have.has(id) ? '（' + styles[needsType.get(key)] + '）' : ''));
+  }
   const base = catalog.filter(filter({equipment:[]})).length;
   function coverage(gym) {
     const matched = catalog.filter(filter(gym)).length;
@@ -123,6 +138,6 @@ window.GangjiGymIndex = (() => {
       return withKind(station.title,['两用',kind(selected[0])].filter(Boolean).join(' · '));
     });
   }
-  return {stations, owner, labels, styles, searchKey, searchText, requirements, options, needsType, weighted, types, actions,
+  return {stations, owner, labels, styles, searchKey, searchText, requirements, options, needsType, weighted, types, actions, lacking,
     others, filter, coverage, names};
 })();

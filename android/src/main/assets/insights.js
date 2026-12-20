@@ -183,7 +183,30 @@
     } else {
       html += empty('这段时间还没有训练。');
     }
-    return html + recordsCard(list) + '</div>';
+    return html + strengthCard(list) + recordsCard(list) + '</div>';
+  }
+
+  /** Main lifts against bodyweight standards; bands read as names and a marker on a scale, never by color alone. */
+  function strengthCard(list) {
+    const C = window.GangjiCoach;
+    if (!C || !C.strength) return '';
+    const bw = Number(personal().latest && personal().latest.weight) || 0;
+    const rows = C.strength(list, S, bw, sex(), Date.now(), 180);
+    if (!rows.length) return '';
+    const value = r => r.reps ? r.value + ' 次' : '1RM ≈ ' + kgText(r.value) + ' kg' + (r.ratio ? ' · ' + r.ratio + '× 体重' : '');
+    const line = r => {
+      if (r.level == null) return '<span class="profile-note">记录体重后显示等级</span>';
+      const name = r.level ? C.LEVELS[r.level - 1] : '未到入门';
+      return '<div class="ins-sl-scale" aria-hidden="true">' + (r.level ? '<i style="left:' + Math.round(r.pos * 100) + '%"></i>' : '') +
+          C.LEVELS.map(n => '<span>' + n + '</span>').join('') + '</div>' +
+        '<div class="ins-sl-foot"><b>' + name + '</b>' + (r.next ? '<span>距「' + r.next.name + '」还差 ' +
+          (r.reps ? r.need + ' 次' : kgText(r.need) + ' kg') + '</span>' : '<span>已到最高一档</span>') + '</div>';
+    };
+    return '<section class="card ins-sl"><div class="ins-card-head"><h2>力量水平</h2><span class="profile-note">' +
+        (bw ? '体重 ' + kgText(bw) + ' kg · ' : '') + (sex() === 'female' ? '女性' : '男性') + '标准</span></div>' +
+      rows.map(r => '<div class="ins-sl-row"><button type="button" class="ins-sl-name" data-act="insExercise" data-key="' + esc(r.key) + '">' +
+        '<b>' + esc(r.name) + '</b><span class="tabular">' + value(r) + '</span></button>' + line(r) + '</div>').join('') +
+      '<p class="profile-note">按近半年最好的一组估算 1RM，与体重相比分五档；引体向上按单组最多次数。只是大致参考，不同标准之间会有出入。</p></section>';
   }
 
   function reportsPage() {

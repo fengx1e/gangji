@@ -64,6 +64,18 @@ final class Workout {
         if (source.has("load") && !source.optString("load").isEmpty() && !isLoad(source.optString("load"))) return false;
         return true;
     }
+    /**
+     * The user's own progression rule for a plan move: hold (never change), or linear / double with the kg added on
+     * success, the failed sessions in a row before a reduction (1–5) and that reduction in percent (5–30).
+     */
+    static boolean validRule(String rule) {
+        if ("hold".equals(rule)) return true;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(linear|double):(\\d{1,2}(?:\\.\\d{1,2})?):([1-5]):(\\d{1,2})").matcher(rule);
+        if (!m.matches()) return false;
+        double step = Double.parseDouble(m.group(2));
+        int drop = Integer.parseInt(m.group(4));
+        return step >= 0.25 && step <= 50 && drop >= 5 && drop <= 30;
+    }
     static void copyMeta(JSONObject from, JSONObject to) {
         if (from == null || to == null) return;
         String log = from.optString("log");
@@ -75,6 +87,7 @@ final class Workout {
         if (from.optString("alternate").matches("[a-z][a-z0-9_-]{0,63}"))
             Wire.put(to, "alternate", from.optString("alternate"));
         if(from.optString("circuit").matches("[a-z0-9_-]{1,32}")) Wire.put(to,"circuit",from.optString("circuit"));
+        if(validRule(from.optString("rule"))) Wire.put(to,"rule",from.optString("rule"));
 
         if (from.optInt("rest",-1)>=0 && from.optInt("rest")<=900) Wire.put(to,"rest",from.optInt("rest"));
     }

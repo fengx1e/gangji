@@ -1,0 +1,9 @@
+<resources>
+    <!-- Picker names follow the system language; the widgets' own text follows the language chosen in the app. -->
+    <string name="widget_title">Laiyingde · this week</string>
+    <string name="widget_plans">View plans</string>
+    <string name="plan_widget_label">Start a chosen plan</string>
+    <string name="plan_widget_start">Start ›</string>
+    <string name="plan_widget_description">Pick a plan, then one tap starts it</string>
+    <string name="training_widget_label">This week\'s training</string>
+</resources>

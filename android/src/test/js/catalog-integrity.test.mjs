@@ -32,10 +32,14 @@ test('mobile course library and independent watch use current IDs and names',()=
   const tools={
     ctx:{resolve:k=>active.get(k),meta:x=>({log:x.lt||'weight_reps'}),draft:p=>{draft=p;}},
     model:()=>({personal:{},templates:[]}), set:(key,fn)=>routes.set(key,fn),slot(){},close(){},
-    show(){},btn(){return '';},note(){return '';}
+    show(){},btn(){return '';},note(){return '';},row(){return '';},select(){return '';},esc:s=>s,prefs:()=>({}),save(){},send(){}
   };
+  const programs={},coach={};
+  runInNewContext(source('programs'),{window:programs});
+  runInNewContext(source('coach'),{window:coach});
   runInNewContext(source('planning'),{
-    GangjiTools:{register:fn=>fn(tools)},GangjiGyms:{filter:()=>()=>true,current:()=>null}
+    GangjiTools:{register:fn=>fn(tools)},GangjiGyms:{filter:()=>()=>true,current:()=>null},GangjiCoach:coach.GangjiCoach,
+    window:{GangjiPrograms:programs.GangjiPrograms,strengthClipboard(){}}
   });
   const verify=g=>assert.equal(active.get(g.key)?.n,g.name,g.key);
   routes.get('presets')();
@@ -43,6 +47,25 @@ test('mobile course library and independent watch use current IDs and names',()=
     routes.get('preset')(i);
     assert.equal(draft.moves.length,3);
     draft.moves.forEach(verify);
+  }
+  const C=coach.GangjiCoach,ids=new Set();
+  assert.ok(programs.GangjiPrograms.list.length>=25);
+  for(const pg of programs.GangjiPrograms.list){
+    assert.equal(ids.has(pg.id),false,pg.id);ids.add(pg.id);
+    for(const [k,v] of Object.entries(programs.GangjiPrograms.FILTERS))assert.ok(v.includes(pg[k]),pg.id+' '+k);
+    for(const [key,rule] of Object.entries(pg.rules||{})){
+      assert.notEqual(C.parseRule(rule).kind,'auto',pg.id+' '+key);
+      assert.ok(pg.plans.some(d=>d[1].some(m=>m[0]===key)),pg.id+' rule for a move it does not use: '+key);
+    }
+    pg.plans.forEach((day,i)=>{
+      routes.get('programDay')(pg.id+':'+i);
+      draft.moves.forEach(verify);
+      // Every day fits the phone's limits and takes a sensible time.
+      assert.ok(draft.moves.length<=24&&draft.moves.every(g=>g.sets.length<=30),pg.id+' '+i);
+      const min=C.estimate(draft)/60;
+      assert.ok(min>=15&&min<=95,pg.id+' '+day[0]+' '+Math.round(min)+' 分钟');
+      if(day[2]?.circuit)assert.equal(draft.moves.filter(g=>g.circuit).length,day[2].circuit);
+    });
   }
   start('fixture',Date.now()).moves.forEach(verify);
 });

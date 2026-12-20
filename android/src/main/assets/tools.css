@@ -29,12 +29,37 @@
 .tool-set .tool-link,.ex-card [data-tool=target]{background:none;color:var(--muted);padding:4px 6px;font-size:12px}
 .tool-set:empty{display:none}
 .tool-note:empty{display:none}
+/* Something the user must read before confirming: accent text with a rule, not a warning colour. */
+.tool-note.tool-warn{color:var(--ink);font-weight:600;border-left:3px solid var(--accent);padding-left:9px}
 
 .year-map{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .dates{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .dates button{min-height:34px;background:var(--surface-2);color:var(--ink-soft);border:none;border-radius:9px}
 .dates .trained{background:var(--accent);color:var(--accent-ink);background:color-mix(in srgb,var(--accent) calc(54% + var(--shade) * .46),var(--surface-2))}
 .tpl-card>.tool-link{margin-top:6px;background:transparent;color:var(--muted)}
+
+/* 课表库: each day of a program, an open button and its moves */
+.pg-day{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center}
+.pg-day .tool-link{white-space:nowrap}
+.pg-day .tool-note{margin:0}
+.tool-hint{color:var(--accent)!important}
+
+/* 训练中实时肌群 */
+.live-muscles{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 2px;padding:8px 12px;border:1px solid var(--border);
+  border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.lm-figs{display:flex;gap:4px;flex:0 0 auto}
+.body-map.lm-mini{height:58px}
+.body-map.lm-big{height:250px}
+.lm-text{display:flex;flex-direction:column;min-width:0;flex:1}
+.lm-text b{font-size:13px;color:var(--ink-strong)}
+.lm-text small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm-go{color:var(--muted)}
+.lm-seg{margin-bottom:12px}
+
+/* 帮我挑一套 */
+.tool-primary-link{display:block;width:100%;margin:4px 0 10px;padding:12px;font-size:14px;font-weight:700;color:var(--accent)}
+.quiz-why{margin:6px 0 8px;padding-left:18px;font-size:12px;color:var(--muted);line-height:1.6}
+.quiz-best{border-left:3px solid var(--accent);padding-left:10px}
 
 /* Progression review */
 .pg-plan,.pg-title,.pg-pair { display:flex; align-items:center; justify-content:space-between; gap:10px; }

@@ -96,10 +96,10 @@ final class WorkoutStore extends SQLiteOpenHelper {
             try (Cursor rows = db.rawQuery("SELECT value FROM templates WHERE id = ?", new String[]{String.valueOf(id)})) {
                 if (rows.moveToFirst()) {
                     JSONObject old = new JSONObject(rows.getString(0));
-                    if (old.has("position")) {
-                        template = new JSONObject(template.toString());
-                        Wire.put(template, "position", old.optInt("position"));
-                    }
+                    if (old.has("position") || old.has("cycle")) template = new JSONObject(template.toString());
+                    if (old.has("position")) Wire.put(template, "position", old.optInt("position"));
+                    // A finished workout knows nothing of the plan's weeks; keep them.
+                    if (old.has("cycle") && !template.has("cycle")) Wire.put(template, "cycle", old.optJSONObject("cycle"));
                 }
             } catch (JSONException e) { throw new IllegalStateException(e); }
         }
@@ -221,18 +221,27 @@ final class WorkoutStore extends SQLiteOpenHelper {
 
     /** Adds restored workouts and plans in one transaction; existing sessions are left alone. */
     int restore(List<Workout> history, List<JSONObject> templates) {
+        return restore(new Backup.Restore(history, templates, new JSONObject(), 0));
+    }
+
+    /** Plans first, so each restored workout can point at the id its plan got on this phone. */
+    int restore(Backup.Restore restore) {
         SQLiteDatabase db = getWritableDatabase();
         int added = 0;
         db.beginTransaction();
         try {
-            for (Workout record : history) {
+            List<Long> ids = new java.util.ArrayList<>();
+            for (JSONObject template : restore.templates()) ids.add(saveTemplate(db, template));
+            java.util.Map<String, Long> links = Backup.relink(restore, ids);
+            for (Workout record : restore.history()) {
+                Long plan = links.get(record.session);
+                if (plan != null) record.templateId = plan;
                 ContentValues row = new ContentValues();
                 row.put("session", record.session);
                 row.put("ended", record.endedAt);
                 row.put("value", record.json().toString());
                 if (db.insertWithOnConflict("history", null, row, SQLiteDatabase.CONFLICT_IGNORE) != -1) added++;
             }
-            for (JSONObject template : templates) saveTemplate(db, template);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();

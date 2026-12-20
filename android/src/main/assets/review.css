@@ -15,7 +15,8 @@
 }
 .review-preview { overflow:hidden; }
 .review-preview textarea { flex:1 1 0; min-height:0; resize:none; line-height:1.7; }
-.review-buttons { display:flex; gap:10px; }
+.review-buttons { display:flex; flex-wrap:wrap; gap:10px; }
+#review-share { flex-basis:100%; }
 .review-buttons .btn-primary { flex:1; }
 .review-shortcut { width:100%; text-align:left; margin:0 0 12px; display:flex; justify-content:space-between; align-items:center; }
 .review-shortcut small { color:var(--muted); font-weight:500; }

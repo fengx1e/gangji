@@ -13,11 +13,18 @@ import java.util.Arrays;
 final class WatchPlans {
     private WatchPlans() {}
 
-    static JSONObject snapshot(JSONArray templates) {
+    static JSONObject snapshot(JSONArray templates) { return snapshot(templates, null, 0); }
+
+    /**
+     * `prepared`: {plans: [{id, from, until, moves}]} the page wrote (personal tools key watchPlans): plans with
+     * weeks or % of 1RM as this week asks, worked out with the gym's loads and the user's 1RM. Used while `now` is
+     * inside [from, until); otherwise the stored plan goes out as written.
+     */
+    static JSONObject snapshot(JSONArray templates, JSONObject prepared, long now) {
         JSONArray plans = new JSONArray();
         int remaining = 12 * 1024;
         for (int i = 0; i < templates.length() && plans.length() < 8; i++) {
-            JSONObject template = templates.optJSONObject(i);
+            JSONObject template = ready(templates.optJSONObject(i), prepared, now);
             try {
                 Workout w = new Workout();
                 w.start(Templates.parse(template, false), 1);
@@ -40,6 +47,23 @@ final class WatchPlans {
             return Wire.object("tag", Arrays.toString(Arrays.copyOf(digest, 12)),
                     "plans", plans, "total", templates.length());
         } catch (NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
+    }
+
+    private static JSONObject ready(JSONObject template, JSONObject prepared, long now) {
+        JSONArray list = prepared == null ? null : prepared.optJSONArray("plans");
+        if (template == null || list == null) return template;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject p = list.optJSONObject(i);
+            if (p == null || p.optLong("id") != template.optLong("id") || template.optLong("id") <= 0) continue;
+            if (now < p.optLong("from") || now >= p.optLong("until") || p.optJSONArray("moves") == null) continue;
+            try {
+                JSONObject copy = new JSONObject(template.toString());
+                Wire.put(copy, "moves", p.optJSONArray("moves"));
+                Templates.parse(copy, false);
+                return copy;
+            } catch (JSONException | IllegalArgumentException stale) { return template; }
+        }
+        return template;
     }
 
     /** The watch retries its queue head until the assembled archive is committed and acknowledged. */

@@ -11,7 +11,8 @@ import java.util.HashMap;
 import java.util.List;
 
 /** Pure projection of the same saved plans and newest-first history used by planning.js. */
-record WidgetSummary(int count, String next) {
+record WidgetSummary(int count, String next, long nextId) {
+    WidgetSummary(int count, String next) { this(count, next, 0); }
     static WidgetSummary read(LocalDate today, ZoneId zone, JSONObject schedule, JSONArray plans,
                               List<Workout> history) {
         long start = today.atStartOfDay(zone).toInstant().toEpochMilli();
@@ -40,7 +41,7 @@ record WidgetSummary(int count, String next) {
                 Workout w = history.get(i);
                 if (w.endedAt >= since && w.templateId == order.get(pos)) pos = (pos + 1) % order.size();
             }
-            return new WidgetSummary(count, names.get(order.get(pos)));
+            return new WidgetSummary(count, names.get(order.get(pos)), order.get(pos));
         }
         JSONArray week = schedule.optJSONArray("week");
         long id = week == null ? 0 : week.optLong(today.getDayOfWeek().getValue() % 7);
@@ -49,6 +50,6 @@ record WidgetSummary(int count, String next) {
         for (Workout w : history)
             if (w.endedAt >= since && w.templateId == id && w.startedAt >= start)
                 return new WidgetSummary(count, null);
-        return new WidgetSummary(count, names.get(id));
+        return new WidgetSummary(count, names.get(id), names.containsKey(id) ? id : 0);
     }
 }

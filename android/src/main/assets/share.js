@@ -11,8 +11,12 @@
 (function (root) {
   const MARK = 'GANGJI-PLAN-1:';
   const PATTERN = /GANGJI-PLAN-[12]:([A-Za-z0-9_-]{8,60000})/;
+  const PACK_MARK = 'GANGJI-PACK-1:';
+  const PACK = /GANGJI-PACK-1:([A-Za-z0-9_-]{8,400000})/;
   const KEY = /^[a-z][a-z0-9_-]{0,63}$/;
   const CUSTOM_KEY = /^cx_[0-9a-f]{8}$/;
+  // A move's own progression rule (coach.js parseRule); the phone checks the numbers again when saving.
+  const RULE = /^(hold|(linear|double):\d{1,2}(\.\d{1,2})?:[1-5]:\d{1,2})$/;
   const PARTS = ['胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
   const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
   const TYPES = ['warmup', 'drop', 'failure'];
@@ -115,6 +119,16 @@
    * `customOf(key)` returns the user's own exercise for a key, or null.
    */
   function encode(plan, customOf) {
+    const payload = payloadOf(plan, customOf);
+    const total = plan.moves.reduce((n, m) => n + m.sets.length, 0);
+    return '【来硬的训练计划】' + plan.name + '\n' +
+      plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 组间休息 ' + (plan.restSeconds ? plan.restSeconds + ' 秒' : '关闭') + '\n' +
+      plan.moves.map(moveLine).join('\n') + '\n\n' +
+      '复制整段文字后打开来硬的，即可导入这个计划。\n' +
+      (plan.moves.some(m => m.circuit||m.alternate||m.rule||m.rest!=null||m.sets.some(s => s[6]||s[7])) || payload.w ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
+  }
+
+  function payloadOf(plan, customOf) {
     const moves = plan.moves.map(m => {
       const sets = m.sets.map(s => {
         const type = TYPES.includes(s[4]) ? s[4] : null;
@@ -125,7 +139,7 @@
         return type ? [s[1], s[2], type] : [s[1], s[2]];
       });
       let meta = packMeta(m);
-      if(m.rest!=null||m.circuit||m.alternate)meta={...meta,rest:m.rest,circuit:m.circuit,alternate:m.alternate};
+      if(m.rest!=null||m.circuit||m.alternate||m.rule)meta={...meta,rest:m.rest,circuit:m.circuit,alternate:m.alternate,rule:m.rule};
       return meta ? [m.key, m.name, sets, meta] : [m.key, m.name, sets];
     });
     const custom = [];
@@ -138,12 +152,29 @@
     }
     const payload = { n: plan.name, r: plan.restSeconds, m: moves };
     if (custom.length) payload.c = custom;
-    const total = plan.moves.reduce((n, m) => n + m.sets.length, 0);
-    return '【来硬的训练计划】' + plan.name + '\n' +
-      plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 组间休息 ' + (plan.restSeconds ? plan.restSeconds + ' 秒' : '关闭') + '\n' +
-      plan.moves.map(moveLine).join('\n') + '\n\n' +
-      '复制整段文字后打开来硬的，即可导入这个计划。\n' +
-      (plan.moves.some(m => m.circuit||m.alternate||m.rest!=null||m.sets.some(s => s[6]||s[7])) ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
+    // Weeks travel without the sender's start date; the receiver starts at week 1 on import.
+    if (plan.cycle && Array.isArray(plan.cycle.weeks)) payload.w = plan.cycle.weeks.map(w => w.rpe ? [w.name, w.load, w.sets, w.rpe] : [w.name, w.load, w.sets]);
+    return payload;
+  }
+
+  /**
+   * A whole folder as one text: GANGJI-PACK-1:<base64url of {n: folder name, p: [plan payloads as above]}>.
+   * Personal notes are not part of a plan, so nothing private travels; weights are the sender's plan weights.
+   */
+  function encodePack(name, plans, customOf) {
+    const data = { n: name, p: plans.map(p => payloadOf(p, customOf)) };
+    return '【来硬的计划合集】' + name + '\n' + plans.map(p => '· ' + p.name + ' · ' + p.moves.length + ' 个动作').join('\n') + '\n\n' +
+      '复制整段文字后打开来硬的，即可导入整套 ' + plans.length + ' 个计划。\n' + PACK_MARK + toBase64Url(JSON.stringify(data));
+  }
+
+  function decodePack(input) {
+    const found = PACK.exec(String(input || ''));
+    if (!found) return null;
+    let data;
+    try { data = JSON.parse(fromBase64Url(found[1])); } catch (ignored) { return null; }
+    if (!data || !text(data.n, 24) || !Array.isArray(data.p) || data.p.length < 1 || data.p.length > 20) return null;
+    const plans = data.p.map(fromData);
+    return plans.every(Boolean) ? { name: data.n.trim(), plans } : null;
   }
 
   function int(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
@@ -158,6 +189,10 @@
     if (!found) return null;
     let data;
     try { data = JSON.parse(fromBase64Url(found[1])); } catch (ignored) { return null; }
+    return fromData(data);
+  }
+
+  function fromData(data) {
     if (!data || typeof data !== 'object' || !text(data.n, 30) || !int(data.r, 0, 900) ||
         !Array.isArray(data.m) || data.m.length < 1 || data.m.length > MAX_MOVES) return null;
     const moves = [];
@@ -178,7 +213,8 @@
           if(s[4] && (meta?.sd!=='single'||!['L','R'].includes(s[4])))return null;
           if(!t||!int(t.min,0,999)||!int(t.max,t.min,999)||!(t.effort===0||int(t.effort*2,12,20)))return null;
           if(t.rest!=null&&!int(t.rest,0,900))return null;
-          sets.push([0,s[0],s[1],0,type,dist,s[4],{min:t.min,max:t.max,effort:t.effort,...(t.rest!=null?{rest:t.rest}:{})}]);
+          if(t.pct!=null&&!int(t.pct,30,110))return null;
+          sets.push([0,s[0],s[1],0,type,dist,s[4],{min:t.min,max:t.max,effort:t.effort,...(t.pct!=null?{pct:t.pct}:{}),...(t.rest!=null?{rest:t.rest}:{})}]);
         } else if (s.length > 4) {
           if (meta?.sd !== 'single' || !['L', 'R'].includes(s[4])) return null;
           sets.push([0, s[0], s[1], 0, type, dist, s[4]]);
@@ -188,6 +224,7 @@
       const move = { key: m[0], name: m[1].trim(), sets };
       if (meta) {
         if(typeof meta.alternate==='string'&&KEY.test(meta.alternate))move.alternate=meta.alternate;
+        if(typeof meta.rule==='string'&&RULE.test(meta.rule))move.rule=meta.rule;
         if(int(meta.rest,0,900))move.rest=meta.rest;
         if(typeof meta.circuit==='string'&&/^[a-z0-9_-]{1,32}$/.test(meta.circuit))move.circuit=meta.circuit;
         if (LOG_TYPES.includes(meta.lt) && meta.lt !== 'weight_reps') move.log = meta.lt;
@@ -209,7 +246,18 @@
         custom.push(item);
       }
     }
-    return { name: data.n.trim(), restSeconds: data.r, moves, custom };
+    const out = { name: data.n.trim(), restSeconds: data.r, moves, custom };
+    const weeks = cycleWeeks(data.w);
+    if (weeks) out.cycle = { since: new Date(new Date().setHours(0, 0, 0, 0)).getTime(), weeks };
+    return out;
+  }
+
+  function cycleWeeks(list) {
+    if (!Array.isArray(list) || !list.length || list.length > 16) return null;
+    const rpe = v => v == null || (typeof v === 'number' && v >= 6 && v <= 10 && Number.isInteger(v * 2));
+    const weeks = list.map(w => Array.isArray(w) && text(w[0], 12) && int(w[1], 40, 120) && int(w[2], -5, 5) && rpe(w[3]) ?
+      { name: w[0].trim(), load: w[1], sets: w[2], ...(w[3] ? { rpe: w[3] } : {}) } : null);
+    return weeks.every(Boolean) ? weeks : null;
   }
 
   /** `name`, or "name 2", "name 3"… when the phone already has a plan called that. */
@@ -222,7 +270,8 @@
     return name;
   }
 
-  const api = { MARK, PARTS, EQUIPS, loose, customKey, encode, decode, freeName, has: value => PATTERN.test(String(value || '')) };
+  const api = { MARK, PARTS, EQUIPS, loose, customKey, encode, decode, encodePack, decodePack, freeName,
+    has: value => PATTERN.test(String(value || '')), hasPack: value => PACK.test(String(value || '')) };
   root.GangjiShare = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

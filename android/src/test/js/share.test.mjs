@@ -89,3 +89,13 @@ test('split prescriptions use a distinct marker and retain unequal weights', () 
   assert.match(code, /GANGJI-PLAN-2:/);
   assert.deepEqual(S.decode(code).moves[0].sets, sets);
 });
+
+test('move rules and weekly RPE travel with a shared plan', () => {
+  const plan = { name: '力量', restSeconds: 180, cycle: { since: 1, weeks: [{ name: '积累', load: 100, sets: 0, rpe: 7 }, { name: '减载', load: 60, sets: -1 }] },
+    moves: [{ key: 'barbell-squat', name: '杠铃深蹲', rule: 'linear:2.5:3:10', sets: [[0, 1000, 5, 0]] },
+      { key: 'barbell-bench-press', name: '杠铃卧推', rule: 'nonsense', sets: [[0, 600, 5, 0]] }] };
+  const back = S.decode(S.encode(plan, () => null));
+  assert.equal(back.moves[0].rule, 'linear:2.5:3:10');
+  assert.equal(back.moves[1].rule, undefined);
+  assert.deepEqual(back.cycle.weeks, [{ name: '积累', load: 100, sets: 0, rpe: 7 }, { name: '减载', load: 60, sets: -1 }]);
+});
