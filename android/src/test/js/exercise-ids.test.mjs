@@ -51,9 +51,9 @@ test('old raw identifiers cannot silently merge with another workout',()=>{
 
 test('same-name custom movements keep distinct IDs across a plan share',()=>{
   const share = require('../../main/assets/share.js');
-  const original = share.customKey('外旋');
+  const original = share.newCustomKey(new Set());
   const id = share.newCustomKey(new Set([original]));
-  assert.match(id,/^cx_[0-9a-f]{32}$/);
+  assert.match(id,/^lyd_c_[0-9a-f]{32}$/);
   const plan={name:'测试',restSeconds:90,moves:[{key:id,name:'外旋',sets:[[0,100,8,0]]}]};
   const decoded=share.decode(share.encode(plan,()=>({k:id,n:'外旋',p:'肩部',e:'其他'})));
   assert.equal(decoded.moves[0].key,id);

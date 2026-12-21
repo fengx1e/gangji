@@ -23,7 +23,7 @@ function settingTool(name,description,properties,required) {
 const ref = intRange(1,Number.MAX_SAFE_INTEGER);
 writeTools.push(...settingsReaders,
   settingTool('save_custom_exercise','新建自定义动作，提供已有 key 则编辑并保留编号。',{
-    key:{type:'string',pattern:'^cx_(?:[0-9a-f]{8}|[0-9a-f]{32})$'},name:{type:'string',minLength:1,maxLength:30},
+    key:{type:'string',pattern:'^lyd_c_[0-9a-f]{32}$'},name:{type:'string',minLength:1,maxLength:30},
     part:{type:'string',enum:['胸部','背部','下肢','肩部','手臂','核心','有氧']},
     equipment:{type:'string',enum:['杠铃','哑铃','绳索','固定器械','自重','其他']},
     log:moveFields.log,load:moveFields.load,sides:moveFields.sides,
@@ -125,7 +125,7 @@ function buildSetting(name,args,backup,pending,now,index) {
   const exercise = ()=>custom.has(args.key) ? args.key : changeResolve(args,index,'key').key;
   switch (name) {
     case 'save_custom_exercise': {
-      const n = args.name.trim(), k = args.key ?? changeCustomKey(index, n), old = custom.get(k);
+      const n = args.name.trim(), k = args.key ?? changeCustomKey(index), old = custom.get(k);
       if (!n || Boolean(old)!==Boolean(args.key) ||
           [...index.values()].some(e=>!e.custom && changeLoose(e.name)===changeLoose(n) && old?.n!==n) ||
           [...custom.values()].some(e=>e.k!==k && changeLoose(e.n)===changeLoose(n)))

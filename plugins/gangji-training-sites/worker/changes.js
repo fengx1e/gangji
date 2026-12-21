@@ -277,7 +277,7 @@ function changeSearch(args, backup, pending) {
 function changeExerciseIndex(backup, pending = []) {
   const index = new Map();
   index.v2 = backup?.version === 2;
-  index.registry = backup?.app?.exerciseIds === 1 && index.v2;
+  index.registry = backup?.app?.exerciseIds === 2 && index.v2;
   for (const entry of catalog.exercises) {
     index.set(entry.k, { key: entry.k, name: entry.n, log:entry.lt, sides:entry.sd, load:entry.ld,
       english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en, ...(entry.aliases ?? [])], uses: 0 });
@@ -291,7 +291,7 @@ function changeExerciseIndex(backup, pending = []) {
     if (!move?.key || !move.name) return;
     const key = move.key;
     const item = index.get(key) ?? {key, name:move.name, ...format.metadata(move), part:'其他',
-      aliases:[], uses:0, retired:!key.startsWith('cx_'), custom:key.startsWith('cx_')};
+      aliases:[], uses:0, retired:!key.startsWith('lyd_c_'), custom:key.startsWith('lyd_c_')};
     item.aliases.push(move.name);
     if (used) item.uses++;
     index.set(key, item);
@@ -374,20 +374,18 @@ function changeTemplates(args, backup, pending) {
   };
 }
 
-// New phones support 128-bit IDs. Older phones require eight hexadecimal digits.
-// Batch preview and commit use the same snapshot-bound allocation sequence.
-function changeCustomKey(index, name) {
-  // Legacy clients and their dry runs expect the name-based ID if it is still free.
-  if (!index.registry) {
-    let hash = 0x811c9dc5;
-    for (const ch of changeLoose(name)) hash = Math.imul(hash ^ ch.codePointAt(0), 0x01000193) >>> 0;
-    const old = 'cx_' + hash.toString(16).padStart(8,'0');
-    if (!index.has(old)) return old;
-  }
-  const length = index.registry ? 32 : 8;
+// Bind allocation to the same snapshot and queue for preview and commit.
+async function customAllocator(context) {
+  const seed = await hash(context);
+  let serial = 0;
+  return () => ((parseInt(seed.slice(0,8),16) + ++serial) >>> 0).toString(16).padStart(8,'0') + seed.slice(8,32);
+}
+
+function changeCustomKey(index) {
+  if (!index.registry) throw new ToolError('PHONE_UPDATE_REQUIRED','请先同步使用新版自定义动作编号的手机备份。');
   for (let i=0; i<16; i++) {
     const raw = index.allocate ? index.allocate() : crypto.randomUUID().replaceAll('-','');
-    const key = 'cx_' + raw.slice(0,length);
+    const key = 'lyd_c_' + raw;
     if (!index.has(key)) return key;
   }
   changeBad('key','自定义动作编号冲突，请重新预览。');
@@ -412,7 +410,7 @@ function changeResolve(spec, index, path) {
   if (!exact.length && same.length === 1) return same[0];
   if (spec.custom && !exact.length && !same.length) {
     const name = spec.name.trim();
-    const key = changeCustomKey(index, name);
+    const key = changeCustomKey(index);
     const item = { key, name, part: '其他', aliases: [name], loose: [loose], uses: 0, custom: true };
     index.set(key,item);
     return item;
@@ -658,7 +656,11 @@ async function callWriteTool(db, name, args, snapshot, now = Date.now()) {
     throw new ToolError('QUEUE_FULL', '已有 ' + pending.length + ' 条改动等待手机同步，请先打开杠迹完成同步。');
   }
   const { dryRun, ...rest } = args;
-  const [op, summary, extra = {}] = await changeBuild(name, rest, backup, pending, now);
+  // Adjusting a set, date or weight after preview must not change a new exercise's ID.
+  const creations = name === 'save_custom_exercise' ? [rest.name] :
+    (rest.exercises ?? []).filter(e=>e.custom).map(e=>e.name);
+  const allocate = await customAllocator(JSON.stringify([snapshot?.snapshotId, pending.map(x=>x.id), name, creations]));
+  const [op, summary, extra = {}] = await changeBuild(name, rest, backup, pending, now, allocate);
   if (dryRun) {
     const { session, ...checked } = extra;
     return { dryRun: true, summary, ...checked, note: '校验通过，尚未提交。确认动作对应无误后，去掉 dryRun 再调用一次。' };

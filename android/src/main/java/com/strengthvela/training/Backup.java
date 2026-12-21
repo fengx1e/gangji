@@ -38,7 +38,7 @@ final class Backup {
             // our own package is always installed
         }
         return Wire.object("version", version, "code", code, "package", context.getPackageName(),
-                "exerciseIds", 1, "planRevision", 2, "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
+                "exerciseIds", 2, "planRevision", 2, "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
     }
 
     /**
@@ -71,7 +71,7 @@ final class Backup {
 
     // Check before adding session IDs. A failed import must be retryable after offline conversion.
     private static final java.util.regex.Pattern OWN_ID = java.util.regex.Pattern.compile(
-            "lyd_[0-9]{4,}|cx_(?:[0-9a-f]{8}|[0-9a-f]{32})");
+            "lyd_[0-9]{4,}|lyd_c_[0-9a-f]{32}");
 
     private static void checkExerciseIds(JSONArray entries) {
         if (entries == null) return;
@@ -99,6 +99,14 @@ final class Backup {
         int version = file.optInt("version", 0);
         if (version < 1) throw new IllegalArgumentException("备份文件无法识别");
         if (version > VERSION) throw new IllegalArgumentException("备份来自更新的来硬的，请先更新应用");
+        JSONObject personal = file.optJSONObject("personal");
+        JSONArray custom = personal == null ? null : personal.optJSONArray("customExercises");
+        if (custom != null) for (int i = 0; i < custom.length(); i++) {
+            JSONObject entry = custom.optJSONObject(i);
+            String key = entry == null ? "" : entry.optString("k");
+            if (!key.isEmpty() && !key.matches("lyd_c_[0-9a-f]{32}"))
+                throw new IllegalArgumentException("请先转换备份中的自定义动作编号，再导入");
+        }
         checkExerciseIds(file.optJSONArray("history"));
         checkExerciseIds(file.optJSONArray("templates"));
         int skipped = 0;
@@ -132,7 +140,6 @@ final class Backup {
             templates.add(plan);
             refs.add(ref);
         }
-        JSONObject personal = file.optJSONObject("personal");
         return new Restore(history, templates, personal == null ? new JSONObject() : personal, skipped, links, refs, matched);
     }
 

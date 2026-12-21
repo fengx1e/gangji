@@ -33,16 +33,22 @@ function metadata(move) {
 function customExercises(backup) {
   const list = backup?.personal?.customExercises;
   if (!Array.isArray(list)) return [];
-  return list.filter(e => typeof e?.k === 'string' && /^cx_(?:[0-9a-f]{8}|[0-9a-f]{32})$/.test(e.k)
+  return list.filter(e => typeof e?.k === 'string' && /^lyd_c_[0-9a-f]{32}$/.test(e.k)
     && typeof e.n === 'string' && e.n.trim() && typeof e.p === 'string');
 }
 
 // Inspect actual references. A backup version alone does not identify mixed snapshots.
 function hasForeignIds(backup) {
-  const foreign = key => typeof key === 'string' && !/^(?:lyd_\d{4,}|cx_(?:[0-9a-f]{8}|[0-9a-f]{32}))$/.test(key);
+  const foreign = key => typeof key === 'string' && !/^(?:lyd_\d{4,}|lyd_c_[0-9a-f]{32})$/.test(key);
   const moves = list => Array.isArray(list) && list.some(m => foreign(m?.key) || (m?.alternate && foreign(m.alternate)));
   const refs = list => Array.isArray(list) && list.some(w => moves(w?.moves) || moves(w?.kept));
-  return refs(backup.history) || refs(backup.templates);
+  const personal = backup.personal ?? {};
+  const settings = personal.trainingSettings ?? personal.tools ?? {};
+  return refs(backup.history) || refs(backup.templates) ||
+    (Array.isArray(personal.customExercises) && personal.customExercises.some(e => foreign(e?.k))) ||
+    [personal.notes,personal.exercisePrefs,settings.units,settings.muscles]
+      .some(map => map && Object.keys(map).some(foreign)) ||
+    [settings.favorites,settings.excluded].some(keys => Array.isArray(keys) && keys.some(foreign));
 }
 
 module.exports = { hasForeignIds, customExercises, validMove, timed, setValues, metadata };

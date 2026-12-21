@@ -52,7 +52,7 @@ const sample = {
   format: 'gangji-backup', version: 1, exportedAt: now - 5 * 60_000,
   app: {}, templates: [], personal: {
     notes: { lyd_0060: '模拟备注' }, measurements: [{ day: '2026-01-01', weight: 71.2, waist: 80.5 }],
-    customExercises: [{ k: 'cx_59e590f3', n: '弹力带肩外旋', p: '肩部', e: '其他' }],
+    customExercises: [{ k: 'lyd_c_59e590f359e590f359e590f359e590f3', n: '弹力带肩外旋', p: '肩部', e: '其他' }],
   },
   history: [{
     session: 'synthetic-sync', name: '模拟训练', startedAt: now - 45 * 60_000, endedAt: now - 15 * 60_000,
@@ -325,9 +325,19 @@ test('upload, query all six tools, stale update, replacement, and deletion', asy
   assert.equal(env.sqlite.prepare('SELECT count(*) AS n FROM gangji_chunks').get().n, 0);
 });
 
+test('unconverted custom IDs and old phone creation requests fail safely', async t=>{
+  const {env,key,data}=await modern(t,b=>{withSettings(b);b.app.exerciseIds=1;});
+  const result=await toolError(env,'save_custom_exercise',{name:'测试新动作',part:'肩部',equipment:'其他',confirmed:true});
+  assert.equal(result.code,'PHONE_UPDATE_REQUIRED');
+  data.exportedAt++;
+  data.personal.customExercises[0].k='cx_12345678';
+  await expectError(await sync(env,'PUT',key,data),422,'migration_required');
+  assert.equal((await tool(env,overview)).pendingChanges,0);
+});
+
 test('mixed IDs cannot overwrite a good snapshot, and dips count separately from presses',async t=>{
   const {env,key,data}=await modern(t,b=>{
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     b.history[0].marks={};
     b.history[0].moves=['lyd_0047','lyd_0044'].map((key,i)=>({key,name:'同名',sets:[[1+i,100,8,1]]}));
   });
@@ -380,7 +390,7 @@ test('exercise search maps other apps\' names, custom exercises get a stable key
   const env = database(t);
   t.mock.method(Date, 'now', () => now);
   const key = await issue(env);
-  assert.equal((await sync(env, 'PUT', key, sample)).status, 200);
+  assert.equal((await sync(env, 'PUT', key, {...sample,version:2,app:{exerciseIds:2}})).status, 200);
 
   const top = async query => (await tool(env, 'search_exercises', { query, limit: 5 })).results.map(item => item.key);
   for (const [query, expected] of [
@@ -389,7 +399,7 @@ test('exercise search maps other apps\' names, custom exercises get a stable key
   ]) assert.equal((await top(query))[0], expected, query);
   // Exercises the user added on the phone are found under their own part.
   const own = (await tool(env, 'search_exercises', { query: '弹力带肩外旋' })).results[0];
-  assert.deepEqual([own.key, own.part, own.custom, own.match], ['cx_59e590f3', '肩部', true, 'exact']);
+  assert.deepEqual([own.key, own.part, own.custom, own.match], ['lyd_c_59e590f359e590f359e590f359e590f3', '肩部', true, 'exact']);
   const exact = await tool(env, 'search_exercises', { query: '杠铃卧推', limit: 3 });
   assert.deepEqual(exact.results[0], { key: 'lyd_0060', name: '杠铃卧推', english: 'Barbell Bench Press', part: '胸部', timesTrained: 1, match: 'exact' });
   assert.ok((await tool(env, 'search_exercises', { query: '卷腹', part: '胸部' })).results.every(item => item.part === '胸部'));
@@ -419,10 +429,10 @@ test('exercise search maps other apps\' names, custom exercises get a stable key
   assert.match(checked.summary, /2025-12-07 19:30「补录训练」 · 2 个动作 3 组/);
   assert.deepEqual(checked.exercises.map(item => [item.input, item.name, item.custom ?? false]),
     [['lyd_0247', '站姿单臂绳索后束划船', false], ['绳索单边侧拉_手扶', '绳索单边侧拉_手扶', true]]);
-  assert.match(checked.exercises[1].key, /^cx_[0-9a-f]{8}$/);
+  assert.match(checked.exercises[1].key, /^lyd_c_[0-9a-f]{32}$/);
   assert.equal((await tool(env, overview)).pendingChanges, 0);
 
-  // A custom exercise keeps one key, including in plans, whose keys the phone limits to 24 characters.
+  // A custom exercise keeps one key, including in plans, without deriving the ID from a name.
   const added = await tool(env, 'add_workout', { date: '2025-12-07', exercises: [
     { name: '绳索单边侧拉_手扶', custom: true, sets: [{ weightKg: 5, reps: 15 }] }] });
   assert.equal(added.exercises[0].key, checked.exercises[1].key);
@@ -529,7 +539,7 @@ async function modern(t, modify = () => {}) {
   t.mock.method(Date,'now',() => now);
   const data = structuredClone(sample);
   data.version = 2;
-  data.app = {planRevision:2,code:60,version:'test'};
+  data.app = {exerciseIds:2,planRevision:2,code:60,version:'test'};
   modify(data);
   assert.equal((await sync(env,'PUT',key,data)).status,200);
   return {env,key,data};
@@ -654,9 +664,9 @@ test('private settings require opt-in and confirmation, scope every read and all
 test('preview and queue custom exercise, preferences, lists, gym equipment, scheduling, reminder and folder',async t=>{
   const {env,key} = await modern(t,withSettings);
   const batch = {changes:[
-    {save_custom_exercise:{key:'cx_59e590f3',name:'改名外旋',part:'肩部',equipment:'其他'}},
-    {set_exercise_preferences:{key:'cx_59e590f3',load:'one',splitSides:true}},
-    {set_exercise_list:{key:'cx_59e590f3',list:'favorites',enabled:true}},
+    {save_custom_exercise:{key:'lyd_c_59e590f359e590f359e590f359e590f3',name:'改名外旋',part:'肩部',equipment:'其他'}},
+    {set_exercise_preferences:{key:'lyd_c_59e590f359e590f359e590f359e590f3',load:'one',splitSides:true}},
+    {set_exercise_list:{key:'lyd_c_59e590f359e590f359e590f359e590f3',list:'favorites',enabled:true}},
     {save_gym:{id:'gym1',name:'训练室',equipment:[{code:'bb'},{code:'bench'}],active:true}},
     {save_equipment:{step:1.25,db:1,pin:[1,2],stock:[{kg:2.5,pairs:2}]}},
     {set_schedule:{method:'fixed',week:[0,7,0,0,7,0,0]}},
@@ -671,7 +681,7 @@ test('preview and queue custom exercise, preferences, lists, gym equipment, sche
   assert.equal(ops[0].value.k,ops[0].expected.k);
   assert.equal(ops[0].value.n,'改名外旋');
   assert.equal(ops[1].value.splitSides,true);
-  assert.deepEqual(ops[2].value,['cx_59e590f3']);
+  assert.deepEqual(ops[2].value,['lyd_c_59e590f359e590f359e590f359e590f3']);
   assert.equal(ops[3].value.active,'gym1');
   assert.deepEqual(ops[4].value.stock,[[2.5,2]]);
   assert.equal(ops[4].value.bar,20);
@@ -680,7 +690,7 @@ test('preview and queue custom exercise, preferences, lists, gym equipment, sche
   assert.deepEqual(ops[7].value,{at:'19:30',gap:3});
   assert.deepEqual(ops[8].value,[{name:'旧',ids:[]},{name:'新',ids:[7]}]);
   const added = await tool(env,'save_custom_exercise',{name:'测试动作',part:'核心',equipment:'其他',confirmed:true});
-  assert.match(added.key,/^cx_[a-f0-9]{8}$/);
+  assert.match(added.key,/^lyd_c_[a-f0-9]{32}$/);
   assert.equal((await tool(env,'search_exercises',{query:'测试动作'})).results[0].key,added.key);
 });
 
@@ -741,7 +751,7 @@ test('same timestamp replacement invalidates preview and concurrent commits only
 test('migrated backup combines sessions, preserves note storage and metadata', async t=>{
   const {env,key} = await modern(t,b=>{
     withSettings(b);
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     b.personal.trainingSettings.favorites=['lyd_0060'];
     b.personal.exercisePrefs={lyd_0060:{load:'one'}};
     for (const i of [0,1]) {
@@ -773,9 +783,9 @@ test('migrated backup combines sessions, preserves note storage and metadata', a
 });
 
 test('custom rename, old aliases, reused names and body part counts are scoped to the uploaded snapshot',async t=>{
-  const old='cx_59e590f3', other='cx_'+'a'.repeat(32);
+  const old='lyd_c_59e590f359e590f359e590f359e590f3', other='lyd_c_'+'a'.repeat(32);
   const {env,key,data}=await modern(t,b=>{
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     b.personal.customExercises[0].n='旋肩新名';
     b.personal.notes[old]='保留备注';
     b.history[0].marks={};
@@ -798,24 +808,24 @@ test('custom rename, old aliases, reused names and body part counts are scoped t
 });
 
 test('registry custom IDs survive rename, creation under old name and batch preview',async t=>{
-  const {env,key}=await modern(t,b=>{withSettings(b);b.app.exerciseIds=1;b.personal.customExercises[0].n='测试外旋原名';});
+  const {env,key}=await modern(t,b=>{withSettings(b);b.app.exerciseIds=2;b.personal.customExercises[0].n='测试外旋原名';});
   const batch={changes:[
-    {save_custom_exercise:{key:'cx_59e590f3',name:'改名外旋',part:'肩部',equipment:'其他'}},
+    {save_custom_exercise:{key:'lyd_c_59e590f359e590f359e590f359e590f3',name:'改名外旋',part:'肩部',equipment:'其他'}},
     {save_custom_exercise:{name:'测试外旋原名',part:'手臂',equipment:'其他'}},
     {save_template:{name:'区分动作',exercises:['改名外旋','测试外旋原名'].map(name=>({name,sets:[{weightKg:1,reps:8}]}))}}
   ]};
   const {previewId,preview}=await tool(env,'preview_changes',batch);
   await tool(env,'commit_changes',{...batch,previewId,confirmed:true});
   const ops=(await (await changes(env,key)).json()).changes;
-  assert.match(ops[1].key,/^cx_[0-9a-f]{32}$/);
-  assert.deepEqual(ops[2].moves.map(m=>m.key),['cx_59e590f3',ops[1].key]);
+  assert.match(ops[1].key,/^lyd_c_[0-9a-f]{32}$/);
+  assert.deepEqual(ops[2].moves.map(m=>m.key),['lyd_c_59e590f359e590f359e590f359e590f3',ops[1].key]);
   assert.deepEqual(preview[2].exercises.map(m=>m.key),ops[2].moves.map(m=>m.key));
 });
 
 for (const registry of [false,true]) {
   test('v2 replacement targets, face pulls and rows follow phone directory, registry='+registry, async t=>{
     const {env}=await modern(t,b=>{
-      if (registry) b.app.exerciseIds=1;
+      if (registry) b.app.exerciseIds=2;
       b.history[0].moves.push({key:'lyd_0036',name:'旧双杠',sets:[[4,100,6,1]]});
     });
     const key='lyd_0036';
@@ -846,7 +856,7 @@ for (const registry of [false,true]) {
 test('editing single-arm sessions retains snapshot semantics and raw IDs even after pending edits',async t=>{
   const {env,key}=await modern(t,b=>{
     withSettings(b);
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     b.personal.exercisePrefs={lyd_0247:{load:'one',splitSides:true}};
     const old={key:'lyd_0247',name:'旧划船'};
     b.templates[0].moves=[{...old,sets:[[0,100,8,0]]}];
@@ -867,7 +877,7 @@ test('editing single-arm sessions retains snapshot semantics and raw IDs even af
 test('new moves use stored and queued preferences, split only plan working rows, keep targets',async t=>{
   const {env,key}=await modern(t,b=>{
     withSettings(b);
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     b.personal.exercisePrefs={lyd_0105:{splitSides:true},lyd_0038:{load:'total'}};
   });
   const set={weightKg:12,reps:8}, target={min:7,max:10};
@@ -887,7 +897,7 @@ test('new moves use stored and queued preferences, split only plan working rows,
 
 test('no PR between different loads or sides, even within one workout',async t=>{
   const {env}=await modern(t,b=>{
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     const base=b.history[0];
     b.history=[['lyd_0038',30,'per_hand'],['lyd_0038',50,'total'],['lyd_0038',20,'per_hand']].map(([key,kg,load],i)=>({
       ...base,session:'w'+i,startedAt:base.startedAt-i*86400000,endedAt:base.endedAt-i*86400000,
@@ -909,7 +919,7 @@ test('no PR between different loads or sides, even within one workout',async t=>
 test('reordering two entries with the same ID preserves their distinct units and targets',async t=>{
   const {env,key}=await modern(t,b=>{
     withSettings(b);
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     b.templates[0].moves=[
       {key:'lyd_0247',name:'动作甲',sets:[[0,100,8,0]]},
       {key:'lyd_0247',name:'动作乙',load:'one',sides:'single',sets:[[0,90,7,0,'',0,'L',{min:6,max:9}]]},
@@ -929,7 +939,7 @@ test('reordering two entries with the same ID preserves their distinct units and
 
 test('all summaries agree on per-hand, alternating, split sides, warmups, skipped sets and recovery',async t=>{
   const {env}=await modern(t,b=>{
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     Object.assign(b.history[0],{
       kept:[{key:'lyd_0038',name:'旧卧推',sets:[[1,100,5,1]]}],
       moves:[
@@ -956,7 +966,7 @@ test('all summaries agree on per-hand, alternating, split sides, warmups, skippe
 test('progression does not compare paired rows against unpaired rows of the same key',async t=>{
   const {env}=await modern(t,b=>{
     withSettings(b);
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     const move={key:'lyd_0105',name:'划船',sides:'single',load:'one'};
     b.templates[0].moves=[{...move,sets:[[0,100,5,0],[0,100,5,0]]}];
     const w=b.history[0];
@@ -970,7 +980,7 @@ test('progression does not compare paired rows against unpaired rows of the same
 test('note-only source honors registry gym routing, favorites and exclusion by ID',async t=>{
   const {env,key,data}=await modern(t,b=>{
     withSettings(b);
-    b.app.exerciseIds=1;
+    b.app.exerciseIds=2;
     b.personal.notes.lyd_0036='模拟旧备注';
     b.personal.trainingSettings.gyms={active:'home',items:[{id:'home',name:'测试',equipment:[]}]};
   });
@@ -989,7 +999,7 @@ test('note-only source honors registry gym routing, favorites and exclusion by I
   assert.equal((await sync(env,'PUT',key,data)).status,200);
   const previous=(await tool(env,'recommend_replacements',args)).items[0].key;
   assert.equal(previous,current);
-  data.app.exerciseIds=1;
+  data.app.exerciseIds=2;
   data.personal.trainingSettings.favorites=[previous];
   data.exportedAt++;
   assert.equal((await sync(env,'PUT',key,data)).status,200);

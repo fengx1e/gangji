@@ -253,7 +253,7 @@ test('v2 timed workouts report seconds and meters, and v1 stays readable', async
 
 test('renamed custom exercise and body-part stats stay local to one backup, across snapshot formats',async t=>{
   const dir=await temp(t);
-  const key='cx_1122dead', name='历史外旋';
+  const key='lyd_c_1122dead1122dead1122dead1122dead', name='历史外旋';
   const row={...sample.history[0],kept:[],marks:{},moves:[{key,name,sets:[[1,140,8,1]]}]};
   for (const [i,part] of ['肩部','背部','手臂'].entries()) {
     const current='改名外旋'+i;
@@ -303,7 +303,7 @@ test('eight log types use Android records and units, including less assistance a
   ];
   const marks = {3:{t:'warmup'},4:{d:500},5:{d:100}};
   const moves = cases.map(([log,weight,count],i)=>({
-    key:'cx_'+String(i).padStart(8,'0'),name:log,log,
+    key:'lyd_c_'+String(i).padStart(32,'0'),name:log,log,
     sets:[[10+i,weight,count,1]],
   }));
   moves[0].sets.push([3,500,6,1],[50,600,6,0]);

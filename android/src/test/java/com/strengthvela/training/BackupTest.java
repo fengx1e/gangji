@@ -14,6 +14,12 @@ import static org.junit.Assert.*;
 public class BackupTest {
     private static final long START = 1_800_000_000_000L;
 
+    @Test public void rejectLegacyCustomEvenIfThereAreNoSessions() {
+        JSONObject file = Wire.object("format", Backup.FORMAT, "version", 2,
+                "personal", Wire.object("customExercises", new JSONArray().put(Wire.object("k", "cx_12345678"))));
+        assertThrows(IllegalArgumentException.class, () -> Backup.read(file, new HashSet<>(), new JSONArray()));
+    }
+
     @Test public void rejectUnconvertedTemplateBeforeImport() throws Exception {
         JSONObject plan = LegacyFixture.defaultTemplate();
         plan.getJSONArray("moves").getJSONObject(0).put("key", "barbell-bench-press");
@@ -154,7 +160,7 @@ public class BackupTest {
     @Test public void v2RoundTripPreservesMetaDistanceAndPrefsAndReadsV1() throws Exception {
         Workout w = new Workout();
         w.start(LegacyFixture.defaultTemplate(), START);
-        String longKey = "cx_aabbccddaabbccddaabbccddaabbccdd";
+        String longKey = "lyd_c_aabbccddaabbccddaabbccddaabbccdd";
         assertEquals("ok", w.structure(Wire.object("action", "addMove", "key", longKey, "name", "跑步",
                 "log", "distance_time", "sides", "both", "load", "none", "weight", 0, "reps", 1800, "distance", 5000, "sets", 1)));
         w.end(START + 3_600_000L, true);
