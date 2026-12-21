@@ -38,6 +38,21 @@ class ConversionTest(unittest.TestCase):
         self.assertEqual(p["trainingSettings"], {"favorites": [a], "excluded": [b],
                                                "rack_home": {"machines": {a: 7}}})
 
+    def test_both_settings_and_history_notes_are_converted(self):
+        old, new = "ex_0025", "lyd_0001"
+        data = {"format": "gangji-backup", "version": 2, "app": {"exerciseIds": 2},
+                "history": [{"moves": [], "notes": {old: "ex_0025"}}],
+                "personal": {"trainingSettings": {"rack_default": {"machines": {old: 1}}},
+                             "tools": {"rack_home": {"machines": {old: 2}}, "favorites": [old]}}}
+        with self.assertRaises(ValueError):
+            convert(data, {}, catalog)
+        result = convert(data, {"ids": {old: new}}, catalog)
+        self.assertEqual(result["history"][0]["notes"], {new: "ex_0025"})
+        self.assertEqual(result["personal"]["trainingSettings"]["rack_default"]["machines"], {new: 1})
+        self.assertEqual(result["personal"]["tools"]["rack_home"]["machines"], {new: 2})
+        self.assertEqual(result["personal"]["tools"]["favorites"], [new])
+        self.assertEqual(convert(result, {}, catalog), result)
+
     def test_no_implicit_merge(self):
         data = {"format": "gangji-backup", "version": 1, "personal": {
             "customExercises": [{"k": prefix + "a" * 32} for prefix in ("cx_", "lyd_c_")]}}

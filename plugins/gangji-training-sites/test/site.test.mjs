@@ -335,6 +335,70 @@ test('unconverted custom IDs and old phone creation requests fail safely', async
   assert.equal((await tool(env,overview)).pendingChanges,0);
 });
 
+function migrationFixture() {
+  const data = structuredClone(sample);
+  data.version = 2;
+  data.app.exerciseIds = 2;
+  // Free text may contain old-looking strings. Only exercise references are IDs.
+  data.history[0].notes = {lyd_0060:'ex_0025'};
+  const custom = data.personal.customExercises[0].k;
+  for (const section of ['tools','trainingSettings']) {
+    data.personal[section] = {
+      revision:1, favorites:['lyd_0060'], excluded:[custom], units:{lyd_0060:'kg'}, muscles:{},
+      rack_default:{machines:{lyd_0060:{step:2}}}, rack_home:{machines:{[custom]:{step:1}}},
+    };
+  }
+  return data;
+}
+
+const migrationCases = {
+  'workout notes': data => { data.history[0].notes.ex_0025 = 'private-marker'; },
+  'synced rack': data => { data.personal.trainingSettings.rack_home.machines['barbell-bench-press'] = 1; },
+  'local rack': data => { data.personal.tools.rack_default.machines.cx_12345678 = 1; },
+  'local favorites alongside synced settings': data => { data.personal.tools.favorites.push('gj_0001'); },
+  'local muscles alongside synced settings': data => { data.personal.tools.muscles.ex_0025 = {}; },
+  'local rack without synced settings': data => {
+    delete data.personal.trainingSettings;
+    data.personal.tools.rack_home.machines.ex_0025 = 1;
+  },
+  'custom entry with a built-in identifier': data => { data.personal.customExercises[0].k = 'lyd_0060'; },
+};
+
+for (const [field,mutate] of Object.entries(migrationCases)) {
+  test('upload rejects stale IDs without changing the snapshot: '+field,async t=>{
+    const env = database(t), key = await issue(env), data = migrationFixture();
+    assert.equal((await sync(env,'PUT',key,data)).status,200);
+    const state = () => env.sqlite.prepare('SELECT snapshot_id,exported_at,received_at,workouts FROM gangji_state').get();
+    const chunks = () => env.sqlite.prepare('SELECT * FROM gangji_chunks ORDER BY part').all();
+    const original = state(), bytes = chunks();
+    data.exportedAt++;
+    mutate(data);
+    await expectError(await sync(env,'PUT',key,data),422,'migration_required');
+    assert.deepEqual(state(),original);
+    assert.deepEqual(chunks(),bytes);
+    assert.equal((await tool(env,overview)).exportedAt,original.exported_at);
+  });
+
+  test('existing snapshot blocks MCP until a converted upload: '+field,async t=>{
+    const env = database(t), key = await issue(env), data = migrationFixture();
+    assert.equal((await sync(env,'PUT',key,data)).status,200);
+    const old = structuredClone(data);
+    mutate(old);
+    // Simulate a snapshot stored by an earlier Worker, bypassing the new PUT guard.
+    env.sqlite.prepare('UPDATE gangji_chunks SET gzip_bytes=? WHERE part=0').run(gzipSync(JSON.stringify(old)));
+    for (const name of [overview,'get_sync_status']) {
+      const error = await toolError(env,name,{});
+      assert.equal(error.code,'MIGRATION_REQUIRED');
+      assert.doesNotMatch(error.message,/private-marker|ex_0025|模拟/);
+    }
+    assert.equal((await (await sync(env,'GET',key)).json()).exportedAt,data.exportedAt);
+    data.exportedAt++;
+    assert.equal((await sync(env,'PUT',key,data)).status,200);
+    assert.equal((await tool(env,'get_sync_status')).exerciseIds,2);
+    assert.equal((await tool(env,overview)).exportedAt,data.exportedAt);
+  });
+}
+
 test('mixed IDs cannot overwrite a good snapshot, and dips count separately from presses',async t=>{
   const {env,key,data}=await modern(t,b=>{
     b.app.exerciseIds=2;

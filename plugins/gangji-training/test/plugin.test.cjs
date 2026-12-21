@@ -278,6 +278,27 @@ test('local plugin rejects unconverted references instead of counting the wrong 
     {code:'MIGRATION_REQUIRED'});
 });
 
+test('local reader checks workout notes and both rack settings without interpreting text as keys', async t=>{
+  const dir = await temp(t);
+  const data = structuredClone(sample);
+  data.version = 2;
+  data.app = {exerciseIds:2};
+  data.personal.tools = {rack_default:{machines:{lyd_0060:{step:1}}}};
+  data.personal.trainingSettings = {revision:1,rack_home:{machines:{lyd_0060:{step:2}}}};
+  data.history[0].notes = {lyd_0060:'ex_0025'};
+  const check = async (name,backup) => {
+    const file = await save(dir,name+'.json',backup);
+    return callTool('get_overview',{},{now,env:{GANGJI_BACKUP:file}});
+  };
+  assert.equal((await check('valid',data)).workouts,data.history.length);
+  for (const section of ['notes','trainingSettings','tools']) {
+    const old = structuredClone(data);
+    if (section === 'notes') old.history[0].notes.ex_0025 = '测试';
+    else old.personal[section].rack_extra = {machines:{ex_0025:1}};
+    await assert.rejects(check(section,old),{code:'MIGRATION_REQUIRED'});
+  }
+});
+
 test('one official catalog with complete targets across snapshot versions', () => {
   const current = require('../server/vendor/catalog.json');
   const { exerciseMap } = require('../server/tools.cjs');

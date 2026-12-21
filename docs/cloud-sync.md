@@ -4,7 +4,7 @@
 
 > **v2 发版顺序依赖**：插件服务器必须**先上线支持 `version <= 2` 与 64 字符动作编号**，手机端再随正式版本发布 `Backup.VERSION = 2`；过渡期内服务器同时兼容 `version = 1` 与 `version = 2` 快照。
 
-**动作编号第 2 版**。备份版本仍为 2，app.exerciseIds 为 2。客户端和插件使用统一内置目录。版本 1、2 的历史文件需要先离线转换旧编号。上传训练或计划中仍含旧编号时返回 422 migration_required，保留已有快照。详见[动作编号约定](exercise-ids.md)。
+**动作编号第 2 版**。备份版本仍为 2，app.exerciseIds 为 2。客户端和插件使用统一内置目录。版本 1、2 的历史文件需要先离线转换旧编号。校验以实际引用为准，覆盖训练和计划的 moves、kept、alternate、notes 键，以及 personal 中的自定义动作、置顶备注和偏好。trainingSettings 与 tools 独立检查，包含收藏、排除、units、muscles 和每个 rack_*.machines 的动作键。上传含旧编号的快照返回 HTTP 422 `migration_required`，保留已有快照及接收时间。读取已存的旧编号快照时，MCP 工具返回 `MIGRATION_REQUIRED`，手机状态接口仍可查询元数据。详见[动作编号约定](exercise-ids.md)。
 
 ## 角色与边界
 
@@ -121,6 +121,7 @@
 | 409 | `stale` | 服务器已有更新的快照 | 视为成功，不重试 |
 | 413 | `too_large` | 超过大小上限 | 不重试，提示数据过大 |
 | 415 | `unsupported_encoding` | 未使用 gzip 或类型不对 | 不重试，提示更新 App |
+| 422 | `migration_required` | 快照仍有旧动作编号，服务器保留已有快照 | 先离线转换并核对，再从新版手机重新同步 |
 | 422 | `unsupported_version` | 备份版本高于服务器支持的版本 | 不重试，提示更新插件 |
 | 429 / 5xx | — | 限流或服务器故障 | 稍后指数退避重试 |
 
