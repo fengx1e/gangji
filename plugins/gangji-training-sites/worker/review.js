@@ -72,9 +72,7 @@ async function reviewTool(db, name, args, snapshot, now) {
     const [tool, input] = Object.entries(item)[0];
     if (tool === 'set_exercise_note' && Boolean(input.key) === Boolean(input.name)) changeBad('动作','请指定名称或键。');
     // Seed per operation, counter per new exercise. A retry against a changed queue is rejected above.
-    const seed = await hash(previewId + '/' + rows.length);
-    let serial = 0;
-    const allocate = () => ((parseInt(seed.slice(0,8),16) + ++serial) >>> 0).toString(16).padStart(8,'0') + seed.slice(8,32);
+    const allocate = await customAllocator(previewId + '/' + rows.length);
     const [op,summary,extra] = await changeBuild(tool,input,backup,pending,now,allocate);
     const id = crypto.randomUUID();
     pending.push(op);

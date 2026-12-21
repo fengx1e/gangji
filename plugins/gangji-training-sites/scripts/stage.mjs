@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, rmSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,9 +26,11 @@ for (const file of [
 for (const name of ['coach.js','gym-index.js','gym-catalog.js']) copy('../../android/src/main/assets/'+name, 'upstream/'+name);
 copy('../gangji-training/server/format.cjs', 'upstream/format.cjs');
 copy('../gangji-training/server/tools.cjs', 'upstream/tools.cjs');
-for (const file of ['stats.js', 'catalog.json', 'catalog-v1.json', 'movekit.txt', 'exercises-dataset.txt']) {
+for (const file of ['stats.js', 'catalog.json', 'movekit.txt', 'exercises-dataset.txt']) {
   copy('../gangji-training/server/vendor/' + file, 'upstream/' + file);
 }
 
+// Only remove the obsolete staged copy in this verified Sites checkout.
+rmSync(path.join(checkout, 'upstream/catalog-v1.json'), {force:true});
 const manifest = JSON.parse(readFileSync(path.join(project, '.openai/hosting.json'), 'utf8'));
 writeFileSync(manifestFile, JSON.stringify({ ...deployed, ...manifest }, null, 2) + '\n');

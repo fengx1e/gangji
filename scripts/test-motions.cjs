@@ -46,13 +46,12 @@ async function check(browser, archive, snapshot) {
     if (android) {
       // Even if an old host sends its entire GIF inventory, the catalog must use WebP.
       await page.evaluate(()=>strengthUpdate({app:{version:'test'},workout:null,personal:{name:'测试用户'},
-        history:[],templates:[],photos:[],exerciseMedia:Object.keys(LEGACY_EXERCISE_KEYS)
-          .filter(key=>key.startsWith('ex_')).map(key=>key.slice(3)+'.gif')}))
+        history:[],templates:[],photos:[],exerciseMedia:Array.from({length:1324},(_,i)=>String(i+1).padStart(4,'0')+'.gif')}))
     } else {
       await page.locator('[data-guide=exit]').click()
       assert.deepEqual(await page.evaluate(()=>window.LaiyingdeMotions),keys)
     }
-    const files = await page.evaluate(keys => Object.fromEntries(keys.map(k=>[LEGACY_EXERCISE_KEYS[k] ?? k,k])),keys)
+    const files = Object.fromEntries(keys.map(k=>[k,k]))
     assert.equal(Object.keys(files).length,keys.length)
     assert.deepEqual(await page.evaluate(()=>EXERCISE_LIST.map(e=>e.k).sort()), Object.keys(files).sort())
     await page.locator('[data-tab=library]').click()
@@ -68,7 +67,7 @@ async function check(browser, archive, snapshot) {
       items.map(item=>[item.dataset.key, item.querySelector('img')?.getAttribute('src')]))
     assert.deepEqual(rows.map(([id])=>id).sort(),Object.keys(files).sort())
     for (const [id,src] of rows) assert.equal(src,'motions/'+files[id]+'.webp',id)
-    const key = await page.evaluate(()=>LEGACY_EXERCISE_KEYS.ex_0025)
+    const key = await page.evaluate(()=>EXERCISE_LIST.find(e=>e.n==='杠铃卧推').k)
     assert.equal(key, 'lyd_0060')
     await page.locator('#lib-search').fill('杠铃卧推')
     const item = page.locator('.lib-item[data-act=exDetail][data-key="'+key+'"]')

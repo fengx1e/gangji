@@ -11,7 +11,7 @@ GangjiTools.register(T=>{
   const deviceOf=k=>index?.requirements.get(k)?.find(id=>index.weighted.has(id))||'';
   T.deviceOf=deviceOf;
   T.machine=g=>{
-    const r=rack(),k=stats.canonicalKey(g.key),override=r.machines?.[k],eq=ctx.resolve(g.key)?.e;
+    const r=rack(),k=g.key,override=r.machines?.[k],eq=ctx.resolve(g.key)?.e;
     const shared=r.devices?.[deviceOf(k)];
     const step=override?.step||shared?.step||(eq==='哑铃'?r.db||2:r.step);
     const pin=override?.pin?.length?override.pin:shared?.pin?.length?shared.pin:['固定器械','绳索'].includes(eq)?r.pin:undefined;
@@ -35,7 +35,7 @@ GangjiTools.register(T=>{
       });
   });
   set('machine',id=>{
-    const k=stats.canonicalKey(id),r=rack(),machines={...r.machines},devices={...r.devices},code=deviceOf(k);
+    const k=id,r=rack(),machines={...r.machines},devices={...r.devices},code=deviceOf(k);
     const label=code?index.labels[code]:'',count=code?(index.actions(code)||[]).length:0;
     const v=machines[k]||(code&&devices[code])||{};
     show(ctx.resolve(k)?.n||'本动作器械',note('仅在当前场地使用，按动作的计重方式填写。优先使用可选档位。全部留空恢复场地设置。')+

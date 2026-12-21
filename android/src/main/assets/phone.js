@@ -2,7 +2,6 @@
 
 (function () {
   const LIST = window.EXERCISE_LIST || [];
-  const LEGACY = window.LEGACY_EXERCISE_KEYS || {};
   const BY_KEY = Object.create(null);
   const bundledMotions = new Set(window.LaiyingdeMotions || JSON.parse(window.Strength?.motions?.() || '[]'));
   let customMedia = {};
@@ -10,8 +9,6 @@
   let customMediaBusy = '';
   const CUSTOM_MEDIA = 'https://appassets.androidplatform.net/custom-media/';
   for (let i = 0; i < LIST.length; i++) BY_KEY[LIST[i].k] = LIST[i];
-  // Old exercises no longer in the catalog: history that uses them still shows, but the picker leaves them out.
-  for (const ex of window.RETIRED_EXERCISES || []) if (!BY_KEY[ex.k]) BY_KEY[ex.k] = ex;
 
   const PARTS = ['全部', '胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
   const EQUIPS = ['杠铃', '哑铃', '绳索', '固定器械', '自重', '其他'];
@@ -228,7 +225,7 @@
 
   function exercisePref(key) {
     const prefs = ui.model.personal && ui.model.personal.exercisePrefs;
-    return (prefs && key && prefs[STATS.storedKey(prefs, key)]) || {};
+    return (prefs && key && prefs[key]) || {};
   }
 
   function defaultMetaFor(ex) {
@@ -369,7 +366,7 @@
 
   function resolveEx(key) {
     if (!key) return null;
-    return BY_KEY[key] || CUSTOM[key] || (LEGACY[key] ? BY_KEY[LEGACY[key]] : null);
+    return BY_KEY[key] || CUSTOM[key] || null;
   }
 
   function gifHtml(key, sizeClass) {
@@ -518,7 +515,7 @@
       if (!(v.now > 0)) return '<div class="ex-vs tabular">上次容量 ' + volText(v.previous) + '</div>';
       return '<div class="ex-vs tabular">' + liveVs(v) + ' · 容量 ' + volText(v.now) + ' / 上次 ' + volText(v.previous) + '</div>';
     }
-    const prev = reference.base.metrics.get(STATS.canonicalKey(g.key) + '/' + meta.log);
+    const prev = reference.base.metrics.get(g.key + '/' + meta.log);
     if (!(prev > 0)) return '';
     const cur = groupTotals(w, g);
     if (meta.log === 'bw_reps' || meta.log === 'reps') {
@@ -1656,7 +1653,7 @@
   }
 
   function hasHistory(key) {
-    return (ui.model.history || []).some(w => (w.kept || []).concat(w.moves || []).some(g => STATS.canonicalKey(g.key) === STATS.canonicalKey(key) && g.sets.some(s => s[3] === 1)));
+    return (ui.model.history || []).some(w => (w.kept || []).concat(w.moves || []).some(g => g.key === key && g.sets.some(s => s[3] === 1)));
   }
 
   function renderPhotosPage() {
@@ -2088,7 +2085,7 @@
       const showTimeW = meta.log === 'time' && ((ex && ex.ld === 'added') || meta.load === 'added');
       const twOn = hasTimeWeight(g, meta);
       const notes = ui.model.personal?.notes || {};
-      const note = notes[STATS.storedKey(notes, g.key)] || '';
+      const note = notes[g.key] || '';
       const loadOptA = ex && ex.ld === 'one'
         ? { val: 'one', title: '单只重量', sub: '单手使用一只（容量×1）' }
         : { val: 'per_hand', title: '每只重量', sub: '记录单手重量（容量×2）' };
@@ -3190,7 +3187,7 @@
       const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
       if (!g) return;
       const meta = moveMeta(g);
-      const prefKey = STATS.storedKey(ui.model.personal?.exercisePrefs, g.key);
+      const prefKey = g.key;
       const nextPref = Object.assign({}, exercisePref(g.key), { load });
       if (ui.model.personal) {
         const prefs = Object.assign({}, ui.model.personal.exercisePrefs || {});
@@ -3225,7 +3222,7 @@
         showSheetError('左右分记后超过 30 组，请先减少组数。');
         return;
       }
-      const prefKey = STATS.storedKey(ui.model.personal?.exercisePrefs, g.key);
+      const prefKey = g.key;
       const nextPref = Object.assign({}, exercisePref(g.key), { splitSides: enabled });
       if (!enabled) delete nextPref.splitSides;
       if (ui.model.personal) {
@@ -3252,7 +3249,7 @@
       return;
     }
     if (act === 'moveOpenNote') {
-      const key = STATS.storedKey(ui.model.personal?.notes, btn.dataset.key);
+      const key = btn.dataset.key;
       const text = (ui.model.personal && ui.model.personal.notes && ui.model.personal.notes[key]) || '';
       ui.overlay = { type: 'note', key, text };
       renderOverlay();
@@ -3802,7 +3799,6 @@
   // ==================== ANDROID WEBVIEW BRIDGE ====================
   // Android deltas retain the history reference. The Harmony host also supports full snapshots.
   window.strengthPatch = function (delta) {
-    STATS.normalizeFrame(delta);
     if(T.rehearsal?.receive(delta,true))return;
     if (!ui.booted) { window.Strength.ready(); return; }
     if (delta.workout) {
@@ -3831,7 +3827,6 @@
 
   window.strengthUpdate = function (frame) {
     if (!frame) return;
-    STATS.normalizeFrame(frame);
     if(T.rehearsal?.receive(frame,false))return;
     const wasActive = isActive();
     T.html('frame',frame,ui.model);

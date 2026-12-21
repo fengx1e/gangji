@@ -17,7 +17,7 @@ function planExercises(base) {
   const p = base.items.properties;
   const {rpe, ...setFields} = p.sets.items.properties;
   return {...base, items:fields({
-    ...p,
+    ...p, part:{type:'string',maxLength:32,description:'可原样传回 list_templates 的部位，实际部位由动作库决定。'},
     rule:{type:'string',pattern:'^(hold|(linear|double):[0-9]{1,2}([.][0-9]{1,2})?:[1-5]:[0-9]{1,2})?$',
       description:'hold 固定，linear:2.5:2:10 线性或 double:2.5:2:10 双进阶，依次为增重 kg、连续失败次数和减重百分比，空串清除。'},
     rest:intRange(0,900), alternate:changeExerciseKey, circuit:{type:'string',pattern:'^[a-z0-9_-]{1,32}$'},
@@ -54,7 +54,7 @@ function applyPlanFields(op, args, backup, index) {
     for (const field of ['rule','rest','alternate','circuit']) {
       if (exercise[field] === undefined) continue;
       requirePlanPhone(backup);
-      move[field] = field === 'alternate' ? index.keyOf(exercise[field]) : exercise[field];
+      move[field] = exercise[field];
     }
     exercise.sets.forEach(({target},j) => {
       if (!target) return;
@@ -66,4 +66,18 @@ function applyPlanFields(op, args, backup, index) {
       row.push(target);
     });
   });
+}
+
+// The phone's split helper handles warmups and distances. Carry the optional
+// plan target onto both emitted rows after it has been validated.
+function splitNewPlanRows(move) {
+  const rows = stats.splitPlanRows(move.sets, true);
+  if (!rows) changeBad('sets','左右分记后每个动作不能超过 30 组。');
+  let i = 0;
+  for (const row of rows) {
+    const target = move.sets[i][7];
+    if (row[6] && target) row[7] = target;
+    if (row[6] !== 'L') i++;
+  }
+  move.sets = rows;
 }

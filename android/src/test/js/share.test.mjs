@@ -9,17 +9,16 @@ const PLAN = {
   id: 7, name: '推日 · 胸肩', restSeconds: 120, position: 2,
   moves: [
     { key: 'ex_0025', name: '杠铃卧推', sets: [[11, 300, 10, 1, 'warmup'], [12, 600, 8, 1], [13, 600, 8, 0], [14, 600, 8, 0]] },
-    { key: 'cx_43f35b62', name: '绳索单臂反向飞鸟', sets: [[15, 75, 15, 0], [16, 75, 12, 0, 'drop']] },
+    { key: 'lyd_c_43f35b6243f35b6243f35b6243f35b62', name: '绳索单臂反向飞鸟', sets: [[15, 75, 15, 0], [16, 75, 12, 0, 'drop']] },
   ],
 };
-const MINE = { cx_43f35b62: { k: 'cx_43f35b62', n: '绳索单臂反向飞鸟', p: '肩部', e: '绳索' } };
+const MINE = { lyd_c_43f35b6243f35b6243f35b6243f35b62: { k: 'lyd_c_43f35b6243f35b6243f35b6243f35b62', n: '绳索单臂反向飞鸟', p: '肩部', e: '绳索' } };
 
-test('custom keys match the ChatGPT plugin for the same name', () => {
-  // Values from plugins/gangji-training-sites/worker/changes.js changeCustomKey.
-  assert.equal(S.customKey('绳索单臂反向飞鸟'), 'cx_43f35b62');
-  assert.equal(S.customKey('面拉 (绳)'), 'cx_2412eb15');
-  assert.equal(S.customKey('Face Pull'), 'cx_9d73bca3');
-  assert.equal(S.customKey(' face  pull '), S.customKey('Face Pull'));
+test('new keys are independent of exercise names', () => {
+  const first = S.newCustomKey(new Set());
+  const next = S.newCustomKey(new Set([first]));
+  assert.match(first,/^lyd_c_[0-9a-f]{32}$/);
+  assert.notEqual(next,first);
 });
 
 test('a shared plan reads back as the same plan, with fresh rows and the custom exercise', () => {
@@ -33,9 +32,9 @@ test('a shared plan reads back as the same plan, with fresh rows and the custom 
     name: '推日 · 胸肩', restSeconds: 120,
     moves: [
       { key: 'ex_0025', name: '杠铃卧推', sets: [[0, 300, 10, 0, 'warmup'], [0, 600, 8, 0], [0, 600, 8, 0], [0, 600, 8, 0]] },
-      { key: 'cx_43f35b62', name: '绳索单臂反向飞鸟', sets: [[0, 75, 15, 0], [0, 75, 12, 0, 'drop']] },
+      { key: 'lyd_c_43f35b6243f35b6243f35b6243f35b62', name: '绳索单臂反向飞鸟', sets: [[0, 75, 15, 0], [0, 75, 12, 0, 'drop']] },
     ],
-    custom: [{ k: 'cx_43f35b62', n: '绳索单臂反向飞鸟', p: '肩部', e: '绳索' }],
+    custom: [{ k: 'lyd_c_43f35b6243f35b6243f35b6243f35b62', n: '绳索单臂反向飞鸟', p: '肩部', e: '绳索' }],
   });
 });
 
@@ -52,7 +51,7 @@ test('damaged or out-of-range shares are refused', () => {
   assert.equal(S.decode(payload({ ...good, m: [['ex_0025', '卧推', [[5001, 8]]]] })), null);
   assert.equal(S.decode(payload({ ...good, m: [['ex_0025', '卧推', Array(31).fill([600, 8])]] })), null);
   // A custom exercise with an unknown part is dropped, the plan still imports.
-  const plan = S.decode(payload({ ...good, c: [['cx_00000000', '自创', '脖子', '其他']] }));
+  const plan = S.decode(payload({ ...good, c: [['lyd_c_00000000000000000000000000000000', '自创', '脖子', '其他']] }));
   assert.deepEqual(plan.custom, []);
 });
 

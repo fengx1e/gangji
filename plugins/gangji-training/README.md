@@ -40,6 +40,10 @@ codex plugin list --marketplace gangji
 
 这个包依赖本机文件和本地 MCP 进程，适用入口是 Codex 本地会话。
 
+## 编号和计重
+
+使用统一内置目录。含旧编号的备份需要[先在本地转换](../../docs/exercise-ids.md)。单动作查询的 `recordsByMode` 按记录方式、左右侧和计重方式分开列出纪录。顶层为最近有正式组的口径。同一次训练有多个口径时可查 `workouts.items[].modes`。重量为录入值，单手和单侧的倍率由手机统计逻辑在容量中计算。
+
 ## 工具
 
 | 工具 | 用途 |
@@ -53,7 +57,7 @@ codex plugin list --marketplace gangji
 
 日期参数使用本地 `YYYY-MM-DD`，含起止当天。查询列表默认最多 50 条，超出时会提示缩小日期范围。动作纪录按查询日期范围计算，`limit` 只控制返回的训练条数。
 
-重量以 kg 返回，精确到一位小数。JSON 数字会省略末尾的零。容量为 kg × 次数，周期与单次训练的容量按手机端规则取整。统计使用电脑本地时区和周一开周的规则，纳入已完成的正式、递减和力竭组。估算 1RM 沿用手机端 Epley 计算，限 1–12 次。1–12RM 表里，第 n 项是至少完成 n 次的组中的最大重量。
+重量以 kg 返回，精确到一位小数。JSON 数字会省略末尾的零。容量为 kg × 次数，周期与单次训练的容量按手机端规则取整。统计使用电脑本地时区和周一开周的规则，纳入已完成的正式、递减和力竭组。已完成的热身组只计入容量，不计入工作组数和个人纪录。估算 1RM 沿用手机端 Epley 计算，限 1–12 次。1–12RM 表里，第 n 项是至少完成 n 次的组中的最大重量。
 
 ## 示例提问
 
@@ -71,7 +75,7 @@ node --test plugins/gangji-training/test/plugin.test.cjs
 node plugins/gangji-training/scripts/sync-android-assets.cjs --check
 ```
 
-安装后的插件从 `server/vendor/stats.js` 直接调用 Android 的 `module.exports`。该文件、精简动作目录和目录许可来自 Android 资产，以便安装缓存独立运行。Android 上游这些资产更新后，运行 `node plugins/gangji-training/scripts/sync-android-assets.cjs` 同步。支持 v1、v2 备份。旧动作目录 `catalog-v1.json` 固定保留给旧客户端，目录许可见 `server/vendor/exercises-dataset.txt` 和 `server/vendor/movekit.txt`。
+安装后的插件从 `server/vendor/stats.js` 直接调用 Android 的 `module.exports`。该文件、精简动作目录和目录许可来自 Android 资产，以便安装缓存独立运行。Android 上游这些资产更新后，运行 `node plugins/gangji-training/scripts/sync-android-assets.cjs` 同步。支持已使用现行编号的 v1、v2 备份。目录许可见 `server/vendor/exercises-dataset.txt` 和 `server/vendor/movekit.txt`。
 
 ### 可选的本地只读 API
 

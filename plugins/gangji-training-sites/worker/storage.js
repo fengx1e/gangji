@@ -86,5 +86,7 @@ async function latestSnapshot(db) {
   ).all();
   if (!results.length) return null;
   const blob = new Blob(results.map(row => new Uint8Array(row.bytes)));
-  return { snapshotId: results[0].snapshotId, backup: await decodeSnapshot(blob.stream()), receivedAt: results[0].receivedAt };
+  const backup = await decodeSnapshot(blob.stream());
+  if (format.hasForeignIds(backup)) throw new ToolError('MIGRATION_REQUIRED', '请先在本地转换旧动作编号，再同步新版备份。');
+  return { snapshotId: results[0].snapshotId, backup, receivedAt: results[0].receivedAt };
 }

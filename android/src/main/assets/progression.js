@@ -10,7 +10,7 @@ GangjiTools.register(T=>{
       if((g.log||'weight_reps')!=='weight_reps'||p.moves.filter(x=>x.key===g.key).length!==1)return;
       const own=here&&T.fixedMachine?.(g.key)?past.filter(w=>!T.gymOf(w)||T.gymOf(w)===here):past;
       const sessions=own.slice(0,5).map(w=>({feel:GangjiCoach.feelOf(w),sets:stats.working(w)
-        .filter(s=>s.key===stats.canonicalKey(g.key)&&s.log==='weight_reps'&&s.load===(g.load||'total')).map(s=>({weight:s.weight,reps:s.reps,rpe:s.rpe}))}));
+        .filter(s=>s.key===g.key&&s.log==='weight_reps'&&s.load===(g.load||'total')).map(s=>({weight:s.weight,reps:s.reps,rpe:s.rpe}))}));
       const r=GangjiCoach.progress(g,sessions,T.loads(g));
       const targets=g.sets.filter(s=>s[4]!=='warmup');
       edits.push({i,change:r.kind,reason:r.reason,old:targets.map(s=>s[1]/10),weights:r.weights.map(w=>Math.round(w*10)/10),reps:r.reps,sets:r.sets,reset:r.reset,count:sessions.length});

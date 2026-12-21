@@ -19,6 +19,21 @@ android {
         if (!file("$motionAssets/motions/index.json").isFile()) {
             throw new GradleException("Missing offline motion index")
         }
+        def json = new groovy.json.JsonSlurper()
+        def registry = json.parse(rootProject.file('scripts/exercise-ids.json'))
+        def keys = json.parse(file("$motionAssets/motions/index.json"))
+        if (!(keys instanceof List) || keys.size() != keys.toSet().size() ||
+                keys.any { !(it instanceof String) || !registry.containsKey(it) }) {
+            throw new GradleException("Use a motion pack indexed by the app's lyd_ IDs")
+        }
+        def variants = file("$motionAssets/motions/variants.json")
+        if (variants.exists() && !keys.containsAll(json.parse(variants).items.keySet())) {
+            throw new GradleException("Motion variant outside the current index")
+        }
+        def indexed = keys.toSet()
+        fileTree(motionAssets).matching { include '**/*.webp' }.each { clip ->
+            if (!indexed.contains(clip.name - '.webp')) throw new GradleException("Unexpected clip: $clip")
+        }
         sourceSets.main.assets.srcDir file(motionAssets)
     }
     sourceSets.main.java.srcDir '../wear/android/common'

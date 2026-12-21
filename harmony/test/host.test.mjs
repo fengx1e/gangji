@@ -55,7 +55,7 @@ test('local notification follows committed progress, rest, restart, finish and d
 
 test('phone imports a plan and new custom exercises together, never replacing existing data', () => {
   const p = phone(false);
-  const own = { k:'cx_12345678', n:'自定义推举', p:'肩部', e:'哑铃' };
+  const own = { k:'lyd_c_12345678123456781234567812345678', n:'自定义推举', p:'肩部', e:'哑铃' };
   const template = { id:1, name:'推举', restSeconds:30, moves:[{key:own.k,name:own.n,sets:[[0,120,10,0]]}] };
   const original = p.frame.templates[0];
   p.send('importPlan',{template,custom:[own]});
@@ -65,7 +65,7 @@ test('phone imports a plan and new custom exercises together, never replacing ex
   assert.equal(p.frame.templates[3].id,4);
   p.send('importPlan',{template,custom:[{...own,n:'重复动作'}]});
   assert.deepEqual(p.frame.personal.customExercises,[own]);
-  assert.throws(() => p.send('importPlan',{template:{...template,moves:[]},custom:[{...own,k:'cx_12345679'}]}));
+  assert.throws(() => p.send('importPlan',{template:{...template,moves:[]},custom:[{...own,k:'lyd_c_12345679123456791234567912345679'}]}));
   p.boot();
   assert.equal(p.frame.templates.length,5);
   assert.deepEqual(p.frame.personal.customExercises,[own]);
@@ -170,7 +170,7 @@ test('diagnostics stay in memory, bounded and free of input data', () => {
 
 test('custom plans, body records, settings and custom exercises use local data only', () => {
   const p = phone();
-  const exercise = {k:'cx_1234abcd',n:'测试动作',p:'胸部',e:'哑铃'};
+  const exercise = {k:'lyd_c_1234abcd1234abcd1234abcd1234abcd',n:'测试动作',p:'胸部',e:'哑铃'};
   p.send('saveCustomExercise',{exercise});
   p.send('saveTemplate',{template:{id:0,name:'新计划',restSeconds:0,
     moves:[{key:exercise.k,name:exercise.n,sets:[[0,200,8,0]]}]}});
@@ -293,8 +293,8 @@ test('rest-pause and alternate survive editing, restart and saving to template',
 
 test('registry custom IDs independently survive rename, old name reuse and restart',()=>{
   const p=phone();
-  const a={k:'cx_0123456789abcdef0123456789abcdef',n:'自定义动作甲',p:'肩部',e:'绳索'};
-  const b={...a,k:'cx_fedcba9876543210fedcba9876543210',p:'手臂'};
+  const a={k:'lyd_c_0123456789abcdef0123456789abcdef',n:'自定义动作甲',p:'肩部',e:'绳索'};
+  const b={...a,k:'lyd_c_fedcba9876543210fedcba9876543210',p:'手臂'};
   for (const exercise of [a,{...a,n:'改名动作乙'},b]) p.send('saveCustomExercise',{exercise});
   p.boot();
   const items=p.frame.personal.customExercises;

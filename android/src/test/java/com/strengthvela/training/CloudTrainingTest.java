@@ -70,9 +70,9 @@ public class CloudTrainingTest {
         phone.allowed = true;
         phone.values.put("gyms", GymProfiles.empty());
         phone.plans.put(7L,Wire.object("id",7,"name","A"));
-        JSONObject custom = Wire.object("k","cx_12345678","n","测试","p","肩部","e","其他");
+        JSONObject custom = Wire.object("k","lyd_c_12345678123456781234567812345678","n","测试","p","肩部","e","其他");
         for (JSONObject op : new JSONObject[]{
-                change("custom",custom).put("key","cx_12345678"),
+                change("custom",custom).put("key","lyd_c_12345678123456781234567812345678"),
                 change("exercisePref",Wire.object("load","one","splitSides",true)).put("key","ex_0025"),
                 change("excluded",new JSONArray().put("ex_0025")),
                 change("gyms",Wire.object("active","a","items",new JSONArray().put(

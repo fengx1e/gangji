@@ -4,7 +4,7 @@ GangjiTools.register(T=>{
   const types={'':'正式组',warmup:'热身组',drop:'递减组',failure:'力竭组'};
   const levels={'0':'未指定'};
   for(let i=6;i<=10;i+=.5)levels[String(i)]='RPE '+i+' · RIR '+(10-i);
-  const unit=k=>prefs().units?.[stats.canonicalKey(k)]||prefs().unit||'kg';
+  const unit=k=>prefs().units?.[k]||prefs().unit||'kg';
   const lb=(weight,mark)=>mark?.lb!=null&&Math.round(mark.lb*.45359237)===weight?mark.lb/10:Math.round(weight/.45359237)/10;
   T.lb=lb;T.unit=unit;
   const change=(i,tool,params={})=>send('sessionTool',{key:work().moves[i].key,session:work().session,rev:work().rev,index:+i,tool,...params});
@@ -42,9 +42,9 @@ GangjiTools.register(T=>{
     const g=work().moves[i];
     show(g.name,btn('moveNotes','备注与置顶',i)+btn('order','排序与循环',i)+btn('machine','器械档位',g.key)+btn('unit','切换单位 · '+unit(g.key),g.key));
   });
-  set('unit',k=>show('动作单位',select('u','本动作优先使用',{'':'跟随全局',kg:'千克 kg',lb:'磅 lb'},prefs().units?.[stats.canonicalKey(k)])+
+  set('unit',k=>show('动作单位',select('u','本动作优先使用',{'':'跟随全局',kg:'千克 kg',lb:'磅 lb'},prefs().units?.[k])+
     note('磅输入单独保留，手机统计和手表按 0.1 kg 显示。'),'保存',()=>{
-      save('units',{...prefs().units,[stats.canonicalKey(k)]:val('u')});close();
+      save('units',{...prefs().units,[k]:val('u')});close();
     }));
   set('lb',ref=>{
     const [i,id]=ref.split(':').map(Number),s=work().moves[i].sets.find(r=>r[0]===id);

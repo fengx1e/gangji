@@ -20,50 +20,6 @@
 
   // ---- catalog ---------------------------------------------------------------
 
-  // Lookup aliases never rewrite stored history, names, template keys or load snapshots.
-  let aliases = root.LEGACY_EXERCISE_KEYS || {};
-  function setAliases(map) { aliases = map || {}; catalogCache = null; }
-  function canonicalKey(key) {
-    return Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : key;
-  }
-  function storedKey(items, key) {
-    if (!items) return key;
-    if (Object.hasOwn(items, key)) return key;
-    const primary = canonicalKey(key);
-    if (Object.hasOwn(items, primary)) return primary;
-    return Object.keys(items).find(k => canonicalKey(k) === primary) || primary;
-  }
-
-  // Normalize the bridge view only, never the stored history or the row metadata.
-  // Notes and per-exercise preferences use storedKey for native edits and deletion.
-  function normalizeFrame(frame) {
-    const remap = dict => {
-      if (!dict) return;
-      for (const old of Object.keys(dict)) {
-        const key = canonicalKey(old);
-        if (old === key) continue;
-        if (!Object.hasOwn(dict,key)) dict[key] = dict[old];
-        delete dict[old];
-      }
-    };
-    const tools = frame.personal?.tools;
-    if (tools) {
-      for (const field of ['favorites','excluded']) if (Array.isArray(tools[field]))
-        tools[field] = [...new Set(tools[field].map(canonicalKey))];
-      for (const field of ['units','muscles']) remap(tools[field]);
-      for (const field of Object.keys(tools)) if (field.startsWith('rack_')) remap(tools[field]?.machines);
-    }
-    const workout = w => {
-      for (const list of [w?.moves, w?.kept]) for (const move of list || []) {
-        move.key = canonicalKey(move.key);
-        if (move.alternate) move.alternate = canonicalKey(move.alternate);
-      }
-    };
-    workout(frame.workout);
-    for (const t of frame.templates || []) workout(t);
-    for (const w of frame.history || []) workout(w);
-  }
-
   let catalogCache = null;
   let customEntries = [];
   /** The user's own exercises ({k, p, log?, sides?, load?}), counted under their chosen body part. */
@@ -78,9 +34,6 @@
     if (!catalog && catalogCache) return catalogCache;
     const map = Object.create(null);
     for (const item of list) map[item.k] = item;
-    if (!catalog && root.RETIRED_EXERCISES) for (const item of root.RETIRED_EXERCISES) if (!map[item.k]) map[item.k] = item;
-    const legacy = !catalog && root.LEGACY_EXERCISE_KEYS ? root.LEGACY_EXERCISE_KEYS : {};
-    for (const old in legacy) if (map[legacy[old]]) map[old] = map[legacy[old]];
     if (!catalog) for (const item of customEntries) if (!map[item.k]) {
       const entry = { k: item.k, n: item.n, p: item.p, m: item.assigned ? item.m : {} };
       const lt = item.log || item.lt, sd = item.sides || item.sd, ld = item.load || item.ld;
@@ -205,7 +158,7 @@
         if (row[3] !== 1) continue;
         const mark = markOf(w, row[0]);
         out.push({
-          id: row[0], key: canonicalKey(g.key), name: g.name, weight: row[1] / 10, reps: row[2],
+          id: row[0], key: g.key, name: g.name, weight: row[1] / 10, reps: row[2],
           type: mark.t || '', rpe: mark.rpe || 0,
           log: meta.log, sides: meta.sides, load: meta.load,
           distance: mark.d || 0, side: mark.side || '',
@@ -379,7 +332,7 @@
     const total = Object.values(nowBy).reduce((a,b) => a + b, 0);
     for (const g of (w.kept || []).concat(w.moves || [])) {
       if (!g || !g.key) continue;
-      const key = canonicalKey(g.key), last = base.volumes.get(key);
+      const key = g.key, last = base.volumes.get(key);
       const previous = last?.value || 0, now = nowBy[key] || 0;
       byKey[g.key] = byKey[key] = { now, previous, at: last?.at || 0, pct: percent(now, previous) };
     }
@@ -579,7 +532,6 @@
 
   /** One exercise over time: a point per workout (top set, best e1RM, volume, duration, distance, pace) plus its records. */
   function exerciseHistory(history, key) {
-    key = canonicalKey(key);
     const points = [];
     for (const w of chronological(history)) {
       const own = working(w).filter(s => s.key === key);
@@ -975,7 +927,6 @@
 
   /** Latest completed working set for `key` across `history`, used to prefill weight/reps/distance on replace. */
   function lastUsedSet(history, key) {
-    key = canonicalKey(key);
     if (!key || !Array.isArray(history) || !history.length) return null;
     const ordered = history.slice().sort((a, b) => when(b) - when(a));
     for (const w of ordered) {
@@ -1013,11 +964,10 @@
     const o = opts || {};
     const list = Array.isArray(o.catalog) ? o.catalog : (typeof root.EXERCISE_LIST !== 'undefined' ? root.EXERCISE_LIST : []);
     const map = catalogMap(o.catalog);
-    sourceKey = canonicalKey(sourceKey);
     const source = map[sourceKey];
     const now = o.now || Date.now();
     const cutoff = now - 90 * DAY;
-    const exclude = new Set(Array.from(o.excludeKeys || [], canonicalKey));
+    const exclude = new Set(o.excludeKeys || []);
     const equipFilter = o.equipFilter || '';
     const limit = o.limit || 12;
     const part = o.part === '全部' ? '' : (o.part || (source && source.p) || '');
@@ -1060,7 +1010,7 @@
       // Outside a body part, only exercises that share muscles with the source make sense.
       if (!part && !sameTarget && !(sim > 0) && pick < 0) return;
       seen.add(ex.k);
-      const isExcluded = exclude.has(canonicalKey(ex.k));
+      const isExcluded = exclude.has(ex.k);
       const isRecent = !!recent90[ex.k];
       const score = (sameTarget ? 50 : 0) + sim * 40 + (pick >= 0 ? 20 + Math.max(0, 10 - pick) : 0) +
         (isRecent ? 15 : 0) + (isExcluded ? -200 : 0);
@@ -1084,7 +1034,7 @@
   }
 
   const api = {
-    canonicalKey, normalizeFrame, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, compareRecords, newRecords, recordsBySession, exerciseHistory,
+    comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, compareRecords, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
     exerciseVolumes, compareVolumes, templateVolume, splitPlanRows, canMergeSides,

@@ -45,9 +45,9 @@ public final class CustomMediaTest {
     }
 
     @Test public void onlyCustomExerciseKeysAreAccepted() {
-        assertTrue(CustomMedia.validKey("cx_1a2b3c4d"));
+        assertTrue(CustomMedia.validKey("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d"));
         assertFalse(CustomMedia.validKey("ex_0025"));
-        assertFalse(CustomMedia.validKey("cx_1a2b3c4d/../x"));
+        assertFalse(CustomMedia.validKey("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d/../x"));
         assertFalse(CustomMedia.validKey(null));
     }
 
@@ -88,18 +88,18 @@ public final class CustomMediaTest {
         File dir = folder.newFolder("custom-media");
         FakeConverter converter = new FakeConverter();
         CustomMedia media = new CustomMedia(dir, converter);
-        CustomMedia.Saved gif = media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(GIF));
+        CustomMedia.Saved gif = media.save("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d", () -> new ByteArrayInputStream(GIF));
         assertEquals(CustomMedia.Kind.MP4, gif.kind());
         assertNull(gif.unconverted());
         Thread.sleep(2);
-        CustomMedia.Saved webm = media.save("cx_99999999", () -> new ByteArrayInputStream(bytes("\u001a\u0045\u00df\u00a3", 64)));
+        CustomMedia.Saved webm = media.save("lyd_c_99999999999999999999999999999999", () -> new ByteArrayInputStream(bytes("\u001a\u0045\u00df\u00a3", 64)));
         assertEquals(CustomMedia.Kind.MP4, webm.kind());
         // Each clip once at 720 for the detail view, then its 720 copy again at 360 for the lists.
         assertEquals(3, converter.videos);
         assertEquals(1, converter.gifs);
         assertEquals(java.util.List.of(720, 360, 720, 360), converter.edges);
-        for (String name : dir.list()) assertTrue(name, name.matches("cx_[0-9a-f]{8}-\\d{13}(-small)?\\.mp4"));
-        JSONObject item = media.list().getJSONObject("cx_1a2b3c4d");
+        for (String name : dir.list()) assertTrue(name, name.matches("lyd_c_[0-9a-f]{32}-\\d{13}(-small)?\\.mp4"));
+        JSONObject item = media.list().getJSONObject("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d");
         assertEquals("video", item.getString("type"));
         assertTrue(item.getString("small").startsWith(item.getString("file").replace(".mp4", "")));
     }
@@ -109,13 +109,13 @@ public final class CustomMediaTest {
         FakeConverter converter = new FakeConverter();
         converter.fail = true;
         CustomMedia media = new CustomMedia(dir, converter);
-        CustomMedia.Saved gif = media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(GIF));
+        CustomMedia.Saved gif = media.save("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d", () -> new ByteArrayInputStream(GIF));
         assertEquals(CustomMedia.Kind.GIF, gif.kind());
         assertEquals("decoder missing", gif.unconverted());
-        CustomMedia.Saved mp4 = media.save("cx_99999999", () -> new ByteArrayInputStream(MP4));
+        CustomMedia.Saved mp4 = media.save("lyd_c_99999999999999999999999999999999", () -> new ByteArrayInputStream(MP4));
         assertEquals(CustomMedia.Kind.MP4, mp4.kind());
         // Nothing converted, so no list copy: lists show the poster.
-        assertFalse(media.list().getJSONObject("cx_99999999").has("small"));
+        assertFalse(media.list().getJSONObject("lyd_c_99999999999999999999999999999999").has("small"));
         String[] files = dir.list();
         Arrays.sort(files);
         assertEquals(2, files.length);
@@ -128,28 +128,28 @@ public final class CustomMediaTest {
         FakeConverter converter = new FakeConverter();
         converter.fail = true;
         CustomMedia media = new CustomMedia(dir, converter);
-        assertEquals(CustomMedia.Kind.GIF, media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(GIF)).kind());
+        assertEquals(CustomMedia.Kind.GIF, media.save("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d", () -> new ByteArrayInputStream(GIF)).kind());
         Thread.sleep(2);
         // A video replaces the GIF. The poster needs the Android media framework, so none is made here.
-        assertEquals(CustomMedia.Kind.MP4, media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(MP4)).kind());
-        media.save("cx_99999999", () -> new ByteArrayInputStream(GIF));
+        assertEquals(CustomMedia.Kind.MP4, media.save("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d", () -> new ByteArrayInputStream(MP4)).kind());
+        media.save("lyd_c_99999999999999999999999999999999", () -> new ByteArrayInputStream(GIF));
         String[] files = dir.list();
         Arrays.sort(files);
         assertEquals(2, files.length);
-        assertTrue(files[0].matches("cx_1a2b3c4d-\\d{13}\\.mp4"));
+        assertTrue(files[0].matches("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d-\\d{13}\\.mp4"));
         JSONObject list = media.list();
-        assertEquals("video", list.getJSONObject("cx_1a2b3c4d").getString("type"));
-        assertEquals(files[0], list.getJSONObject("cx_1a2b3c4d").getString("file"));
-        assertEquals("image", list.getJSONObject("cx_99999999").getString("type"));
-        media.remove("cx_1a2b3c4d");
-        assertFalse(media.list().has("cx_1a2b3c4d"));
+        assertEquals("video", list.getJSONObject("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d").getString("type"));
+        assertEquals(files[0], list.getJSONObject("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d").getString("file"));
+        assertEquals("image", list.getJSONObject("lyd_c_99999999999999999999999999999999").getString("type"));
+        media.remove("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d");
+        assertFalse(media.list().has("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d"));
         assertEquals(1, dir.list().length);
     }
 
     @Test public void unknownFormatsAndBadKeysAreRefusedWithoutLeftovers() throws Exception {
         File dir = folder.newFolder("custom-media");
         CustomMedia media = new CustomMedia(dir, new FakeConverter());
-        assertThrows(IOException.class, () -> media.save("cx_1a2b3c4d", () -> new ByteArrayInputStream(bytes("%PDF-1.7", 64))));
+        assertThrows(IOException.class, () -> media.save("lyd_c_1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d", () -> new ByteArrayInputStream(bytes("%PDF-1.7", 64))));
         assertThrows(IOException.class, () -> media.save("../evil", () -> new ByteArrayInputStream(GIF)));
         assertEquals(0, dir.list().length);
     }

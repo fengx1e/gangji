@@ -92,7 +92,7 @@
 
   function namesFromCatalog() {
     const out = {};
-    for (const x of [...(root.EXERCISE_LIST || []), ...(root.RETIRED_EXERCISES || [])]) if (x.en && x.n && !out[x.n]) out[x.n] = x.en;
+    for (const x of root.EXERCISE_LIST || []) if (x.en && x.n && !out[x.n]) out[x.n] = x.en;
     return out;
   }
   // Only writes what changed: a write is itself a mutation, and text with no English would come round forever.

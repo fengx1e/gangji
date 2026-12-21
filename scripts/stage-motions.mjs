@@ -15,7 +15,7 @@ const json = file => JSON.parse(readFileSync(join(art, 'motion-coverage', file),
 const review = json('review-status.json')
 const reports = new Map(json('validation/series-report.json').results.map(r => [r.key, r]))
 // Use new versions of these four existing demonstrations without inheriting old votes.
-const replacements = new Set(['crunches','decline-crunch','bodyweight-russian-twist','machine-face-pulls'])
+const replacements = new Set(['lyd_0383','lyd_0362','lyd_0422','lyd_0261'])
 const supplement = join(art, 'personal-six', 'manifest.json')
 const extras = new Map()
 if (existsSync(supplement)) {
@@ -27,7 +27,6 @@ if (existsSync(supplement)) {
 const window = {}
 runInNewContext(readFileSync(join(root, 'android/src/main/assets/catalog.js'), 'utf8'), {window})
 const catalog = window.EXERCISE_LIST
-const previous = JSON.parse(readFileSync(join(root,'scripts/exercise-ids.json'),'utf8'))
 const hash = data => createHash('sha256').update(data).digest('hex')
 const keys = new Set()
 const files = []
@@ -36,23 +35,21 @@ const missing = []
 const target = join(dir, 'assets/motions')
 mkdirSync(target, {recursive:true})
 for (const {k:key, n:name} of catalog) {
-  if (!/^[a-z][a-z0-9_-]{0,63}$/.test(key) || keys.has(key)) throw Error('Invalid key '+key)
+  if (!/^lyd_[0-9]{4,}$/.test(key) || keys.has(key)) throw Error('Invalid key '+key)
   keys.add(key)
-  // The review package and Blender output may predate the public ID registry.
-  const sourceKey = review.entries[key] || reports.has(key) || extras.has(key) ? key : previous[key] || key
-  let item = review.entries[sourceKey], report = reports.get(sourceKey)
-  const supplemental = extras.has(sourceKey) && ((!item && !report) || replacements.has(sourceKey))
+  let item = review.entries[key], report = reports.get(key)
+  const supplemental = extras.has(key) && ((!item && !report) || replacements.has(key))
   if (supplemental) {
-    report = extras.get(sourceKey)
+    report = extras.get(key)
     if (!report.passed || report.frames !== 90 || report.name !== name) throw Error('Invalid supplemental render '+key)
-    item = {source:join('personal-six','outputs',sourceKey,sourceKey+'-720.mp4'), decode:true, stage:'queued'}
+    item = {source:join('personal-six','outputs',key,key+'-720.mp4'), decode:true, stage:'queued'}
   }
   if (!item?.source || !report?.playable || !item.decode) { missing.push(key); continue }
   const h = report.sha256
   const digest = hash('{'+Object.keys(h).sort().map(k=>JSON.stringify(k)+': '+JSON.stringify(h[k])).join(', ')+'}')
   const reviewed = item.stage === 'ready' && item.pass && item.vote === '通过' && report.passed &&
     !item.errors.length && !item.notes.length && digest.startsWith(item.rev)
-  const file = sourceKey+'-360.webp'
+  const file = key+'-360.webp'
   const source = realpathSync(resolve(art, dirname(item.source), file))
   if (!source.startsWith(art+sep)) throw Error('File outside render tree')
   const data = readFileSync(source)

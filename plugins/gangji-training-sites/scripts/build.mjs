@@ -32,7 +32,6 @@ const output = [
   'const coach = ' + coach + ';',
   'const stats = ' + stats + ';',
   'const catalog = ' + JSON.stringify(catalog) + ';',
-  'const catalogV1 = ' + upstream('catalog-v1.json') + ';',
   'const gymIndex = (function(window){',
   phoneAsset('gym-catalog.js'), phoneAsset('gym-index.js'),
   'return window.GangjiGymIndex;})({EXERCISE_LIST:catalog.exercises});',

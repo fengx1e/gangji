@@ -11,8 +11,8 @@ final class Workout {
     static final int MAX_MOVES = 24, MAX_SETS = 30;
     static final int MAX_WEIGHT = 5000, MAX_REPS = 999, MAX_SECONDS = 86400, MAX_DISTANCE = 500_000;
     // Only for decoding old nine-row snapshots. Current plans come from StarterPlans.
-    static final String[] DEFAULT_KEYS = {"ex_0025", "ex_0294", "ex_0043"};
-    static final String[] DEFAULT_NAMES = {"杠铃卧推", "哑铃二头弯举", "杠铃全蹲"};
+    static final String[] DEFAULT_KEYS = {"lyd_0060", "lyd_0300", "lyd_0569"};
+    static final String[] DEFAULT_NAMES = {"杠铃卧推", "哑铃弯举", "杠铃深蹲"};
     static final java.util.Set<String> LOG_TYPES = java.util.Set.of(
             "weight_reps", "bw_reps", "assisted_reps", "reps",
             "time", "weight_time", "distance_time", "weight_distance");

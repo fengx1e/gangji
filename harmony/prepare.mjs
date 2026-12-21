@@ -45,9 +45,12 @@ rmSync(target, {recursive:true, force:true});
 if (process.env.LAIYINGDE_MOTION_ASSETS) {
   const motions = join(process.env.LAIYINGDE_MOTION_ASSETS, 'motions');
   const keys = JSON.parse(read(join(motions, 'index.json'), 'utf8'));
+  const registry = JSON.parse(read(resolve(root, '../scripts/exercise-ids.json'), 'utf8'));
+  if (!Array.isArray(keys) || new Set(keys).size !== keys.length ||
+      keys.some(key => typeof key !== 'string' || !Object.hasOwn(registry, key)))
+    throw Error('Use a motion pack indexed by the app’s lyd_ IDs');
   mkdirSync(target);
   for (const key of keys) {
-    if (!/^[a-z][a-z0-9_-]{0,63}$/.test(key)) throw Error('Invalid motion key');
     copyFileSync(join(motions, key+'.webp'), join(target, key+'.webp'));
   }
   copyFileSync(join(motions, 'index.json'), join(target, 'index.json'));

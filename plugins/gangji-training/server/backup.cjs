@@ -93,6 +93,7 @@ function validateBackup(backup) {
         !backup.templates.every(plan => Array.isArray(plan?.moves) && plan.moves.every(m => format.validMove(m, 2, {}, true))))) || !object(backup.personal)) {
     throw new ToolError('INVALID_BACKUP', '备份缺少有效的导出时间、训练历史或个人数据，请重新导出。');
   }
+  if (format.hasForeignIds(backup)) throw new ToolError('MIGRATION_REQUIRED', '请先在本地转换备份中的旧动作编号。');
   return backup;
 }
 
