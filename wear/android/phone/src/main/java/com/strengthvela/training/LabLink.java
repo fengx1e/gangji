@@ -71,6 +71,6 @@ final class LabLink {
     void beginManual(){refresh();}
     void endManual(){}
     void repairSilentListener(){refresh();}
-    void openWatch(){observer.log("请在表端手动打开杠迹腕上");}
-    void requestPermission(){observer.log("从杠迹联调入口选择已配对手表");}
+    void openWatch(){observer.log("请在表端手动打开来硬的腕上");}
+    void requestPermission(){observer.log("从来硬的联调入口选择已配对手表");}
 }
