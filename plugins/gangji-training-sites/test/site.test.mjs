@@ -185,6 +185,25 @@ async function toolError(env, name, arguments_) {
   return result.structuredContent.error;
 }
 
+test('v1 replacements use legacy keys and honor exclusions without a gym', async t => {
+  const env = database(t);
+  t.mock.method(Date, 'now', () => now);
+  const key = await issue(env);
+  assert.equal((await sync(env, 'PUT', key, sample)).status, 200);
+  const args = {key:'ex_0025',limit:3};
+  const first = await tool(env,'recommend_replacements',args);
+  assert.equal(first.filteredByGym,false);
+  assert.equal(first.items.length,3);
+  for (const item of first.items) {
+    assert.match(item.key,/^ex_\d+$/);
+    assert.notEqual(item.key,args.key);
+  }
+  const exclude = first.items.map(item=>item.key);
+  const next = await tool(env,'recommend_replacements',{...args,exclude});
+  assert.ok(next.items.length > 0);
+  assert.ok(next.items.every(item=>!exclude.includes(item.key)));
+});
+
 test('write tools queue phone-format changes that the phone pulls and settles', async t => {
   const env = database(t);
   t.mock.method(Date, 'now', () => now);
