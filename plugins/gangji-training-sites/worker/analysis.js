@@ -27,8 +27,8 @@ function analyze(name,args,backup,now) {
   const start = stats.startOfWeek(now) - (weeks-1)*7*DAY_MS;
   const history = backup.history.filter(w=>w.startedAt<=now).sort((a,b)=>b.startedAt-a.startedAt);
   const recent = history.filter(w=>w.startedAt>=start);
-  const custom = backup.personal?.customExercises ?? [];
-  const source = backup.version === 2 ? catalog : catalogV1;
+  const custom = format.customExercises(backup);
+  const source = format.catalogFor(backup, catalog, catalogV1);
   const map = Object.assign(Object.create(null), Object.fromEntries(
     [...custom,...(source.retired ?? []),...source.exercises].map(item=>[item.k,item])));
   stats.setAliases(source.legacy ?? {});

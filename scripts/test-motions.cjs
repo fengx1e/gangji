@@ -8,14 +8,15 @@ const { tmpdir } = require('node:os')
 const { pathToFileURL } = require('node:url')
 const assert = require('node:assert/strict')
 async function check(browser, archive, snapshot) {
-  const android = archive.endsWith('.apk')
+  const staged = /^(android|harmony)=/.test(archive)
+  const android = archive.endsWith('.apk') || archive.startsWith('android=')
   const prefix = android ? 'assets' : 'resources/rawfile/phone'
   const temp = mkdtempSync(join(tmpdir(),'motion-ui-'))
-  const folder = join(temp,prefix)
+  const folder = staged ? resolve(archive.slice(archive.indexOf('=')+1)) : join(temp,prefix)
   const errors = []
   const page = await browser.newPage({viewport:{width:390,height:844}})
   try {
-    execFileSync('tar',['-xf',resolve(archive),'-C',temp,prefix])
+    if (!staged) execFileSync('tar',['-xf',resolve(archive),'-C',temp,prefix])
     const read = name => readFileSync(join(folder,name))
     const variants = inspect(folder,snapshot)
     const keys = JSON.parse(read('motions/index.json'))
@@ -51,7 +52,9 @@ async function check(browser, archive, snapshot) {
       await page.locator('[data-guide=exit]').click()
       assert.deepEqual(await page.evaluate(()=>window.LaiyingdeMotions),keys)
     }
-    assert.deepEqual(await page.evaluate(()=>EXERCISE_LIST.map(e=>e.k)), keys)
+    const files = await page.evaluate(keys => Object.fromEntries(keys.map(k=>[LEGACY_EXERCISE_KEYS[k] ?? k,k])),keys)
+    assert.equal(Object.keys(files).length,keys.length)
+    assert.deepEqual(await page.evaluate(()=>EXERCISE_LIST.map(e=>e.k).sort()), Object.keys(files).sort())
     await page.locator('[data-tab=library]').click()
     await page.evaluate(() => {
       for (let i=0; i<EXERCISE_LIST.length; i++) {
@@ -63,21 +66,21 @@ async function check(browser, archive, snapshot) {
     })
     const rows = await page.locator('.lib-item[data-act=exDetail]').evaluateAll(items =>
       items.map(item=>[item.dataset.key, item.querySelector('img')?.getAttribute('src')]))
-    assert.deepEqual(rows.map(([id])=>id).sort(),[...keys].sort())
-    for (const [id,src] of rows) assert.equal(src,'motions/'+id+'.webp',id)
+    assert.deepEqual(rows.map(([id])=>id).sort(),Object.keys(files).sort())
+    for (const [id,src] of rows) assert.equal(src,'motions/'+files[id]+'.webp',id)
     const key = await page.evaluate(()=>LEGACY_EXERCISE_KEYS.ex_0025)
-    assert.equal(key, 'barbell-bench-press')
+    assert.equal(key, 'lyd_0060')
     await page.locator('#lib-search').fill('杠铃卧推')
     const item = page.locator('.lib-item[data-act=exDetail][data-key="'+key+'"]')
     await item.waitFor()
-    const url = 'motions/'+key+'.webp'
+    const url = 'motions/'+files[key]+'.webp'
     assert.equal(await item.locator('img').getAttribute('src'),url)
     await item.locator('img').evaluate(img=>img.decode())
     await item.click()
     const detail = page.locator('.detail-stage img')
     assert.equal(await detail.getAttribute('src'),url)
     await detail.evaluate(img=>img.decode())
-    await checkPairs(page, variants, android ? 'android' : 'harmony')
+    await checkPairs(page, variants, android ? 'android' : 'harmony', files)
     assert.deepEqual(errors,[])
     console.log(archive,keys.length,'verified, offline grid and detail OK')
   } finally {

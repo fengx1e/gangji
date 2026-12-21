@@ -42,7 +42,7 @@ const {resolve}=require('node:path');
       await hit('quadriceps');
       assert.match(await p.locator('.rm-selected-name').innerText(),/股四头/);
       await hit('chest');
-      assert.equal(await p.locator('.rm-ex').first().getAttribute('data-ref'),'barbell-bench-press');
+      assert.equal(await p.locator('.rm-ex').first().getAttribute('data-ref'),'lyd_0060');
     }
     await shoot('muscle-detail');
     await tool('related');await p.selectOption('#t-exerciseRole','helper');
@@ -50,7 +50,7 @@ const {resolve}=require('node:path');
     assert.equal(await p.locator('.rm-results .rm-role.primary').count(),0);
     await p.selectOption('#t-exerciseRole','primary');
     await p.fill('#t-exerciseQuery','杠铃卧推');
-    await tap('.rm-results [data-ref=barbell-bench-press]');
+    await tap('.rm-results [data-ref=lyd_0060]');
     assert.match(await p.locator('#overlay .sheet-title').innerText(),/杠铃卧推/);
     await tap('[data-act=addFromDetail]');
     await tap('[data-act=minimizeActive]');await records();

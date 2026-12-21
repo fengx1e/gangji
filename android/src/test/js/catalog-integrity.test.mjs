@@ -71,27 +71,24 @@ test('mobile course library and independent watch use current IDs and names',()=
 });
 
 test('restored exercises keep their own history IDs and their instructions in the picker',()=>{
-  const expected = {
-    ex_0641: '奥蒂斯起身', ex_0007: '交替高位下拉'
-  };
-  for(const [key,name] of Object.entries(expected)){
+  for(const [old,key,name] of [['ex_0641','lyd_0374','奥蒂斯起身'],['ex_0007','lyd_0112','交替高位下拉']]){
     const row=active.get(key);
     assert.equal(row?.n,name);
-    assert.equal(window.LEGACY_EXERCISE_KEYS[key],key);
+    assert.equal(window.LEGACY_EXERCISE_KEYS[old],key);
     assert.ok(row.s.length>=3 && row.tp.length>=2,key);
     assert.ok(row.al.every(k=>active.has(k)),key);
   }
-  assert.equal(active.get('ex_0007').sd,'alternating');
+  assert.equal(active.get('lyd_0112').sd,'alternating');
   assert.equal(active.has('ex_0233'),false);
-  assert.match(active.get('machine-face-pulls').s.join(''),/眉心.*耳旁/);
-  assert.equal(active.get('cable-single-arm-rear-delt-row').sd,'single');
+  assert.match(active.get('lyd_0261').s.join(''),/眉心.*耳旁/);
+  assert.equal(active.get('lyd_0247').sd,'single');
 });
 
 test('machine chest press and seated dips stay separate and inner chest press remains history-only',()=>{
-  assert.equal(active.get('machine-chest-press').n,'器械推胸');
-  assert.equal(active.get('machine-dips').n,'坐姿器械臂屈伸');
-  assert.equal(window.LEGACY_EXERCISE_KEYS.ex_1451,'machine-dips');
-  for(const k of ['ex_0576','ex_0577'])assert.equal(window.LEGACY_EXERCISE_KEYS[k],'machine-chest-press');
+  assert.equal(active.get('lyd_0044').n,'器械推胸');
+  assert.equal(active.get('lyd_0047').n,'坐姿器械臂屈伸');
+  assert.equal(window.LEGACY_EXERCISE_KEYS.ex_1451,'lyd_0047');
+  for(const k of ['ex_0576','ex_0577'])assert.equal(window.LEGACY_EXERCISE_KEYS[k],'lyd_0044');
   assert.equal(active.has('ex_1301'),false);
   assert.equal(window.LEGACY_EXERCISE_KEYS.ex_1301,undefined);
   assert.equal(window.RETIRED_EXERCISES.find(x=>x.k==='ex_1301').n,'器械内侧胸推');
@@ -102,69 +99,69 @@ test('motion audit labels match the demonstrated variants without losing old sea
   runInNewContext(source('initials'),{window});
   runInNewContext(source('search'),{GangjiInitials:window.GangjiInitials,GangjiTools:{register:f=>f(T)}});
   for (const [key,oldName,name] of [
-    ['cable-bench-press','坐姿绳索推胸','平板绳索卧推'],
-    ['cable-bench-chest-fly','坐姿绳索飞鸟','平板绳索飞鸟'],
-    ['straight-bar-bench-mid-row','凳上俯身杠铃划船','凳端俯身杠铃划船'],
-    ['cable-single-arm-high-row-bench-supported','坐姿单臂绳索高位划船','胸托坐姿单臂绳索高位划船'],
-    ['gj_0001','绳索单边侧拉','绳索单臂水平侧拉'],
-    ['slider-leg-curl','滑盘腿弯举','单腿滑盘腿弯举'],
-    ['machine-lat-pullover','器械直臂下拉','坐姿器械上拉']
+    ['lyd_0048','坐姿绳索推胸','平板绳索卧推'],
+    ['lyd_0049','坐姿绳索飞鸟','平板绳索飞鸟'],
+    ['lyd_0098','凳上俯身杠铃划船','凳端俯身杠铃划船'],
+    ['lyd_0130','坐姿单臂绳索高位划船','胸托坐姿单臂绳索高位划船'],
+    ['lyd_0256','绳索单边侧拉','绳索单臂水平侧拉'],
+    ['lyd_0888','滑盘腿弯举','单腿滑盘腿弯举'],
+    ['lyd_0124','器械直臂下拉','坐姿器械上拉']
   ]) {
     assert.equal(active.get(key)?.n,name,key);
     assert.ok(T.search.matches(active.get(key),oldName),oldName);
     assert.equal([...active.values()].filter(x=>x.n===name).length,1);
   }
-  assert.equal(active.get('slider-leg-curl').en,'Single-Leg Slider Leg Curl');
-  assert.equal(active.get('gj_0001').t,'三角肌后束');
-  assert.match(active.get('gj_0001').s.join(''),/水平拉开/);
-  const shrug = active.get('barbell-behind-the-back-30-degree-shrug').s.join('');
+  assert.equal(active.get('lyd_0888').en,'Single-Leg Slider Leg Curl');
+  assert.equal(active.get('lyd_0256').t,'三角肌后束');
+  assert.match(active.get('lyd_0256').s.join(''),/水平拉开/);
+  const shrug = active.get('lyd_0170').s.join('');
   assert.match(shrug,/正握（掌心向后）/);
   assert.doesNotMatch(shrug,/反手/);
-  assert.equal(active.get('cable-decline-bench-press').n,'坐姿下斜绳索推胸');
+  assert.equal(active.get('lyd_0046').n,'坐姿下斜绳索推胸');
 });
 
 test('alternate names and initials find the restored rows without conflating movement variants',()=>{
   const T={slot(){},set(){}};
   runInNewContext(source('initials'),{window});
   runInNewContext(source('search'),{GangjiInitials:window.GangjiInitials,GangjiTools:{register:f=>f(T)}});
-  for(const [query,key] of [['奥蒂斯卷腹','ex_0641'],['adsqs','ex_0641'],['交替侧下拉','ex_0007'],
-      ['坐地反握单侧下拉','floor-seated-underhand-single-arm-pulldown'],
-      ['坐地单臂下拉','floor-seated-underhand-single-arm-pulldown'],
-      ['zdfwdbgwxl','floor-seated-underhand-single-arm-pulldown'],
-      ['下斜俄罗斯转体','decline-russian-twist'],['下斜奥蒂斯起身','decline-otis-up'],
-      ['三头绳面拉','machine-face-pulls'],['抱片卷腹','crunches'],['负重卷腹','crunches'],
-      ['下斜凳负重卷腹','decline-crunch'],['壶铃俄罗斯转体','bodyweight-russian-twist'],
-      ['固定器械坐姿臂屈伸','machine-dips'],['固定器械胸推','machine-chest-press'],
-      ['v字深蹲','hammer-strength-v-squat'],['悍马深蹲','hammer-strength-v-squat']]){
+  for(const [query,key] of [['奥蒂斯卷腹','lyd_0374'],['adsqs','lyd_0374'],['交替侧下拉','lyd_0112'],
+      ['坐地反握单侧下拉','lyd_0111'],
+      ['坐地单臂下拉','lyd_0111'],
+      ['zdfwdbgwxl','lyd_0111'],
+      ['下斜俄罗斯转体','lyd_0391'],['下斜奥蒂斯起身','lyd_0375'],
+      ['三头绳面拉','lyd_0261'],['抱片卷腹','lyd_0383'],['负重卷腹','lyd_0383'],
+      ['下斜凳负重卷腹','lyd_0362'],['壶铃俄罗斯转体','lyd_0422'],
+      ['固定器械坐姿臂屈伸','lyd_0047'],['固定器械胸推','lyd_0044'],
+      ['v字深蹲','lyd_0516'],['悍马深蹲','lyd_0516']]){
     assert.ok(T.search.matches(active.get(key),query),query);
   }
-  assert.ok(!T.search.matches(active.get('cable-single-arm-rear-delt-row'),'绳把后束划船'));
-  assert.ok(!T.search.matches(active.get('gj_0109'),'抱片卷腹'));
-  for(const k of ['single-arm-lat-pulldown','gj_0112','ex_0007']){
+  assert.ok(!T.search.matches(active.get('lyd_0247'),'绳把后束划船'));
+  assert.ok(!T.search.matches(active.get('lyd_0799'),'抱片卷腹'));
+  for(const k of ['lyd_0110','lyd_0116','lyd_0112']){
     assert.equal(T.search.matches(active.get(k),'坐地反握单侧下拉'),false);
   }
 });
 
 test('floor and decline variations preserve the old forms and history keys',()=>{
-  const floor=active.get('floor-seated-underhand-single-arm-pulldown');
+  const floor=active.get('lyd_0111');
   assert.equal(floor.sd,'single');
   assert.match(floor.s.join(''),/坐在地面.*支撑手拇指朝下.*反握身前的固定立杆.*发力手侧握绳索把手.*掌心朝向身体中线.*换另一侧/);
-  assert.match(active.get('single-arm-lat-pulldown').s.join(''),/膝垫/);
-  for(const key of ['decline-otis-up','decline-russian-twist','decline-crunch']){
+  assert.match(active.get('lyd_0110').s.join(''),/膝垫/);
+  for(const key of ['lyd_0375','lyd_0391','lyd_0362']){
     const row=active.get(key);
     assert.match(row.s.join(''),/下斜凳.*滚垫/);
     assert.equal(row.p,'核心');
   }
   for(const key of ['ex_0845','ex_0846','ex_2371','dumbbell-russian-twist','gj_0210']){
-    assert.equal(window.LEGACY_EXERCISE_KEYS[key],'bodyweight-russian-twist');
+    assert.equal(window.LEGACY_EXERCISE_KEYS[key],'lyd_0422');
   }
-  assert.equal(window.LEGACY_EXERCISE_KEYS.ex_0832,'crunches');
-  for(const key of ['decline-otis-up','decline-russian-twist','decline-crunch','crunches','bodyweight-russian-twist','ex_0641']){
+  assert.equal(window.LEGACY_EXERCISE_KEYS.ex_0832,'lyd_0383');
+  for(const key of ['lyd_0375','lyd_0391','lyd_0362','lyd_0383','lyd_0422','lyd_0374']){
     const ex=active.get(key);
     assert.deepEqual([ex.lt,ex.ld,ex.w],['bw_reps','added',0],key);
     assert.match(ex.s.join(''),/杠铃片/);
   }
-  assert.match(active.get('decline-otis-up').s.join(''),/胸前.*推起.*收回胸前/);
+  assert.match(active.get('lyd_0375').s.join(''),/胸前.*推起.*收回胸前/);
 });
 
 test('every exercise, including ones added later, gets same-target replacements first',async()=>{

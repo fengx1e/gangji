@@ -35,7 +35,7 @@ test('active seconds exclude pauses, steps are attributed and optional, never re
   assert.deepEqual(noSamples.notes, {})
   assert.equal(noSamples.pausedMs, 27000)
   c.manual = 120
-  assert.equal(archive(session, 39000, 2).notes['trail-run'], '手填 120 步')
+  assert.equal(archive(session, 39000, 2).notes['lyd_1060'], '手填 120 步')
   assert.equal(archive(session, 999999999, 2).moves[0].sets[0][2], 86400)
 })
 

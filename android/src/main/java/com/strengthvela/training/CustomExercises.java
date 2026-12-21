@@ -8,8 +8,8 @@ import java.util.Set;
 
 /**
  * Exercises the user adds when the catalog has no match: {@code {k, n, p, e}} with a {@code cx_} key, a name,
- * a body part and an equipment group from the library's lists. The page derives the key from the name the same
- * way the ChatGPT plugin does, so both sides land on one key for one name.
+ * a body part and an equipment group from the library's lists. Keep the key across renames.
+ * Old IDs have eight hexadecimal digits. New IDs carry 128 bits independent of the name.
  */
 final class CustomExercises {
     static final int MAX = 300;
@@ -22,7 +22,7 @@ final class CustomExercises {
     static JSONObject entry(JSONObject input) throws JSONException {
         String key = input.optString("k"), name = input.optString("n").trim();
         String part = input.optString("p"), equip = input.optString("e");
-        if (!key.matches("cx_[0-9a-f]{8}")) throw new IllegalArgumentException("自定义动作编号无效");
+        if (!key.matches("cx_(?:[0-9a-f]{8}|[0-9a-f]{32})")) throw new IllegalArgumentException("自定义动作编号无效");
         if (name.isEmpty() || name.length() > 30) throw new IllegalArgumentException("动作名称需要 1 到 30 个字");
         if (!PARTS.contains(part)) throw new IllegalArgumentException("请选择部位");
         if (!EQUIPS.contains(equip)) throw new IllegalArgumentException("请选择器械");

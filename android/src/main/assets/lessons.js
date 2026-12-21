@@ -9,7 +9,7 @@ const GangjiLessons=(()=>{
   const chapter=(icon,title,path,steps)=>({icon,title,path,steps});
   const pick=[
     tap('[data-act=pickPart][data-part="胸部"]','左侧按部位筛选。点「胸部」找一个卧推动作。'),
-    tap('[data-act=chooseEx][data-key="barbell-bench-press"]','点「杠铃卧推」卡片，把它加进来。')
+    tap('[data-act=chooseEx][data-key="lyd_0060"]','点「杠铃卧推」卡片，把它加进来。')
   ];
   const basic=[
     chapter('play','开始一场训练','训练',[

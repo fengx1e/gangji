@@ -2,7 +2,7 @@
 // Use the normal screens and event handlers. Only the persistence boundary changes during a tour.
 function beginPractice(T,course,index){
   const {ui,refresh,resolve}=T.ctx, original={...ui},now=Date.now(),day=new Date();
-  const key='barbell-bench-press',rowKey='barbell-bent-over-row-overhand';
+  const key='lyd_0060',rowKey='lyd_0149';
   const group=(key,n=1)=>({key,name:resolve(key).n,sets:[[n,400,10,0],[n+1,400,10,0]]});
   const plan={name:'上肢训练',id:1,restSeconds:120,moves:[group(key)]};
   function workout(moves){

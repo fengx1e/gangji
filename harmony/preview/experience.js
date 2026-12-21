@@ -24,7 +24,7 @@
     };
     const exercises = new Map(window.EXERCISE_LIST.map(x => [x.k,x]));
     const templates = reduce({action:'presets'}).plans.map((p,i)=>({...p,id:i+1}));
-    const run = exercises.get('trail-run'), plank = exercises.get('front-plank');
+    const run = exercises.get('lyd_1060'), plank = exercises.get('lyd_0401');
     const cardio = {id:4,name:'跑步与核心',restSeconds:60,moves:[run,plank].map(x=>({
       key:x.k,name:x.n,log:x.lt,load:x.ld,sides:x.sd||'both',
       sets:x===run?[[0,0,1800,0,'',5000]]:[[0,0,45,0],[0,0,45,0],[0,0,45,0]]

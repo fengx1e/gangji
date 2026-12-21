@@ -55,10 +55,10 @@ test('nextSet suggests within the set and respects reachable loads',()=>{
 
 test('fit and adapt keep the plan shape when equipment is missing',()=>{
   const plan={name:'哑铃推拉',restSeconds:90,moves:[
-    {key:'barbell-bench-press',name:'杠铃卧推',sets:[[0,600,8,0,'warmup'],[0,800,8,0,'',0,'',{min:6,max:8,effort:0}]]},
+    {key:'lyd_0060',name:'杠铃卧推',sets:[[0,600,8,0,'warmup'],[0,800,8,0,'',0,'',{min:6,max:8,effort:0}]]},
     {key:'row',name:'划船',sets:[[0,200,10,0]]},
     {key:'own',name:'自定义',sets:[[0,0,10,0]]}]};
-  const lacking=k=>k==='barbell-bench-press'?['杠铃','卧推架']:k==='own'?null:[];
+  const lacking=k=>k==='lyd_0060'?['杠铃','卧推架']:k==='own'?null:[];
   const issues=coach.fit(plan,lacking,()=>[{k:'db-press',n:'哑铃卧推',r:10}]);
   assert.equal(issues.length,1);assert.equal(issues[0].i,0);assert.deepEqual(issues[0].lacking,['杠铃','卧推架']);
   const meta=()=>({log:'weight_reps',sides:'both',load:'per_hand'});
@@ -67,7 +67,7 @@ test('fit and adapt keep the plan shape when equipment is missing',()=>{
   assert.deepEqual(out.moves[0].sets.map(s=>s[1]),[225,225]);
   assert.equal(out.moves[0].sets[0][4],'warmup');assert.deepEqual(out.moves[0].sets[1][7],{min:6,max:8,effort:0});
   assert.equal(coach.adapt(plan,{0:'drop'},meta,()=>null).moves.length,2);
-  assert.equal(plan.moves[0].key,'barbell-bench-press');
+  assert.equal(plan.moves[0].key,'lyd_0060');
 });
 
 test('trim keeps chosen moves and cuts accessories first',()=>{
@@ -99,13 +99,13 @@ test('cycle weeks scale loads, change sets and resolve % of 1RM',()=>{
   assert.equal(coach.feelOf({notes:{_session:'【感受 · 吃力】 腿软'}}),'吃力');
 });
 
-test('strength level: bodyweight multiples, reps for pull-ups, missing bodyweight and the next band',()=>{
+test('strength level: bodyweight multiples, reps for lyd_0141, missing bodyweight and the next band',()=>{
   const now=Date.UTC(2026,11,1),day=86400000;
   const stats={canonicalKey:k=>k,e1rm:(w,r)=>r===1?w:Math.round(w*(1+r/30)*10)/10,
     working:w=>w.sets};
   const history=[
-    {startedAt:now-10*day,sets:[{key:'barbell-bench-press',weight:80,reps:1,log:'weight_reps'},{key:'pull-ups',weight:0,reps:12,log:'bw_reps'}]},
-    {startedAt:now-400*day,sets:[{key:'barbell-squat',weight:200,reps:1,log:'weight_reps'}]}];
+    {startedAt:now-10*day,sets:[{key:'lyd_0060',weight:80,reps:1,log:'weight_reps'},{key:'lyd_0141',weight:0,reps:12,log:'bw_reps'}]},
+    {startedAt:now-400*day,sets:[{key:'lyd_0569',weight:200,reps:1,log:'weight_reps'}]}];
   const rows=coach.strength(history,stats,80,'male',now,180);
   assert.deepEqual(rows.map(r=>r.id),['bench','pullup']);
   const bench=rows[0];

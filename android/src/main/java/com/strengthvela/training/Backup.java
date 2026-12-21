@@ -38,7 +38,7 @@ final class Backup {
             // our own package is always installed
         }
         return Wire.object("version", version, "code", code, "package", context.getPackageName(),
-                "planRevision", 2, "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
+                "exerciseIds", 1, "planRevision", 2, "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
     }
 
     /**
@@ -180,16 +180,36 @@ final class Backup {
         return true;
     }
 
+    // Match on copies so imports never rewrite original history or set metadata.
+    private static JSONObject comparable(JSONObject plan) throws JSONException {
+        JSONObject copy = new JSONObject(plan.toString());
+        JSONArray moves = copy.getJSONArray("moves");
+        for (int i = 0; i < moves.length(); i++) {
+            JSONObject move = moves.getJSONObject(i);
+            for (String field : new String[]{"key", "alternate"}) {
+                if (move.has(field)) move.put(field, ExerciseIds.canonical(move.getString(field)));
+            }
+        }
+        return copy;
+    }
+
+    private static boolean samePlan(JSONObject a, JSONObject b) {
+        if (!a.optString("name").equals(b.optString("name"))) return false;
+        if (Templates.same(a, b)) return true;
+        try { return Templates.same(comparable(a), comparable(b)); }
+        catch (JSONException invalid) { return false; }
+    }
+
     private static JSONObject find(JSONArray local, JSONObject plan) {
         for (int i = 0; i < local.length(); i++) {
             JSONObject other = local.optJSONObject(i);
-            if (other != null && Templates.same(other, plan)) return other;
+            if (other != null && samePlan(other, plan)) return other;
         }
         return null;
     }
 
     private static int indexOf(List<JSONObject> added, JSONObject plan) {
-        for (int i = 0; i < added.size(); i++) if (Templates.same(added.get(i), plan)) return i;
+        for (int i = 0; i < added.size(); i++) if (samePlan(added.get(i), plan)) return i;
         return -1;
     }
 }

@@ -14,6 +14,22 @@ import static org.junit.Assert.*;
 public class BackupTest {
     private static final long START = 1_800_000_000_000L;
 
+    @Test public void earlierIdsDoNotDuplicatePlansOrLoseSessionLinks() throws Exception {
+        JSONObject current = Templates.parse(LegacyFixture.defaultTemplate(), false);
+        current.put("id", 42);
+        current.getJSONArray("moves").getJSONObject(0).put("key", "lyd_0060");
+        for (String key : new String[]{"ex_0025", "barbell-bench-press", "lyd_0060"}) {
+            JSONObject old = new JSONObject(current.toString()).put("ref", 9);
+            old.getJSONArray("moves").getJSONObject(0).put("key", key);
+            JSONObject file = Wire.object("format", Backup.FORMAT, "version", key.equals("ex_0025") ? 1 : 2,
+                    "templates", new JSONArray().put(old));
+            Backup.Restore restored = Backup.read(file, new HashSet<>(), new JSONArray().put(current));
+            assertEquals(0, restored.templates().size());
+            assertEquals(Long.valueOf(42), restored.matched().get(9L));
+            assertEquals(key, old.getJSONArray("moves").getJSONObject(0).getString("key"));
+        }
+    }
+
     @Test public void roundTripAddsOnlyMissingWorkoutsAndPlans() throws Exception {
         Workout first = new Workout(), second = finished(START + 86_400_000L);
         first.start(LegacyFixture.defaultTemplate(), START);

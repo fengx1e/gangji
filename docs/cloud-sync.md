@@ -4,6 +4,8 @@
 
 > **v2 发版顺序依赖**：插件服务器必须**先上线支持 `version <= 2` 与 64 字符动作编号**，手机端再随正式版本发布 `Backup.VERSION = 2`；过渡期内服务器同时兼容 `version = 1` 与 `version = 2` 快照。
 
+**动作编号第 1 版**。备份版本仍为 2。新版 Android 在 app.exerciseIds 声明数值 1。先部署兼容三种快照的 Sites，再发布手机端。未声明该字段的 v2 快照继续使用旧总表键，v1 保留原动作库。新快照使用 lyd_ 编号，接受历史别名和新旧 cx_ 编号。详见[动作编号约定](exercise-ids.md)。
+
 ## 角色与边界
 
 - 手机是数据的唯一来源。服务器只保存手机最近一次上传的完整快照，不合并、不修改快照。
@@ -37,14 +39,14 @@
 | `X-Gangji-Exported-At` | 快照生成时间，毫秒时间戳，与正文 `exportedAt` 相同 |
 
 正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 2`（兼容 `version = 1`）、`exportedAt`、`app`、`templates`、`history`、`personal`），上传时去掉 `personal.name`（昵称不上传）。开启可选训练设置后另带下文的 `personal.trainingSettings`，不直接上传本地导出的 tools。
-- Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e, log?, sides?, load?}]`（`k` 为 `cx_` 加 8 位十六进制，与插件按名称算出的自定义动作键相同；`p` 为部位，`e` 为器械分组；v2 起可选带 `log`、`sides`、`load`，省略表示默认 `weight_reps` / `both` / `total`），插件把它们并入动作搜索。
+- Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e, log?, sides?, load?}]`（`k` 为 `cx_` 加 8 位或 32 位小写十六进制，历史编号保留；`p` 为部位，`e` 为器械分组；v2 起可选带 `log`、`sides`、`load`，省略表示默认 `weight_reps` / `both` / `total`），插件把它们并入动作搜索。
 - 备份 v2 起：
   - `history[].moves[]`、`history[].kept[]` 与 `templates[].moves[]` 可带动作记录元数据快照 `log`（`weight_reps` / `bw_reps` / `assisted_reps` / `reps` / `time` / `weight_time` / `distance_time` / `weight_distance`）、`sides`（`both` / `single` / `alternating`）、`load`（`total` / `per_hand` / `one` / `added` / `assist` / `none`）；缺失时一律按旧数据默认 `weight_reps` + `both` + `total` 解释，不回溯改写历史容量。
   - 计时类（`time` / `weight_time` / `distance_time`）的每组第 3 列（`row[2]`）存**秒数**（`0..86400`）；距离（整数米，`0..500000`）在训练记录中存于 `marks[id].d`（可选单侧拆组标记存于 `marks[id].side` = `'L' | 'R'`），在模板行中存于可选第 6 列 `[0, col1, col2, 0, typeOrEmpty?, distMeters?, side?]`。
   - 左右分记的模板行第 7 列为 L 或 R。无距离时第 6 列补 0，无组类型时第 5 列补空字符串。训练记录的每行仍是四个整数，左右信息保存在 marks。含左右行的计划分享码使用 GANGJI-PLAN-2，普通计划仍保留 GANGJI-PLAN-1。
   - MCP 的计时组用 `durationSeconds`，距离用 `distanceMeters`，实际次数用 `reps`，单侧用 `side`。传入 v2 计划或训练时，动作可显式携带 `log`、`sides`、`load`。新增记录缺省值从对应动作目录读取，已有快照缺省值仍按旧规则解释。
   - `personal.exercisePrefs` 保存用户的单动作口径覆盖 `{ [key]: { load?, splitSides? } }`。
-  - 动作编号正则放宽至 `^[a-z][a-z0-9_-]{0,63}$`（最长 64 字符，兼容 `ex_`、`cx_`、`gj_` 及后续 MoveKit 英文编号）。
+  - 动作编号正则放宽至 `^[a-z][a-z0-9_-]{0,63}$`（最长 64 字符，兼容旧版数字、英文、当前内置和自定义编号）。
 - 字段含义见 `Backup.java`、`Workout.java` 与 `docs/exercise-logging-design.md`；统计口径（含单双边 `loadFactor × sideFactor` 容量公式、8 种计分专属 PR、`recovery` 不计入热力图与抗阻组数）以 `android/src/main/assets/stats.js` 为准。
 
 大小上限：压缩后 8 MiB，解压后 32 MiB。
@@ -91,7 +93,7 @@
 | `deleteTemplate` | `name` | 按名称删除 |
 | `pinNote` | `key`、`name`、`text` | 空文本清除置顶备注 |
 
-重量以 0.1 kg 为单位的整数表示，与备份相同。动作键通常是动作库的 `ex_` 键；动作库里没有的动作由服务器按名称生成 `cx_` 加 8 位十六进制的自定义键，同名动作的键始终相同。手机端按名称显示自定义动作，部位统计归入「其他」。手机端按备份恢复的规则再次校验每条改动，不认识的类型记为失败。`moves` 为 `null`、`newName` 和 `orderTemplates` 需要 Android versionCode 18（0.3.6）及以上，服务器按备份里的 `app.code` 判断，旧版本时这些工具返回 `PHONE_UPDATE_REQUIRED`。
+重量以 0.1 kg 为单位的整数表示，与备份相同。按快照能力选择可回写的动作编号，详见[动作编号约定](exercise-ids.md)。自定义动作按上传定义的部位统计。仅有历史记录、没有定义的自定义动作才归入「其他」。手机端按备份恢复的规则再次校验每条改动，不认识的类型记为失败。`moves` 为 `null`、`newName` 和 `orderTemplates` 需要 Android versionCode 18（0.3.6）及以上，服务器按备份里的 `app.code` 判断，旧版本时这些工具返回 `PHONE_UPDATE_REQUIRED`。
 
 备份里的计划按用户排好的顺序排列，每个计划可带 `position`（从 0 开始，越小越靠前；没有的排在最后、按创建先后）。只读工具 `list_templates` 按这个顺序返回计划和每组的重量、次数、组类型。
 

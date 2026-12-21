@@ -12,6 +12,22 @@ public class CustomExercisesTest {
         return Wire.object("k", key, "n", name, "p", part, "e", equip);
     }
 
+    @Test public void renameReuseAndRestoreDoNotShareIdentity() throws Exception {
+        String old = "cx_43f35b62", id = "cx_0123456789abcdef0123456789abcdef";
+        JSONArray list = CustomExercises.put(new JSONArray(), CustomExercises.entry(item(old, "外旋", "肩部", "绳索")));
+        list = CustomExercises.put(list, CustomExercises.entry(item(old, "改名外旋", "肩部", "绳索")));
+        list = CustomExercises.put(list, CustomExercises.entry(item(id, "外旋", "手臂", "哑铃")));
+        JSONArray restored = new JSONArray();
+        assertEquals(2, CustomExercises.merge(restored, list));
+        assertEquals(0, CustomExercises.merge(restored, list));
+        assertEquals("改名外旋", restored.getJSONObject(CustomExercises.find(restored, old)).getString("n"));
+        assertEquals("外旋", restored.getJSONObject(CustomExercises.find(restored, id)).getString("n"));
+        assertEquals(true, CustomMedia.validKey(id));
+        assertEquals(true, PersonalData.validNoteKey(id));
+        assertThrows(IllegalArgumentException.class, () ->
+            CustomExercises.entry(item(id + "1", "外旋", "手臂", "哑铃")));
+    }
+
     @Test public void entriesAreCheckedAndTrimmed() throws Exception {
         JSONObject clean = CustomExercises.entry(item("cx_43f35b62", "  绳索单臂反向飞鸟 ", "肩部", "绳索").put("extra", 1));
         assertEquals("绳索单臂反向飞鸟", clean.getString("n"));

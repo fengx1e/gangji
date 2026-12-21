@@ -51,11 +51,11 @@ GangjiTools.register(T=>{
   });
   set('removeFolder',i=>{folder='';save('folders',folders().filter((_,j)=>j!==+i));close();});
   const catalog=[
-    ['徒手基础','push-up','bodyweight-squat','front-plank'],
-    ['哑铃推拉','dumbbell-bench-press','dumbbell-row-bilateral','dumbbell-seated-overhead-press'],
-    ['上肢推','barbell-bench-press','dumbbell-incline-bench-press','cable-bar-pushdown'],
-    ['背部训练','pull-ups','machine-pulldown','barbell-bent-over-row-overhand'],
-    ['下肢训练','barbell-squat','barbell-romanian-deadlift','machine-45-degree-single-leg-press']
+    ['徒手基础','lyd_0025','lyd_0623','lyd_0401'],
+    ['哑铃推拉','lyd_0038','lyd_0092','lyd_0230'],
+    ['上肢推','lyd_0060','lyd_0005','lyd_0334'],
+    ['背部训练','lyd_0141','lyd_0182','lyd_0149'],
+    ['下肢训练','lyd_0569','lyd_0575','lyd_0429']
   ];
   // Moves the current gym lacks stay in; opening the plan offers replacements instead of dropping them.
   function preset(i){

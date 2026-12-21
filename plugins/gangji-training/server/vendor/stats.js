@@ -34,6 +34,36 @@
     return Object.keys(items).find(k => canonicalKey(k) === primary) || primary;
   }
 
+  // Normalize the bridge view only, never the stored history or the row metadata.
+  // Notes and per-exercise preferences use storedKey for native edits and deletion.
+  function normalizeFrame(frame) {
+    const remap = dict => {
+      if (!dict) return;
+      for (const old of Object.keys(dict)) {
+        const key = canonicalKey(old);
+        if (old === key) continue;
+        if (!Object.hasOwn(dict,key)) dict[key] = dict[old];
+        delete dict[old];
+      }
+    };
+    const tools = frame.personal?.tools;
+    if (tools) {
+      for (const field of ['favorites','excluded']) if (Array.isArray(tools[field]))
+        tools[field] = [...new Set(tools[field].map(canonicalKey))];
+      for (const field of ['units','muscles']) remap(tools[field]);
+      for (const field of Object.keys(tools)) if (field.startsWith('rack_')) remap(tools[field]?.machines);
+    }
+    const workout = w => {
+      for (const list of [w?.moves, w?.kept]) for (const move of list || []) {
+        move.key = canonicalKey(move.key);
+        if (move.alternate) move.alternate = canonicalKey(move.alternate);
+      }
+    };
+    workout(frame.workout);
+    for (const t of frame.templates || []) workout(t);
+    for (const w of frame.history || []) workout(w);
+  }
+
   let catalogCache = null;
   let customEntries = [];
   /** The user's own exercises ({k, p, log?, sides?, load?}), counted under their chosen body part. */
@@ -983,6 +1013,7 @@
     const o = opts || {};
     const list = Array.isArray(o.catalog) ? o.catalog : (typeof root.EXERCISE_LIST !== 'undefined' ? root.EXERCISE_LIST : []);
     const map = catalogMap(o.catalog);
+    sourceKey = canonicalKey(sourceKey);
     const source = map[sourceKey];
     const now = o.now || Date.now();
     const cutoff = now - 90 * DAY;
@@ -1053,7 +1084,7 @@
   }
 
   const api = {
-    canonicalKey, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, compareRecords, newRecords, recordsBySession, exerciseHistory,
+    canonicalKey, normalizeFrame, setAliases, storedKey, comparisonBase, sets, working, exerciseSets, weekOf, e1rm, summary, muscleLoad, muscleLevels, records, compareRecords, newRecords, recordsBySession, exerciseHistory,
     range, period, totals, streakWeeks, restDays, reportWindows, availableReports, report, reportList, homeReports, reportSeries,
     anniversary, milestones, milestonesOf, warmup, plates, dayKey, startOfWeek, setCustom,
     exerciseVolumes, compareVolumes, templateVolume, splitPlanRows, canMergeSides,

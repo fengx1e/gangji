@@ -21,14 +21,14 @@ test('every built-in movement has exactly one rule and every requirement exists'
 test('no filter, bodyweight, combinations, bench variants and custom movements', () => {
   const has = (k,...equipment) => gyms.filter({equipment})({k});
   assert.ok(gyms.filter(null)({custom:true}));
-  assert.ok(has('push-up'));
-  assert.ok(!has('pull-ups'));
-  assert.ok(has('pull-ups','pull'));
-  assert.ok(!has('barbell-bench-press','bb','bench'));
-  assert.ok(has('barbell-bench-press','bb','rack','incline'));
-  assert.ok(!has('dumbbell-incline-bench-press','db','bench'));
-  assert.ok(has('dumbbell-bench-press','db','incline'));
-  assert.ok(!gyms.filter({equipment:[]})({custom:true,k:'push-up'}));
+  assert.ok(has('lyd_0025'));
+  assert.ok(!has('lyd_0141'));
+  assert.ok(has('lyd_0141','pull'));
+  assert.ok(!has('lyd_0060','bb','bench'));
+  assert.ok(has('lyd_0060','bb','rack','incline'));
+  assert.ok(!has('lyd_0005','db','bench'));
+  assert.ok(has('lyd_0038','db','incline'));
+  assert.ok(!gyms.filter({equipment:[]})({custom:true,k:'lyd_0025'}));
   assert.ok(!has('missing'));
 });
 
@@ -98,7 +98,7 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
     assert.equal(allowed(type==='pin'?'plate':'pin'),false,id);
   }
   const gym={equipment:['shoulder'],loading:{shoulder:'pin'}};
-  assert.ok(gyms.filter(gym)({k:'gj_0124'}));
+  assert.ok(gyms.filter(gym)({k:'lyd_0205'}));
   assert.match(gyms.names(gym)[0],/插片式/);
 });
 
@@ -241,49 +241,49 @@ test('canonical and alternative routes agree in both directions',()=>{
     }
   }
   const has=(k,...equipment)=>ix.filter({equipment})({k});
-  for (const k of ['long-run','tempo-run']) {
+  for (const k of ['lyd_1064','lyd_1056']) {
     assert.ok(has(k) && has(k,'treadmill'));
     assert.ok(ix.actions('treadmill').some(row=>row.k===k));
   }
-  for (const k of ['treadmill-run','incline-treadmill-walk']) assert.ok(!has(k) && has(k,'treadmill'));
-  assert.ok(has('eccentric-nordic-assisted'));
-  assert.ok(!ix.actions('nordic').some(row=>row.k==='eccentric-nordic-assisted'));
-  assert.ok(!has('nordic-hamstring-curl') && has('nordic-hamstring-curl','nordic'));
-  assert.ok(has('hammer-strength-v-squat','pendulum'));
-  assert.ok(!has('hammer-strength-v-squat','hack'));
-  assert.ok(has('ex_0641','plate') && has('ex_0641','db'));
-  assert.ok(has('crunches','plate') && has('crunches','db') && has('crunches','med'));
-  assert.ok(has('machine-face-pulls','cable') && has('ex_0007','pulldown'));
-  assert.ok(has('machine-chest-press','press') && !has('machine-chest-press','dips'));
-  assert.ok(has('machine-dips','dips') && !has('machine-dips','press'));
-  assert.ok(has('gj_0109','db')&&has('gj_0109','med'));
-  assert.ok(has('step-up','bench')&&has('step-up','box'));
-  assert.ok(!has('weighted-pull-ups','weight','pull'));
-  assert.ok(has('weighted-pull-ups','weight','pull','plate'));
-  assert.ok(!has('machine-goblet-sissy-squat','sissy'));
-  assert.ok(has('machine-goblet-sissy-squat','sissy','db'));
-  assert.ok(!has('lever-lying-chest-press-plate-loaded','press'));
-  assert.ok(!has('hammer-strength-high-row','row'));
+  for (const k of ['lyd_1062','lyd_1061']) assert.ok(!has(k) && has(k,'treadmill'));
+  assert.ok(has('lyd_0590'));
+  assert.ok(!ix.actions('nordic').some(row=>row.k==='lyd_0590'));
+  assert.ok(!has('lyd_0454') && has('lyd_0454','nordic'));
+  assert.ok(has('lyd_0516','pendulum'));
+  assert.ok(!has('lyd_0516','hack'));
+  assert.ok(has('lyd_0374','plate') && has('lyd_0374','db'));
+  assert.ok(has('lyd_0383','plate') && has('lyd_0383','db') && has('lyd_0383','med'));
+  assert.ok(has('lyd_0261','cable') && has('lyd_0112','pulldown'));
+  assert.ok(has('lyd_0044','press') && !has('lyd_0044','dips'));
+  assert.ok(has('lyd_0047','dips') && !has('lyd_0047','press'));
+  assert.ok(has('lyd_0799','db')&&has('lyd_0799','med'));
+  assert.ok(has('lyd_0625','bench')&&has('lyd_0625','box'));
+  assert.ok(!has('lyd_0177','weight','pull'));
+  assert.ok(has('lyd_0177','weight','pull','plate'));
+  assert.ok(!has('lyd_0522','sissy'));
+  assert.ok(has('lyd_0522','sissy','db'));
+  assert.ok(!has('lyd_0043','press'));
+  assert.ok(!has('lyd_0101','row'));
   assert.equal(ix.coverage({equipment:['shrug'],loading:{shrug:'pin'}}).additional,0);
   assert.equal(ix.coverage({equipment:['shrug'],loading:{shrug:'plate'}}).additional,1);
 });
 
 test('floor cable and decline bench variants require the correct support and load',()=>{
   const has=(k,...equipment)=>ix.filter({equipment})({k});
-  const floor='floor-seated-underhand-single-arm-pulldown';
+  const floor='lyd_0111';
   assert.ok(has(floor,'cable'));
   assert.ok(!has(floor,'pulldown')&&!has(floor,'band'));
-  assert.ok(!has('single-arm-lat-pulldown','cable'));
+  assert.ok(!has('lyd_0110','cable'));
   assert.match(ix.searchKey('decline'),/下斜卷腹凳/);
-  assert.ok(has('decline-russian-twist','decline'));
+  assert.ok(has('lyd_0391','decline'));
   for(const gear of ['plate','bb','db']){
-    assert.ok(has('decline-otis-up','decline',gear));
-    assert.ok(!has('decline-otis-up',gear));
-    assert.ok(!has('decline-otis-up','bench',gear));
-    assert.ok(!has('decline-russian-twist','incline',gear));
+    assert.ok(has('lyd_0375','decline',gear));
+    assert.ok(!has('lyd_0375',gear));
+    assert.ok(!has('lyd_0375','bench',gear));
+    assert.ok(!has('lyd_0391','incline',gear));
   }
-  for(const key of ['ex_0641','crunches','bodyweight-russian-twist'])assert.ok(has(key));
-  for(const key of ['decline-otis-up','decline-crunch','decline-russian-twist']){
+  for(const key of ['lyd_0374','lyd_0383','lyd_0422'])assert.ok(has(key));
+  for(const key of ['lyd_0375','lyd_0362','lyd_0391']){
     assert.ok(has(key,'decline') && !has(key) && !has(key,'db','plate','bench'));
   }
 });

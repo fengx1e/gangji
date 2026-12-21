@@ -5,7 +5,7 @@
  *   GANGJI-PLAN-1: (or GANGJI-PLAN-2: for split rows) <base64url of UTF-8 JSON>
  * JSON: {n: name, r: rest seconds, m: [[key, name, [[weight×10, reps(, type)], …]], …], c: [[key, name, part, equipment], …]}
  * `c` carries the sender's own exercises the plan uses, so they appear in the receiver's library.
- * Also the key for those exercises: "cx_" + FNV-1a of the loose name, the same as the ChatGPT plugin.
+ * Keep legacy 8-hex IDs on import and rename. New IDs are independent of names.
  * Loaded by phone.html as window.GangjiShare and by node tests through module.exports.
  */
 (function (root) {
@@ -14,7 +14,7 @@
   const PACK_MARK = 'GANGJI-PACK-1:';
   const PACK = /GANGJI-PACK-1:([A-Za-z0-9_-]{8,400000})/;
   const KEY = /^[a-z][a-z0-9_-]{0,63}$/;
-  const CUSTOM_KEY = /^cx_[0-9a-f]{8}$/;
+  const CUSTOM_KEY = /^cx_(?:[0-9a-f]{8}|[0-9a-f]{32})$/;
   // A move's own progression rule (coach.js parseRule); the phone checks the numbers again when saving.
   const RULE = /^(hold|(linear|double):\d{1,2}(\.\d{1,2})?:[1-5]:\d{1,2})$/;
   const PARTS = ['胸部', '背部', '下肢', '肩部', '手臂', '核心', '有氧'];
@@ -30,6 +30,16 @@
       .replace(/v\.?\d+$/, '').replace(/[()（）\[\]【】{}<>《》_\-－—·・,，.。、/\\|:：;；'"“”‘’!！?？+＋*×]/g, '');
   }
 
+  function newCustomKey(taken) {
+    for (let i = 0; i < 8; i++) {
+      const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+      const key = 'cx_' + Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('');
+      if (!taken.has(key)) return key;
+    }
+    throw new Error('Cannot allocate a custom exercise ID');
+  }
+
+  // Reproduce pre-registry IDs only for compatibility tests and old imports.
   function customKey(name) {
     let hash = 0x811c9dc5;
     for (const ch of loose(name)) { hash ^= ch.codePointAt(0); hash = Math.imul(hash, 0x01000193) >>> 0; }
@@ -221,9 +231,9 @@
         } else if (dist > 0) sets.push([0, s[0], s[1], 0, type, dist]);
         else sets.push(type ? [0, s[0], s[1], 0, type] : [0, s[0], s[1], 0]);
       }
-      const move = { key: m[0], name: m[1].trim(), sets };
+      const move = { key: root.GangjiStats?.canonicalKey(m[0]) ?? m[0], name: m[1].trim(), sets };
       if (meta) {
-        if(typeof meta.alternate==='string'&&KEY.test(meta.alternate))move.alternate=meta.alternate;
+        if(typeof meta.alternate==='string'&&KEY.test(meta.alternate))move.alternate=root.GangjiStats?.canonicalKey(meta.alternate) ?? meta.alternate;
         if(typeof meta.rule==='string'&&RULE.test(meta.rule))move.rule=meta.rule;
         if(int(meta.rest,0,900))move.rest=meta.rest;
         if(typeof meta.circuit==='string'&&/^[a-z0-9_-]{1,32}$/.test(meta.circuit))move.circuit=meta.circuit;
@@ -270,7 +280,7 @@
     return name;
   }
 
-  const api = { MARK, PARTS, EQUIPS, loose, customKey, encode, decode, encodePack, decodePack, freeName,
+  const api = { MARK, PARTS, EQUIPS, loose, customKey, newCustomKey, encode, decode, encodePack, decodePack, freeName,
     has: value => PATTERN.test(String(value || '')), hasPack: value => PACK.test(String(value || '')) };
   root.GangjiShare = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

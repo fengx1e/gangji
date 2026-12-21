@@ -137,7 +137,7 @@ final class CloudTraining {
         if (!same(before, op.get("expected"))) throw new IllegalArgumentException("手机设置已变化，请同步后重新确认");
         Object next = op.get("value");
         if ("custom".equals(field)) {
-            require(key.matches("cx_[0-9a-f]{8}"));
+            require(key.matches("cx_(?:[0-9a-f]{8}|[0-9a-f]{32})"));
             if (!op.isNull("value")) {
                 next = CustomExercises.entry(op.getJSONObject("value"));
                 require(key.equals(((JSONObject) next).getString("k")));
