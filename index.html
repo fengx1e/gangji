@@ -10,8 +10,8 @@
 <meta property="og:description" content="离线力量训练记录，支持安卓手机和小米手表。">
 <meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="site.css?v=4">
-<script src="site.js?v=4" defer></script>
+<link rel="stylesheet" href="site.css?v=5">
+<script src="site.js?v=5" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -45,7 +45,7 @@
 <a class="secondary" data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#wrist"/></svg>下载手表版</a>
 </div>
 <div class="meta"><span data-version="phone">v0.6.0</span>　·　<span data-size="phone">387 MiB</span>　·　Android 8.0+　<a href="#upgrade">旧版升级须知</a></div>
-<a class="explore" href="#features"><svg aria-hidden="true"><use href="#down"/></svg>下滑看训练过程</a>
+<a class="explore" href="#features"><svg aria-hidden="true"><use href="#down"/></svg>下滑看功能介绍</a>
 </div>
 <div class="visual" aria-label="手机和手表同步记录训练的界面模拟">
 <div class="orbits"></div>
@@ -55,13 +55,15 @@
 </div>
 </div>
 </section>
-<section id="features" aria-label="一次力量训练的三个阶段">
+<section id="features" aria-label="训练功能介绍">
 <div class="stage">
 <div class="stage-bar wrap">
-<div class="chapters" role="group" aria-label="选择训练阶段">
+<div class="chapters" role="group" aria-label="选择功能">
 <button type="button" aria-controls="plan"><span>01</span> 训练前</button>
 <button type="button" aria-controls="work"><span>02</span> 训练中</button>
 <button type="button" aria-controls="review"><span>03</span> 训练后</button>
+<button type="button" aria-controls="journal"><span>04</span> <span class="full-label">训练</span>档案</button>
+<button type="button" aria-controls="offline"><span>05</span> 离线<span class="full-label">使用</span></button>
 </div>
 <a href="#get">去下载 <svg aria-hidden="true"><use href="#download"/></svg></a>
 </div>
@@ -109,37 +111,34 @@
 <div class="float load" aria-hidden="true"><span><i></i> 胸大肌 · 本周</span><b>12 <small>折算组</small></b><div class="meter"></div></div>
 </div>
 </article>
+<article class="scene" id="journal">
+<div class="caption">
+<div class="eyebrow"><span id="records" class="journal-anchor"></span><svg aria-hidden="true"><use href="#calendar"/></svg>训练档案</div>
+<h2>练了多久，<br><em>进步了多少？</em></h2>
+<p>点开日历，回看那天的动作、重量和次数。用 12&nbsp;周热力图看训练频率，用雷达图对比两周的肌群训练量，还能追踪单个动作的进步。</p>
+</div>
+<div class="demo">
+<button type="button" class="crop device calendar" aria-label="放大查看训练日历" aria-haspopup="dialog"><img loading="lazy" src="assets/history.webp" width="975" height="2110" alt="训练日历及当日记录"></button>
+<button type="button" class="crop device progress" aria-label="放大查看训练热力图和肌群雷达图" aria-haspopup="dialog"><img loading="lazy" src="assets/progress.webp" width="780" height="1688" alt="训练热力图与两周肌群训练量对比"></button>
+</div>
+</article>
+<article class="scene" id="offline">
+<div class="caption">
+<div class="eyebrow"><svg aria-hidden="true"><use href="#shield"/></svg>离线使用</div>
+<h2>没网，<br><em>也能练。</em></h2>
+<p>一部安卓手机就能开练。有小米手表？提前同步计划，训练时就能把手机留在更衣柜里。</p>
+</div>
+<ul class="demo benefits">
+<li><svg aria-hidden="true"><use href="#user"/></svg><div><h3>无需注册</h3><p>打开应用就能选计划、记训练。</p></div></li>
+<li><svg aria-hidden="true"><use href="#play"/></svg><div><h3>离线动作演示</h3><p>动作演示随安装包提供，断网也能看。</p></div></li>
+<li><svg aria-hidden="true"><use href="#shield"/></svg><div><h3>记录默认留在本机</h3><p>换手机或卸载前，记得导出完整备份。</p></div></li>
+</ul>
+</article>
 </div>
 <div class="stage-foot wrap">
 <span>点图片可放大 · 界面数据为示例</span>
 <button type="button" class="advance"><span>下一步 · 手表记组</span><svg aria-hidden="true"><use href="#down"/></svg></button>
 </div>
-</div>
-</section>
-<section class="wrap section" id="records">
-<div class="eyebrow"><svg aria-hidden="true"><use href="#calendar"/></svg>训练档案</div>
-<h2>上次练了多少，这次进步了吗？</h2>
-<div class="journal">
-<article>
-<h3>回到任意一个训练日</h3>
-<p>在日历里点一天，就能翻出当天的动作、重量和次数。这个月练了几天、做了多少组，也都有记录。</p>
-<button class="crop calendar" aria-label="放大查看训练日历" aria-haspopup="dialog"><img loading="lazy" src="assets/history.webp" width="975" height="2110" alt="训练日历及当日记录"><span aria-hidden="true">＋</span></button>
-</article>
-<article>
-<h3>看看最近 12 周的变化</h3>
-<p>热力图能看出训练是否规律，雷达图能对比这周和上周的肌群训练量。还可以单独看卧推等动作的进步曲线。</p>
-<button class="crop progress" aria-label="放大查看训练热力图和肌群雷达图" aria-haspopup="dialog"><img loading="lazy" src="assets/progress.webp" width="780" height="1688" alt="训练热力图与两周肌群训练量对比"><span aria-hidden="true">＋</span></button>
-</article>
-</div>
-</section>
-<section class="offline" aria-labelledby="offline-title">
-<div class="wrap">
-<div><h2 id="offline-title">没网，也能练。</h2><p>一部安卓手机就能开始，手表按需搭配。</p></div>
-<ul>
-<li><svg aria-hidden="true"><use href="#user"/></svg><div><h3>无需注册</h3><p>打开应用就能选计划、记训练。</p></div></li>
-<li><svg aria-hidden="true"><use href="#play"/></svg><div><h3>离线动作演示</h3><p>动作演示随安装包提供，断网也能看。</p></div></li>
-<li><svg aria-hidden="true"><use href="#shield"/></svg><div><h3>记录默认留在本机</h3><p>换手机或卸载前，记得导出完整备份。</p></div></li>
-</ul>
 </div>
 </section>
 <section class="downloads" id="get"><div class="wrap section">

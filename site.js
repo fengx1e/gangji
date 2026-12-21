@@ -52,13 +52,21 @@ for (const button of document.querySelectorAll('.crop')) {
   };
 }
 
-// Let the browser handle wheel, touch, keyboard and anchor scrolling normally.
+// Keep the full walkthrough in the document for browsers without sticky positioning.
 const story = one('#features');
 const stage = one('.stage');
 const scenes = [...story.querySelectorAll('.scene')];
 const steps = [...story.querySelectorAll('.chapters button')];
 const next = one('.advance');
 const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 600px)');
+const records = one('#records');
+const journalLabel = records.parentElement;
+let stops = [];
+let restY = window.scrollY;
+let settleTimer;
+let touching = false;
+story.style.setProperty('--steps', scenes.length - 1);
+story.style.setProperty('--journal', scenes.indexOf(one('#journal')));
 let current = -1;
 let frame = 0;
 
@@ -75,7 +83,10 @@ function showChapter(index) {
     if (i === index) steps[i].setAttribute('aria-current', 'step');
     else steps[i].removeAttribute('aria-current');
   });
-  next.querySelector('span').textContent = ['下一步 · 手表记组', '下一步 · 肌群负荷', '查看训练档案'][index];
+  const following = scenes[index + 1];
+  next.querySelector('span').textContent = following
+    ? '下一步 · ' + following.querySelector('.eyebrow').textContent : '下载来硬的';
+  one('.stage-foot > span').textContent = following ? '点图片可放大 · 界面数据为示例' : '安卓手机 · 小米手表和手环';
 }
 
 function updateStory() {
@@ -89,8 +100,50 @@ function updateStory() {
   one('.halo i').style.transform = 'rotate(' + (progress * 215 - 60) + 'deg)';
 }
 
+// Use native scrolling during a gesture. Once it stops, settle on a whole
+// chapter. A short nudge returns to the previous stop in either direction.
+function settle() {
+  if (touching || !stops.length || document.querySelector('dialog[open]')) return;
+  if (window.visualViewport?.scale > 1) return;
+  const y = window.scrollY;
+  const upper = stops.findIndex(stop => stop >= y);
+  if (upper <= 0) {
+    restY = y;
+    return;
+  }
+  const from = stops[upper - 1], to = stops[upper];
+  const threshold = Math.min(80, (to - from) * .24);
+  let target = y < (from + to) / 2 ? from : to;
+  if (Math.abs(restY - from) < 2) target = y - from >= threshold ? to : from;
+  if (Math.abs(restY - to) < 2) target = to - y >= threshold ? from : to;
+  restY = target;
+  if (Math.abs(y - target) > 1) window.scrollTo({ top: target, behavior: 'smooth' });
+}
+
 function onScroll() {
   if (!frame) frame = requestAnimationFrame(updateStory);
+  clearTimeout(settleTimer);
+  if (!touching) settleTimer = setTimeout(settle, 115);
+}
+
+function startTouch() {
+  touching = true;
+  clearTimeout(settleTimer);
+}
+
+function endTouch(event) {
+  touching = event.touches.length > 0;
+  if (!touching && Math.abs(window.scrollY - restY) > 1) settle();
+}
+
+function onKey(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;
+  const direction = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[event.key];
+  if (!direction) return;
+  const i = stops.findIndex(stop => Math.abs(stop - window.scrollY) < 2);
+  if (i < 0 || stops[i + direction] === undefined) return;
+  event.preventDefault();
+  window.scrollTo({ top: stops[i + direction] });
 }
 
 function configureStory() {
@@ -104,28 +157,56 @@ function configureStory() {
     });
     if (clipped) story.classList.remove('pinned');
   }
-  if (story.classList.contains('pinned')) {
+  const pinned = story.classList.contains('pinned');
+  clearTimeout(settleTimer);
+  if (pinned) {
+    // Keep the old #records link on the fourth stop, outside the sticky stage.
+    if (records.parentElement !== story) story.prepend(records);
+    const previous = stops.findIndex(stop => Math.abs(stop - window.scrollY) < 2);
+    const top = story.getBoundingClientRect().top + window.scrollY;
+    const height = stage.offsetHeight;
+    const stride = (story.offsetHeight - height) / (scenes.length - 1);
+    stops = [
+      Math.max(0, top - height),
+      ...scenes.map((_, i) => top + i * stride),
+      top + story.offsetHeight
+    ].map(Math.round);
+    // Keep the same chapter when resizing a desktop window or mobile toolbar.
+    if (!touching && previous > 0 && previous <= scenes.length && stops[previous] !== window.scrollY) {
+      restY = stops[previous];
+      window.scrollTo({ top: restY, behavior: 'instant' });
+    }
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('touchstart', startTouch, { passive: true });
+    window.addEventListener('touchend', endTouch, { passive: true });
+    window.addEventListener('touchcancel', endTouch, { passive: true });
+    window.addEventListener('keydown', onKey);
     updateStory();
   } else {
+    if (records.parentElement !== journalLabel) journalLabel.prepend(records);
+    stops = [];
+    touching = false;
     window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('touchstart', startTouch);
+    window.removeEventListener('touchend', endTouch);
+    window.removeEventListener('touchcancel', endTouch);
+    window.removeEventListener('keydown', onKey);
     current = -1;
+    one('.stage-foot > span').textContent = '点图片可放大 · 界面数据为示例';
     scenes.forEach(scene => { scene.inert = false; });
   }
 }
 
 function goToChapter(index) {
-  if (index === scenes.length) {
-    one('#records').scrollIntoView();
-    return;
-  }
-  const top = story.getBoundingClientRect().top + window.scrollY;
-  const length = story.offsetHeight - stage.offsetHeight;
-  window.scrollTo({ top: top + length * index / (scenes.length - 1) });
+  window.scrollTo({ top: stops[index + 1] });
 }
 steps.forEach((step, index) => { step.onclick = () => goToChapter(index); });
 next.onclick = () => goToChapter(current + 1);
 window.addEventListener('resize', configureStory);
-window.addEventListener('pageshow', configureStory);
+window.addEventListener('pageshow', () => {
+  // Land on deep links before enabling animated in-page navigation.
+  configureStory();
+  requestAnimationFrame(() => document.documentElement.classList.add('ready'));
+});
 motion.addEventListener?.('change', configureStory);
 configureStory();
