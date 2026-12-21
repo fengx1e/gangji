@@ -5,12 +5,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import javax.net.ssl.HttpsURLConnection;
 
 /** Only stable phone releases from the project. Download URLs are derived, never supplied by the page. */
@@ -20,6 +18,22 @@ final class PhoneRelease {
     private static final String VERSION = "(?:0|[1-9][0-9]{0,7})";
     final String version, sha256, notes;
     final long size;
+    final String baseHash, patchHash;
+    final long patchSize;
+
+    boolean hasPatch() { return patchSize > 0; }
+
+    private PhoneRelease(PhoneRelease full, String base, String patch, long bytes) throws JSONException {
+        if (!base.matches("[0-9a-f]{64}") || !patch.matches("[0-9a-f]{64}") ||
+                bytes <= 0 || bytes >= full.size) throw new JSONException("Invalid patch");
+        version = full.version;
+        sha256 = full.sha256;
+        notes = full.notes;
+        size = full.size;
+        baseHash = base;
+        patchHash = patch;
+        patchSize = bytes;
+    }
 
     private PhoneRelease(String version, String hash, long size, String notes) throws JSONException {
         if (!valid(version) || !hash.matches("[0-9a-f]{64}") || size <= 0 || size > 2L * 1024 * 1024 * 1024)
@@ -27,6 +41,8 @@ final class PhoneRelease {
         this.version = version;
         this.sha256 = hash;
         this.size = size;
+        baseHash = patchHash = "";
+        patchSize = 0;
         String text = notes.replaceAll("[\\p{Cntrl}&&[^\n]]", "").trim();
         this.notes = text.length() > 800 ? text.substring(0, 800) + "…" : text;
     }
@@ -43,19 +59,24 @@ final class PhoneRelease {
         return false;
     }
 
-    String url(boolean alternate) {
+    String url(boolean alternate) { return url(alternate,false); }
+
+    String url(boolean alternate, boolean delta) {
         String root = alternate ? "https://cnb.cool/laiyingde/downloads/-/" : "https://github.com/fengx1e/gangji/";
-        return root + "releases/download/v" + version + "/LaiYingDe-Android-" + version + ".apk";
+        return root + "releases/download/v" + version + "/LaiYingDe-Android-" + version + (delta ? "-from-" + baseHash + ".gjd" : ".apk");
     }
 
     JSONObject json() {
-        return Wire.object("version",version, "hash",sha256, "size",size, "notes",notes);
+        return Wire.object("version",version, "hash",sha256, "size",size, "notes",notes,
+                "base",baseHash, "patch",patchHash, "patchSize",patchSize);
     }
 
     static PhoneRelease restore(String json) throws JSONException {
         JSONObject r = new JSONObject(json);
-        return new PhoneRelease(r.getString("version"), r.getString("hash"), r.getLong("size"),
+        PhoneRelease full = new PhoneRelease(r.getString("version"), r.getString("hash"), r.getLong("size"),
                 r.getString("notes"));
+        return r.optLong("patchSize",0) == 0 ? full : new PhoneRelease(full,
+                r.getString("base"), r.getString("patch"), r.getLong("patchSize"));
     }
 
     static PhoneRelease parse(JSONObject release) throws JSONException {
@@ -77,7 +98,28 @@ final class PhoneRelease {
         throw new JSONException("No verified phone asset");
     }
 
-    static PhoneRelease latest() throws IOException, JSONException {
+    static PhoneRelease select(JSONObject release, String installed, File base) throws JSONException {
+        PhoneRelease full = parse(release);
+        if (!newer(full.version,installed)) return full;
+        JSONArray assets = release.getJSONArray("assets");
+        String prefix = "LaiYingDe-Android-" + full.version + "-from-";
+        String hash = null;
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject a = assets.optJSONObject(i);
+            if (a == null || !a.optString("name").startsWith(prefix)) continue;
+            try {
+                if (hash == null) hash = ApkDelta.sha(base);
+                if (!(prefix + hash + ".gjd").equals(a.optString("name"))) continue;
+                String digest = a.optString("digest");
+                if (!"uploaded".equals(a.optString("state")) || !digest.startsWith("sha256:")) return full;
+                PhoneRelease candidate = new PhoneRelease(full,hash,digest.substring(7),a.getLong("size"));
+                if (candidate.url(false,true).equals(a.optString("browser_download_url"))) return candidate;
+            } catch (IOException | JSONException | SecurityException ignored) { return full; }
+        }
+        return full;
+    }
+
+    static PhoneRelease latest(String installed, File base) throws IOException, JSONException {
         HttpsURLConnection conn = (HttpsURLConnection) new URL(API + "latest").openConnection();
         conn.setInstanceFollowRedirects(false);
         conn.setConnectTimeout(9000);
@@ -92,7 +134,7 @@ final class PhoneRelease {
                     if (out.size() + n > 512 * 1024) throw new IOException("Release too large");
                     out.write(block, 0, n);
                 }
-                return parse(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
+                return select(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)),installed,base);
             }
         } finally {
             conn.disconnect();
@@ -100,14 +142,6 @@ final class PhoneRelease {
     }
 
     boolean matches(File file) throws Exception {
-        if (!file.isFile() || file.length() != size) return false;
-        MessageDigest sha = MessageDigest.getInstance("SHA-256");
-        try (InputStream in = new FileInputStream(file)) {
-            byte[] block = new byte[131072];
-            for (int n; (n = in.read(block)) >= 0;) sha.update(block, 0, n);
-        }
-        StringBuilder actual = new StringBuilder(64);
-        for (byte b : sha.digest()) actual.append(Integer.toHexString(256 | (b & 255)).substring(1));
-        return sha256.contentEquals(actual);
+        return file.isFile() && file.length() == size && sha256.equals(ApkDelta.sha(file));
     }
 }

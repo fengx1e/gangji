@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import sync_release as s
+import publish_deltas as deltas
 
 
 def sample():
@@ -28,6 +29,36 @@ def template():
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_build33_and_patch_mirrors(self):
+        release = sample()
+        old = release["assets"][0]
+        newer = dict(old, name="LaiYingDe-Android-0.6.1-b33.apk", digest="sha256:" + "b" * 64)
+        release["assets"].append(newer)
+        files = s.packages(release)
+        self.assertEqual("0.6.1", files["phone"]["version"])
+        self.assertEqual(newer["name"], files["phone"]["name"])
+        page = s.render(template(), files)
+        self.assertEqual(3, page.count(newer["name"]))
+        self.assertNotIn(old["name"], page)
+        self.assertIn("b" * 64, page)
+        name = newer["name"][:-4] + "-from-" + "a" * 64 + ".gjd"
+        release["assets"].extend([dict(old, name=name, size=50), dict(old, name="../../escape.gjd")])
+        self.assertEqual([name], list(s.patches(release, files["phone"])))
+        self.assertNotIn(".gjd", s.render(template(), s.packages(release)))
+
+    def test_eligible_sources(self):
+        def version(v):
+            r = sample()
+            r["tag_name"] = "v" + v
+            r["assets"][0]["name"] = f"LaiYingDe-Android-{v}.apk"
+            return r
+        releases = [version(f"0.6.{n}") for n in range(7)]
+        self.assertEqual([], deltas.bases(releases, "0.6.2"))
+        releases[1]["assets"].append(dict(releases[1]["assets"][0], name="LaiYingDe-Android-0.6.1-b33.apk"))
+        self.assertTrue(deltas.bases(releases, "0.6.2")[0]["name"].endswith("-b33.apk"))
+        releases[4]["prerelease"] = True
+        self.assertEqual(["0.6.5","0.6.3","0.6.2"], [p["version"] for p in deltas.bases(releases,"0.6.6")])
+
     def test_mixed_versions_and_idempotence(self):
         files = s.packages(sample())
         result = s.render(template(), files)

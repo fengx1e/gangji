@@ -42,12 +42,20 @@ def api(url, data=None, method=None):
         return json.loads(r.read().strip() or b"{}")
 
 
+def phone_pattern(release):
+    # Build 33 supersedes the original build 32, without changing any published bytes or URL.
+    if release["tag_name"] == "v0.6.1" and any(
+            asset["name"] == "LaiYingDe-Android-0.6.1-b33.apk" for asset in release["assets"]):
+        return r"LaiYingDe-Android-(0\.6\.1)-b33\.apk"
+    return PACKAGES["phone"]
+
+
 def packages(release):
     tag = release["tag_name"]
     if release["draft"] or release["prerelease"] or not re.fullmatch("v?" + VERSION, tag):
         raise ValueError("Expected a stable release such as v0.6.0")
     result = {}
-    for key, pattern in PACKAGES.items():
+    for key, pattern in dict(PACKAGES, phone=phone_pattern(release)).items():
         matches = [(a, m) for a in release["assets"] if (m := re.fullmatch(pattern, a["name"]))]
         if len(matches) != 1:
             raise ValueError(f"Expected exactly one {key} package, got {len(matches)}")
@@ -60,6 +68,24 @@ def packages(release):
         result[key] = dict(name=filename, version=match[1], size=asset["size"],
                            sha256=digest[7:], source=f"{SOURCE}/download/{tag}/{filename}",
                            mirror=f"{MIRROR}/{tag}/{filename}")
+    return result
+
+
+def patches(release, phone):
+    tag = release["tag_name"]
+    prefix = phone["name"][:-4] + "-from-"
+    result = {}
+    for asset in release["assets"]:
+        name = asset["name"]
+        if not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{64}\.gjd", name):
+            continue
+        digest = asset.get("digest") or ""
+        if (asset["state"] != "uploaded" or not 0 < asset["size"] < phone["size"]
+                or not re.fullmatch("sha256:[0-9a-f]{64}", digest)):
+            continue
+        result[name] = dict(name=name, size=asset["size"], sha256=digest[7:],
+                            source=f"{SOURCE}/download/{tag}/{name}",
+                            mirror=f"{MIRROR}/{tag}/{name}")
     return result
 
 

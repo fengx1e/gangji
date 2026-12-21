@@ -1701,7 +1701,8 @@
         '<span>骚话模式<small>训练时开点玩笑，锁屏和分享照常</small></span>' +
         '<span class="banter-switch" aria-hidden="true"></span></button>' +
       (app.localOnly ? '' : cloudSyncRow()) +
-      menuRow('openAbout', '关于来硬的', T.html('updateLabel') || (app.version ? 'v' + app.version : '')) + '</section></div>';
+      T.html('profileUpdate') +
+      menuRow('openAbout', '关于来硬的', app.version ? 'v' + app.version : '') + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
 

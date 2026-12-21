@@ -1,5 +1,6 @@
-.update-entry > span:first-child { display:flex; align-items:center; gap:10px; }
-.update-entry span svg { height:19px; width:19px; color:var(--accent); }
+.update-choice { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:0 3px; font-size:13px; color:var(--muted); }
+.update-choice > span:first-child { color:var(--ink-strong); font-weight:650; }
+.update-choice .btn { margin-inline-start:auto; padding:6px 0; min-height:36px; border:none; background:none; color:var(--accent-text); font-size:13px; }
 #update-sheet, .update-buttons { display:grid; gap:10px; }
 .update-hero { display:flex; align-items:center; gap:13px; padding:16px; background:var(--surface-2); border-radius:18px; }
 .update-hero div { display:grid; gap:3px; min-width:0; }

@@ -29,24 +29,35 @@ final class ApkDownload {
 
     long id() { return prefs.getLong("download", -1); }
 
-    private File file() throws IOException {
+    File base() { return new File(context.getApplicationInfo().sourceDir); }
+
+    boolean delta(PhoneRelease release) {
+        return release.hasPatch() && !prefs.getBoolean("full",false);
+    }
+
+    long bytes(PhoneRelease release) { return delta(release) ? release.patchSize : release.size; }
+
+    private File file(boolean delta) throws IOException {
         File dir = context.getExternalFilesDir(DIR);
         if (dir == null) throw new IOException("No storage");
-        return new File(dir, FILE);
+        return new File(dir, delta ? "phone.gjd" : FILE);
     }
 
     String enqueue(PhoneRelease release, boolean metered, boolean alternate) throws IOException {
         if (id() >= 0) return "";
-        File target = file();
+        boolean patch = delta(release);
+        File target = file(patch);
         if (target.exists() && !target.delete()) return "storage";
-        if (target.getParentFile().getUsableSpace() < release.size + (64L << 20)) return "space";
-        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(release.url(alternate)))
+        if (target.getParentFile().getUsableSpace() < bytes(release) + (64L << 20)) return "space";
+        if (patch && context.getCacheDir().getUsableSpace() < release.size + release.patchSize + (64L << 20))
+            return "space";
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(release.url(alternate,patch)))
                 .setTitle("来硬的 " + release.version)
-                .setMimeType("application/vnd.android.package-archive")
+                .setMimeType(patch ? "application/octet-stream" : "application/vnd.android.package-archive")
                 .setAllowedOverMetered(metered)
                 .setAllowedOverRoaming(false)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationInExternalFilesDir(context, DIR, FILE);
+                .setDestinationInExternalFilesDir(context, DIR, target.getName());
         request.addRequestHeader("User-Agent", "LaiYingDe-Android");
         long task = manager.enqueue(request);
         if (task < 0) return "transfer";
@@ -82,9 +93,11 @@ final class ApkDownload {
         if (task >= 0) manager.remove(task);
         prefs.edit().remove("download").apply();
         try {
-            File old = file();
-            if (old.exists()) old.delete();
+            for (File old : new File[]{file(true),file(false)}) if (old.exists()) old.delete();
         } catch (IOException ignored) { /* An unavailable volume is checked again before enqueue. */ }
+        File output = UpdateProvider.file(context);
+        output.delete();
+        new File(output.getPath() + ".part").delete();
     }
 
     @SuppressWarnings("deprecation")
@@ -101,8 +114,14 @@ final class ApkDownload {
 
     @SuppressWarnings("deprecation")
     Uri verify(PhoneRelease release, long task) throws Exception {
-        File apk = file();
-        if (task != id() || !release.matches(apk)) return null;
+        if (task != id()) return null;
+        boolean patch = delta(release);
+        File apk = patch ? UpdateProvider.file(context) : file(false);
+        if (patch && !release.matches(apk)) {
+            File input = file(true);
+            if (input.length() != release.patchSize || !release.patchHash.equals(ApkDelta.sha(input))) return null;
+            ApkDelta.apply(base(),input,apk,release.baseHash,release.sha256,release.size);
+        } else if (!patch && !release.matches(apk)) return null;
         PackageManager pm = context.getPackageManager();
         int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo installed = pm.getPackageInfo(context.getPackageName(), flags);
@@ -111,7 +130,7 @@ final class ApkDownload {
                 || !release.version.equals(next.versionName) || code(next) <= code(installed)) return null;
         Signature[] current = signers(installed);
         if (current == null || current.length == 0 || !Arrays.equals(current, signers(next))) return null;
-        Uri uri = manager.getUriForDownloadedFile(task);
+        Uri uri = patch ? UpdateProvider.uri(context) : manager.getUriForDownloadedFile(task);
         return uri != null && "content".equals(uri.getScheme()) ? uri : null;
     }
 }

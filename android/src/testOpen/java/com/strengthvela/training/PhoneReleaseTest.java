@@ -50,6 +50,34 @@ public class PhoneReleaseTest {
         }
     }
 
+    @Test public void deltaRequiresExactSourceAndVerifiedSmallerAsset() throws Exception {
+        File base = File.createTempFile("update-test", ".apk");
+        try {
+            Files.write(base.toPath(), "abc".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String url = URL.replace(".apk","-from-" + SHA + ".gjd");
+            JSONObject patch = Wire.object("name",url.substring(url.lastIndexOf('/')+1),
+                    "size",2,"state","uploaded","digest","sha256:"+SHA,"browser_download_url",url);
+            JSONObject root = release();
+            root.getJSONArray("assets").put(patch);
+            PhoneRelease r = PhoneRelease.restore(PhoneRelease.select(root,"0.6.0",base).json().toString());
+            assertTrue(r.hasPatch());
+            assertEquals(2,r.patchSize);
+            assertEquals(url,r.url(false,true));
+            assertEquals(URL,r.url(false,false));
+            assertTrue(r.url(true,true).startsWith("https://cnb.cool/laiyingde/downloads/-/"));
+            assertFalse(PhoneRelease.select(root,"0.6.1",base).hasPatch());
+            patch.put("size",3);
+            assertFalse(PhoneRelease.select(root,"0.6.0",base).hasPatch());
+            patch.put("size",2).put("browser_download_url",url.replace("github.com","example.com"));
+            assertFalse(PhoneRelease.select(root,"0.6.0",base).hasPatch());
+            patch.put("browser_download_url",url).put("digest","sha256:invalid");
+            assertFalse(PhoneRelease.select(root,"0.6.0",base).hasPatch());
+            patch.put("digest","sha256:"+SHA);
+            Files.write(base.toPath(),new byte[]{1});
+            assertFalse(PhoneRelease.select(root,"0.6.0",base).hasPatch());
+        } finally { Files.deleteIfExists(base.toPath()); }
+    }
+
     @Test public void corruptAndTruncatedDownloadsAreRejected() throws Exception {
         PhoneRelease release = PhoneRelease.parse(release());
         File file = File.createTempFile("update-test", ".apk");

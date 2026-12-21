@@ -32,6 +32,10 @@ jobs:
           sparse-checkout: |
             /scripts/sync_release.py
             /scripts/test_sync_release.py
+            /scripts/apk_delta.py
+            /scripts/publish_deltas.py
+            /scripts/VerifyDelta.java
+            /android/src/open/java/com/strengthvela/training/ApkDelta.java
       - name: Test release selection and page updates
         run: python3 scripts/test_sync_release.py
       - name: Mirror, verify and publish latest stable release
@@ -39,3 +43,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CNB_RELEASE_TOKEN: ${{ secrets.CNB_RELEASE_TOKEN }}
         run: python3 -u scripts/sync_release.py
+      - name: Build, verify and mirror supported Android deltas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CNB_RELEASE_TOKEN: ${{ secrets.CNB_RELEASE_TOKEN }}
+        run: python3 -u scripts/publish_deltas.py
