@@ -1524,7 +1524,7 @@
     const app = ui.model.app || {};
     if (app.localOnly) {
       bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
-        T.html('tutorials') +
+        T.html('tutorials') + T.html('about') +
         '<section class="card profile-card info-list">' +
         infoRow('来硬的', app.version) + infoRow('运行环境', app.platform) +
         infoRow('数据存储', '仅保存在本机，清除应用数据会删除记录') +
@@ -1533,14 +1533,14 @@
         '</section><section class="card profile-card"><h2>本次运行日志</h2>' +
         '<div class="log-box diagnostic-log" id="diagnostic-logs">' + profileLogs() + '</div>' +
         '<p class="profile-note">仅显示最近 20 条读写状态，重启后清空。</p>' +
-        '</section>'+T.html('about')+'<p class="profile-note">本版本暂不提供完整备份、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
+        '</section><p class="profile-note">本版本暂不提供完整备份、媒体导入和云同步。请勿用于保存重要记录。</p></div>';
       return;
     }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
       '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '来') + '</div><div><div class="about-name">来硬的</div>' +
       '<div class="page-sub">力量训练记录 · 原杠迹</div>' +
       '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
-      T.html('tutorials') +
+      T.html('tutorials') + T.html('about') +
       '<section class="card profile-card info-list">' +
       infoRow('手表端', 'Vela 快应用 ' + WATCH_VERSION) +
       infoRow('适配手表', WATCH_DEVICES) +
@@ -1566,7 +1566,6 @@
       '<section class="card menu-card">' +
       menuRow('openDiagnostics', '诊断日志', ui.model.status) +
       menuRow('liveUpdateSettings', '实时动态设置', '') + '</section>' +
-      T.html('about') +
       '<p class="profile-note about-foot">来硬的仅用于记录训练，不提供医疗建议。</p></div>';
   }
 
@@ -1702,7 +1701,7 @@
         '<span>骚话模式<small>训练时开点玩笑，锁屏和分享照常</small></span>' +
         '<span class="banter-switch" aria-hidden="true"></span></button>' +
       (app.localOnly ? '' : cloudSyncRow()) +
-      menuRow('openAbout', '关于来硬的', app.version ? 'v' + app.version : '') + '</section></div>';
+      menuRow('openAbout', '关于来硬的', T.html('updateLabel') || (app.version ? 'v' + app.version : '')) + '</section></div>';
     if (previous) bodyEl.querySelector('.profile-root').scrollTop = scroll;
   }
 
@@ -2053,7 +2052,7 @@
             '<button type="button" class="icon-btn" data-act="closeOverlay">✕</button>' +
           '</div>' +
           '<div class="sheet-body">' +
-            T.html('detail',ex) +
+            (ex.custom ? T.html('detail',ex) : T.row(T.html('detail',ex))) +
             muscleDetail(ex) +
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +

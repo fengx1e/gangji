@@ -45,7 +45,7 @@ function createPhone(core, disk, now, render, demo) {
 
   function publish() {
     render(copy({
-      ...state, app: { localOnly: true, manualPlan: true, platform: demo ? '浏览器演示' : 'HarmonyOS',
+      ...state, app: { localOnly: true, manualPlan: true, updateChannel: demo ? 'preview' : 'appgallery', platform: demo ? '浏览器演示' : 'HarmonyOS',
         version: demo ? '0.6.0 预览版' : '0.6.0 测试版' },
       online: false, hasNode: false, status: demo ? '本地表型预览' : '尚未接入设备',
       logs, photos: [], customMedia: {}
@@ -192,7 +192,12 @@ function createPhone(core, disk, now, render, demo) {
     syncNotice(cmd.action === 'start');
     publish();
   }
-  return { ready, apply, publish };
+  function uiError() {
+    // Keep only the category in volatile diagnostics. Never persist the JS error message.
+    record('手机界面错误');
+    return logs.slice();
+  }
+  return { ready, apply, publish, uiError };
 }
 
 if (typeof module !== 'undefined') module.exports = createPhone;
@@ -225,7 +230,12 @@ else {
       if (!loaded) return;
       if (raw.length > 70000) { notice('内容太长，未保存'); return; }
       const cmd = JSON.parse(raw);
-      if (cmd.action === 'uiError') { console.error(cmd.message); return; }
+      // AppGallery can implement this command and return window.strengthUpdateStatus in a future store build.
+      if (cmd.action === 'appUpdate') return;
+      if (cmd.action === 'uiError') {
+        window.strengthPatch({logs:host.uiError()});
+        return;
+      }
       // Allow the originating click handler to finish navigating before replacing its model.
       queueMicrotask(() => {
         try {

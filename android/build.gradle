@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+// Preserve the existing APK task names and signing setup. Store builds never compile the downloader.
+def distribution = providers.gradleProperty('distribution').getOrElse('open')
+if (!(distribution in ['open', 'store'])) throw new GradleException('Use -Pdistribution=open or store')
+
 android {
     namespace = 'com.strengthvela.training'
     compileSdk = 36
@@ -37,6 +41,13 @@ android {
         sourceSets.main.assets.srcDir file(motionAssets)
     }
     sourceSets.main.java.srcDir '../wear/android/common'
+
+    sourceSets.main.java.srcDir "src/$distribution/java"
+    if (distribution == 'open') {
+        sourceSets.test.java.srcDir 'src/testOpen/java'
+        sourceSets.debug.manifest.srcFile 'src/open/AndroidManifest.xml'
+        sourceSets.release.manifest.srcFile 'src/open/AndroidManifest.xml'
+    }
 
     signingConfigs {
         localTest {
