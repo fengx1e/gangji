@@ -586,6 +586,7 @@ async function callWriteTool(db, name, args, snapshot, now = Date.now()) {
   const backup = snapshot?.backup;
   const spec = writeTools.find(tool => tool.name === name);
   changeCheck(args, spec.inputSchema, '');
+  if (analysisNames.has(name)) return analyze(name,args,backup,now);
   if (reviewNames.has(name)) return reviewTool(db, name, args, snapshot, now);
   if (name === 'list_changes') return changeList(db, args.limit ?? 20);
   if (name === 'search_exercises') return changeSearch(args, backup, await changePending(db));

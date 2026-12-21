@@ -161,10 +161,12 @@ test('only the pinned owner signs into MCP and key management; bypass-only reque
   const page = await request(env, '/manage/sync', { headers: { 'oai-authenticated-user-id': siteOwner } });
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const { result } = await (await rpc(env, 'tools/list')).json();
-  assert.equal(result.tools.length, 23);
+  assert.equal(result.tools.length, 32);
   const readOnly = result.tools.filter(tool => tool.annotations.readOnlyHint).map(tool => tool.name);
   assert.deepEqual(readOnly, ['get_overview', 'list_workouts', 'get_workout', 'get_exercise_history', 'get_period_stats',
-    'get_body_records', 'search_exercises', 'list_templates', 'list_changes', 'get_sync_status', 'preview_changes']);
+    'get_body_records', 'search_exercises', 'list_templates', 'list_changes', 'get_sync_status', 'preview_changes',
+    'get_muscle_load','get_progression','get_training_trends','get_plateaus','get_personal_records',
+    'get_training_adherence','get_workout_comparison','get_body_trends','get_training_report']);
   assert.equal((await rpc(env, 'tools/call', { name: 'add_workout', arguments: {} }, 'synthetic-other-user')).status, 401);
 });
 
@@ -536,4 +538,53 @@ test('cancel before delivery only, retry delivery, request phone undo once',asyn
   await tool(env,'undo_change',{id,confirmed:true});
   assert.equal((await toolError(env,'undo_change',{id,confirmed:true})).code,'INVALID_ARGUMENTS');
   assert.equal((await (await changes(env,key)).json()).changes[0].targetId,id);
+});
+
+test('nine analytics: Monday across year, real PR baseline, plateau, progression, adherence and privacy',async t=>{
+  const {env} = await modern(t,data=>{
+    data.templates = [{ref:1,name:'A',restSeconds:90,moves:[{key:'ex_0025',name:'卧推',rule:'hold',sets:[[0,401,8,0]]}]}];
+    data.personal.trainingSettings = {schedule:{method:'fixed',week:[0,1,0,0,1,0,0],since:now-4*86400000}};
+    data.personal.measurements.push({day:'2025-12-31',weight:72,waist:81});
+    const base = data.history[0];
+    for (const offset of [1,3,4]) {
+      const w = structuredClone(base);
+      w.session='day-'+offset;
+      w.startedAt-=offset*86400000;
+      w.endedAt-=offset*86400000;
+      if (offset===4) w.moves[0].sets[1][1]=350;
+      data.history.push(w);
+    }
+    for (const w of data.history) w.templateId=1;
+  });
+  const weeks = (await tool(env,'get_training_trends',{weeks:8})).weeks;
+  assert.equal(weeks.length,8);
+  assert.deepEqual(weeks.slice(-2).map(w=>[w.from,w.sets]),[['2025-12-22',1],['2025-12-29',3]]);
+  assert.equal((await toolError(env,'get_training_trends',{weeks:6})).code,'INVALID_ARGUMENTS');
+  const load = await tool(env,'get_muscle_load',{days:4});
+  assert.equal(load.parts['胸部'],3);
+  assert.equal(load.items.find(m=>m.muscle==='chest').lastIntervalDays,1);
+  assert.equal((await tool(env,'get_progression',{name:'A'})).items[0].kind,'hold');
+  assert.equal((await tool(env,'get_plateaus')).items.length,1);
+  const records = (await tool(env,'get_personal_records')).records;
+  assert.ok(records.items.some(r=>r.kind==='maxWeight' && r.value===40.1));
+  const report = await tool(env,'get_training_report',{period:'year'});
+  assert.equal(report.current.workouts,1);
+  assert.equal(report.records.total,0);
+  const adherence = await tool(env,'get_training_adherence');
+  assert.equal(adherence.completed,2);
+  assert.equal(adherence.actual.items[0].plannedVolumeKg,321);
+  assert.equal((await tool(env,'get_workout_comparison',{previous:'day-4'})).deltaKg,41);
+  const body = await tool(env,'get_body_trends',{metric:'waistCm'});
+  assert.equal(body.delta,-0.5);
+  assert.deepEqual(body.items[0],{date:'2026-01-01',value:80.5});
+  assert.equal(JSON.stringify(report).includes('waist'),false);
+});
+
+test('legacy empty history yields no records or inferred schedule',async t=>{
+  const env = database(t), key = await issue(env);
+  await sync(env,'PUT',key,{...sample,history:[]});
+  assert.equal((await tool(env,'get_training_adherence')).schedule,null);
+  assert.equal((await tool(env,'get_plateaus')).total,0);
+  assert.equal((await tool(env,'get_personal_records')).records.total,0);
+  assert.equal((await toolError(env,'get_workout_comparison')).code,'WORKOUT_NOT_FOUND');
 });

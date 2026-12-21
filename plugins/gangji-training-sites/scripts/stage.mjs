@@ -20,9 +20,10 @@ function copy(source, dest) {
 // Ship only source and schema migrations. Local state and credentials are never staged.
 for (const file of [
   '.gitignore', 'README.md', 'package.json', 'scripts/build.mjs', 'drizzle/0000_sync.sql', 'drizzle/0001_changes.sql',
-  'test/site.test.mjs', 'worker/admin.js', 'worker/changes.js', 'worker/plans.js', 'worker/review.js', 'drizzle/0002_delivery.sql', 'worker/data-source.js', 'worker/index.js', 'worker/shanghai-date.js',
+  'test/site.test.mjs', 'worker/admin.js', 'worker/changes.js', 'worker/plans.js', 'worker/review.js', 'worker/analysis.js', 'drizzle/0002_delivery.sql', 'worker/data-source.js', 'worker/index.js', 'worker/shanghai-date.js',
   'worker/storage.js', 'worker/sync.js',
 ]) copy(file, file);
+copy('../../android/src/main/assets/coach.js', 'upstream/coach.js');
 copy('../gangji-training/server/format.cjs', 'upstream/format.cjs');
 copy('../gangji-training/server/tools.cjs', 'upstream/tools.cjs');
 for (const file of ['stats.js', 'catalog.json', 'catalog-v1.json', 'movekit.txt', 'exercises-dataset.txt']) {
