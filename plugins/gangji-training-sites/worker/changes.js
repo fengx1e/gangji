@@ -610,7 +610,7 @@ async function callWriteTool(db, name, args, snapshot, now = Date.now()) {
     return { dryRun: true, summary, ...checked, note: '校验通过，尚未提交。确认动作对应无误后，去掉 dryRun 再调用一次。' };
   }
   const id = crypto.randomUUID();
-  await db.prepare('INSERT INTO gangji_changes (id, created_at, op, summary) VALUES (?, ?, ?, ?)')
+  await db.prepare('INSERT INTO gangji_changes (id, created_at, op, summary, claimed) VALUES (?, ?, ?, ?, 0)')
     .bind(id, now, JSON.stringify({ id, createdAt: now, ...op }), summary).run();
   return { id, status: 'pending', statusText: CHANGE_STATUS.pending, summary, ...extra, note: CHANGE_NOTE };
 }
