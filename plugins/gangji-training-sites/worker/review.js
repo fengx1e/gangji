@@ -39,7 +39,7 @@ async function reviewTool(db, name, args, snapshot, now) {
   if (name === 'get_sync_status') {
     const pendingChanges = await changePendingCount(db);
     return backup ? {version:backup.version, phoneVersion:backup.app.version, phoneCode:backup.app.code,
-      planRevision:backup.app.planRevision ?? 0, settingsEnabled:backup.personal?.trainingSettings?.revision===1, exportedAt:backup.exportedAt, receivedAt:snapshot.receivedAt, pendingChanges}
+      exerciseIds:backup.app.exerciseIds ?? 0, planRevision:backup.app.planRevision ?? 0, settingsEnabled:backup.personal?.trainingSettings?.revision===1, exportedAt:backup.exportedAt, receivedAt:snapshot.receivedAt, pendingChanges}
       : {message:'暂无数据', pendingChanges};
   }
   if (name !== 'preview_changes' && !args.confirmed) changeBad('confirmed','请先获得用户明确确认。');
@@ -71,7 +71,11 @@ async function reviewTool(db, name, args, snapshot, now) {
     if (Object.keys(item).length !== 1) changeBad('changes','每项只能指定一个操作。');
     const [tool, input] = Object.entries(item)[0];
     if (tool === 'set_exercise_note' && Boolean(input.key) === Boolean(input.name)) changeBad('动作','请指定名称或键。');
-    const [op,summary,extra] = await changeBuild(tool,input,backup,pending,now);
+    // Seed per operation, counter per new exercise. A retry against a changed queue is rejected above.
+    const seed = await hash(previewId + '/' + rows.length);
+    let serial = 0;
+    const allocate = () => ((parseInt(seed.slice(0,8),16) + ++serial) >>> 0).toString(16).padStart(8,'0') + seed.slice(8,32);
+    const [op,summary,extra] = await changeBuild(tool,input,backup,pending,now,allocate);
     const id = crypto.randomUUID();
     pending.push(op);
     preview.push({tool, summary, input, exercises:extra?.exercises});

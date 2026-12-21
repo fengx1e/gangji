@@ -23,18 +23,18 @@
   // Keep the original chest region for statistics, replacement ranking and maps.
   const chestFocus = new Map();
   for (const key of [
-    'barbell-incline-bench-press', 'dumbbell-incline-bench-press', 'smith-machine-incline-bench-press',
-    'kettlebell-incline-bench-press', 'cable-incline-bench-press', 'gj_0259', 'gj_0260',
-    'lever-incline-single-arm-chest-press', 'incline-machine-chest-press',
-    'dumbbell-incline-chest-fly', 'incline-dumbbell-fly-with-twist', 'cable-low-to-high-fly',
-    'decline-push-up', 'incline-push-up-depth-jump', 'stability-ball-feet-elevated-push-up',
-    'suspension-feet-elevated-push-up'
+    'lyd_0011', 'lyd_0005', 'lyd_0004',
+    'lyd_0648', 'lyd_0013', 'lyd_0010', 'lyd_0272',
+    'lyd_0002', 'lyd_0008',
+    'lyd_0007', 'lyd_0006', 'lyd_0069',
+    'lyd_0014', 'lyd_0021', 'lyd_0072',
+    'lyd_0669'
   ]) chestFocus.set(key, '上胸');
   for (const key of [
-    'decline-barbell-bench-press', 'dumbbell-decline-bench-press', 'smith-machine-decline-bench-press',
-    'cable-decline-bench-press', 'gj_0261', 'decline-machine-chest-press',
-    'dumbbell-decline-chest-fly', 'cable-high-to-low-fly', 'incline-push-up',
-    'wide-incline-push-up', 'close-grip-incline-push-up', 'reverse-grip-incline-push-up'
+    'lyd_0020', 'lyd_0016', 'lyd_0015',
+    'lyd_0046', 'lyd_0019', 'lyd_0018',
+    'lyd_0017', 'lyd_0071', 'lyd_0001',
+    'lyd_0009', 'lyd_0012', 'lyd_0003'
   ]) chestFocus.set(key, '下胸');
 
   function emphasis(ex) {

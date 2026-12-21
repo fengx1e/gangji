@@ -267,7 +267,7 @@ test('page timer pauses, accepts a manual total, supports cancel and returns to 
   page.saveCardio()
   page.confirmFinish()
   assert.equal(page.view,'idle')
-  assert.equal(sync.cache.archives[0].notes.gj_0211,'手填 15432 步')
+  assert.equal(sync.cache.archives[0].notes.lyd_1032,'手填 15432 步')
 })
 
 test('watch only uses banter after opt-in and keeps discard explicit', () => {

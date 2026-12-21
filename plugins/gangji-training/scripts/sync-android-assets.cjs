@@ -7,13 +7,24 @@ const vendor = path.resolve(__dirname, '../server/vendor');
 const window = {};
 vm.runInNewContext(fs.readFileSync(path.join(android, 'catalog.js'), 'utf8'), { window });
 
+// The registry is append-only. A null value means no pre-registry build knew this ID.
+const registry = JSON.parse(fs.readFileSync(path.resolve(android, '../../../../scripts/exercise-ids.json'), 'utf8'));
+require('../../../scripts/exercise-ids.cjs').nextId(registry);
 const keys = new Set(window.EXERCISE_LIST.map(e => e.k));
+const previous = Object.fromEntries(Object.entries(registry).filter(([k,old]) => old && keys.has(k)));
+if (Object.values(registry).some(old => old !== null && (typeof old !== 'string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(old))) ||
+    [...keys].some(k => !Object.hasOwn(registry,k)) ||
+    new Set(Object.values(previous)).size !== Object.keys(previous).length ||
+    Object.entries(previous).some(([k,old]) => k !== old && window.LEGACY_EXERCISE_KEYS[old] !== k) ||
+    Object.entries(window.LEGACY_EXERCISE_KEYS).some(([old,k]) => keys.has(old) && old !== k))
+  throw Error('Exercise IDs or migration aliases missing. See docs/exercise-ids.md');
 if (keys.size !== window.EXERCISE_LIST.length ||
     [...keys].some(k => !/^[a-z][a-z0-9_-]{0,63}$/.test(k)) ||
     Object.values(window.LEGACY_EXERCISE_KEYS).some(k => !keys.has(k)) ||
     window.EXERCISE_LIST.some(e => e.al?.some(k => !keys.has(k)))) throw Error('Invalid exercise catalog');
 const project = ({ k, n, en, p, e, m, lt, sd, ld, rc, al }) => ({ k, n, en, p, e, m, lt, sd, ld, rc, al });
 const catalog = JSON.stringify({
+  previous,
   legacy: window.LEGACY_EXERCISE_KEYS,
   exercises: window.EXERCISE_LIST.map(project),
   retired: window.RETIRED_EXERCISES.map(project),

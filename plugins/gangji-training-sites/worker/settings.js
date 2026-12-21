@@ -23,7 +23,7 @@ function settingTool(name,description,properties,required) {
 const ref = intRange(1,Number.MAX_SAFE_INTEGER);
 writeTools.push(...settingsReaders,
   settingTool('save_custom_exercise','新建自定义动作，提供已有 key 则编辑并保留编号。',{
-    key:{type:'string',pattern:'^cx_[0-9a-f]{8}$'},name:{type:'string',minLength:1,maxLength:30},
+    key:{type:'string',pattern:'^cx_(?:[0-9a-f]{8}|[0-9a-f]{32})$'},name:{type:'string',minLength:1,maxLength:30},
     part:{type:'string',enum:['胸部','背部','下肢','肩部','手臂','核心','有氧']},
     equipment:{type:'string',enum:['杠铃','哑铃','绳索','固定器械','自重','其他']},
     log:moveFields.log,load:moveFields.load,sides:moveFields.sides,
@@ -85,13 +85,13 @@ function querySettings(name,args,backup,now) {
     const item = changeResolve(args,keys,'key');
     const blocked = new Set([...(settings?.excluded ?? []),...(args.exclude ?? [])].map(keys.keyOf));
     const allowed = gymIndex.filter(gym);
-    const custom = (backup?.personal?.customExercises ?? []).map(ex=>({...ex,custom:true}));
-    const source = keys.v2 ? catalog : catalogV1;
-    stats.setAliases(keys.v2 ? catalog.legacy : {});
+    const custom = (format.customExercises(backup)).map(ex=>({...ex,custom:true}));
+    const source = format.catalogFor(backup, catalog, catalogV1);
+    stats.setAliases(keys.v2 ? source.legacy : {});
     const items = stats.recommendReplacements(item.key,{
       catalog:[...source.exercises,...custom],history:backup?.history ?? [],now,
-      allow:ex=>!blocked.has(ex.k) && allowed(ex),limit:args.limit ?? 8,
-    }).map(({key,ex,reason})=>({key,name:ex.n,equipment:ex.e,reason,favorite:settings?.favorites?.includes(key) ?? false}));
+      allow:ex=>!blocked.has(ex.k) && allowed({...ex,k:catalog.legacy[ex.k] ?? ex.k}),limit:args.limit ?? 8,
+    }).map(({key,ex,reason})=>({key,name:ex.n,equipment:ex.e,reason,favorite:settings?.favorites?.some(id => keys.keyOf(id) === key) ?? false}));
     return {filteredByGym:!!gym,items};
   }
   const s = sharedSettings(backup);
@@ -100,8 +100,10 @@ function querySettings(name,args,backup,now) {
     return {gymId:id,rack:s['rack_'+id] ?? defaultRack,usingDefaults:!s['rack_'+id]};
   }
   if (args.section==='customExercises') return page((backup.personal.customExercises ?? []).filter(e=>!args.key || e.k===args.key));
+  const ids = changeExerciseIndex(backup);
   if (args.section==='exercisePrefs') return page(Object.entries(backup.personal.exercisePrefs ?? {})
-    .filter(([key])=>!args.key || args.key===key).map(([key,value])=>({key,...value})));
+    .filter(([key])=>!args.key || ids.keyOf(args.key)===ids.keyOf(key)).map(([key,value])=>({key:ids.keyOf(key),...value})));
+  if (['favorites','excluded'].includes(args.section)) return page([...new Set((s[args.section] ?? []).map(ids.keyOf))]);
   const value = s[args.section] ?? null;
   return Array.isArray(value) ? page(value) : {[args.section]:value};
 }
@@ -126,8 +128,10 @@ function buildSetting(name,args,backup,pending,now,index) {
   const exercise = ()=>custom.has(args.key) ? args.key : changeResolve(args,index,'key').key;
   switch (name) {
     case 'save_custom_exercise': {
-      const n = args.name.trim(), k = args.key ?? changeCustomKey(n), old = custom.get(k);
-      if (!n || Boolean(old)!==Boolean(args.key) || [...custom.values()].some(e=>e.k!==k && changeNormalized(e.n)===changeNormalized(n)))
+      const n = args.name.trim(), k = args.key ?? changeCustomKey(index, n), old = custom.get(k);
+      if (!n || Boolean(old)!==Boolean(args.key) ||
+          [...index.values()].some(e=>!e.custom && changeLoose(e.name)===changeLoose(n) && old?.n!==n) ||
+          [...custom.values()].some(e=>e.k!==k && changeLoose(e.n)===changeLoose(n)))
         changeBad('key','动作重名、编号冲突或原动作不存在。');
       const entry = {...old,k,n,p:args.part,e:args.equipment,...format.metadata(args)};
       for (const [field,def] of Object.entries({log:'weight_reps',load:'total',sides:'both'}))
@@ -135,7 +139,9 @@ function buildSetting(name,args,backup,pending,now,index) {
       return change('custom',entry,k,old);
     }
     case 'set_exercise_preferences': {
-      const key = exercise(), old = prefs.get(key);
+      const requested = exercise();
+      const key = prefs.has(requested) ? requested : [...prefs.keys()].find(k => index.keyOf(k) === requested) ?? requested;
+      const old = prefs.get(key);
       if (args.reset && (args.load || args.splitSides!==undefined)) changeBad('reset','重置和设置不能同时进行。');
       if (!args.reset && !args.load && args.splitSides===undefined) changeBad('设置','请指定计重或拆分方式。');
       const value = args.reset ? {} : {...old};
@@ -145,7 +151,7 @@ function buildSetting(name,args,backup,pending,now,index) {
       return change('exercisePref',Object.keys(value).length ? value : null,key,old);
     }
     case 'set_exercise_list': {
-      const key = exercise(), list = new Set(s[args.list] ?? []);
+      const key = exercise(), list = new Set((s[args.list] ?? []).map(index.keyOf));
       if (args.enabled) list.add(key); else list.delete(key);
       return change(args.list,[...list]);
     }

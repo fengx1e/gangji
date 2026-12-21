@@ -3,7 +3,22 @@
 // written as #; a # in the value takes the numbers (or other values) in order, #1 #2 pick one. Generated keys come from
 // scripts/i18n-extract.mjs; exercise names come from the exercise table's own English names (see i18n.js).
 // Strings listed in GANGJI_EN_SKIP are not interface text (selectors, sample data) and need no English.
-window.GANGJI_EN = {"#\n\n复制整段文字后打开来硬的，即可导入整套 # 个计划。\n#":"#\n\nCopy this whole text, then open Laiyingde to import all # plans.\n#",
+window.GANGJI_EN = {"动作偏好":"Exercise preferences",
+"可选。允许 ChatGPT 读取和修改场地名称、器械、动作偏好、收藏、排除项、排程、提醒和计划文件夹。关闭后请保持自动上传开启并同步一次，以替换服务器快照。":"Optional. Let ChatGPT read and edit gym names, equipment, exercise preferences, favorites, exclusions, schedules, reminders and plan folders. After turning this off, leave automatic uploads on and sync once to replace the server snapshot.",
+"同步训练设置":"Sync training settings",
+"器械配重":"Equipment loads",
+"场地":"Gym",
+"手机设置已变化，请同步后重新确认":"Phone settings have changed. Sync and confirm again.",
+"排除项":"Exclusions",
+"撤销 · #":"Undo · #",
+"撤销改动":"Undo change",
+"无效设置":"Invalid settings",
+"未授权同步训练设置":"Training settings sync is not authorized",
+"本地数据已变化或撤销记录已过期，请在手机核对":"Local data changed or the undo record expired. Check your phone.",
+"训练提醒":"Training reminders",
+"训练设置 · #":"Training settings · #",
+"训练设置无效，请在手机核对":"Invalid training settings. Check your phone.",
+"#\n\n复制整段文字后打开来硬的，即可导入整套 # 个计划。\n#":"#\n\nCopy this whole text, then open Laiyingde to import all # plans.\n#",
 "#\n\n复制整段文字后打开来硬的，即可导入这个计划。\n#":"#\n\nCopy this whole text, then open Laiyingde to import this plan.\n#",
 "# kg × # 次":"# kg × # reps",
 "# lb · 编辑":"# lb · Edit",

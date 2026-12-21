@@ -21,7 +21,7 @@ const options = routes.filter(([key, station]) =>
 const pair = station => ({station, primary:'pin', alternative:'plate'});
 const manifest = items => ({version:1, items});
 const fixture = manifest(Object.fromEntries(routes.map(([key, station]) => [key, pair(station)])));
-const key = 'machine-pec-fly';
+const key = 'lyd_0074';
 const gym = {equipment:['fly', 'reverse'], loading:{fly:'plate', reverse:'pin'}};
 
 test('all dual routes select from the current gym without editing it', () => {
@@ -46,9 +46,9 @@ test('all dual routes select from the current gym without editing it', () => {
 
 test('the two functions of a combination machine can have different saved styles', () => {
   const api = create(keys, index, fixture);
-  for (const [a, b, first, second] of [['fly','reverse',key,'reverse-pec-deck'],
-      ['curl','extension','machine-preacher-curl','machine-tricep-extension'],
-      ['adduct','abduct','machine-hip-adduction','machine-hip-abduction']]) {
+  for (const [a, b, first, second] of [['fly','reverse',key,'lyd_0209'],
+      ['curl','extension','lyd_0312','lyd_0307'],
+      ['adduct','abduct','lyd_0531','lyd_0532']]) {
     const profile = {equipment:[a,b],loading:{[a]:'plate',[b]:'pin'}};
     assert.equal(api.select(first, profile), 'plate');
     assert.equal(api.select(second, profile), 'pin');

@@ -1,17 +1,17 @@
 // Built-in fallback when a phone has never been connected.
 const plans = [
   { id: 'bar', name: '杠铃全身', items: [
-    ['barbell-bench-press','杠铃卧推'], ['barbell-squat','杠铃深蹲'], ['barbell-bent-over-row-overhand','杠铃俯身划船']
+    ['lyd_0060','杠铃卧推'], ['lyd_0569','杠铃深蹲'], ['lyd_0149','杠铃俯身划船']
   ] },
   { id: 'body', name: '自重训练', log: 'bw_reps', load: 'added', items: [
-    ['push-up','俯卧撑'], ['bodyweight-squat','自重深蹲'], ['crunches','卷腹']
+    ['lyd_0025','俯卧撑'], ['lyd_0623','自重深蹲'], ['lyd_0383','卷腹']
   ] },
   { id: 'dumbbell', name: '哑铃全身', load: 'per_hand', items: [
-    ['dumbbell-bench-press','哑铃卧推'], ['dumbbell-squat','哑铃深蹲'], ['dumbbell-upright-row','哑铃直立划船']
+    ['lyd_0038','哑铃卧推'], ['lyd_0498','哑铃深蹲'], ['lyd_0217','哑铃直立划船']
   ] },
-  { id: 'walk', name: '健走', key: 'gj_0211', log: 'distance_time' },
-  { id: 'run', name: '跑步', key: 'trail-run', log: 'distance_time' },
-  { id: 'rope', name: '跳绳', key: 'jump-rope', log: 'time' }
+  { id: 'walk', name: '健走', key: 'lyd_1032', log: 'distance_time' },
+  { id: 'run', name: '跑步', key: 'lyd_1060', log: 'distance_time' },
+  { id: 'rope', name: '跳绳', key: 'lyd_1063', log: 'time' }
 ]
 
 export function choices(library) {

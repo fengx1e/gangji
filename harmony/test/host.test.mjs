@@ -75,7 +75,7 @@ test('original plans, restart during rest, skip, archive, delete and re-open', (
   const p = phone();
   assert.equal(p.frame.templates.length, 3);
   p.start();
-  assert.equal(p.frame.workout.moves[0].key, 'barbell-bench-press');
+  assert.equal(p.frame.workout.moves[0].key, 'lyd_0060');
   p.send('edit', { op:'done', id:1, expected:0, value:1 });
   const {session, restToken:token, restUntil:until} = p.frame.workout;
   assert.equal(until, 1800000090000);
@@ -289,4 +289,16 @@ test('rest-pause and alternate survive editing, restart and saving to template',
   const saved=p.frame.templates[0].moves[0];
   assert.equal(saved.alternate,g.alternate);
   assert.equal(saved.sets[0][7].rest,15);
+});
+
+test('registry custom IDs independently survive rename, old name reuse and restart',()=>{
+  const p=phone();
+  const a={k:'cx_0123456789abcdef0123456789abcdef',n:'自定义动作甲',p:'肩部',e:'绳索'};
+  const b={...a,k:'cx_fedcba9876543210fedcba9876543210',p:'手臂'};
+  for (const exercise of [a,{...a,n:'改名动作乙'},b]) p.send('saveCustomExercise',{exercise});
+  p.boot();
+  const items=p.frame.personal.customExercises;
+  assert.equal(items.length,2);
+  assert.equal(items.find(x=>x.k===a.k).n,'改名动作乙');
+  assert.equal(items.find(x=>x.k===b.k).p,'手臂');
 });

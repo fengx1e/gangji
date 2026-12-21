@@ -376,7 +376,7 @@
     const ex = resolveEx(key);
     const own = ex && ex.custom ? customMedia[ex.k] : null;
     if (own) return customMediaHtml(own, ex.n, sizeClass);
-    const url = ex && !ex.custom && bundledMotions.has(ex.k)
+    const url = ex && !ex.custom && demos.has(ex.k)
       ? demos.source(ex.k, demos.select(ex.k, GYMS.current(ui.model?.personal))) : '';
     if (!url) {
       return '<div class="gif-box gif-empty ' + sizeClass + '">' + (ex && ex.custom ? '<span>自定义</span>' : '—') + '</div>';
@@ -1656,7 +1656,7 @@
   }
 
   function hasHistory(key) {
-    return (ui.model.history || []).some(w => (w.kept || []).concat(w.moves || []).some(g => g.key === key && g.sets.some(s => s[3] === 1)));
+    return (ui.model.history || []).some(w => (w.kept || []).concat(w.moves || []).some(g => STATS.canonicalKey(g.key) === STATS.canonicalKey(key) && g.sets.some(s => s[3] === 1)));
   }
 
   function renderPhotosPage() {
@@ -2061,7 +2061,7 @@
             (ex.custom ? customStage(ex) : '<div class="detail-stage">' +
               gifHtml(ex.k, 'gif-lg') +
               demos.controls(ex.k, GYMS.current(ui.model?.personal)) +
-              (bundledMotions.has(ex.k) ? '<div class="motion-caption">来硬的 · 动作演示预览，部分画面仍在校对</div>' : '') +
+              (demos.has(ex.k) ? '<div class="motion-caption">来硬的 · 动作演示预览，部分画面仍在校对</div>' : '') +
             '</div>') +
             (steps ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">动作要领</div>' + steps + '</div>' : '') +
             (tips ? '<div class="step-list"><div style="font-size:12px;font-weight:800;color:var(--accent);">注意事项</div>' + tips + '</div>' : '') +
@@ -3190,13 +3190,14 @@
       const g = isDraft ? (ui.draft && ui.draft.moves[ov.gi]) : (w && w.moves[ov.gi]);
       if (!g) return;
       const meta = moveMeta(g);
+      const prefKey = STATS.storedKey(ui.model.personal?.exercisePrefs, g.key);
       const nextPref = Object.assign({}, exercisePref(g.key), { load });
       if (ui.model.personal) {
         const prefs = Object.assign({}, ui.model.personal.exercisePrefs || {});
-        prefs[g.key] = nextPref;
+        prefs[prefKey] = nextPref;
         ui.model.personal = Object.assign({}, ui.model.personal, { exercisePrefs: prefs });
       }
-      bridgeSend('saveExercisePref', { key: g.key, pref: nextPref });
+      bridgeSend('saveExercisePref', { key: prefKey, pref: nextPref });
       if (isDraft) {
         if (load === 'total') delete g.load; else g.load = load;
         render();
@@ -3224,14 +3225,15 @@
         showSheetError('左右分记后超过 30 组，请先减少组数。');
         return;
       }
+      const prefKey = STATS.storedKey(ui.model.personal?.exercisePrefs, g.key);
       const nextPref = Object.assign({}, exercisePref(g.key), { splitSides: enabled });
       if (!enabled) delete nextPref.splitSides;
       if (ui.model.personal) {
         const prefs = Object.assign({}, ui.model.personal.exercisePrefs || {});
-        if (Object.keys(nextPref).length) prefs[g.key] = nextPref; else delete prefs[g.key];
+        if (Object.keys(nextPref).length) prefs[prefKey] = nextPref; else delete prefs[prefKey];
         ui.model.personal = Object.assign({}, ui.model.personal, { exercisePrefs: prefs });
       }
-      bridgeSend('saveExercisePref', { key: g.key, pref: Object.keys(nextPref).length ? nextPref : null });
+      bridgeSend('saveExercisePref', { key: prefKey, pref: Object.keys(nextPref).length ? nextPref : null });
       if (!isDraft) {
         bridgeSend('splitSides', { session: w.session, index: ov.gi, enabled });
       }
@@ -3639,16 +3641,19 @@
     const name = document.getElementById('custom-name').value.trim().replace(/\s+/g, ' ');
     ov.name = name;
     // Editing keeps the exercise's key, so its history, notes and demo stay with it.
-    const key = ov.edit || (SHARE ? SHARE.customKey(name) : '');
-    const same = name && LIST.find(ex => SHARE.loose(ex.n) === SHARE.loose(name));
-    const twin = name && ov.edit && customList.find(c => c.k !== ov.edit && SHARE.loose(c.n) === SHARE.loose(name));
+    const key = ov.edit || SHARE.newCustomKey(new Set(Object.keys(CUSTOM)));
+    const same = name && CUSTOM[ov.edit]?.n !== name && LIST.find(ex => SHARE.loose(ex.n) === SHARE.loose(name));
+    const twin = name && customList.find(c => c.k !== ov.edit && SHARE.loose(c.n) === SHARE.loose(name));
     ov.error = !name ? '请填写动作名称' : name.length > 30 ? '动作名称最多 30 个字' : !ov.part ? '请选择部位' : !ov.equip ? '请选择器械'
       : same ? '动作库里已有「' + same.n + '」，可以直接搜索使用' : twin ? '已经有叫「' + twin.n + '」的自定义动作' : '';
     if (ov.error) { renderOverlay(); return; }
     const entry = { k: key, n: name, p: ov.part, e: ov.equip };
+    const old = ov.edit && customList.find(c => c.k === key);
+    if (old?.sd) entry.sides = old.sd;
     const logOpt = LOG_OPTIONS.find(o => o.log === ov.log);
     if (logOpt && logOpt.log !== 'weight_reps') entry.log = logOpt.log;
     if (logOpt && logOpt.load !== 'total') entry.load = logOpt.load;
+    if (old && (old.lt || "weight_reps") === ov.log && old.ld) entry.load = old.ld;
     const index = customList.findIndex(c => c.k === key);
     syncCustom(index >= 0 ? customList.map(c => c.k === key ? entry : c) : customList.concat(entry));
     bridgeSend('saveCustomExercise', { exercise: entry });
@@ -3797,6 +3802,7 @@
   // ==================== ANDROID WEBVIEW BRIDGE ====================
   // Android deltas retain the history reference. The Harmony host also supports full snapshots.
   window.strengthPatch = function (delta) {
+    STATS.normalizeFrame(delta);
     if(T.rehearsal?.receive(delta,true))return;
     if (!ui.booted) { window.Strength.ready(); return; }
     if (delta.workout) {
@@ -3825,6 +3831,7 @@
 
   window.strengthUpdate = function (frame) {
     if (!frame) return;
+    STATS.normalizeFrame(frame);
     if(T.rehearsal?.receive(frame,false))return;
     const wasActive = isActive();
     T.html('frame',frame,ui.model);

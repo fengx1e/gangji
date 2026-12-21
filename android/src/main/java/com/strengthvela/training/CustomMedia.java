@@ -76,8 +76,8 @@ final class CustomMedia {
     static final int POSTER_EDGE = 360;
     private static final String HOST = "appassets.androidplatform.net";
     static final String PATH = "/custom-media/";
-    private static final Pattern KEY = Pattern.compile("cx_[0-9a-f]{8}");
-    static final Pattern FILE = Pattern.compile("(cx_[0-9a-f]{8})-([0-9]{13})(-poster|-small)?\\.(jpg|gif|mp4|webm)");
+    private static final Pattern KEY = Pattern.compile("cx_(?:[0-9a-f]{8}|[0-9a-f]{32})");
+    static final Pattern FILE = Pattern.compile("(cx_(?:[0-9a-f]{8}|[0-9a-f]{32}))-([0-9]{13})(-poster|-small)?\\.(jpg|gif|mp4|webm)");
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 
     enum Kind { GIF, PICTURE, MP4, WEBM }

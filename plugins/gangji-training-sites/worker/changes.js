@@ -66,7 +66,7 @@ function changeTool(name, description, properties, required, destructive) {
 const writeTools = [
   {
     name: 'search_exercises',
-    description: '在杠迹动作库（约 1300 个动作）和用户练过的动作里按名称搜索，返回动作 key、标准名称、部位，以及用户练过几次。' +
+    description: '在当前版本动作库和用户练过的动作里按名称或编号搜索，返回动作 key、标准名称、部位，以及用户练过几次。' +
       '其他 App 常用简称或不同叫法（如「面拉」「器械坐姿推举」「奥蒂斯起身」），请根据动作本身从结果里自己选最贴近的一个，用它的 key 写入，不必逐个询问用户；' +
       '用户练过的动作优先。写入后在回复里列出「原名 → 杠迹动作」的对应关系。只有几个候选是明显不同的动作、无法判断时才问用户。' +
       '迁移整份记录时用 queries 一次查完所有动作名。',
@@ -242,12 +242,16 @@ function changeScore(variants, item) {
 }
 
 function changeSuggest(name, index, limit = 8, part) {
+  const byId = index.get(index.keyOf(name.trim()));
+  if (byId) return !part || byId.part===part ? [{item:byId,score:100}] : [];
   const variants = changeVariants(name);
   return Array.from(index.values())
     .filter(item => !part || item.part === part)
     .map(item => ({ item, score: changeScore(variants, item) }))
     .filter(entry => entry.score >= 28)
-    .sort((a, b) => b.score - a.score || b.item.uses - a.item.uses || a.item.name.length - b.item.name.length)
+    .sort((a, b) => b.score - a.score ||
+      Number(changeLoose(b.item.name) === changeLoose(name)) - Number(changeLoose(a.item.name) === changeLoose(name)) ||
+      b.item.uses - a.item.uses || a.item.name.length - b.item.name.length)
     .slice(0, limit);
 }
 
@@ -269,21 +273,25 @@ function changeSearch(args, backup, pending) {
 /** Catalog exercises, the user's own exercises, and the names their history, plans and queued changes use. */
 function changeExerciseIndex(backup, pending = []) {
   const index = new Map();
-  const source = backup?.version === 2 ? catalog : catalogV1;
-  index.v2 = source === catalog;
+  const source = format.catalogFor(backup, catalog, catalogV1);
+  index.v2 = backup?.version === 2;
+  index.registry = backup?.app?.exerciseIds === 1 && index.v2;
   index.keyOf = key => Object.hasOwn(source.legacy, key) ? source.legacy[key] : key;
   for (const entry of source.exercises) {
     index.set(entry.k, { key: entry.k, name: entry.n, log:entry.lt, sides:entry.sd, load:entry.ld, english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en], uses: 0 });
   }
   // Added on the phone (Android 0.4.0+) with a body part and equipment; keys follow changeCustomKey.
-  for (const entry of Array.isArray(backup?.personal?.customExercises) ? backup.personal.customExercises : []) {
-    if (typeof entry?.k !== 'string' || !/^cx_[0-9a-f]{8}$/.test(entry.k) || typeof entry.n !== 'string' || index.has(entry.k)) continue;
+  for (const entry of format.customExercises(backup)) {
+    if (index.has(entry.k)) continue;
     index.set(entry.k, { key: entry.k, name: entry.n, ...format.metadata(entry), part: typeof entry.p === 'string' ? entry.p : '其他', aliases: [entry.n], uses: 0, custom: true });
   }
+  const retired = new Map((source.retired ?? []).map(e=>[e.k,e]));
   const add = (move, used) => {
     if (!move?.key || !move.name) return;
     const key = index.keyOf(move.key);
-    const item = index.get(key) ?? { key, name: move.name, ...format.metadata(move), part: '其他', aliases: [], uses: 0, custom: true };
+    const past = retired.get(key);
+    const item = index.get(key) ?? {key, name:move.name, ...format.metadata(move), part:past?.p || '其他',
+      aliases:past ? [past.n,past.en] : [], uses:0, custom:!past};
     item.aliases.push(move.name);
     if (used) item.uses++;
     index.set(key, item);
@@ -296,7 +304,7 @@ function changeExerciseIndex(backup, pending = []) {
   for (const op of pending) {
     if (op.type==='trainingSetting' && op.field==='custom' && op.value) {
       const {k,n,p} = op.value;
-      index.set(k,{key:k,name:n,part:p,aliases:[n],uses:index.get(k)?.uses ?? 0,custom:true,...format.metadata(op.value)});
+      index.set(k,{key:k,name:n,part:p,aliases:[n,...(index.get(k)?.aliases ?? [])],uses:index.get(k)?.uses ?? 0,custom:true,...format.metadata(op.value)});
     }
     for (const move of op.workout?.moves ?? op.moves ?? []) add(move, false);
   }
@@ -337,7 +345,7 @@ function changeTemplates(args, backup, pending) {
   const plans = (backup?.templates ?? []).map((plan, i) => ({
     order: i + 1, ref:plan.ref, name: plan.name, ...(plan.cycle ? {cycle:plan.cycle} : {}), restSeconds: plan.restSeconds,
     exercises: (plan.moves ?? []).map(move => ({
-      key: move.key, name: move.name, ...format.metadata(move),
+      key: index.keyOf(move.key), name: index.get(index.keyOf(move.key))?.name ?? move.name, ...format.metadata(move),
       ...Object.fromEntries(['rule','rest','alternate','circuit'].filter(k => move[k] !== undefined).map(k => [k,move[k]])),
       part: index.get(index.keyOf(move.key))?.part ?? '其他',
       sets: (move.sets ?? []).map(row => ({ ...format.setValues(move,row,{d:row[5],side:row[6]}), ...(row[7] ? {target:row[7]} : {}), ...(row[4] ? { type: row[4] } : {}) })),
@@ -352,11 +360,23 @@ function changeTemplates(args, backup, pending) {
   };
 }
 
-/** A stable key for an exercise the catalog lacks: cx_ and eight hex digits of the name. */
-function changeCustomKey(name) {
-  let hash = 0x811c9dc5;
-  for (const ch of changeLoose(name)) { hash ^= ch.codePointAt(0); hash = Math.imul(hash, 0x01000193) >>> 0; }
-  return 'cx_' + hash.toString(16).padStart(8, '0');
+// New phones support 128-bit IDs. Older phones require eight hexadecimal digits.
+// Batch preview and commit use the same snapshot-bound allocation sequence.
+function changeCustomKey(index, name) {
+  // Legacy clients and their dry runs expect the name-based ID if it is still free.
+  if (!index.registry) {
+    let hash = 0x811c9dc5;
+    for (const ch of changeLoose(name)) hash = Math.imul(hash ^ ch.codePointAt(0), 0x01000193) >>> 0;
+    const old = 'cx_' + hash.toString(16).padStart(8,'0');
+    if (!index.has(old)) return old;
+  }
+  const length = index.registry ? 32 : 8;
+  for (let i=0; i<16; i++) {
+    const raw = index.allocate ? index.allocate() : crypto.randomUUID().replaceAll('-','');
+    const key = 'cx_' + raw.slice(0,length);
+    if (!index.has(key)) return key;
+  }
+  changeBad('key','自定义动作编号冲突，请重新预览。');
 }
 
 function changeResolve(spec, index, path) {
@@ -378,8 +398,10 @@ function changeResolve(spec, index, path) {
   if (!exact.length && same.length === 1) return same[0];
   if (spec.custom && !exact.length && !same.length) {
     const name = spec.name.trim();
-    const key = changeCustomKey(name);
-    return index.get(key) ?? { key, name, part: '其他', aliases: [name], loose: [loose], uses: 0, custom: true };
+    const key = changeCustomKey(index, name);
+    const item = { key, name, part: '其他', aliases: [name], loose: [loose], uses: 0, custom: true };
+    index.set(key,item);
+    return item;
   }
   const ambiguous = exact.length > 1 || same.length > 1;
   const options = ambiguous
@@ -455,8 +477,9 @@ function changeLabel(at, name) {
   return stats.dayKey(at) + ' ' + changeClock(at) + '「' + name + '」';
 }
 
-async function changeBuild(name, args, backup, pending, now) {
+async function changeBuild(name, args, backup, pending, now, allocate) {
   const index = changeExerciseIndex(backup, pending);
+  index.allocate = allocate;
   if (settingWrites.has(name)) return buildSetting(name,args,backup,pending,now,index);
   switch (name) {
     case 'add_workout': {
@@ -565,7 +588,9 @@ async function changeBuild(name, args, backup, pending, now) {
     case 'set_exercise_note': {
       const item = changeResolve(args, index, '动作');
       const text = args.text.trim();
-      return [{ type: 'pinNote', key: item.key, name: item.name, text }, (text ? '置顶备注 · ' : '清除置顶备注 · ') + item.name];
+      const notes = backup?.personal?.notes ?? {};
+      const key = Object.hasOwn(notes,item.key) ? item.key : Object.keys(notes).find(k => index.keyOf(k) === item.key) ?? item.key;
+      return [{ type: 'pinNote', key, name: item.name, text }, (text ? '置顶备注 · ' : '清除置顶备注 · ') + item.name];
     }
   }
 }

@@ -30,4 +30,30 @@ function metadata(move) {
   for (const field of ['log','sides','load']) if (move[field]) out[field] = move[field];
   return out;
 }
-module.exports = { validMove, timed, setValues, metadata };
+// Do not send a newly allocated ID to a phone that only knows the old v2 table.
+// The old view is built once from the frozen correspondence, not from list positions.
+const oldViews = new WeakMap();
+function catalogFor(backup, current, v1) {
+  if (backup?.version !== 2) return v1;
+  if (backup.app?.exerciseIds === 1) return current;
+  if (!oldViews.has(current)) {
+    const ids = current.previous;
+    const exercises = current.exercises.filter(e => ids[e.k]).map(e => ({
+      ...e, k: ids[e.k], al: e.al?.map(k => ids[k]).filter(Boolean),
+    }));
+    const legacy = Object.create(null);
+    for (const [old,k] of Object.entries(current.legacy)) if (ids[k]) legacy[old] = ids[k];
+    Object.assign(legacy, ids);
+    oldViews.set(current, {legacy, exercises, retired:current.retired});
+  }
+  return oldViews.get(current);
+}
+
+function customExercises(backup) {
+  const list = backup?.personal?.customExercises;
+  if (!Array.isArray(list)) return [];
+  return list.filter(e => typeof e?.k === 'string' && /^cx_(?:[0-9a-f]{8}|[0-9a-f]{32})$/.test(e.k)
+    && typeof e.n === 'string' && e.n.trim() && typeof e.p === 'string');
+}
+
+module.exports = { catalogFor, customExercises, validMove, timed, setValues, metadata };

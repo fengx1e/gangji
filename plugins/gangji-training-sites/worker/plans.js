@@ -54,7 +54,7 @@ function applyPlanFields(op, args, backup, index) {
     for (const field of ['rule','rest','alternate','circuit']) {
       if (exercise[field] === undefined) continue;
       requirePlanPhone(backup);
-      move[field] = exercise[field];
+      move[field] = field === 'alternate' ? index.keyOf(exercise[field]) : exercise[field];
     }
     exercise.sets.forEach(({target},j) => {
       if (!target) return;

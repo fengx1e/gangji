@@ -250,3 +250,21 @@ test('v2 timed workouts report seconds and meters, and v1 stays readable', async
   assert.equal(result.estimated1RM,null);
   assert.ok((await call('get_exercise_history',{key:'ex_0025'})).workouts.items.length);
 });
+
+test('renamed custom exercise and body-part stats stay local to one backup, across all three catalogs',async t=>{
+  const dir=await temp(t);
+  const key='cx_1122dead', name='历史外旋';
+  const row={...sample.history[0],kept:[],marks:{},moves:[{key,name,sets:[[1,140,8,1]]}]};
+  for (const [i,part] of ['肩部','背部','手臂'].entries()) {
+    const current='改名外旋'+i;
+    const file=await save(dir,'custom'+i+'.json',{...sample,version:i===0 ? 1 : 2,
+      app:i===2 ? {exerciseIds:1} : {},personal:{customExercises:[{k:key,n:current,p:part,e:'绳索'}]},history:[row]});
+    const cfg={now,env:{GANGJI_BACKUP:file}};
+    const history=await callTool('get_exercise_history',{name:current},cfg);
+    assert.deepEqual([history.key,history.name,history.workouts.items.length],[key,current,1]);
+    assert.equal((await callTool('get_exercise_history',{name},cfg)).key,key);
+    assert.deepEqual((await callTool('get_period_stats',{period:'all'},cfg)).current.parts,{[part]:1});
+    assert.equal((await callTool('get_workout',{session:row.session},cfg)).rows[0].name,current);
+    assert.equal(JSON.parse(await fs.readFile(file,'utf8')).history[0].moves[0].name,name);
+  }
+});

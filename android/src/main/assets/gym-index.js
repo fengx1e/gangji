@@ -57,11 +57,11 @@ window.GangjiGymIndex = (() => {
   // These distinctions depend on the particular mechanisms in the illustrated inventory.
   // E.g. a detachable V bar cannot be fitted to the two independent levers in pulldown-plate.
   const mechanisms = {
-    'lever-lateral-wide-pulldown':'plate',
-    'single-arm-lat-pulldown':'pin', gj_0112:'pin', 'wide-grip-lat-pulldown':'pin',
-    'neutral-grip-lat-pulldown':'pin', 'narrow-pulldown':'pin', gj_0120:'pin',
-    'machine-pulldown':'pin', 'lat-pulldown':'pin',
-    'hammer-strength-iso-lateral-bench-press':'plate'
+    'lyd_0100':'plate',
+    'lyd_0110':'pin', lyd_0116:'pin', 'lyd_0135':'pin',
+    'lyd_0137':'pin', 'lyd_0160':'pin', lyd_0181:'pin',
+    'lyd_0182':'pin', 'lyd_0183':'pin',
+    'lyd_0029':'plate'
   };
   const catalog = window.EXERCISE_LIST;
   const indexed = new Map(Object.keys(labels).map(id=>[id,[]]));

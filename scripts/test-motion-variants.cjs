@@ -23,7 +23,7 @@ function inspect(folder, snapshot) {
   return variants
 }
 
-async function checkPairs(page, variants, host) {
+async function checkPairs(page, variants, host, files) {
   if (!variants) {
     assert.equal(await page.locator('.motion-choice').count(), 0)
     return
@@ -36,13 +36,13 @@ async function checkPairs(page, variants, host) {
     const index = window.GangjiGymIndex
     return window.EXERCISE_LIST.filter(ex => index.requirements.get(ex.k).some(c=>index.weighted.has(c)))
       .map(ex => ({key:ex.k, name:ex.n, allowed:index.needsType.get(ex.k), item:items[ex.k]}))
-  }, variants.items)
+  }, Object.fromEntries(Object.entries(files).map(([id,file])=>[id, variants.items[file]])))
   assert.equal(cases.filter(row=>!row.allowed).length, Object.keys(variants.items).length)
   for (const {key,name,allowed,item} of cases) {
     const list = allowed ? [allowed] : [item.alternative,item.primary]
     assert.equal(!!item, !allowed, key)
     for (const type of list) {
-      const expected = style => 'motions/'+(item && style === item.alternative ? style+'/' : '')+key+'.webp'
+      const expected = style => 'motions/'+(item && style === item.alternative ? style+'/' : '')+files[key]+'.webp'
       await page.evaluate(({key,type,name}) => {
         const ix = window.GangjiGymIndex
         const station = ix.requirements.get(key).find(id=>ix.weighted.has(id))
@@ -68,14 +68,14 @@ async function checkPairs(page, variants, host) {
       }
       await check(type)
       if (item) {
-        if (shots && ['machine-seated-calf-raises','incline-machine-chest-press','machine-pec-fly'].includes(key)) {
+        if (shots && ['machine-seated-calf-raises','incline-machine-chest-press','machine-pec-fly'].includes(files[key])) {
           await page.waitForTimeout(400)
           await page.screenshot({path:join(shots,host+'-'+key+'-'+type+'.png')})
         }
         // Preview the other type. A preview must not modify the gym or the grid.
         const next = type === 'pin' ? 'plate' : 'pin'
         const other = detail.locator('[data-act=motionType][data-kind='+next+']')
-        if (key === 'incline-machine-chest-press') await other.click()
+        if (files[key] === 'incline-machine-chest-press') await other.click()
         else await other.evaluate(button=>button.click())
         await check(next)
         assert.equal(await entry.locator('img').getAttribute('src'),expected(type),key)
@@ -83,15 +83,15 @@ async function checkPairs(page, variants, host) {
       await close()
     }
   }
-  await checkDragAndFallback(page, variants, host, shots)
+  await checkDragAndFallback(page, variants, host, shots, files)
   console.log(host, Object.keys(variants.items).length, 'dual exercises, both defaults and switches OK,',
     cases.filter(row=>row.allowed).length, 'restricted exercises OK')
 }
 
-async function checkDragAndFallback(page, variants, host, shots) {
-  const key = 'machine-pec-fly'
-  if (!variants.items[key]) return
-  const {station, primary, alternative} = variants.items[key]
+async function checkDragAndFallback(page, variants, host, shots, files) {
+  const key = await page.evaluate(()=>LEGACY_EXERCISE_KEYS['machine-pec-fly'])
+  if (!variants.items[files[key]]) return
+  const {station, primary, alternative} = variants.items[files[key]]
   await page.setViewportSize({width:344,height:742})
   await page.evaluate(({key,station}) => {
     const gym = {id:'both',name:'两种机型',equipment:[station],loading:{[station]:'both'}}
@@ -104,7 +104,7 @@ async function checkDragAndFallback(page, variants, host, shots) {
   await page.locator('.lib-item[data-key="'+key+'"]').click()
   const detail = page.locator('.detail-stage')
   const image = detail.locator('img[data-motion]')
-  const src = 'motions/'+key+'.webp'
+  const src = 'motions/'+files[key]+'.webp'
   assert.equal(await image.getAttribute('src'),src)
   await detail.locator('.motion-choice .glass-lens').waitFor()
   const button = type=>detail.locator('button[data-kind='+type+']')
@@ -119,7 +119,7 @@ async function checkDragAndFallback(page, variants, host, shots) {
       await page.mouse.move(b.x+b.width/2, b.y+b.height/2, {steps:10})
       await page.mouse.up()
       await page.waitForTimeout(420)
-      assert.equal(await image.getAttribute('src'),'motions/'+alternative+'/'+key+'.webp')
+      assert.equal(await image.getAttribute('src'),'motions/'+alternative+'/'+files[key]+'.webp')
     }
     const active = await button(type).boundingBox()
     const lens = await detail.locator('.motion-choice .glass-lens').boundingBox()

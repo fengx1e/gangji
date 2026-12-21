@@ -1,7 +1,7 @@
 const stats = require('./vendor/stats.js');
 const format = require('./format.cjs');
 const v1 = require('./vendor/catalog-v1.json');
-const { legacy, exercises, retired } = require('./vendor/catalog.json');
+const currentCatalog = require('./vendor/catalog.json');
 const { loadBackup, ToolError, object } = require('./backup.cjs');
 
 const MAX_RESULTS = 50;
@@ -11,9 +11,14 @@ const queryWindow = { from: date, to: date, limit: { type: 'integer', minimum: 1
 const token = { type: 'string', minLength: 1, maxLength: 128 };
 const hints = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-const catalog = Object.create(null);
-for (const exercise of [...v1.exercises, ...retired, ...exercises]) catalog[exercise.k] = exercise;
-for (const [old, key] of Object.entries(legacy)) catalog[old] = catalog[key];
+// A request-local index keeps custom names and body parts out of other snapshots.
+function exerciseMap(source, backup) {
+  const catalog = Object.create(null);
+  for (const ex of [...(source.retired || []), ...source.exercises]) catalog[ex.k] = ex;
+  for (const [old,k] of Object.entries(source.legacy)) catalog[old] = catalog[k];
+  for (const {k,n,p} of format.customExercises(backup)) catalog[k] = {k,n,p,custom:true};
+  return catalog;
+}
 
 function tool(name, description, properties, required = []) {
   return { name, description, inputSchema: { type: 'object', properties, required, additionalProperties: false },
@@ -87,7 +92,7 @@ function groups(workout) {
   return (workout.kept || []).concat(workout.moves);
 }
 
-function workoutInfo(workout) {
+function workoutInfo(workout, catalog) {
   const result = stats.summary(workout, catalog);
   return {
     session: result.session, name: result.name, date: stats.dayKey(result.startedAt),
@@ -96,7 +101,7 @@ function workoutInfo(workout) {
   };
 }
 
-function overview(backup, now) {
+function overview(backup, now, catalog) {
   const { history, exportedAt } = backup;
   const first = history.at(-1), last = history[0];
   function count(kind) {
@@ -106,23 +111,23 @@ function overview(backup, now) {
   return {
     exportedAt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     dataRange: first ? { from: stats.dayKey(first.startedAt), to: stats.dayKey(last.startedAt) } : null,
-    workouts: history.length, latestWorkout: last ? workoutInfo(last) : null,
+    workouts: history.length, latestWorkout: last ? workoutInfo(last, catalog) : null,
     week: count('week'), month: count('month'),
   };
 }
 
-function listWorkouts(history, args) {
+function listWorkouts(history, args, catalog) {
   return summaries(workoutsIn(history, args), args.limit ?? MAX_RESULTS, workout => {
     const moves = groups(workout);
     const exercises = new Map(moves.map(({ key, name }) => [key, { key, name }]));
     return {
-      ...workoutInfo(workout), exercises: [...exercises.values()].slice(0, MAX_RESULTS),
+      ...workoutInfo(workout, catalog), exercises: [...exercises.values()].slice(0, MAX_RESULTS),
       exercisesTruncated: exercises.size > MAX_RESULTS,
     };
   });
 }
 
-function workoutDetail(workout, offset = 0) {
+function workoutDetail(workout, offset = 0, catalog) {
   const detail = groups(workout).flatMap((move, groupIndex) => move.sets.map((row, index) => {
     const { key, name } = move;
     const [id, , , done] = row;
@@ -135,7 +140,7 @@ function workoutDetail(workout, offset = 0) {
   }));
   const nextOffset = offset + MAX_RESULTS < detail.length ? offset + MAX_RESULTS : null;
   return {
-    ...workoutInfo(workout), totalSetRows: detail.length, offset, nextOffset, truncated: nextOffset !== null,
+    ...workoutInfo(workout, catalog), totalSetRows: detail.length, offset, nextOffset, truncated: nextOffset !== null,
     rows: detail.slice(offset, offset + MAX_RESULTS),
     ...(nextOffset !== null ? { hint: '组明细已截断，可以使用 nextOffset 继续查询。' } : {}),
   };
@@ -145,7 +150,7 @@ function normalized(name) {
   return name.trim().normalize('NFKC').toLowerCase();
 }
 
-function exerciseMatches(history, notes, args) {
+function exerciseMatches(history, notes, args, catalog) {
   const entries = new Map();
   for (const workout of history) {
     for (const { key, name } of groups(workout)) {
@@ -159,6 +164,9 @@ function exerciseMatches(history, notes, args) {
       const name = catalog[key]?.n || key;
       entries.set(key, { key, name, names: new Set([normalized(name)]) });
     }
+  }
+  for (const item of entries.values()) {
+    if (catalog[item.key]?.custom) item.name = catalog[item.key].n;
   }
   if (args.key) {
     const key = normalized(args.key);
@@ -174,7 +182,10 @@ function exerciseMatches(history, notes, args) {
     if (aliases.includes(query)) exact.push(item);
     else if (aliases.some(name => name.includes(query))) partial.push(item);
   }
-  return exact.length ? exact : partial;
+  // Reusing the pre-rename name must select the new exercise, not its namesake.
+  const primary = exact.filter(item => normalized(catalog[item.key]?.n || item.name) === query);
+  if (!primary.length && Object.values(catalog).some(e => e?.custom && normalized(e.n) === query)) return [];
+  return primary.length ? primary : exact.length ? exact : partial;
 }
 
 function repMaxTo12(record, history) {
@@ -193,12 +204,12 @@ function repMaxTo12(record, history) {
   return repMax;
 }
 
-function exerciseHistory(backup, args) {
+function exerciseHistory(backup, args, catalog, legacy) {
   const notes = object(backup.personal.notes) ? backup.personal.notes : {};
   const keyOf = k => backup.version === 2 && Object.hasOwn(legacy,k) ? legacy[k] : k;
   const lookup = backup.history.map(w => ({ ...w, kept: [], moves: groups(w).map(m => ({...m, key:keyOf(m.key)})) }));
   const noteKeys = new Map(Object.keys(notes).map(k => [keyOf(k),k]));
-  const matches = exerciseMatches(lookup, Object.fromEntries(noteKeys), args.key ? {...args,key:keyOf(args.key)} : args);
+  const matches = exerciseMatches(lookup, Object.fromEntries(noteKeys), args.key ? {...args,key:keyOf(args.key)} : args, catalog);
   if (!matches.length) throw new ToolError('EXERCISE_NOT_FOUND', '找不到该动作的训练记录或置顶备注。');
   if (matches.length > 1) {
     return { ambiguous: true, candidates: summaries(matches, MAX_RESULTS, ({ key, name }) => ({ key, name })),
@@ -227,7 +238,7 @@ function exerciseHistory(backup, args) {
   };
 }
 
-function periodStats(history, kind, now) {
+function periodStats(history, kind, now, catalog) {
   const { start, end, current, previous, sameSpan, change, changeSameSpan } = stats.period(history, kind, now, catalog);
   const project = total => {
     if (!total) return null;
@@ -275,18 +286,27 @@ async function callTool(name, args, { now = Date.now(), ...config } = {}) {
 
   const backup = await loadBackup(config);
   // One backup per synchronous query, shared stats module also used by the Android phone.
-  stats.setAliases(backup.version === 2 ? legacy : {});
-  const history = backup.history.slice().sort((a, b) => b.startedAt - a.startedAt);
+  const source = format.catalogFor(backup, currentCatalog, v1);
+  const legacy = backup.version === 2 ? source.legacy : {};
+  const catalog = exerciseMap(source, backup);
+  stats.setAliases(legacy);
+  const original = backup.history.slice().sort((a, b) => b.startedAt - a.startedAt);
+  // Keep the unmodified move names for historical alias searches.
+  if (name === 'get_exercise_history') return exerciseHistory(backup, args, catalog, legacy);
+  const currentMove = move => {
+    const key = stats.canonicalKey(move.key);
+    return {...move, key, name: catalog[key]?.custom ? catalog[key].n : move.name};
+  };
+  const history = original.map(w => ({...w, moves:w.moves.map(currentMove), kept:w.kept?.map(currentMove)}));
   switch (name) {
-    case 'get_overview': return overview({...backup,history}, now);
-    case 'list_workouts': return listWorkouts(history, args);
+    case 'get_overview': return overview({...backup,history}, now, catalog);
+    case 'list_workouts': return listWorkouts(history, args, catalog);
     case 'get_workout': {
       const workout = history.find(entry => entry.session === args.session);
       if (!workout) throw new ToolError('WORKOUT_NOT_FOUND', '找不到该训练，请从 list_workouts 获取 session。');
-      return workoutDetail(workout, args.offset);
+      return workoutDetail(workout, args.offset, catalog);
     }
-    case 'get_exercise_history': return exerciseHistory(backup, args);
-    case 'get_period_stats': return periodStats(history, args.period ?? 'week', now);
+    case 'get_period_stats': return periodStats(history, args.period ?? 'week', now, catalog);
     case 'get_body_records': return bodyRecords(backup.personal, args);
   }
 }

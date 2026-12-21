@@ -102,7 +102,7 @@ async function tool(env, name, arguments_) {
   const response = await rpc(env, 'tools/call', { name, arguments: arguments_ });
   assert.equal(response.status, 200);
   const { result } = await response.json();
-  assert.equal(result.isError, undefined);
+  assert.equal(result.isError, undefined, result.isError ? result.content[0].text : undefined);
   assert.deepEqual(result.structuredContent, JSON.parse(result.content[0].text));
   return result.structuredContent;
 }
@@ -719,4 +719,77 @@ test('same timestamp replacement invalidates preview and concurrent commits only
   assert.equal(calls.filter(row=>row.status==='pending').length,1);
   assert.equal(calls.filter(row=>row.error?.code==='STALE_PREVIEW').length,1);
   assert.equal((await tool(env,'list_changes')).changes.length,1);
+});
+
+test('registry backup combines v1, v2 and current IDs, preserves note storage and metadata', async t=>{
+  const {env,key} = await modern(t,b=>{
+    withSettings(b);
+    b.app.exerciseIds=1;
+    b.personal.trainingSettings.favorites=['barbell-bench-press'];
+    b.personal.exercisePrefs={ex_0025:{load:'one'}};
+    for (const [i,id] of ['barbell-bench-press','lyd_0060'].entries()) {
+      const row=structuredClone(b.history[0]);
+      row.session='past-'+i;
+      row.startedAt-=(i+1)*86400000;
+      row.endedAt-=(i+1)*86400000;
+      row.moves[0].key=id;
+      b.history.push(row);
+    }
+  });
+  for (const id of ['ex_0025','barbell-bench-press','lyd_0060']) {
+    assert.equal((await tool(env,'search_exercises',{query:id})).results[0].key,'lyd_0060');
+    const r=await tool(env,'get_exercise_history',{key:id});
+    assert.deepEqual([r.key,r.pinnedNote,r.workouts.items.length],['lyd_0060','模拟备注',3]);
+  }
+  const found=(await tool(env,'search_exercises',{query:'杠铃卧推'})).results[0];
+  assert.deepEqual([found.key,found.timesTrained],['lyd_0060',3]);
+  assert.equal((await tool(env,'list_templates',{})).templates[0].exercises[0].key,'lyd_0060');
+  await tool(env,'set_exercise_note',{key:'lyd_0060',text:'新备注'});
+  await tool(env,'set_exercise_preferences',{key:'lyd_0060',load:'total',confirmed:true});
+  await tool(env,'set_exercise_list',{key:'lyd_0060',list:'favorites',enabled:false,confirmed:true});
+  const ops=(await (await changes(env,key)).json()).changes;
+  assert.equal(ops[0].key,'ex_0025');
+  assert.equal(ops[1].key,'ex_0025');
+  assert.deepEqual(ops[2].expected,['barbell-bench-press']);
+  assert.deepEqual(ops[2].value,[]);
+});
+
+test('custom rename, old aliases, reused names and body part counts are scoped to the uploaded snapshot',async t=>{
+  const old='cx_59e590f3', other='cx_'+'a'.repeat(32);
+  const {env,key,data}=await modern(t,b=>{
+    b.app.exerciseIds=1;
+    b.personal.customExercises[0].n='旋肩新名';
+    b.personal.notes[old]='保留备注';
+    b.history[0].marks={};
+    b.history[0].moves=[{key:old,name:'弹力带肩外旋',sets:[[1,70,12,1]]}];
+  });
+  for(const args of [{key:old},{name:'旋肩新名'},{name:'弹力带肩外旋'}]){
+    const r=await tool(env,'get_exercise_history',args);
+    assert.deepEqual([r.key,r.name,r.pinnedNote,r.workouts.items.length],[old,'旋肩新名','保留备注',1]);
+  }
+  assert.equal((await tool(env,'get_period_stats',{period:'all'})).current.parts['肩部'],1);
+  assert.equal((await tool(env,'get_muscle_load',{days:7})).parts['肩部'],1);
+  data.exportedAt++;
+  data.personal.customExercises.push({k:other,n:'弹力带肩外旋',p:'手臂',e:'其他'});
+  data.history[0].moves.push({key:other,name:'弹力带肩外旋',sets:[[2,50,8,1]]});
+  assert.equal((await sync(env,'PUT',key,data)).status,200);
+  assert.equal((await tool(env,'get_exercise_history',{name:'弹力带肩外旋'})).key,other);
+  assert.equal((await tool(env,'search_exercises',{query:'弹力带肩外旋'})).results[0].key,other);
+  assert.equal((await tool(env,'get_exercise_history',{name:'旋肩新名'})).key,old);
+  assert.deepEqual((await tool(env,'get_period_stats',{period:'all'})).current.parts,{'肩部':1,'手臂':1});
+});
+
+test('registry custom IDs survive rename, creation under old name and batch preview',async t=>{
+  const {env,key}=await modern(t,b=>{withSettings(b);b.app.exerciseIds=1;b.personal.customExercises[0].n='测试外旋原名';});
+  const batch={changes:[
+    {save_custom_exercise:{key:'cx_59e590f3',name:'改名外旋',part:'肩部',equipment:'其他'}},
+    {save_custom_exercise:{name:'测试外旋原名',part:'手臂',equipment:'其他'}},
+    {save_template:{name:'区分动作',exercises:['改名外旋','测试外旋原名'].map(name=>({name,sets:[{weightKg:1,reps:8}]}))}}
+  ]};
+  const {previewId,preview}=await tool(env,'preview_changes',batch);
+  await tool(env,'commit_changes',{...batch,previewId,confirmed:true});
+  const ops=(await (await changes(env,key)).json()).changes;
+  assert.match(ops[1].key,/^cx_[0-9a-f]{32}$/);
+  assert.deepEqual(ops[2].moves.map(m=>m.key),['cx_59e590f3',ops[1].key]);
+  assert.deepEqual(preview[2].exercises.map(m=>m.key),ops[2].moves.map(m=>m.key));
 });

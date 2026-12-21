@@ -27,6 +27,7 @@ if (existsSync(supplement)) {
 const window = {}
 runInNewContext(readFileSync(join(root, 'android/src/main/assets/catalog.js'), 'utf8'), {window})
 const catalog = window.EXERCISE_LIST
+const previous = JSON.parse(readFileSync(join(root,'scripts/exercise-ids.json'),'utf8'))
 const hash = data => createHash('sha256').update(data).digest('hex')
 const keys = new Set()
 const files = []
@@ -37,19 +38,21 @@ mkdirSync(target, {recursive:true})
 for (const {k:key, n:name} of catalog) {
   if (!/^[a-z][a-z0-9_-]{0,63}$/.test(key) || keys.has(key)) throw Error('Invalid key '+key)
   keys.add(key)
-  let item = review.entries[key], report = reports.get(key)
-  const supplemental = extras.has(key) && ((!item && !report) || replacements.has(key))
+  // The review package and Blender output may predate the public ID registry.
+  const sourceKey = review.entries[key] || reports.has(key) || extras.has(key) ? key : previous[key] || key
+  let item = review.entries[sourceKey], report = reports.get(sourceKey)
+  const supplemental = extras.has(sourceKey) && ((!item && !report) || replacements.has(sourceKey))
   if (supplemental) {
-    report = extras.get(key)
+    report = extras.get(sourceKey)
     if (!report.passed || report.frames !== 90 || report.name !== name) throw Error('Invalid supplemental render '+key)
-    item = {source:join('personal-six','outputs',key,key+'-720.mp4'), decode:true, stage:'queued'}
+    item = {source:join('personal-six','outputs',sourceKey,sourceKey+'-720.mp4'), decode:true, stage:'queued'}
   }
   if (!item?.source || !report?.playable || !item.decode) { missing.push(key); continue }
   const h = report.sha256
   const digest = hash('{'+Object.keys(h).sort().map(k=>JSON.stringify(k)+': '+JSON.stringify(h[k])).join(', ')+'}')
   const reviewed = item.stage === 'ready' && item.pass && item.vote === '通过' && report.passed &&
     !item.errors.length && !item.notes.length && digest.startsWith(item.rev)
-  const file = key+'-360.webp'
+  const file = sourceKey+'-360.webp'
   const source = realpathSync(resolve(art, dirname(item.source), file))
   if (!source.startsWith(art+sep)) throw Error('File outside render tree')
   const data = readFileSync(source)

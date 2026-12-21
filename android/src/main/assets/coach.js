@@ -321,13 +321,13 @@
    * Rounded from the bodyweight-ratio standards lifting communities commonly share; a rough reference, not a test.
    */
   const STRENGTH = [
-    { id: 'squat', name: '深蹲', keys: ['barbell-squat'], male: [0.75, 1.25, 1.5, 2.25, 2.75], female: [0.5, 0.75, 1.25, 1.5, 2] },
-    { id: 'bench', name: '卧推', keys: ['barbell-bench-press'], male: [0.5, 0.75, 1, 1.5, 2], female: [0.25, 0.5, 0.75, 1, 1.5] },
-    { id: 'deadlift', name: '硬拉', keys: ['barbell-deadlift', 'sumo-deadlift'], male: [1, 1.5, 2, 2.5, 3], female: [0.5, 1, 1.25, 1.75, 2.5] },
-    { id: 'press', name: '推举', keys: ['barbell-overhead-press'], male: [0.35, 0.55, 0.75, 1, 1.3], female: [0.2, 0.35, 0.5, 0.75, 1] },
-    { id: 'row', name: '划船', keys: ['barbell-bent-over-row-overhand', 'barbell-bent-over-row', 'pendlay-row'],
+    { id: 'squat', name: '深蹲', keys: ['lyd_0569'], male: [0.75, 1.25, 1.5, 2.25, 2.75], female: [0.5, 0.75, 1.25, 1.5, 2] },
+    { id: 'bench', name: '卧推', keys: ['lyd_0060'], male: [0.5, 0.75, 1, 1.5, 2], female: [0.25, 0.5, 0.75, 1, 1.5] },
+    { id: 'deadlift', name: '硬拉', keys: ['lyd_0572', 'lyd_0589'], male: [1, 1.5, 2, 2.5, 3], female: [0.5, 1, 1.25, 1.75, 2.5] },
+    { id: 'press', name: '推举', keys: ['lyd_0251'], male: [0.35, 0.55, 0.75, 1, 1.3], female: [0.2, 0.35, 0.5, 0.75, 1] },
+    { id: 'row', name: '划船', keys: ['lyd_0149', 'lyd_0150', 'lyd_0142'],
       male: [0.5, 0.75, 1, 1.5, 1.75], female: [0.25, 0.4, 0.65, 0.9, 1.2] },
-    { id: 'pullup', name: '引体向上', keys: ['pull-ups'], reps: true, male: [1, 5, 10, 18, 25], female: [1, 2, 6, 12, 18] }
+    { id: 'pullup', name: '引体向上', keys: ['lyd_0141'], reps: true, male: [1, 5, 10, 18, 25], female: [1, 2, 6, 12, 18] }
   ];
   const LEVELS = ['入门', '新手', '中级', '进阶', '精英'];
 
