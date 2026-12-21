@@ -62,7 +62,8 @@ const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-heig
 const records = one('#records');
 const journalLabel = records.parentElement;
 let stops = [];
-let restY = window.scrollY;
+let lastY = window.scrollY;
+let direction = 0;
 let settleTimer;
 let touching = false;
 story.style.setProperty('--steps', scenes.length - 1);
@@ -100,40 +101,45 @@ function updateStory() {
   one('.halo i').style.transform = 'rotate(' + (progress * 215 - 60) + 'deg)';
 }
 
-// Use native scrolling during a gesture. Once it stops, settle on a whole
-// chapter. A short nudge returns to the previous stop in either direction.
+// Only finish the last few pixels in the direction of travel. Never pull
+// back to a stop the visitor has just left or passed.
 function settle() {
-  if (touching || !stops.length || document.querySelector('dialog[open]')) return;
+  if (!direction || touching || !stops.length || document.querySelector('dialog[open]')) return;
   if (window.visualViewport?.scale > 1) return;
   const y = window.scrollY;
   const upper = stops.findIndex(stop => stop >= y);
-  if (upper <= 0) {
-    restY = y;
-    return;
-  }
+  if (upper <= 0) return;
   const from = stops[upper - 1], to = stops[upper];
-  const threshold = Math.min(80, (to - from) * .24);
-  let target = y < (from + to) / 2 ? from : to;
-  if (Math.abs(restY - from) < 2) target = y - from >= threshold ? to : from;
-  if (Math.abs(restY - to) < 2) target = to - y >= threshold ? from : to;
-  restY = target;
-  if (Math.abs(y - target) > 1) window.scrollTo({ top: target, behavior: 'smooth' });
+  const target = direction > 0 ? to : from;
+  const remaining = Math.abs(target - y);
+  if (remaining > 1 && remaining <= Math.min(40, (to - from) * .08)) {
+    window.scrollTo({ top: target, behavior: 'smooth' });
+  }
+}
+
+function scheduleSettle() {
+  clearTimeout(settleTimer);
+  if (!touching && direction) settleTimer = setTimeout(settle, 115);
 }
 
 function onScroll() {
+  const y = window.scrollY;
+  if (y !== lastY) direction = Math.sign(y - lastY);
+  lastY = y;
   if (!frame) frame = requestAnimationFrame(updateStory);
-  clearTimeout(settleTimer);
-  if (!touching) settleTimer = setTimeout(settle, 115);
+  scheduleSettle();
 }
 
 function startTouch() {
   touching = true;
+  direction = 0;
   clearTimeout(settleTimer);
 }
 
 function endTouch(event) {
   touching = event.touches.length > 0;
-  if (!touching && Math.abs(window.scrollY - restY) > 1) settle();
+  // Inertial scrolling after release keeps postponing the final adjustment.
+  scheduleSettle();
 }
 
 function onKey(event) {
@@ -173,9 +179,10 @@ function configureStory() {
     ].map(Math.round);
     // Keep the same chapter when resizing a desktop window or mobile toolbar.
     if (!touching && previous > 0 && previous <= scenes.length && stops[previous] !== window.scrollY) {
-      restY = stops[previous];
-      window.scrollTo({ top: restY, behavior: 'instant' });
+      window.scrollTo({ top: stops[previous], behavior: 'instant' });
     }
+    lastY = window.scrollY;
+    direction = 0;
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('touchstart', startTouch, { passive: true });
     window.addEventListener('touchend', endTouch, { passive: true });
