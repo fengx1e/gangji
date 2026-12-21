@@ -2,7 +2,7 @@
 
 手机经私有 Sites 网关上传 gzip 备份。插件通过 ChatGPT 身份鉴权从 Sites 的原生 D1 读取最新快照。上传接口和 MCP 工具分别授权。日期和周期使用上海时区。
 
-除了 6 个查询工具，插件还提供 9 个写入工具（含调整计划顺序的 `order_templates`），以及只读的 `list_templates`（按手机上的顺序读取训练计划）、`search_exercises`（按名称搜索动作库，可一次查多个，用于从其他 App 迁移时由 ChatGPT 自己对应动作）和 `list_changes`。补录训练、修改训练和保存计划支持 `dryRun` 先校验，动作库里没有的动作可以用 `custom: true` 记为自定义动作。写入工具只把改动排进 D1 的改动队列，杠迹手机端拉取后写入本机、回报结果，并可撤销。约定见 `docs/cloud-sync.md`。部署需要新的迁移 `drizzle/0001_changes.sql`。
+初版除了 6 个查询工具，插件还提供 9 个写入工具（含调整计划顺序的 `order_templates`），以及只读的 `list_templates`（按手机上的顺序读取训练计划）、`search_exercises`（按名称搜索动作库，可一次查多个，用于从其他 App 迁移时由 ChatGPT 自己对应动作）和 `list_changes`。补录训练、修改训练和保存计划支持 `dryRun` 先校验，动作库里没有的动作可以用 `custom: true` 记为自定义动作。写入工具只把改动排进 D1 的改动队列，杠迹手机端拉取后写入本机、回报结果，并可撤销。约定见 `docs/cloud-sync.md`。部署需要新的迁移 `drizzle/0001_changes.sql`。
 
 ## 配置同步
 
@@ -18,3 +18,9 @@
 接口约定见仓库 `docs/cloud-sync.md`。从本目录用 Node.js 24 运行 `node scripts/build.mjs` 和 `node --test test/site.test.mjs`。测试用构造数据和内存 SQLite 模拟 D1 的原子批处理。
 
 通过 Sites 的 source helper 打开现有 Site 后，从本目录运行 `node scripts/stage.mjs <Sites 工作副本的绝对路径>`，再从该副本构建和打包。脚本只同步授权范围内的源码、动作数据和 D1 迁移，保留原 Site 项目 ID。构建从同仓库的本地插件复用 stats.js、动作目录和六个工具实现。仅在部署确认站点访问范围为所有者本人后启用同步。D1 只保留当前快照的分块和元数据。分块和快照指针在同一批事务中提交。
+
+## 0.4.0 计划与队列
+
+发布前打包 0000、0001 和 0002_delivery.sql。新迁移给改动增加领取标记。同步 app.planRevision ≥ 2 的 v2 快照后，可以编辑周期、减量周、进阶规则、组目标及休息。list_templates 返回 cycle、rule 和 target。save_template 省略字段会沿用原有设置，清周期用 clearCycle。例问「把推拉腿拆成三天计划，每四周减量一次，先让我确认」。
+
+用 get_sync_status 检查版本，再用 preview_changes 校验一到十二项操作。向用户展示改动并获得确认后，commit_changes 带原 changes、previewId 和 confirmed。请求不得超过 32 KiB。队列有变化请重新核对，不要直接重试。list_changes 中 canCancel 为真时可以 cancel_pending_change。已写入的用 undo_change 请求手机核对并撤销，两者均需明确确认。手机逐条处理，未领取的旧队列保守地视为已领取。

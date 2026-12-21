@@ -88,10 +88,16 @@ final class WorkoutStore extends SQLiteOpenHelper {
         if (id > 0) getWritableDatabase().delete("templates", "id = ?", new String[]{String.valueOf(id)});
     }
 
+    long saveCompleteTemplate(JSONObject template) { return saveTemplate(getWritableDatabase(), template, true); }
+
     private static long saveTemplate(SQLiteDatabase db, JSONObject template) {
+        return saveTemplate(db, template, false);
+    }
+
+    private static long saveTemplate(SQLiteDatabase db, JSONObject template, boolean complete) {
         ContentValues row = new ContentValues();
         long id = template.optLong("id");
-        if (id > 0 && !template.has("position")) {
+        if (!complete && id > 0 && !template.has("position")) {
             // Saving a plan from a finished workout or an older page keeps its place in the list.
             try (Cursor rows = db.rawQuery("SELECT value FROM templates WHERE id = ?", new String[]{String.valueOf(id)})) {
                 if (rows.moveToFirst()) {

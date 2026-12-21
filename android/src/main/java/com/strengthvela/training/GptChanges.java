@@ -133,6 +133,10 @@ final class GptChanges {
                     if (before.has("cycle")) Wire.put(draft, "cycle", before.getJSONObject("cycle"));
                     if (!op.isNull("moves")) inheritTargets(before.getJSONArray("moves"), moves);
                 }
+                if (op.has("cycle")) {
+                    if (op.isNull("cycle")) draft.remove("cycle");
+                    else Wire.put(draft, "cycle", op.getJSONObject("cycle"));
+                }
                 long id = target.saveTemplate(Templates.parse(draft, false));
                 String summary = before == null ? "新建计划 · " + name
                         : title.equals(name) ? "修改计划 · " + name : "修改计划 · " + name + " → " + title;
@@ -259,10 +263,17 @@ final class GptChanges {
             }
             JSONObject entry = Wire.object("id", id, "at", now, "createdAt", op.optLong("createdAt", now));
             try {
-                Applied applied = apply(target, op, now);
+                boolean undoing = "undoChange".equals(op.optString("type"));
+                Applied applied = undoing ? remoteUndo(target, op.getString("targetId"), log, reports, now)
+                        : apply(target, op, now);
+                if (undoing) changed++;
                 Wire.put(entry, "summary", applied.summary());
                 Wire.put(entry, "status", "applied");
-                if (applied.undo() != null) { Wire.put(entry, "undo", applied.undo()); changed++; }
+                if (applied.undo() != null) {
+                    Wire.put(entry, "undo", applied.undo());
+                    Wire.put(entry, "after", fingerprint(target, applied.undo()));
+                    changed++;
+                }
                 reports.put(report(id, "applied", null));
             } catch (JSONException | RuntimeException failed) {
                 String message = failed instanceof IllegalArgumentException && failed.getMessage() != null
@@ -276,6 +287,43 @@ final class GptChanges {
         }
         prefs.edit().putString("log", log.toString()).putString("reports", reports.toString()).apply();
         return changed;
+    }
+
+    // A remote undo must not overwrite edits made on the phone after the original change.
+    static String fingerprint(Target target, JSONObject undo) {
+        try {
+            Object value = switch (undo.getString("type")) {
+                case "restoreWorkout", "deleteWorkout" -> {
+                    String session = undo.has("session") ? undo.getString("session")
+                            : undo.getJSONObject("workout").getString("session");
+                    Workout record = target.workout(session);
+                    yield record == null ? null : record.json();
+                }
+                case "restoreBody" -> target.body(undo.getString("day"));
+                case "pinNote" -> target.note(undo.getString("key"));
+                case "restoreTemplate", "deleteTemplateId", "orderTemplates" -> target.templates();
+                default -> throw new IllegalArgumentException();
+            };
+            byte[] bytes = String.valueOf(value).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return java.util.Arrays.toString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (Exception unavailable) {
+            return ""; // A failed comparison only disables remote undo. Local undo remains available.
+        }
+    }
+
+    static Applied remoteUndo(Target target, String id, JSONArray log, JSONArray reports, long now) throws JSONException {
+        JSONObject entry = find(log, id);
+        JSONObject undo = entry == null ? null : entry.optJSONObject("undo");
+        if (undo == null || !"applied".equals(entry.optString("status")) || entry.optString("after").isEmpty()
+                || !entry.optString("after").equals(fingerprint(target, undo)))
+            throw new IllegalArgumentException("本地数据已变化或撤销记录已过期，请在手机核对");
+        apply(target, undo, now);
+        entry.remove("undo");
+        entry.remove("after");
+        Wire.put(entry, "status", "undone");
+        Wire.put(entry, "undoneAt", now);
+        reports.put(report(id, "undone", null));
+        return new Applied("撤销 · " + entry.optString("summary"), null);
     }
 
     /** Undoes one applied change. Returns its summary, or throws when it cannot be undone. */
@@ -346,6 +394,7 @@ final class GptChanges {
     /** A summary for a change that could not be applied. */
     static String describe(JSONObject op) {
         return switch (op.optString("type")) {
+            case "undoChange" -> "撤销改动";
             case "addWorkout" -> "补录训练";
             case "editWorkout" -> "修改训练";
             case "deleteWorkout" -> "删除训练";
@@ -370,7 +419,7 @@ final class GptChanges {
             @Override public void saveBody(String day, JSONObject values) throws JSONException { personal.upsertMeasurement(day, values); }
             @Override public void restoreBody(String day, JSONObject entry) throws JSONException { personal.restoreMeasurement(day, entry); }
             @Override public JSONArray templates() { return store.templates(); }
-            @Override public long saveTemplate(JSONObject template) { return store.saveTemplate(template); }
+            @Override public long saveTemplate(JSONObject template) { return store.saveCompleteTemplate(template); }
             @Override public void deleteTemplate(long id) { store.deleteTemplate(id); }
             @Override public void orderTemplates(List<Long> ids) { store.orderTemplates(ids); }
             @Override public String note(String key) { return personal.note(key); }

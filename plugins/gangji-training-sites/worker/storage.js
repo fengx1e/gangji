@@ -81,10 +81,10 @@ async function deleteSnapshot(db, keyHash) {
 
 async function latestSnapshot(db) {
   const { results } = await db.prepare(
-    'SELECT s.received_at AS receivedAt, c.gzip_bytes AS bytes ' +
+    'SELECT s.snapshot_id AS snapshotId, s.received_at AS receivedAt, c.gzip_bytes AS bytes ' +
     'FROM gangji_state s JOIN gangji_chunks c ON c.snapshot_id = s.snapshot_id WHERE s.id = 1 ORDER BY c.part',
   ).all();
   if (!results.length) return null;
   const blob = new Blob(results.map(row => new Uint8Array(row.bytes)));
-  return { backup: await decodeSnapshot(blob.stream()), receivedAt: results[0].receivedAt };
+  return { snapshotId: results[0].snapshotId, backup: await decodeSnapshot(blob.stream()), receivedAt: results[0].receivedAt };
 }

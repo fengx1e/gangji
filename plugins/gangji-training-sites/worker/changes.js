@@ -2,7 +2,7 @@
 // The phone stays the source of truth: nothing here edits the stored snapshot.
 const CHANGE_PENDING_LIMIT = 200;
 const CHANGE_KEEP = 200;
-const CHANGE_PULL = 100;
+const CHANGE_PULL = 60;
 const CHANGE_SET_TYPES = ['warmup', 'drop', 'failure'];
 const CHANGE_BODY = {
   heightCm: ['height', 50, 260, '身高', ' cm'],
@@ -109,7 +109,7 @@ const writeTools = [
     name: { type: 'string', minLength: 1, maxLength: 30, description: '计划名称。已有同名计划时修改它，否则新建。' },
     newName: { type: 'string', minLength: 1, maxLength: 30, description: '可选，把计划改成这个名称。' },
     restSeconds: { type: 'integer', minimum: 0, maximum: 900, description: '默认组间休息秒数。新计划默认 90，修改时不给则保持原值。' },
-    exercises: changeExercises, dryRun: changeDryRun,
+    exercises: planExercises(changeExercises), cycle:planCycle, clearCycle:{type:'boolean'}, dryRun: changeDryRun,
   }, ['name'], true),
   changeTool('order_templates', '调整训练计划在列表里的顺序。names 按新顺序列出计划名称，没列出的计划排在后面、保持原来的先后。', {
     names: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string', minLength: 1, maxLength: 30 },
@@ -331,10 +331,12 @@ function changeTemplateMissing(title, backup) {
 function changeTemplates(args, backup, pending) {
   const index = changeExerciseIndex(backup, pending);
   const plans = (backup?.templates ?? []).map((plan, i) => ({
-    order: i + 1, name: plan.name, restSeconds: plan.restSeconds,
+    order: i + 1, name: plan.name, ...(plan.cycle ? {cycle:plan.cycle} : {}), restSeconds: plan.restSeconds,
     exercises: (plan.moves ?? []).map(move => ({
-      key: move.key, name: move.name, ...format.metadata(move), part: index.get(index.keyOf(move.key))?.part ?? '其他',
-      sets: (move.sets ?? []).map(row => ({ ...format.setValues(move,row,{d:row[5],side:row[6]}), ...(row[4] ? { type: row[4] } : {}) })),
+      key: move.key, name: move.name, ...format.metadata(move),
+      ...Object.fromEntries(['rule','rest','alternate','circuit'].filter(k => move[k] !== undefined).map(k => [k,move[k]])),
+      part: index.get(index.keyOf(move.key))?.part ?? '其他',
+      sets: (move.sets ?? []).map(row => ({ ...format.setValues(move,row,{d:row[5],side:row[6]}), ...(row[7] ? {target:row[7]} : {}), ...(row[4] ? { type: row[4] } : {}) })),
     })),
   }));
   const queued = pending.filter(op => ['saveTemplate', 'deleteTemplate', 'orderTemplates'].includes(op.type));
@@ -516,7 +518,7 @@ async function changeBuild(name, args, backup, pending, now) {
       if (!title) changeBad('name', '不能为空。');
       const rename = args.newName?.trim() ?? '';
       if (args.newName !== undefined && !rename) changeBad('newName', '不能为空。');
-      if (!args.exercises && !rename && args.restSeconds === undefined) changeBad('', '请给出 exercises、newName 或 restSeconds 中至少一项。');
+      if (!args.exercises && !rename && !args.cycle && !args.clearCycle && args.restSeconds === undefined) changeBad('', '请给出 exercises、newName 或 restSeconds 中至少一项。');
       const exists = changeTemplateKnown(title, backup, pending);
       const prior = backup?.templates.find(plan => plan.name === title);
       if (!(backup?.app?.planRevision >= 1) && (prior?.cycle || prior?.moves?.some(move =>
@@ -536,6 +538,8 @@ async function changeBuild(name, args, backup, pending, now) {
       if (args.restSeconds !== undefined) parts.push('休息 ' + args.restSeconds + ' 秒');
       if (built) parts.push(built.moves.length + ' 个动作');
       const op = { type: 'saveTemplate', name: title, restSeconds: args.restSeconds ?? null, moves: built?.moves ?? null };
+      applyPlanFields(op, args, backup, index);
+      if (args.cycle || args.clearCycle) parts.push(args.clearCycle ? '清除周期' : args.cycle.weeks.length + ' 周周期');
       if (rename && rename !== title) op.newName = rename;
       return [op, (exists ? '修改计划' : '新建计划') + ' ·「' + title + '」· ' + parts.join('，'),
         built ? { exercises: built.resolved } : {}];
@@ -563,12 +567,12 @@ async function changeBuild(name, args, backup, pending, now) {
 
 async function changeList(db, limit = 20) {
   const { results } = await db.prepare(
-    'SELECT id, created_at AS createdAt, summary, status, message, settled_at AS settledAt FROM gangji_changes ORDER BY seq DESC LIMIT ?',
+    'SELECT id, created_at AS createdAt, summary, status, claimed, message, settled_at AS settledAt FROM gangji_changes ORDER BY seq DESC LIMIT ?',
   ).bind(limit).all();
   return {
     changes: results.map(row => ({
       id: row.id, createdAt: new Date(row.createdAt).toISOString(), summary: row.summary, status: row.status,
-      statusText: CHANGE_STATUS[row.status], ...(row.message ? { message: row.message } : {}),
+      statusText: CHANGE_STATUS[row.status], canCancel: row.status === "pending" && !row.claimed, ...(row.message ? { message: row.message } : {}),
       ...(row.settledAt ? { settledAt: new Date(row.settledAt).toISOString() } : {}),
     })),
   };
@@ -578,9 +582,11 @@ async function changePendingCount(db) {
   return (await db.prepare("SELECT COUNT(*) AS n FROM gangji_changes WHERE status = 'pending'").first()).n;
 }
 
-async function callWriteTool(db, name, args, backup, now = Date.now()) {
+async function callWriteTool(db, name, args, snapshot, now = Date.now()) {
+  const backup = snapshot?.backup;
   const spec = writeTools.find(tool => tool.name === name);
   changeCheck(args, spec.inputSchema, '');
+  if (reviewNames.has(name)) return reviewTool(db, name, args, snapshot, now);
   if (name === 'list_changes') return changeList(db, args.limit ?? 20);
   if (name === 'search_exercises') return changeSearch(args, backup, await changePending(db));
   if (name === 'list_templates') return changeTemplates(args, backup, await changePending(db));
@@ -604,9 +610,10 @@ async function callWriteTool(db, name, args, backup, now = Date.now()) {
 /** GET: the changes waiting for the phone. POST {results:[{id, status, message?}]}: what the phone did with them. */
 async function handleChanges(request, db) {
   if (request.method === 'GET') {
-    const { results } = await db.prepare("SELECT op FROM gangji_changes WHERE status = 'pending' ORDER BY seq LIMIT ?")
+    const { results } = await db.prepare("UPDATE gangji_changes SET claimed = 1 WHERE seq IN " +
+      "(SELECT seq FROM gangji_changes WHERE status = 'pending' ORDER BY seq LIMIT ?) RETURNING seq, op")
       .bind(CHANGE_PULL).all();
-    return json({ ok: true, changes: results.map(row => JSON.parse(row.op)) });
+    return json({ ok: true, changes: results.sort((a,b) => a.seq-b.seq).map(row => JSON.parse(row.op)) });
   }
   if (request.method !== 'POST') throw new SyncError('method_not_allowed');
   if (!/^application\/json\b/i.test(request.headers.get('Content-Type') ?? '')) throw new SyncError('unsupported_encoding');

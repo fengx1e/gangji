@@ -210,6 +210,26 @@ public class GptChangesTest {
                 + "\",\"name\":\"" + label + "\",\"sets\":[[0,600,8,0]]}]}";
     }
 
+    @Test public void remoteUndoChecksPostImageAndReportsOnce() throws JSONException {
+        Phone phone = new Phone();
+        JSONObject save = op(plan("A", "ex_0025", "卧推"));
+        save.put("cycle", Wire.object("since", NOW, "weeks", new JSONArray().put(Wire.object("name","恢复","load",65,"rpe",7.5))));
+        JSONObject undo = GptChanges.apply(phone,save,NOW).undo();
+        JSONArray log = new JSONArray().put(Wire.object("id","x","status","applied","undo",undo,
+                "after",GptChanges.fingerprint(phone,undo)));
+        JSONArray reports = new JSONArray();
+        assertEquals(7.5,phone.plans.get(1L).getJSONObject("cycle").getJSONArray("weeks").getJSONObject(0).getDouble("rpe"),0);
+        JSONObject clear = Wire.object("type","saveTemplate","name","A","cycle",JSONObject.NULL);
+        JSONObject restore = GptChanges.apply(phone,clear,NOW).undo();
+        assertFalse(phone.plans.get(1L).has("cycle"));
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.remoteUndo(phone,"x",log,reports,NOW));
+        GptChanges.apply(phone,restore,NOW);
+        GptChanges.remoteUndo(phone,"x",log,reports,NOW);
+        assertTrue(phone.plans.isEmpty());
+        assertEquals("undone", reports.getJSONObject(0).getString("status"));
+        assertThrows(IllegalArgumentException.class, () -> GptChanges.remoteUndo(phone,"x",log,reports,NOW));
+    }
+
     @Test public void oldPlanEditsKeepCycleAndGoals() throws JSONException {
         Phone phone = new Phone();
         JSONObject save = op(plan("A", "ex_0025", "卧推"));
