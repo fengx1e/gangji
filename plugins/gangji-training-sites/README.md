@@ -24,3 +24,9 @@
 发布前打包 0000、0001 和 0002_delivery.sql。新迁移给改动增加领取标记。同步 app.planRevision ≥ 2 的 v2 快照后，可以编辑周期、减量周、进阶规则、组目标及休息。list_templates 返回 cycle、rule 和 target。save_template 省略字段会沿用原有设置，清周期用 clearCycle。例问「把推拉腿拆成三天计划，每四周减量一次，先让我确认」。
 
 用 get_sync_status 检查版本，再用 preview_changes 校验一到十二项操作。向用户展示改动并获得确认后，commit_changes 带原 changes、previewId 和 confirmed。请求不得超过 32 KiB。队列有变化请重新核对，不要直接重试。list_changes 中 canCancel 为真时可以 cancel_pending_change。已写入的用 undo_change 请求手机核对并撤销，两者均需明确确认。手机逐条处理，未领取的旧队列保守地视为已领取。
+
+## 0.5.0 训练分析
+
+按上海时间、本周从周一开始。用 get_training_trends 查 4/8/12 周，get_muscle_load 查肌群加权组数与间隔，get_personal_records 看新纪录，get_workout_comparison 对比两次训练，get_training_report 看周、月、年与上期同期。重量和容量用 kg，时间类动作按秒，汇总 duration 用毫秒。get_body_trends 只在用户明确询问时读取单一指标。
+
+get_progression 复用 Android coach.js，仅对计划内不重复的重量次数动作给建议。get_plateaus 列出同动作、同负荷方式最近 3–10 次有效估算 1RM 连续未提高的情况，不能据此判断疲劳或诊断伤病。get_training_adherence 用**当前**计划作对照，未同步排程时不推算缺勤。例问「近八周卧推有没有停滞」「这个月比上个月同期多练了哪些部位」。
