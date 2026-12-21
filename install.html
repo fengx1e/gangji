@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小米手表和手环安装教程 · 来硬的</title>
+<meta name="description" content="从小米运动健康获取自己设备的 AuthKey，用表盘自定义工具安装来硬的 Vela 通用 RPK，再回到手机授权，验证手表记组和休息倒计时。">
+<meta name="theme-color" content="#101936">
+<meta property="og:title" content="小米手表和手环安装教程 · 来硬的">
+<meta property="og:description" content="从小米运动健康获取自己设备的 AuthKey，用表盘自定义工具安装来硬的 Vela 通用 RPK，再回到手机授权，验证手表记组和休息倒计时。">
+<meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg?v=2">
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="guide.css?v=1">
+<script src="guide.js?v=1" defer></script>
+</head>
+<body id="top" class="install">
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+<symbol id="bluetooth" viewBox="0 0 24 24"><path d="m5 6 13 12-6 4V2l6 4L5 18"/></symbol>
+</svg>
+<div class="splash">
+<header class="wrap"><a class="logo" href="./"><img src="assets/logo.svg" width="40" height="40" alt="">来硬的</a>
+<nav aria-label="官网导航"><a href="./">首页</a><a href="features.html">全部功能</a><a href="install.html" aria-current="page">安装教程</a><a class="navget" href="./#get">下载<span>中心</span></a></nav></header>
+<div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 国行 Vela</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>第一次连接，从获取设备密钥开始。<br>已经用过表盘自定义工具？可以直接装包。</p><div class="buttons"><a class="solid" href="#prepare">从头开始 <svg><use href="#forward"/></svg></a><a class="outline" href="#bluetooth-install">已连过，直接安装</a></div></div><div class="art" aria-hidden="true"><div class="orbit"></div><div class="transfer"><div><svg><use href="#bluetooth"/></svg></div><b>RPK</b><small>Vela 通用包</small></div><img class="watch" src="assets/watch.webp" alt="" width="534" height="518"><div class="sendline"></div></div></div>
+</div>
+<main class="grid wrap">
+<aside><div class="sidehead">安装步骤</div><nav class="toc" aria-label="章节导航"><a href="#prepare"><span>01</span>准备安装包</a><a href="#key"><span>02</span>获取 AuthKey</a><a href="#bluetooth-install"><span>03</span>蓝牙一键安装</a><a href="#authorize"><span>04</span>授权和验证</a><a href="#trouble"><span>05</span>常见问题</a></nav></aside>
+<div class="reading"><section id="prepare">
+<div class="section-no">01　安装前</div>
+<h2>先确认设备和安装包</h2>
+<p>准备一部安卓手机和一块已绑定「小米运动健康」的国行 Vela 手表或手环。打开手机蓝牙，先在小米运动健康的「设备」页确认当前设备在线，手动同步一次。</p>
+<div class="warning"><b>从旧版手表升级？先把训练存回手机。</b>结束旧版的独立训练，保持两端应用打开，等「待回传」消失并核对手机历史。请直接覆盖安装，保留原配对和应用数据。手表 0.6.2 无法续练旧版独立训练。<a href="https://github.com/fengx1e/gangji/blob/209e471c80c55fa662e478f5e61bbea7437cd7d2/docs/vela-offline.md">查看升级说明 ↗</a></div>
+<div class="files">
+<div><strong>安卓手机端</strong><p>先在手机上安装 APK。</p><a class="get" data-package="phone" href="./#get">前往下载 APK</a></div>
+<div><strong>小米手表和手环</strong><p>把通用 RPK 存进手机的「下载」文件夹，保留 .rpk 后缀。</p><a class="get" data-package="vela" href="./#vela">前往下载 RPK</a></div>
+</div>
+<p>另需在安卓手机上安装第三方应用 <a href="https://www.bandbbs.cn/threads/9797/">表盘自定义工具 ↗</a>。打开底部「探索」，在右上角切换到实际型号，核对尺寸和版本。按提示允许蓝牙或附近设备权限。工具的账号、试用和广告规则以当前版本为准。</p>
+<details><summary>我的型号能用这个 RPK 吗？</summary>
+<p>本项目为小米 Watch S3、S4、S5、Redmi Watch 6、小米手环 9、9 Pro、10 做了屏幕适配，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。本教程不适用于 Wear OS、安卓手表 APK 或非国行系统。</p>
+<p>此前在国行 Watch S4 上验证过。手表 0.6.2 尚未完成逐款真机安装和重连验证，尤其是 S5 系列，请先核对具体固件的快应用兼容性。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">查看工具兼容提示 ↗</a></p></details>
+</section>
+<section id="key">
+<div class="section-no">02　首次连接</div>
+<h2>在自己的手机上获取 AuthKey</h2>
+<p>AuthKey 是手表与手机之间的配对凭据，表盘自定义工具首次连接时可能会用到。已经连接过同一块表且工具仍能识别它，可以<a href="#bluetooth-install">直接去蓝牙安装</a>。</p>
+<div class="safety"><b>密钥只留在自己的设备上</b>本网页和「来硬的」都不接收 AuthKey。请勿把密钥、完整日志或含密钥的截图发送给别人，也不要上传到在线解析网站。</div>
+<h3>先在「小米运动健康」导出日志</h3>
+<ol class="steps">
+<li>打开「设备」页，确认选中的是自己的这块手表，完成一次同步。</li>
+<li>进入底部「我的」，下滑找到「关于」。连续点页面中的橙色应用图标，直到出现日志导出提示。</li>
+<li>确认提示内容确实是导出或生成日志，再点「确认」。等手机提示完成，记下保存位置。出现分享面板时无需发给任何人。</li>
+</ol>
+<div class="route"><small>小米运动健康 · 菜单示意</small><div><span>我的</span><i>›</i><span>关于</span><i>›</i><span class="orange">连点橙色图标</span><i>›</i><span>确认导出</span></div></div>
+<h3>再用「表盘自定义工具」读取</h3>
+<ol class="steps">
+<li>在表盘自定义工具底部点「工具」，选择「AuthKey 读取工具（日志）」，再点「开始读取」。</li>
+<li>如果系统打开文件选择器，选择刚生成的本机日志。出现多台设备时，核对型号和设备标识，选中当前绑定的那一台。</li>
+<li>工具可能自动带入对应的 Key。需要手动填写时，点「复制」，稍后只粘贴到该工具里对应设备的连接框。用完清理剪贴板及不再需要的导出文件。</li>
+</ol>
+<div class="route"><small>表盘自定义工具 · 菜单示意</small><div><span>工具</span><i>›</i><span>AuthKey 读取工具（日志）</span><i>›</i><span>开始读取</span><i>›</i><span>复制</span></div></div>
+<details><summary>看不到导出选项，或者读不到 Key？</summary>
+<p>确认小米运动健康刚刚同步过这块表、导出时间正确，且工具已获准读取所选文件。不同版本的菜单会变化。若没有对应入口，先核对工具版本，避免反复导出或解除配对。</p>
+<p>米坛还列出了 6.5.11 及以上工具的「AuthKey 读取工具（登录账号获取）」选项。涉及账号授权时请核对来源和授权范围，无法确认时停止。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-install.html">查看米坛的两种获取方式 ↗</a></p></details>
+<p class="credit">菜单路径依据<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-install.html">米坛知识库的首次连接教程</a>整理。米坛及表盘自定义工具均为第三方。</p>
+</section>
+<section id="bluetooth-install">
+<div class="section-no">03　蓝牙传输</div>
+<h2>选中本地 RPK，装到手表</h2>
+<p>还没下载？<a href="./#vela" data-package="vela">前往下载 RPK</a>，保存到安卓手机的「下载」目录。</p>
+<p>打开表盘自定义工具，进入底部「工具」里的<strong>「蓝牙一键安装」</strong>。这里用的是快应用安装包，请避开「智能快速安装」和「表盘替换安装」。</p>
+<div class="route"><small>本地快应用 · 菜单示意</small><div><span>工具</span><i>›</i><span>蓝牙一键安装</span><i>›</i><span>连接设备</span><i>›</i><span>选择文件</span></div></div>
+<ol class="steps">
+<li><b>连接这块手表。</b>让手表靠近手机，优先选择已添加的设备。若提示使用已保存的 Key，核对设备后确认。首次连接需要 Key 时，粘贴上一步复制的值，在表上核对配对请求。</li>
+<li><b>找到安装包。</b>连接成功后点「选择文件」。点系统文件选择器左上角菜单，进入「下载」或 Download 文件夹，选择 <strong data-filename>LaiYingDe-Vela-….rpk</strong>。从「最近」里选取失败时，改从实际文件夹打开。</li>
+<li><b>传输并确认。</b>核对文件名和目标设备，按提示开始安装。若已自动发送，请等待完成。保持蓝牙连接，不要重复提交。看到安装成功后，到手表应用列表查找「来硬的」。</li>
+</ol>
+<details><summary>工具搜不到表，需要进入「连接新手机」吗？</summary>
+<p>先核对设备型号、附近设备权限和蓝牙状态。如果已有可用连接，无需更改配对。部分固件需要在手表上打开「连接新手机」的等待页面，工具才能发现设备。</p>
+<div class="models"><div><b>小米 Watch S3、S4 和手环 9 系列、10</b>设置 → 系统操作（部分版本显示「系统」）→ 连接新手机</div><div><b>Redmi Watch 6、小米 Watch S5 等较新机型</b>部分固件在设置 → 我的设备 → 连接新手机</div></div>
+<p>这项功能也用于迁移配对。请保留原小米运动健康绑定。若提示要替换已绑定手机、解绑、清空数据或恢复出厂设置，请停止操作。不同固件能否保留原绑定尚未逐款验证。</p>
+<p><a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">米坛连接问题说明 ↗</a>　<a href="https://www.mi.com/global/support/faq/details/KA-517264/">小米 Watch S4 配对说明 ↗</a></p></details>
+<p class="credit">参考<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-install-resources.html">米坛本地文件安装教程</a>。具体按钮名称以工具版本为准。</p>
+</section>
+<section id="authorize">
+<div class="section-no">04　回到来硬的</div>
+<h2>授权后，从手机开练</h2>
+<div class="pairing"><div><ol class="steps">
+<li>退出安装工具的蓝牙连接，回到「小米运动健康」，确认原来的手表在线，数据能正常同步。</li>
+<li>打开手机上的「来硬的」，进入「我的 → 关于来硬的 → 手表授权」，按小米运动健康的提示完成授权。</li>
+<li>在手表应用列表打开「来硬的」。看见「请在手机开始训练」就可以回到手机选择计划，或开始空白训练并添加动作。</li>
+<li>对照手机和手表上显示的动作与组数。完成一组后，点手表的「完成」，确认手机上同一组打勾、休息开始倒计时。</li>
+</ol></div><figure><button class="shot" data-zoom><img loading="lazy" src="assets/guide/profile.webp" alt="手机端「我的」页面，底部有「关于来硬的」入口" width="780" height="1688"></button><figcaption>从「我的」进入「关于来硬的」</figcaption></figure></div>
+<div class="tip"><img src="assets/timer.webp" alt="手表显示休息倒计时" width="110" height="107" loading="lazy"><div><b>记组和倒计时都同步，就连好了。</b>手表 0.6.2 跟随手机训练，短时断连会暂存操作，重连后再补传。训练最终保存在手机上。</div></div>
+</section>
+<section id="trouble">
+<div class="section-no">05　常见问题</div><h2>卡在哪一步？</h2>
+<details><summary>下载后只看到 APK，或者手表安装文件打不开</summary><p>APK 装在安卓手机。请另点「下载手表版」获取 .rpk，回到表盘自定义工具中选择本地文件。若微信内无法下载，请用手机浏览器打开本页。</p></details>
+<details><summary>连接提示 Key 错误</summary><p>核对工具中的型号和设备标识。重新配对后，旧 Key 可能失效。请用当前绑定重新同步，再按<a href="#key">首次连接</a>的步骤读取。请勿将日志或密钥发给客服。</p></details>
+<details><summary>提示预安装失败，或表里找不到应用</summary><p>先确认设备是受支持的国行 Vela 型号，文件下载完整，手表空间和快应用名额足够。可以在表盘自定义工具的「工具 → 快应用管理」查看已装应用。不要为重试卸载仍有待回传训练的旧版「来硬的」。</p></details>
+<details><summary>已装好，为什么手表上不能选计划？</summary><p>从手表 0.6.2 起，手表不再缓存模板或发起独立训练。手机 0.6.1 中若仍有旧版说明，请以本页为准。在手机上选计划并开始，手表会显示当前训练。</p></details>
+<details><summary>手机开练后，手表仍然在等待</summary><p>先退出安装工具，确认小米运动健康在线，再到「关于来硬的」重新授权。保持两端打开，点手机训练页顶部的手表图标重连。若切到后台后才断开，可检查系统对来硬的和小米运动健康的后台运行限制。</p></details>
+<details><summary>还有问题，怎么反馈？</summary><p>在手机端「我的 → 关于来硬的 → 帮助与反馈」提交机型、系统和工具版本、卡住的步骤与报错原文。提交前遮住账号、设备标识、二维码和密钥，不要附完整日志。</p></details>
+</section>
+<div class="end"><h2>准备好开练了？</h2><p>从选择课表、记录第一组，到回看一整年的进步。</p><div class="buttons"><a class="solid" href="features.html">浏览全部功能 <svg><use href="#forward"/></svg></a><a class="outline" href="./#get">下载中心</a></div></div></div>
+</main>
+<footer class="wrap"><a class="logo" href="./"><img alt="" src="assets/logo.svg" width="30" height="30">来硬的</a><a href="./#get">下载中心</a><a href="features.html">全部功能</a><a href="#top">回到顶部 <svg aria-hidden="true"><use href="#up"/></svg></a></footer>
+<dialog id="zoom" aria-label="界面大图"><button type="button" aria-label="关闭大图">×</button><img alt=""><p></p></dialog>
+</body></html>

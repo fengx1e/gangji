@@ -88,7 +88,7 @@ h1{font-size:6.9vw}nav{gap:25px}.actions{gap:8px}.actions>*{gap:5px;padding:0 12
 summary{font-size:17px}details{padding:22px 0}}
 @media(max-width:375px){.actions>*{padding:0 10px;font-size:15px}.copy p{font-size:15px}.meta{font-size:11px}nav{gap:9px;font-size:12px}.brand{font-size:19px}.brand img{width:30px;height:30px}}
 
-@media(max-width:345px){nav>a:first-child{display:none}}
+@media(max-width:345px){nav{gap:8px}.brand{gap:5px}}
 /* Training walkthrough. Without JS each chapter stays in normal document flow. */
 img[width][height]:not(.brand img){height:auto}
 .explore,.eyebrow,.stage-bar,.chapters,.stage-bar a,.advance,.stage-foot,.file h3,.benefits li{
