@@ -210,3 +210,47 @@ test('watch only uses banter after opt-in and keeps discard explicit', () => {
   receive(frame)
   assert.equal(page.banter,false)
 })
+
+test('720 sets: 200 unchanged paints reuse the overview, edits refresh it and leaving drops it', () => {
+  const {sync, receive} = fixture()
+  const page = pageFor(sync)
+  const frame = phoneFrame()
+  frame.state.moves = Array.from({length:24}, (_,g) => ({name:'动作'+g,
+    sets:Array.from({length:30}, (_,i) => [g*30+i+1, 425, 8, 0])}))
+  receive(frame)
+  page.overview()
+  const initial = page.wheelRows
+  assert.equal(initial[1].count, '0/30')
+  for (let i=0; i<200; i++) {
+    sync.pulse()
+    assert.equal(sync.state(), frame.state)
+    assert.equal(page.wheelRows, initial)
+  }
+  sync.mutate('done',1)
+  assert.equal(page.wheelRows[1].count, '1/30')
+  page.resume()
+  assert.equal(page.wheelRows.length, 0)
+})
+
+test('interrupted multipart transfers remain bounded and are released on disconnect', () => {
+  const {sync, receive, close} = fixture()
+  for (let id = 1; id <= 10; id++) {
+    receive({v:2, type:'part', id, total:320, index:0, data:'x'.repeat(220)})
+  }
+  assert.equal(Object.keys(sync.receiver.parts).length, 2)
+  close()
+  assert.equal(Object.keys(sync.receiver.parts).length, 0)
+})
+
+test('storage errors do not reparse the journal on each 300 ms tick', () => {
+  const {sync, disk} = fixture()
+  sync.loaded = false
+  let attempts = 0
+  disk.load = (_, fail) => { attempts++; fail() }
+  sync.pulse()
+  sync.pulse()
+  assert.equal(attempts, 1)
+  sync.nextStorageAt = 0
+  sync.pulse()
+  assert.equal(attempts, 2)
+})

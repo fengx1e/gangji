@@ -283,6 +283,7 @@ export default {
     buzzLastSec: 9999,
     buzzZeroDone: true,
     activeTheme: '',
+    themeRevision: -1,
     tCard: '#15171C',
     tCardBorder: '#22252C',
     tBtn: '#1D2027',
@@ -521,7 +522,10 @@ export default {
   },
 
   paint(state, link, issues) {
-    this.applyTheme(sync.theme(), sync.watchTheme())
+    if (sync.loaded && this.themeRevision !== sync.revision) {
+      this.applyTheme(sync.theme(), sync.watchTheme())
+      this.themeRevision = sync.revision
+    }
     this.banter = sync.cache.banter === true
     const nowLocal = Date.now()
     const nowPhone = sync.phoneNow()

@@ -83,7 +83,7 @@ export default function createWatch(raw, save, transmit, render) {
       page=panel(status,s.name,summary(s),'‹','训练总览','›','选择','返回')
       page.kind='wheel'
       const items=wheelRows(s,!!cur)
-      if (rows(s).length)items.splice((cur?1:0)+s.moves.length,0,{type:'jump',name:'切换组次'})
+      if (s.moves.some(group=>group.sets.length))items.splice((cur?1:0)+s.moves.length,0,{type:'jump',name:'切换组次'})
       if (remote && !data.queue.length)items.push({type:'disconnect',name:'断开联动'})
       page.slots=items.map(it=>({type:it.type,first:it.first||0,label:it.name+(it.count?'  '+it.count:'')}))
       page.focus=focus=Math.min(focus,items.length-1)
@@ -91,7 +91,7 @@ export default function createWatch(raw, save, transmit, render) {
       const discard=menu==='discard'
       page=panel(status,discard?'放弃训练？':'完成训练？',summary(s),'','','','确认','返回',discard?p.danger:p.accent)
       page.kind='confirm'
-      page.detail=discard?'本次训练不计入历史':'保存到手机'+' · '+summary(s)
+      page.detail=discard?'本次训练不计入历史':'保存到手机 · '+summary(s)
     } else if (remote && data.queue.some(q=>q.op==='finish')) {
       page = panel(status,'等待手机确认','···','','已暂存','','重试','')
     } else if (!active(s)) {

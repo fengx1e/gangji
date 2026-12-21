@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NUDGE, ScrollTracker, nearestSlot, restPlan, rowsKey, snapSlot, wheelRows } from '../src/common/wheel.js'
+import { NUDGE, ScrollTracker, nearestSlot, restPlan, snapSlot, wheelRows } from '../src/common/wheel.js'
 import { readFileSync } from 'node:fs'
 
 const slot = 104
@@ -71,13 +71,6 @@ test('wheelRows: resume first, exercises with progress, then finish and discard'
   assert.deepEqual(rows.slice(1, 4).map(r => [r.count, r.state, r.first]), [['2/2', 'done', 0], ['1/2', 'started', 4], ['0/1', 'todo', 5]])
   assert.deepEqual(wheelRows(state, false).map(r => r.type), ['move', 'move', 'move', 'finish', 'discard'])
   assert.deepEqual(wheelRows({ moves: [], finishSupported: false }, false).map(r => r.name), ['请在手机添加动作', '更新手机后可结束'])
-})
-
-test('rowsKey only changes when what the wheel shows changes (no re-render every paint)', () => {
-  assert.equal(rowsKey(wheelRows(state, true)), rowsKey(wheelRows(JSON.parse(JSON.stringify(state)), true)))
-  const next = JSON.parse(JSON.stringify(state))
-  next.moves[2].sets[0][3] = 1
-  assert.notEqual(rowsKey(wheelRows(state, true)), rowsKey(wheelRows(next, true)))
 })
 
 test('restPlan: glide to the slot first, enlarge it once there', () => {
