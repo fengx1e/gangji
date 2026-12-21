@@ -12,6 +12,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Changes ChatGPT queued on the plugin server (docs/cloud-sync.md, "ChatGPT 写入"). Each one is applied here as it
@@ -261,6 +263,7 @@ final class GptChanges {
             String id = op == null ? "" : op.optString("id");
             if (id.isEmpty() || id.length() > 64) continue;
             JSONObject known = find(log, id);
+            if (known == null && find(reports, id) != null) continue; // Already handled and evicted from the local log.
             if (known != null) { // applied before, but the report did not reach the server
                 reports.put(report(id, known.optString("status"), known.optString("message", null)));
                 continue;
@@ -289,7 +292,7 @@ final class GptChanges {
             }
             log = prepend(log, entry);
         }
-        prefs.edit().putString("log", log.toString()).putString("reports", reports.toString()).apply();
+        prefs.edit().putString("log", log.toString()).putString("reports", compactReports(reports, Integer.MAX_VALUE).toString()).apply();
         return changed;
     }
 
@@ -343,22 +346,43 @@ final class GptChanges {
         Wire.put(entry, "status", "undone");
         Wire.put(entry, "undoneAt", now);
         reports.put(report(id, "undone", null));
-        prefs.edit().putString("log", log.toString()).putString("reports", reports.toString()).apply();
+        prefs.edit().putString("log", log.toString()).putString("reports", compactReports(reports, Integer.MAX_VALUE).toString()).apply();
         return entry.optString("summary");
     }
 
-    JSONArray reports() { return read("reports"); }
+    // A failed POST causes the phone to pull the same changes again. Compact both old
+    // backlogs and new retries, without dropping an undo that supersedes an earlier status.
+    static JSONArray compactReports(JSONArray reports, int limit) {
+        Map<String, JSONObject> latest = new LinkedHashMap<>();
+        for (int i = 0; i < reports.length(); i++) {
+            JSONObject item = reports.optJSONObject(i);
+            if (item != null && !item.optString("id").isEmpty()) latest.put(item.optString("id"), item);
+        }
+        JSONArray result = new JSONArray();
+        for (JSONObject item : latest.values()) {
+            if (result.length() >= limit) break;
+            result.put(item);
+        }
+        return result;
+    }
+
+    JSONArray reports() { return compactReports(read("reports"), 60); }
 
     /** Drops the reports the server accepted; any added meanwhile stay. */
     void reported(JSONArray sent) {
-        JSONArray reports = read("reports"), kept = new JSONArray();
+        JSONArray kept = unreported(read("reports"), sent);
+        prefs.edit().putString("reports", kept.toString()).apply();
+    }
+
+    static JSONArray unreported(JSONArray stored, JSONArray sent) {
+        JSONArray reports = compactReports(stored, Integer.MAX_VALUE), kept = new JSONArray();
         java.util.Set<String> done = new java.util.HashSet<>();
         for (int i = 0; i < sent.length(); i++) done.add(sent.optJSONObject(i).optString("id") + "/" + sent.optJSONObject(i).optString("status"));
         for (int i = 0; i < reports.length(); i++) {
             JSONObject item = reports.optJSONObject(i);
             if (item != null && !done.contains(item.optString("id") + "/" + item.optString("status"))) kept.put(item);
         }
-        prefs.edit().putString("reports", kept.toString()).apply();
+        return kept;
     }
 
     /** What the page shows: newest first, without the stored undo data. */

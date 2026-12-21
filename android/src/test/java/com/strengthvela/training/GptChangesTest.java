@@ -210,6 +210,21 @@ public class GptChangesTest {
                 + "\",\"name\":\"" + label + "\",\"sets\":[[0,600,8,0]]}]}";
     }
 
+    @Test public void failedReportRetriesStayBoundedAndKeepConcurrentUndo() throws JSONException {
+        JSONArray stored = new JSONArray();
+        for (int retry = 0; retry < 5; retry++) {
+            for (int i = 0; i < 75; i++) stored.put(Wire.object("id", "op-" + i, "status", "applied"));
+        }
+        JSONArray sent = GptChanges.compactReports(stored, 60);
+        assertEquals(60, sent.length());
+        stored.put(Wire.object("id", "op-0", "status", "undone"));
+        JSONArray kept = GptChanges.unreported(stored, sent);
+        assertEquals(16, kept.length());
+        assertEquals("undone", kept.getJSONObject(0).getString("status"));
+        assertEquals("op-60", kept.getJSONObject(1).getString("id"));
+        assertEquals(0, GptChanges.unreported(stored, GptChanges.compactReports(stored, 100)).length());
+    }
+
     @Test public void remoteUndoChecksPostImageAndReportsOnce() throws JSONException {
         Phone phone = new Phone();
         JSONObject save = op(plan("A", "ex_0025", "卧推"));

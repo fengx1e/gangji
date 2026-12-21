@@ -22,6 +22,24 @@ public class CloudTrainingTest {
         assertTrue(result.has("favorites"));
     }
 
+    @Test public void importedNestedExtrasNeverLeaveThePhone() throws JSONException {
+        JSONObject tools = Wire.object(
+                "folders", new JSONArray().put(Wire.object("name","A","ids",new JSONArray(),"extra","private")),
+                "schedule", Wire.object("method","fixed","since",1,"week",new JSONArray("[0,1,0,1,0,1,0]"),
+                        "order",new JSONArray().put(Wire.object("extra","private"))),
+                "rack_default", Wire.object("stock",new JSONArray().put(new JSONArray().put(2.5).put(1).put("private"))),
+                "reminder", Wire.object("at","08:30","gap",2,"extra","private"),
+                "favorites", new JSONArray().put("ex_0025"));
+        JSONObject safe = CloudTraining.export(GymProfiles.empty(), tools);
+        assertFalse(safe.toString().contains("private"));
+        assertTrue(safe.has("favorites"));
+        tools.getJSONObject("reminder").remove("extra");
+        tools.getJSONObject("schedule").put("order", new JSONArray("[1]"));
+        safe = CloudTraining.export(GymProfiles.empty(), tools);
+        assertTrue(safe.has("schedule"));
+        assertTrue(safe.has("reminder"));
+    }
+
     static final class Phone extends GptChangesTest.Phone {
         boolean allowed;
         final Map<String,Object> values = new HashMap<>();

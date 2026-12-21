@@ -29,14 +29,35 @@ final class CloudTraining {
 
     static JSONObject export(JSONObject gyms, JSONObject tools) {
         JSONObject out = Wire.object("revision", 1, "gyms", gyms);
-        for (String name : LIST) if (!tools.isNull(name)) Wire.put(out, name, tools.opt(name));
+        for (String name : LIST) if (!tools.isNull(name)) exportField(out, name, tools.opt(name));
         JSONArray items = gyms.optJSONArray("items");
         for (int i = -1; i < items.length(); i++) {
             String field = "rack_" + (i < 0 ? "default" : items.optJSONObject(i).optString("id"));
             JSONObject value = rack(tools.optJSONObject(field));
-            if (value.length() > 0) Wire.put(out, field, value);
+            if (value.length() > 0) exportField(out, field, value);
         }
         return out;
+    }
+
+    // Local imports can contain arbitrary nested preferences. Never forward unknown fields,
+    // and do not discard a whole workout snapshot because a single setting is malformed.
+    private static void exportField(JSONObject out, String field, Object value) {
+        try {
+            validate(field, value, null);
+            Wire.put(out, field, value);
+        } catch (JSONException | RuntimeException invalid) {
+            // Omitted values still conflict with the actual local value on a later write.
+        }
+    }
+
+    private static void only(JSONObject value, String... allowed) {
+        Set<String> keys = Set.of(allowed);
+        for (var it = value.keys(); it.hasNext();) require(keys.contains(it.next()));
+    }
+
+    private static boolean validId(Object raw, Set<Long> ids, boolean rest) {
+        if (!(raw instanceof Number n) || n.doubleValue() != n.longValue()) return false;
+        return rest && n.longValue() == 0 || n.longValue() > 0 && (ids == null || ids.contains(n.longValue()));
     }
 
     private static JSONObject rack(JSONObject raw) {
@@ -150,8 +171,9 @@ final class CloudTraining {
     }
 
     static void validate(String field, Object value, JSONArray plans) throws JSONException {
-        Set<Long> ids = new HashSet<>();
-        for (int i = 0; i < plans.length(); i++) ids.add(plans.getJSONObject(i).getLong("id"));
+        // Check live references only on writes. A local export can still refer to a deleted plan.
+        Set<Long> ids = plans == null ? null : new HashSet<>();
+        if (plans != null) for (int i = 0; i < plans.length(); i++) ids.add(plans.getJSONObject(i).getLong("id"));
         switch (field) {
             case "favorites", "excluded" -> {
                 JSONArray keys = (JSONArray) value;
@@ -159,33 +181,40 @@ final class CloudTraining {
             }
             case "reminder" -> {
                 JSONObject r = (JSONObject) value;
+                only(r, "at", "gap");
+                require(r.get("gap") instanceof Number);
                 require(r.getString("at").matches("[0-9]{2}:[0-9]{2}") && Set.of(0,2,3,4,7).contains(r.getInt("gap")));
                 LocalTime.parse(r.getString("at"));
             }
             case "schedule" -> {
                 JSONObject s = (JSONObject) value;
-                require(s.getLong("since") > 0);
+                only(s, "method", "since", "week", "order", "exceptions", "defer", "skip");
+                require(s.get("since") instanceof Number && s.getLong("since") > 0);
+                if (s.has("skip")) require(s.get("skip") instanceof Number && s.getInt("skip") >= 0);
                 boolean fixed = "fixed".equals(s.getString("method"));
                 require(fixed || "rotate".equals(s.getString("method")));
                 JSONArray list = s.getJSONArray(fixed ? "week" : "order");
                 require(fixed ? list.length() == 7 : list.length() > 0);
-                if (fixed) ids.add(0L);
-                checkIds(list, ids);
+                checkIds(list, ids, fixed);
+                if (s.has(fixed ? "order" : "week"))
+                    checkIds(s.getJSONArray(fixed ? "order" : "week"), null, !fixed);
                 if (!s.optString("defer").isEmpty()) LocalDate.parse(s.getString("defer"));
-                JSONObject exceptions = s.optJSONObject("exceptions");
+                JSONObject exceptions = s.has("exceptions") ? s.getJSONObject("exceptions") : null;
                 if (exceptions != null) for (var it = exceptions.keys(); it.hasNext();) {
                     String day = it.next();
                     LocalDate.parse(day);
-                    require(ids.contains(exceptions.getLong(day)));
+                    require(validId(exceptions.get(day), ids, true));
                 }
             }
             case "folders" -> {
                 JSONArray folders = (JSONArray) value;
                 for (int i = 0; i < folders.length(); i++) {
                     JSONObject folder = folders.getJSONObject(i);
+                    only(folder, "name", "ids");
+                    require(folder.get("name") instanceof String);
                     String name = folder.getString("name").trim();
                     require(!name.isEmpty() && name.length() <= 24);
-                    checkIds(folder.getJSONArray("ids"), ids);
+                    checkIds(folder.getJSONArray("ids"), ids, false);
                 }
             }
             default -> {
@@ -193,17 +222,19 @@ final class CloudTraining {
                 JSONObject raw = (JSONObject) value;
                 require(same(raw, rack(raw)));
                 for (String k : List.of("bar", "db", "step")) if (raw.has(k))
-                    require(raw.getDouble(k) >= ("bar".equals(k) ? 0 : 0.1) && raw.getDouble(k) <= ("bar".equals(k) ? 500 : 100));
+                    require(raw.get(k) instanceof Number && raw.getDouble(k) >= ("bar".equals(k) ? 0 : 0.1) && raw.getDouble(k) <= ("bar".equals(k) ? 500 : 100));
                 if (raw.has("pin")) {
                     JSONArray pin = raw.getJSONArray("pin");
                     require(pin.length() <= 100);
-                    for (int i = 0; i < pin.length(); i++) require(pin.getDouble(i) > 0 && pin.getDouble(i) <= 500);
+                    for (int i = 0; i < pin.length(); i++) require(pin.get(i) instanceof Number && pin.getDouble(i) > 0 && pin.getDouble(i) <= 500);
                 }
                 if (raw.has("stock")) {
                     JSONArray stock = raw.getJSONArray("stock");
                     require(stock.length() <= 16);
                     for (int i = 0; i < stock.length(); i++) {
                         JSONArray pair = stock.getJSONArray(i);
+                        require(pair.length() == 2 && pair.get(0) instanceof Number && pair.get(1) instanceof Number
+                                && pair.getDouble(1) == pair.getInt(1));
                         require(pair.getDouble(0) >= 0.05 && pair.getDouble(0) <= 100 && pair.getInt(1) >= 0 && pair.getInt(1) <= 12);
                     }
                 }
@@ -211,7 +242,7 @@ final class CloudTraining {
         }
     }
 
-    private static void checkIds(JSONArray list, Set<Long> ids) throws JSONException {
-        for (int i = 0; i < list.length(); i++) require(ids.contains(list.getLong(i)));
+    private static void checkIds(JSONArray list, Set<Long> ids, boolean rest) throws JSONException {
+        for (int i = 0; i < list.length(); i++) require(validId(list.get(i), ids, rest));
     }
 }
