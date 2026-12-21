@@ -11,17 +11,17 @@ GangjiTools.register(T => {
   const arrow='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>';
   const transfer=['downloading','waiting','verifying'];
   let state={phase:'idle',auto:true}, incoming=false, lastSample, speed='';
-  const mb=n=>(n/1048576).toFixed(n<10485760?1:0)+' MiB';
+  const mb=n=>n>0&&n<104858?Math.ceil(n/1024)+' KiB':(n/1048576).toFixed(n<10485760?1:0)+' MiB';
   const badge=()=>state.version && !state.skipped;
   const label=()=>transfer.includes(state.phase)?'更新中':badge()?'有新版本':'';
-  T.slot('updateLabel',()=>enabled()?label():'');
-  T.slot('about',()=>enabled()?'<div class="card menu-card"><button type="button" data-tool="updates" class="menu-row update-entry">'+
-    '<span>'+icon+'<span>版本更新</span></span><span class="menu-detail">'+(label()||'检查更新')+'</span>'+arrow+'</button></div>':'');
+  T.slot('profileUpdate',()=>enabled()?'<button type="button" data-tool="updates" class="menu-row update-entry">'+
+    '<span class="menu-title">检查更新</span><span class="menu-detail">'+label()+'</span>'+arrow+'</button>':'');
   const messages={
     idle:'可检查 GitHub 上的最新正式版。', checking:'正在检查新版本…', current:'已是最新版本',
     offline:'暂时无法检查更新，请稍后重试。', transfer:'下载中断，可以重试或使用备用线路。',
     space:'剩余空间不足，请清理空间后重试。', storage:'无法保存安装包，请检查存储空间。',
     service:'系统下载服务暂不可用，请检查下载管理器。', unavailable:'无法打开系统页面，请检查安装来源设置。',
+    patchInvalid:'增量更新未通过校验。请改用完整安装包。',
     invalid:'安装包校验未通过，已移除。请重新下载官方版本。',
     confirmMetered:'当前网络可能产生流量费用，仍要下载吗？',
     confirmAlternate:'备用线路也会使用当前网络，可能产生流量费用。继续下载吗？',
@@ -53,6 +53,10 @@ GangjiTools.register(T => {
       (size?'<span class="update-size tabular">'+mb(size)+'</span>':'')+'</div>';
     const note=normal && notes?'<div class="update-notes">'+T.esc(notes.replace(/^>\s?/gm,'').replace(/\*\*/g,'')
       .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g,'$1').replace(/^[-*] /gm,'• '))+'</div>':'';
+    const choice=state.patchSize && version ? '<div class="update-choice">'+
+      '<span>'+(state.delta?'增量更新':'完整安装包')+'</span>'+
+      (state.delta?'<span><span>节省流量</span> '+mb(state.fullSize-size)+'</span>':'')+
+      (normal && phase!=='patchInvalid'?button(state.delta?'useFull':'useDelta',state.delta?'切换到完整包':'切换到增量包'):'')+'</div>':'';
     let actions='';
     if (pending) {
       if (phase!=='verifying') actions=button('later','后台下载',true)+button('cancel','取消下载');
@@ -63,14 +67,15 @@ GangjiTools.register(T => {
         button('install','安装更新',true))+button('cancel','移除安装包');
     } else if (phase!=='checking') {
       if (normal) {
-        actions=button('download',phase==='available'?'下载更新':'重新下载',true)+
+        actions=(phase==='patchInvalid'?button('useFull','切换到完整包',true):button('download',phase==='available'?'下载更新':'重新下载',true))+
           '<div class="update-pair">'+button('later','稍后提醒')+button('skip','跳过此版本')+'</div>';
         if (['available','offline','transfer','invalid'].includes(phase))
           actions+=button('alternate','使用 CNB 备用下载');
       } else actions=button('check','检查更新',true);
       if (['offline','invalid','transfer','unavailable','service'].includes(phase)) actions+=button('page','前往 GitHub 发布页');
     }
-    root.innerHTML=hero+(pending?progress():'')+T.note(messages[phase])+note+
+    root.innerHTML=hero+choice+(pending?progress():'')+
+      T.note(state.delta && phase==='verifying'?'正在合成并校验安装包…':messages[phase])+note+
       '<div class="update-buttons">'+actions+'</div>'+
       (!pending?'<div class="update-settings"><button type="button" class="menu-row banter-row" role="switch" aria-checked="'+state.auto+
         '" data-tool="updateAction" data-ref="'+(state.auto?'disable':'enable')+'"><span>自动检查更新</span><span class="banter-switch"></span></button>'+
@@ -111,9 +116,7 @@ GangjiTools.register(T => {
     const progressOnly=next.phase===state.phase && ['downloading','waiting'].includes(next.phase);
     state=next;
     const entry=document.querySelector('.update-entry .menu-detail');
-    if (entry) entry.textContent=label()||'检查更新';
-    const about=document.querySelector('[data-act="openAbout"] .menu-detail');
-    if (about) about.textContent=label()||'v'+T.model().app.version;
+    if (entry) entry.textContent=label();
     if (next.prompt && !document.hidden && !busy() && !T.panel && !ui.overlay && !T.rehearsal &&
         ui.mode==='tabs' && ui.tab==='train' && !document.getElementById('walkthrough')) show();
     else if (progressOnly && document.querySelector('#update-sheet .update-progress'))

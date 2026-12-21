@@ -63,7 +63,7 @@ final class AppUpdates {
                         Uri.fromParts("package", activity.getPackageName(), null)));
             }
             case "install" -> { if (!training.getAsBoolean()) submit(op); }
-            case "status", "check", "enable", "disable", "skip", "cancel", "download", "metered",
+            case "useFull", "useDelta", "status", "check", "enable", "disable", "skip", "cancel", "download", "metered",
                     "alternate", "alternateMetered" -> submit(op);
             default -> { }
         }
@@ -91,7 +91,10 @@ final class AppUpdates {
                 "alternate",prefs.getBoolean("alternate",false), "checked",prefs.getLong("checked",0));
         if (release != null) {
             Wire.put(state,"version",release.version);
-            Wire.put(state,"size",release.size);
+            Wire.put(state,"size",download.bytes(release));
+            Wire.put(state,"fullSize",release.size);
+            Wire.put(state,"delta",download.delta(release));
+            Wire.put(state,"patchSize",release.patchSize);
             Wire.put(state,"notes",release.notes);
             boolean skipped = release.version.equals(prefs.getString("skip",""));
             Wire.put(state,"skipped",skipped && download.id() < 0);
@@ -114,7 +117,7 @@ final class AppUpdates {
             if (PhoneRelease.newer(release.version, installed)) return release;
         } catch (JSONException ignored) { /* Discard corrupt or obsolete state. */ }
         download.remove();
-        prefs.edit().remove("release").remove("skip").remove("attempt").remove("alternate").apply();
+        prefs.edit().remove("release").remove("skip").remove("attempt").remove("full").remove("alternate").apply();
         return null;
     }
 
@@ -134,6 +137,11 @@ final class AppUpdates {
             return;
         }
         if ("poll".equals(op)) return;
+        if (release != null && release.hasPatch() && ("useFull".equals(op) || "useDelta".equals(op))) {
+            prefs.edit().putBoolean("full","useFull".equals(op)).apply();
+            publish("available",release,0,false);
+            return;
+        }
         boolean manual = "check".equals(op);
         long now = System.currentTimeMillis();
         long last = prefs.getLong("attempt",0);
@@ -141,7 +149,7 @@ final class AppUpdates {
             prefs.edit().putLong("attempt",now).apply();
             publish("checking",release,0,false);
             PhoneRelease latest;
-            try { latest = PhoneRelease.latest(); }
+            try { latest = PhoneRelease.latest(installed,download.base()); }
             catch (Exception failed) {
                 publish("offline", release,0,false);
                 return;
@@ -149,7 +157,7 @@ final class AppUpdates {
             prefs.edit().putLong("checked",now).apply();
             release = PhoneRelease.newer(latest.version,installed) ? latest : null;
             prefs.edit().putString("release",release == null ? "" : release.json().toString())
-                    .remove("alternate").apply();
+                    .remove("full").remove("alternate").apply();
             publish(release == null ? "current" : "available",release,0,!manual);
             return;
         }
@@ -171,23 +179,23 @@ final class AppUpdates {
 
     private void track(PhoneRelease release, long task, boolean install, int request) throws Exception {
         ApkDownload.Progress p = download.progress(task);
-        if (p.status == DownloadManager.STATUS_FAILED || p.bytes > release.size) {
+        if (p.status == DownloadManager.STATUS_FAILED || p.bytes > download.bytes(release)) {
             download.remove();
             publish(p.reason == DownloadManager.ERROR_INSUFFICIENT_SPACE ? "space" : "transfer",release,0,false);
         } else if (p.status != DownloadManager.STATUS_SUCCESSFUL) {
             publish(p.status == DownloadManager.STATUS_PAUSED ? "waiting" : "downloading",release,p.bytes,false);
         } else {
-            publish("verifying",release,release.size,false);
+            publish("verifying",release,download.bytes(release),false);
             Uri uri;
             try { uri = download.verify(release,task); }
             catch (Exception invalid) { uri = null; }
             if (uri == null) {
                 download.remove();
-                publish("invalid",release,0,false);
+                publish(download.delta(release) ? "patchInvalid" : "invalid",release,0,false);
                 return;
             }
             boolean permitted = allowed();
-            publish(permitted ? "ready" : "permission",release,release.size,false);
+            publish(permitted ? "ready" : "permission",release,download.bytes(release),false);
             Uri verified = uri;
             if (install && permitted) main.post(() -> {
                 if (!visible || request != installRequest || activity.isDestroyed() || training.getAsBoolean() || download.id() != task) return;

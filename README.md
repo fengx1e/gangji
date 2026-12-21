@@ -1,6 +1,6 @@
 # 来硬的 · 原杠迹
 
-[0.6.1](https://github.com/fengx1e/gangji/releases/tag/v0.6.1) 在安卓和鸿蒙端加入[帮助与反馈](docs/feedback.md)，可提交截图、纠正动作演示并选填诊断摘要。安卓开源版支持应用内下载与校验更新。已安装 0.6.0 的用户需先手动安装本版，后续可在应用内检查更新。
+[0.6.1](https://github.com/fengx1e/gangji/releases/tag/v0.6.1) 在安卓和鸿蒙端加入[帮助与反馈](docs/feedback.md)，可提交截图、纠正动作演示并选填诊断摘要。安卓开源版请下载 [0.6.1 构建 33](https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk)。0.6.0 和原版 0.6.1 用户请先手动覆盖安装一次，无需卸载。之后在「我的 → 检查更新」优先使用适配的增量包。
 
 [0.6.0](https://github.com/fengx1e/gangji/releases/tag/v0.6.0) 全面统一来硬的动作编号体系（1,072 项内置动作统一为 `lyd_0001`–`lyd_1072`，自定义动作统一为 `lyd_c_` + 32 位十六进制，移除旧目录兼容逻辑并登记逐项数据来源，`app.exerciseIds = 2`），同步更新手机、鸿蒙、小米 Vela 通用表包（内置离线计划切换至 `lyd_` 编号）、`release-1072-lyd-v1` 双机型离线动图快照与私有 Sites 0.6.0 插件（44 个工具、周期计划预览/撤销、9 项训练分析与按需同步场地/器械/偏好/排程）。含旧编号的历史备份升级前请先按 [docs/exercise-ids.md](docs/exercise-ids.md) 离线转换。安卓手表实验版代码无变更，沿用 0.5.2。
 
@@ -8,7 +8,7 @@ Android 手机与小米表沿用原包名、签名、备份和计划码。手机
 
 > [小米手表独立训练与模板缓存](docs/vela-offline.md)需要配套的 Android APK 和 Vela RPK。
 >
-> [安卓开源版应用内更新](docs/app-updates.md)默认每天最多检查一次 GitHub 正式版本，可在「我的 → 关于来硬的 → 版本更新」关闭。只在用户操作后下载安装包。商店版和鸿蒙端保留各自的更新接口。
+> [安卓开源版应用内更新](docs/app-updates.md)默认每天最多检查一次 GitHub 正式版本，可在「我的 → 检查更新」关闭。只在用户操作后下载安装包。商店版和鸿蒙端保留各自的更新接口。
 >
 > 开发分支的功能与测试范围见[分批验收记录](docs/batches.md)。共享核心编译后运行 `node harmony/prepare.mjs --demo` 可生成带独立模拟记录的 `build/Gangji-Experience.html`。离线桌面工作台可通过 `node scripts/build-desk.mjs` 生成到 `build/Gangji-Desktop.html`。下方版本说明对应已发布版本。
 
