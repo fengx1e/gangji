@@ -231,9 +231,9 @@
         } else if (dist > 0) sets.push([0, s[0], s[1], 0, type, dist]);
         else sets.push(type ? [0, s[0], s[1], 0, type] : [0, s[0], s[1], 0]);
       }
-      const move = { key: root.GangjiStats?.canonicalKey(m[0]) ?? m[0], name: m[1].trim(), sets };
+      const move = { key: m[0], name: m[1].trim(), sets };
       if (meta) {
-        if(typeof meta.alternate==='string'&&KEY.test(meta.alternate))move.alternate=root.GangjiStats?.canonicalKey(meta.alternate) ?? meta.alternate;
+        if(typeof meta.alternate==='string'&&KEY.test(meta.alternate))move.alternate=meta.alternate;
         if(typeof meta.rule==='string'&&RULE.test(meta.rule))move.rule=meta.rule;
         if(int(meta.rest,0,900))move.rest=meta.rest;
         if(typeof meta.circuit==='string'&&/^[a-z0-9_-]{1,32}$/.test(meta.circuit))move.circuit=meta.circuit;

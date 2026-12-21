@@ -21,7 +21,7 @@ GangjiTools.register(T=>{
     return C.fit(p,k=>{const x=ctx.resolve(k);return !x||x.custom?null:GangjiGyms.lacking(g,x.k);},
       (k,used)=>{
         const source=ctx.resolve(k),recs=stats.recommendReplacements(source?.k||k,{catalog:ctx.list(),allow:x=>!x.custom&&ok(x),
-          history:model().history,excludeKeys:used.map(stats.canonicalKey),limit:8}).map(r=>r.ex);
+          history:model().history,excludeKeys:used,limit:8}).map(r=>r.ex);
         // Same kind of equipment first: an incline dumbbell press becomes a floor press before a push-up.
         return [...recs.filter(x=>x.e===source?.e),...recs.filter(x=>x.e!==source?.e)].slice(0,3);
       });

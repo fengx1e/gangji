@@ -308,7 +308,7 @@
     let best = 0;
     for (const w of history || []) {
       if ((w.startedAt || 0) < since) continue;
-      for (const s of stats.working(w)) if (s.key === stats.canonicalKey(key) && s.log === 'weight_reps')
+      for (const s of stats.working(w)) if (s.key === key && s.log === 'weight_reps')
         best = Math.max(best, stats.e1rm(s.weight, s.reps, s.log) || 0);
     }
     return r1(best);
@@ -349,7 +349,7 @@
   function strength(history, stats, bodyweight, sex, now, days) {
     const since = (now || Date.now()) - (days || 180) * DAY, female = sex === 'female', out = [];
     for (const lift of STRENGTH) {
-      const keys = new Set(lift.keys.map(stats.canonicalKey));
+      const keys = new Set(lift.keys);
       let best = 0, key = '';
       for (const w of history || []) {
         if ((w.startedAt || 0) < since) continue;

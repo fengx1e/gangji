@@ -4,7 +4,7 @@ const Practice = (() => {
   function reference(history,w,scope,stats,place,fixed){
     const sig=(g,m)=>{
       const {log,sides,load}=stats.groupMeta(g);
-      return [stats.canonicalKey(g.key),log,sides,load,m.side||'',m.t==='warmup'?'warm':'work'].join('/');
+      return [g.key,log,sides,load,m.side||'',m.t==='warmup'?'warm':'work'].join('/');
     };
     const values=new Map();
     for(const h of history){
@@ -59,7 +59,7 @@ GangjiTools.register(T=>{
   set('extras',()=>show('训练工具',row(btn('plates','杠铃配片'),btn('interval','间歇计时'),btn('rackStep','器械档位'))+btn('undoLive','撤销上一步')));
   set('undoLive',()=>{const {session,rev}=work();close();send('undoLive',{session,rev});});
   slot('group',(w,g,i)=>{
-    const notes=model().personal?.notes||{},p=notes[stats.storedKey(notes,g.key)];
+    const notes=model().personal?.notes||{},p=notes[g.key];
     return note(p?'置顶 · '+p:'')+note(w.notes?.[g.key])+row(btn('options',g.circuit?'循环设置':'动作设置',i),btn('rests','休息 '+(g.rest??w.restSeconds)+'s',i),
        ...(['weight_reps','bw_reps'].includes(stats.groupMeta(g).log)?[btn('ramp','阶梯热身',i)]:[]));
   });
@@ -78,7 +78,7 @@ GangjiTools.register(T=>{
     else apply();
   });
   function notes(k){
-    const session=work().session,p=model().personal?.notes||{},pin=stats.storedKey(p,k);
+    const session=work().session,p=model().personal?.notes||{},pin=k;
     const area=(id,title,v)=>'<label>'+title+'<textarea id="t-'+id+'" maxlength="200">'+esc(v)+'</textarea></label>';
     show(k==='_session'?'整场笔记':'动作备注',(k==='_session'?'':area('pin','置顶 · 下次仍显示',p[pin]))+
       area('note','仅本次',work().notes?.[k]),'保存',()=>{

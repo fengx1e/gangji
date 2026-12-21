@@ -69,11 +69,38 @@ final class Backup {
                 "templates", plans, "history", records, "personal", personal);
     }
 
+    // Check before adding session IDs. A failed import must be retryable after offline conversion.
+    private static final java.util.regex.Pattern OWN_ID = java.util.regex.Pattern.compile(
+            "lyd_[0-9]{4,}|cx_(?:[0-9a-f]{8}|[0-9a-f]{32})");
+
+    private static void checkExerciseIds(JSONArray entries) {
+        if (entries == null) return;
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.optJSONObject(i);
+            if (entry == null) continue;
+            for (String list : new String[]{"moves", "kept"}) {
+                JSONArray moves = entry.optJSONArray(list);
+                if (moves == null) continue;
+                for (int n = 0; n < moves.length(); n++) {
+                    JSONObject move = moves.optJSONObject(n);
+                    if (move == null) continue;
+                    for (String field : new String[]{"key", "alternate"}) {
+                        String key = move.optString(field);
+                        if (!key.isEmpty() && key.matches("[a-z][a-z0-9_-]{0,63}") && !OWN_ID.matcher(key).matches())
+                            throw new IllegalArgumentException("备份含旧动作编号，请先转换备份副本后再导入");
+                    }
+                }
+            }
+        }
+    }
+
     static Restore read(JSONObject file, Set<String> sessions, JSONArray localTemplates) {
         if (!FORMAT.equals(file.optString("format"))) throw new IllegalArgumentException("这不是来硬的的备份文件");
         int version = file.optInt("version", 0);
         if (version < 1) throw new IllegalArgumentException("备份文件无法识别");
         if (version > VERSION) throw new IllegalArgumentException("备份来自更新的来硬的，请先更新应用");
+        checkExerciseIds(file.optJSONArray("history"));
+        checkExerciseIds(file.optJSONArray("templates"));
         int skipped = 0;
         List<Workout> history = new ArrayList<>();
         Map<String, Long> links = new HashMap<>();
@@ -180,36 +207,16 @@ final class Backup {
         return true;
     }
 
-    // Match on copies so imports never rewrite original history or set metadata.
-    private static JSONObject comparable(JSONObject plan) throws JSONException {
-        JSONObject copy = new JSONObject(plan.toString());
-        JSONArray moves = copy.getJSONArray("moves");
-        for (int i = 0; i < moves.length(); i++) {
-            JSONObject move = moves.getJSONObject(i);
-            for (String field : new String[]{"key", "alternate"}) {
-                if (move.has(field)) move.put(field, ExerciseIds.canonical(move.getString(field)));
-            }
-        }
-        return copy;
-    }
-
-    private static boolean samePlan(JSONObject a, JSONObject b) {
-        if (!a.optString("name").equals(b.optString("name"))) return false;
-        if (Templates.same(a, b)) return true;
-        try { return Templates.same(comparable(a), comparable(b)); }
-        catch (JSONException invalid) { return false; }
-    }
-
     private static JSONObject find(JSONArray local, JSONObject plan) {
         for (int i = 0; i < local.length(); i++) {
             JSONObject other = local.optJSONObject(i);
-            if (other != null && samePlan(other, plan)) return other;
+            if (other != null && Templates.same(other, plan)) return other;
         }
         return null;
     }
 
     private static int indexOf(List<JSONObject> added, JSONObject plan) {
-        for (int i = 0; i < added.size(); i++) if (samePlan(added.get(i), plan)) return i;
+        for (int i = 0; i < added.size(); i++) if (Templates.same(added.get(i), plan)) return i;
         return -1;
     }
 }

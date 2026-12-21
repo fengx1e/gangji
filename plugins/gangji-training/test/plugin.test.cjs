@@ -43,9 +43,9 @@ test('list_workouts sorts by local date and makes both bounds inclusive', async 
   assert.match(result.hint, /日期范围/);
   assert.deepEqual(result.items.map(entry => entry.session), ['dec-wed', 'dec-mon']);
   assert.equal(result.items[0].volumeKg, 188);
-  assert.deepEqual(result.items[0].exercises, [{ key: 'ex_0025', name: '杠铃卧推' }]);
+  assert.deepEqual(result.items[0].exercises, [{ key: 'lyd_0060', name: '杠铃卧推' }]);
   const latest = await call('list_workouts', { limit: 1 });
-  assert.deepEqual(latest.items[0].exercises.map(entry => entry.key), ['ex_0043', 'ex_0025']);
+  assert.deepEqual(latest.items[0].exercises.map(entry => entry.key), ['lyd_0569', 'lyd_0060']);
   await assert.rejects(call('list_workouts', { to: '2025-02-29' }), { code: 'INVALID_ARGUMENTS' });
   await assert.rejects(call('list_workouts', { from: '2026-01-01', to: '2025-12-31' }), { code: 'INVALID_ARGUMENTS' });
 });
@@ -67,7 +67,7 @@ test('get_workout shows kept, warmup, drop, failure, incomplete and RPE while se
 
 test('exercise history uses stats.js PRs, includes all 12 thresholds and scopes records to the date filter', async () => {
   const result = await call('get_exercise_history', { name: '卧推' });
-  assert.deepEqual(result, await call('get_exercise_history', { key: 'ex_0025' }));
+  assert.deepEqual(result, await call('get_exercise_history', { key: 'lyd_0060' }));
   assert.equal(result.pinnedNote, '模拟置顶备注');
   assert.equal(result.maxWeight.value, 40.1);
   assert.equal(result.estimated1RM.value, 50.8);
@@ -184,11 +184,11 @@ test('empty history and optional fields work, and similar names can be disambigu
   const env = { GANGJI_BACKUP: empty };
   assert.equal((await callTool('get_overview', {}, { now, env })).latestWorkout, null);
   assert.deepEqual((await callTool('get_body_records', {}, { env })).items, []);
-  const another = { ...sample.history[0], moves: [{ key: 'ex_0314', name: '上斜杠铃卧推', sets: [[1, 300, 5, 1]] }] };
+  const another = { ...sample.history[0], moves: [{ key: 'lyd_0005', name: '上斜杠铃卧推', sets: [[1, 300, 5, 1]] }] };
   const several = await save(directory, 'several.json', { ...sample, history: [...sample.history, another] });
   const matches = await callTool('get_exercise_history', { name: '卧推' }, { env: { GANGJI_BACKUP: several } });
   assert.equal(matches.ambiguous, true);
-  assert.deepEqual(new Set(matches.candidates.items.map(item => item.key)), new Set(['ex_0025', 'ex_0314']));
+  assert.deepEqual(new Set(matches.candidates.items.map(item => item.key)), new Set(['lyd_0060', 'lyd_0005']));
 });
 
 test('manifest entrypoint supports MCP discovery and all six calls without logging or writing to the backup', async () => {
@@ -203,7 +203,7 @@ test('manifest entrypoint supports MCP discovery and all six calls without loggi
     ['get_overview', {}],
     ['list_workouts', {}],
     ['get_workout', { session: 'jan-thu' }],
-    ['get_exercise_history', { key: 'ex_0025' }],
+    ['get_exercise_history', { key: 'lyd_0060' }],
     ['get_period_stats', { period: 'all' }],
     ['get_body_records', {}],
   ];
@@ -237,7 +237,7 @@ test('manifest entrypoint supports MCP discovery and all six calls without loggi
 test('v2 timed workouts report seconds and meters, and v1 stays readable', async t => {
   const dir = await temp(t);
   const w = {...sample.history[0], kept:[], marks:{1:{d:4600}},
-    moves:[{key:'rowing-machine-steady-state',name:'划船',log:'distance_time',sets:[[1,0,1500,1]]}]};
+    moves:[{key:'lyd_1034',name:'划船',log:'distance_time',sets:[[1,0,1500,1]]}]};
   const file = await save(dir,'test.json',{ ...sample, version:2, history:[w] });
   const cfg = {now,env:{GANGJI_BACKUP:file}};
   const row = (await callTool('get_workout',{session:w.session},cfg)).rows[0];
@@ -248,10 +248,10 @@ test('v2 timed workouts report seconds and meters, and v1 stays readable', async
   assert.equal(result.workouts.items[0].durationSeconds,1500);
   assert.equal(result.workouts.items[0].reps,0);
   assert.equal(result.estimated1RM,null);
-  assert.ok((await call('get_exercise_history',{key:'ex_0025'})).workouts.items.length);
+  assert.ok((await call('get_exercise_history',{key:'lyd_0060'})).workouts.items.length);
 });
 
-test('renamed custom exercise and body-part stats stay local to one backup, across all three catalogs',async t=>{
+test('renamed custom exercise and body-part stats stay local to one backup, across snapshot formats',async t=>{
   const dir=await temp(t);
   const key='cx_1122dead', name='历史外旋';
   const row={...sample.history[0],kept:[],marks:{},moves:[{key,name,sets:[[1,140,8,1]]}]};
@@ -269,40 +269,26 @@ test('renamed custom exercise and body-part stats stay local to one backup, acro
   }
 });
 
-test('full catalog: direct alias resolution and historical-only retirement in both v2 directories', () => {
+test('local plugin rejects unconverted references instead of counting the wrong body part', async t=>{
+  const dir=await temp(t);
+  const data=structuredClone(sample);
+  data.history[0].moves[0].key='ex_0025';
+  const file=await save(dir,'legacy.json',data);
+  await assert.rejects(callTool('get_period_stats',{period:'all'},{now,env:{GANGJI_BACKUP:file}}),
+    {code:'MIGRATION_REQUIRED'});
+});
+
+test('one official catalog with complete targets across snapshot versions', () => {
   const current = require('../server/vendor/catalog.json');
-  const frozen = require('../server/vendor/catalog-v1.json');
-  const { catalogFor } = require('../server/format.cjs');
   const { exerciseMap } = require('../server/tools.cjs');
-  const stats = require('../server/vendor/stats.js');
-  assert.equal(catalogFor({version:1},current,frozen),frozen);
-  for (const exerciseIds of [0,1]) {
-    const backup = {version:2,app:{exerciseIds}};
-    const source = catalogFor(backup,current,frozen);
-    const map = exerciseMap(source,backup);
-    const active = new Set(source.exercises.map(e=>e.k));
-    for (const [old,k] of Object.entries(current.legacy)) {
-      const expected = exerciseIds ? k : current.previous[k];
-      if (!expected) continue;
-      assert.ok(active.has(expected));
-      assert.equal(map[old].k,expected);
-      assert.equal(map[k].k,expected);
-    }
-    const retired = new Set(source.retired.map(e=>e.k));
-    for (const old of frozen.exercises) {
-      assert.ok(map[old.k]);
-      if (retired.has(old.k)) assert.equal(map[old.k].k,old.k);
-      else assert.ok(map[old.k].aliases.includes(old.n));
-    }
-    for (const e of source.exercises) {
+  assert.deepEqual(Object.keys(current),['exercises']);
+  for (const version of [1,2]) {
+    const map = exerciseMap(current,{version});
+    assert.equal(Object.keys(map).length,1072);
+    for (const e of current.exercises) {
+      assert.match(e.k,/^lyd_[0-9]{4,}$/);
       assert.ok(e.t);
-      assert.ok((e.al ?? []).every(k=>active.has(k)));
-    }
-    stats.setAliases(source.legacy);
-    for (const e of source.retired) {
-      assert.ok(!active.has(e.k));
-      const [candidate] = stats.recommendReplacements(e.k,{catalog:[...source.exercises,e],limit:1});
-      assert.ok(candidate && active.has(candidate.key),e.k);
+      assert.ok((e.al ?? []).every(k=>map[k]));
     }
   }
 });
@@ -339,14 +325,14 @@ test('eight log types use Android records and units, including less assistance a
   }
 });
 
-test('only exact IDs merge history, and old catalog names still locate a renamed built-in', async t=>{
+test('only exact IDs merge history, and saved names still locate a renamed built-in', async t=>{
   const dir=await temp(t);
   const workout={...sample.history[0],kept:[],marks:{},moves:[
     {key:'lyd_0247',name:'站姿单臂绳索后束划船',sides:'single',sets:[[1,100,8,1]]},
-    {key:'machine-face-pulls',name:'绳索面拉',sets:[[2,100,8,1]]},
+    {key:'lyd_0261',name:'绳索面拉',sets:[[2,100,8,1]]},
   ]};
   const file=await save(dir,'aliases.json',{...sample,version:2,app:{exerciseIds:1},history:[workout]});
-  for (const [name,key,volume] of [['绳索后三角肌划船（绳把）','lyd_0247',160],['绳把面拉','lyd_0261',80]]) {
+  for (const [name,key,volume] of [['站姿单臂绳索后束划船','lyd_0247',160],['绳把面拉','lyd_0261',80]]) {
     const result=await callTool('get_exercise_history',{name},{now,env:{GANGJI_BACKUP:file}});
     assert.equal(result.key,key);
     assert.equal(result.workouts.items[0].volumeKg,volume);

@@ -30,43 +30,6 @@ function metadata(move) {
   for (const field of ['log','sides','load']) if (move[field]) out[field] = move[field];
   return out;
 }
-// Only official correspondences supply old catalog names. Never infer identity from text.
-function withNames(current, v1) {
-  const names = new Map();
-  for (const old of v1.exercises) {
-    const key = current.legacy[old.k];
-    if (!key) continue;
-    if (!names.has(key)) names.set(key, []);
-    names.get(key).push(old.n, old.en);
-  }
-  return {...current, exercises:current.exercises.map(ex => {
-    const extra = ex.k === 'lyd_0261' ? ['面拉', 'face pull', 'facepull'] : [];
-    const aliases = [...(ex.aliases ?? []), ...(names.get(ex.k) ?? []), ...extra].filter(Boolean);
-    return aliases.length ? {...ex,aliases:[...new Set(aliases)]} : ex;
-  })};
-}
-
-// Do not send a newly allocated ID to a phone that only knows the old v2 table.
-// The old view is built once from the frozen correspondence, not from list positions.
-const oldViews = new WeakMap(), namedViews = new WeakMap();
-function catalogFor(backup, current, v1) {
-  if (backup?.version !== 2) return v1;
-  if (!namedViews.has(current)) namedViews.set(current, withNames(current, v1));
-  current = namedViews.get(current);
-  if (backup.app?.exerciseIds === 1) return current;
-  if (!oldViews.has(current)) {
-    const ids = current.previous;
-    const exercises = current.exercises.filter(e => ids[e.k]).map(e => ({
-      ...e, k: ids[e.k], al: e.al?.map(k => ids[k]).filter(Boolean),
-    }));
-    const legacy = Object.create(null);
-    for (const [old,k] of Object.entries(current.legacy)) if (ids[k]) legacy[old] = ids[k];
-    Object.assign(legacy, ids);
-    oldViews.set(current, {legacy, exercises, retired:current.retired});
-  }
-  return oldViews.get(current);
-}
-
 function customExercises(backup) {
   const list = backup?.personal?.customExercises;
   if (!Array.isArray(list)) return [];
@@ -74,4 +37,12 @@ function customExercises(backup) {
     && typeof e.n === 'string' && e.n.trim() && typeof e.p === 'string');
 }
 
-module.exports = { catalogFor, customExercises, validMove, timed, setValues, metadata };
+// Inspect actual references. A backup version alone does not identify mixed snapshots.
+function hasForeignIds(backup) {
+  const foreign = key => typeof key === 'string' && !/^(?:lyd_\d{4,}|cx_(?:[0-9a-f]{8}|[0-9a-f]{32}))$/.test(key);
+  const moves = list => Array.isArray(list) && list.some(m => foreign(m?.key) || (m?.alternate && foreign(m.alternate)));
+  const refs = list => Array.isArray(list) && list.some(w => moves(w?.moves) || moves(w?.kept));
+  return refs(backup.history) || refs(backup.templates);
+}
+
+module.exports = { hasForeignIds, customExercises, validMove, timed, setValues, metadata };

@@ -9,7 +9,7 @@ GangjiTools.register(T=>{
     const options={'':'不设备选'};
     const recs=stats.recommendReplacements(source?.k||g.key,{
       catalog:ctx.list().filter(x=>x===source||(!x.custom&&ok(x))),
-      history:model().history,excludeKeys:moves.map(m=>stats.canonicalKey(m.key)),limit:15});
+      history:model().history,excludeKeys:moves.map(m=>m.key),limit:15});
     for(const {ex} of recs)options[ex.k]=ex.n;
     if(ctx.resolve(g.alternate))options[g.alternate]=ctx.resolve(g.alternate).n;
     show('器械被占时',select('alt','备选动作',options,g.alternate||'')+
@@ -23,7 +23,7 @@ GangjiTools.register(T=>{
     const ok=allowed(),choices=[];
     plan.moves.forEach((g,i)=>{
       const x=ctx.resolve(g.alternate);
-      if(x&&ok(x)&&!plan.moves.some(m=>stats.canonicalKey(m.key)===x.k))choices.push({g,i,x});
+      if(x&&ok(x)&&!plan.moves.some(m=>m.key===x.k))choices.push({g,i,x});
     });
     if(!choices.length)return start(plan);
     show('确认本次器械',choices.map(({g,i,x})=>select('use'+i,g.name,{0:'保持原动作',1:'改用 '+x.n},0)).join('')+

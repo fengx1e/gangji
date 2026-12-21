@@ -27,9 +27,7 @@ function analyze(name,args,backup,now) {
   const start = stats.startOfWeek(now) - (weeks-1)*7*DAY_MS;
   const history = backup.history.filter(w=>w.startedAt<=now).sort((a,b)=>b.startedAt-a.startedAt);
   const recent = history.filter(w=>w.startedAt>=start);
-  const source = format.catalogFor(backup, catalog, catalogV1);
-  const map = engine.exerciseMap(source,backup);
-  stats.setAliases(source.legacy ?? {});
+  const map = engine.exerciseMap(catalog,backup);
   const result = {timeZone:'Asia/Shanghai',asOf:backup.exportedAt};
   switch (name) {
     case 'get_muscle_load': {
@@ -55,8 +53,8 @@ function analyze(name,args,backup,now) {
       const past = history.filter(w=>plan.ref ? w.templateId===plan.ref : w.name===plan.name).slice(0,5);
       const items = [];
       for (const move of plan.moves) {
-        const key = stats.canonicalKey(move.key);
-        if ((move.log || 'weight_reps')!=='weight_reps' || plan.moves.filter(m=>stats.canonicalKey(m.key)===key).length!==1) continue;
+        const key = move.key;
+        if ((move.log || 'weight_reps')!=='weight_reps' || plan.moves.filter(m=>m.key===key).length!==1) continue;
         const targets = move.sets.filter(row=>row[4]!=='warmup');
         const {load,sides} = stats.groupMeta(move);
         const sessions = past.map(w=>{
@@ -112,7 +110,7 @@ function analyze(name,args,backup,now) {
         }
       }
       const rows = history.filter(w=>w.startedAt>=(report?.start ?? start)).flatMap(w=>
-        records.get(w.session).filter(r=>!args.key || r.key===stats.canonicalKey(args.key))
+        records.get(w.session).filter(r=>!args.key || r.key===args.key)
           .map(r=>({session:w.session,date:stats.dayKey(w.startedAt),...r})));
       return {...result,...(report ?? {}),records:bounded(rows),units:'重量和容量 kg，时间秒，距离米，汇总 duration 毫秒'};
     }

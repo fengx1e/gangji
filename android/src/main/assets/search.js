@@ -21,14 +21,16 @@ GangjiTools.register(T=>{
     lyd_0374: ['奥蒂斯卷腹', '奥提斯起身', '负重起身'],
     lyd_0383: ['负重卷腹', '杠铃片卷腹', '抱片卷腹', '哑铃卷腹', '平地卷腹', 'weighted crunch'],
     'lyd_0362': ['下斜凳卷腹', '下斜负重卷腹', '下斜凳负重卷腹'],
-    'lyd_0261': ['站姿绳索面拉', '绳把面拉', '三头绳面拉', '站姿面拉'],
+    'lyd_0209': ['蝴蝶机反向飞鸟'],
+    'lyd_0221': ['器械坐姿推举'],
+    'lyd_0261': ['面拉', 'face pull', '站姿绳索面拉', '绳把面拉', '三头绳面拉', '站姿面拉'],
     lyd_0112: ['交替侧下拉', '左右交替下拉', '交替下拉'],
     'lyd_0047': ['固定器械坐姿臂屈伸', '器械坐姿臂屈伸'],
     'lyd_0044': ['固定器械胸推', '固定器械推胸', '坐姿器械推胸'],
     'lyd_0516': ['悍马深蹲', '悍马机蹲', 'v字深蹲', 'v 字深蹲', 'v蹲', 'v squat']
   };
   function matches(ex,q){
-    if(q && (ex.k===q || stats?.canonicalKey?.(q)===ex.k))return true;
+    if(q && ex.k===q)return true;
     if(alternateNames[ex.k]?.some(name=>name.includes(q)))return true;
     if(aliases.some(([a,r])=>a.includes(q)&&r.test(ex.n+ex.en)))return true;
     return /^[a-z]+$/.test(q)&&Array.from(ex.n,c=>GangjiInitials[c]||c).join('').toLowerCase().includes(q);

@@ -194,13 +194,13 @@ const CHANGE_SYNONYMS = [
 ];
 
 /** The name as given, without its "_variant" tail, and with other apps' words swapped for the catalog's. */
-function changeVariants(name, v2) {
+function changeVariants(name) {
   const base = changeNormalized(name);
   const out = new Map([[changeLoose(base), 1]]);
   const head = base.split(/[_＿]/)[0];
   if (head && head !== base) out.set(changeLoose(head), 0.9);
   for (const [source, weight] of [[base, 0.95], [head, 0.85]]) {
-    let swapped = v2 ? source : source.replaceAll('面拉','后三角肌划船（绳把）').replaceAll('facepull','rear delt row');
+    let swapped = source;
     for (const [from, to] of CHANGE_SYNONYMS) if (from !== to) swapped = swapped.split(from).join(to);
     const loose = changeLoose(swapped);
     if (loose && !out.has(loose)) out.set(loose, weight);
@@ -243,16 +243,16 @@ function changeScore(variants, item) {
 }
 
 function changeSuggest(name, index, limit = 8, part) {
-  const byId = index.get(index.keyOf(name.trim()));
+  const byId = index.get(name.trim());
   if (byId) return !part || byId.part===part ? [{item:byId,score:100}] : [];
-  const variants = changeVariants(name, index.v2);
+  const variants = changeVariants(name);
   return Array.from(index.values())
     .filter(item => !part || item.part === part)
     .map(item => ({ item, score: changeScore(variants, item) }))
     .filter(entry => entry.score >= 28)
     .sort((a, b) => b.score - a.score ||
       Number(changeLoose(b.item.name) === changeLoose(name)) - Number(changeLoose(a.item.name) === changeLoose(name)) ||
-      b.item.uses - a.item.uses || a.item.name.length - b.item.name.length)
+      Number(!!b.item.custom) - Number(!!a.item.custom) || b.item.uses - a.item.uses || a.item.name.length - b.item.name.length)
     .slice(0, limit);
 }
 
@@ -276,11 +276,9 @@ function changeSearch(args, backup, pending) {
 /** Catalog exercises, the user's own exercises, and the names their history, plans and queued changes use. */
 function changeExerciseIndex(backup, pending = []) {
   const index = new Map();
-  const source = format.catalogFor(backup, catalog, catalogV1);
   index.v2 = backup?.version === 2;
   index.registry = backup?.app?.exerciseIds === 1 && index.v2;
-  index.keyOf = key => Object.hasOwn(source.legacy, key) ? source.legacy[key] : key;
-  for (const entry of source.exercises) {
+  for (const entry of catalog.exercises) {
     index.set(entry.k, { key: entry.k, name: entry.n, log:entry.lt, sides:entry.sd, load:entry.ld,
       english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en, ...(entry.aliases ?? [])], uses: 0 });
   }
@@ -289,25 +287,18 @@ function changeExerciseIndex(backup, pending = []) {
     if (index.has(entry.k)) continue;
     index.set(entry.k, { key: entry.k, name: entry.n, ...format.metadata(entry), part: typeof entry.p === 'string' ? entry.p : '其他', aliases: [entry.n], uses: 0, custom: true });
   }
-  const retired = new Map((source.retired ?? []).map(e=>[e.k,e]));
-  // A pinned note can outlive the last session or template using a retired key.
-  for (const key of Object.keys(backup?.personal?.notes ?? {})) {
-    const past = retired.get(key);
-    if (past) index.set(key,{key,name:past.n,part:past.p,aliases:[past.n,past.en],uses:0,retired:true});
-  }
   const add = (move, used) => {
     if (!move?.key || !move.name) return;
-    const key = index.keyOf(move.key);
-    const past = retired.get(key);
-    const item = index.get(key) ?? {key, name:move.name, ...format.metadata(move), part:past?.p || '其他',
-      aliases:past ? [past.n,past.en] : [], uses:0, retired:!!past, custom:!past && key.startsWith('cx_')};
+    const key = move.key;
+    const item = index.get(key) ?? {key, name:move.name, ...format.metadata(move), part:'其他',
+      aliases:[], uses:0, retired:!key.startsWith('cx_'), custom:key.startsWith('cx_')};
     item.aliases.push(move.name);
     if (used) item.uses++;
     index.set(key, item);
   };
   for (const workout of backup?.history ?? []) {
     const keys = new Set();
-    for (const move of (workout.kept ?? []).concat(workout.moves ?? [])) { add(move, !keys.has(index.keyOf(move.key))); keys.add(index.keyOf(move.key)); }
+    for (const move of (workout.kept ?? []).concat(workout.moves ?? [])) { add(move, !keys.has(move.key)); keys.add(move.key); }
   }
   for (const plan of backup?.templates ?? []) for (const move of plan.moves ?? []) add(move, false);
   for (const op of pending) {
@@ -322,15 +313,9 @@ function changeExerciseIndex(backup, pending = []) {
     if (op.value) prefs.set(op.key,op.value);
     else prefs.delete(op.key);
   }
-  // Prefer a stored current key to older aliases (the phone's storedKey rule).
-  const defaults = new Map();
-  for (const [id,pref] of prefs) {
-    const key = index.keyOf(id);
-    if (key===id || !defaults.has(key)) defaults.set(key,pref);
-  }
   for (const item of index.values()) {
     item.loose = Array.from(new Set(item.aliases.filter(Boolean).map(changeLoose)));
-    const pref = index.v2 && defaults.get(item.key);
+    const pref = index.v2 && prefs.get(item.key);
     if (!pref) continue;
     if (['total','one','per_hand'].includes(pref.load) &&
         ['weight_reps','weight_time','weight_distance'].includes(item.log ?? 'weight_reps')) item.load = pref.load;
@@ -374,10 +359,9 @@ function changeTemplates(args, backup, pending) {
   const plans = (backup?.templates ?? []).map((plan, i) => ({
     order: i + 1, ref:plan.ref, name: plan.name, ...(plan.cycle ? {cycle:plan.cycle} : {}), restSeconds: plan.restSeconds,
     exercises: (plan.moves ?? []).map(move => ({
-      ...(index.keyOf(move.key)!==move.key ? {storedKey:move.key} : {}),
-      key: index.keyOf(move.key), name: index.get(index.keyOf(move.key))?.name ?? move.name, ...format.metadata(move),
+      key: move.key, name: index.get(move.key)?.name ?? move.name, ...format.metadata(move),
       ...Object.fromEntries(['rule','rest','alternate','circuit'].filter(k => move[k] !== undefined).map(k => [k,move[k]])),
-      part: index.get(index.keyOf(move.key))?.part ?? '其他',
+      part: index.get(move.key)?.part ?? '其他',
       sets: (move.sets ?? []).map(row => ({ ...format.setValues(move,row,{d:row[5],side:row[6]}), ...(row[7] ? {target:row[7]} : {}), ...(row[4] ? { type: row[4] } : {}) })),
     })),
   }));
@@ -411,7 +395,7 @@ function changeCustomKey(index, name) {
 
 function changeResolve(spec, index, path) {
   if (spec.key) {
-    const item = index.get(index.keyOf(spec.key));
+    const item = index.get(spec.key);
     if (!item) throw new ToolError('EXERCISE_NOT_FOUND', path + ' 的动作键 ' + spec.key + ' 不存在。请用 search_exercises 查找。');
     return item;
   }
@@ -453,11 +437,13 @@ function changeMoves(exercises, index, forTemplate, previous = []) {
     const item = changeResolve(exercise, index, 'exercises[' + i + ']');
     // Match each stored occurrence once. A new catalog default cannot reinterpret old sets.
     const original = exercise.storedKey ?? exercise.key;
-    if (exercise.storedKey && index.keyOf(original)!==item.key) changeBad('storedKey','原编号与动作不匹配。');
-    let at = remaining.findIndex(m => m.key === original);
-    if (at < 0) at = remaining.findIndex(m => index.keyOf(m.key) === item.key);
+    if (exercise.storedKey && original!==item.key) changeBad('storedKey','原编号与动作不匹配。');
+    // Repeated entries may carry different load snapshots even after ID migration.
+    let at = remaining.findIndex(m => m.key === original &&
+      ['log','sides','load'].every(field => m[field] === exercise[field]));
+    if (at < 0) at = remaining.findIndex(m => m.key === item.key);
     const prior = at < 0 ? null : remaining.splice(at,1)[0];
-    const meta = {...format.metadata(prior ?? item), ...format.metadata(exercise)};
+    const meta = {...format.metadata(prior ?? (index.v2 ? item : {})), ...format.metadata(exercise)};
     const split = forTemplate && !prior && meta.sides === 'single' && item.splitSides &&
       !exercise.sets.some(s=>s.side);
     if (!index.v2 && Object.keys(meta).length) changeBad('exercises', '请先同步 v2 备份再使用扩展记录方式。');
@@ -491,8 +477,7 @@ function changeMoves(exercises, index, forTemplate, previous = []) {
     const move = { key: prior?.key ?? item.key, name: prior?.name ?? item.name, ...meta, sets };
     if (split) splitPlanMoves.add(move);
     moves.push(move);
-    resolved.push({ input: exercise.name ?? exercise.key, key: item.key, name: item.name, part: item.part,
-      ...(move.key !== item.key ? {storedKey:move.key} : {}), ...meta,
+    resolved.push({ input: exercise.name ?? exercise.key, key: item.key, name: item.name, part: item.part, ...meta,
       ...(split ? {splitSides:true} : {}), ...(item.custom ? { custom: true } : {}) });
   });
   return { moves, marks, resolved, splitPlanMoves, sets: moves.reduce((sum, move) => sum + move.sets.length, 0) };
@@ -633,8 +618,7 @@ async function changeBuild(name, args, backup, pending, now, allocate) {
     case 'set_exercise_note': {
       const item = changeResolve(args, index, '动作');
       const text = args.text.trim();
-      const notes = backup?.personal?.notes ?? {};
-      const key = Object.hasOwn(notes,item.key) ? item.key : Object.keys(notes).find(k => index.keyOf(k) === item.key) ?? item.key;
+      const key = item.key;
       return [{ type: 'pinNote', key, name: item.name, text }, (text ? '置顶备注 · ' : '清除置顶备注 · ') + item.name];
     }
   }

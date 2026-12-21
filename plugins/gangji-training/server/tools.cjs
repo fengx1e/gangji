@@ -1,6 +1,5 @@
 const stats = require('./vendor/stats.js');
 const format = require('./format.cjs');
-const v1 = require('./vendor/catalog-v1.json');
 const currentCatalog = require('./vendor/catalog.json');
 const { loadBackup, ToolError, object } = require('./backup.cjs');
 
@@ -14,8 +13,7 @@ const hints = { readOnlyHint: true, destructiveHint: false, idempotentHint: true
 // A request-local index keeps custom names and body parts out of other snapshots.
 function exerciseMap(source, backup) {
   const catalog = Object.create(null);
-  for (const ex of [...(source.retired || []), ...source.exercises]) catalog[ex.k] = ex;
-  for (const [old,k] of Object.entries(source.legacy)) catalog[old] = catalog[k];
+  for (const ex of source.exercises) catalog[ex.k] = ex;
   for (const {k,n,p} of format.customExercises(backup)) catalog[k] = {k,n,p,custom:true};
   return catalog;
 }
@@ -134,7 +132,7 @@ function workoutDetail(workout, offset = 0, catalog) {
     const mark = workout.marks?.[id];
     return {
       groupIndex: groupIndex + 1, setIndex: index + 1, key, name, id,
-      ...(move.storedKey ? {storedKey:move.storedKey} : {}), ...format.metadata(move),
+      ...format.metadata(move),
       ...format.setValues(move, row, mark), done: done === 1,
       type: ['warmup', 'drop', 'failure'].includes(mark?.t) ? mark.t : null,
       rpe: Number.isFinite(mark?.rpe) && mark.rpe > 0 ? mark.rpe : null,
@@ -161,8 +159,7 @@ function exerciseMatches(history, notes, args, catalog) {
       entries.set(key, item);
     }
   }
-  for (const [stored, note] of Object.entries(notes)) {
-    const key = stats.canonicalKey(stored);
+  for (const [key, note] of Object.entries(notes)) {
     if (!entries.has(key) && typeof note === 'string') {
       const name = catalog[key]?.n || key;
       entries.set(key, { key, name, names: new Set([normalized(name)]) });
@@ -172,12 +169,12 @@ function exerciseMatches(history, notes, args, catalog) {
     if (catalog[item.key]?.custom) item.name = catalog[item.key].n;
   }
   if (args.key) {
-    const key = stats.canonicalKey(normalized(args.key));
+    const key = normalized(args.key);
     const entry = entries.get(key);
     return entry ? [entry] : [];
   }
   const query = normalized(args.name);
-  const exactKey = entries.get(stats.canonicalKey(query));
+  const exactKey = entries.get(query);
   if (exactKey) return [exactKey];
   const exact = [], partial = [];
   for (const item of entries.values()) {
@@ -264,8 +261,7 @@ function historyPoint(point, workout, catalog) {
 
 function exerciseHistory(backup, args, catalog) {
   const notes = object(backup.personal.notes) ? backup.personal.notes : {};
-  const keyOf = stats.canonicalKey;
-  const lookup = backup.history.map(w => ({ ...w, kept: [], moves: groups(w).map(m => ({...m, key:keyOf(m.key)})) }));
+  const lookup = backup.history.map(w => ({ ...w, kept: [], moves: groups(w) }));
   const matches = exerciseMatches(lookup, notes, args, catalog);
   if (!matches.length) throw new ToolError('EXERCISE_NOT_FOUND', '找不到该动作的训练记录或置顶备注。');
   if (matches.length > 1) {
@@ -284,7 +280,7 @@ function exerciseHistory(backup, args, catalog) {
     .filter(Boolean).sort((a,b)=>b.last-a.last);
   const latest = recordsByMode[0];
   return {
-    key, name, pinnedNote: notes[stats.storedKey(notes,key)] ?? null,
+    key, name, pinnedNote: notes[key] ?? null,
     ...(latest ? stats.groupMeta(latest) : {}), recordsByMode,
     maxWeight:latest?.maxWeight ?? null, estimated1RM:latest?.e1rm ?? null, bestSet:latest?.bestSet ?? null,
     repMax:latest?.repMax ?? repMaxTo12(null,[]),
@@ -340,16 +336,13 @@ async function callTool(name, args, { now = Date.now(), ...config } = {}) {
 
   const backup = await loadBackup(config);
   // One backup per synchronous query, shared stats module also used by the Android phone.
-  const source = format.catalogFor(backup, currentCatalog, v1);
-  const legacy = source.legacy;
-  const catalog = exerciseMap(source, backup);
-  stats.setAliases(legacy);
+  const catalog = exerciseMap(currentCatalog, backup);
   const original = backup.history.slice().sort((a, b) => b.startedAt - a.startedAt);
   // Keep the unmodified move names for historical alias searches.
   if (name === 'get_exercise_history') return exerciseHistory(backup, args, catalog);
   const currentMove = move => {
-    const key = stats.canonicalKey(move.key);
-    return {...move, key, ...(move.key!==key ? {storedKey:move.key} : {}), name: catalog[key]?.custom ? catalog[key].n : move.name};
+    const key = move.key;
+    return {...move, name: catalog[key]?.custom ? catalog[key].n : move.name};
   };
   const history = original.map(w => ({...w, moves:w.moves.map(currentMove), kept:w.kept?.map(currentMove)}));
   switch (name) {

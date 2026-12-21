@@ -1,0 +1,1073 @@
+编号,当前名称,目录来源,原命名记录,说明来源记录
+lyd_0001,上斜俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0002,上斜单臂器械推胸,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0003,上斜反握俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0004,上斜史密斯卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0005,上斜哑铃卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0006,上斜哑铃转腕飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0007,上斜哑铃飞鸟,MoveKit,MoveKit 中文名,净室重写
+lyd_0008,上斜器械推胸,MoveKit,MoveKit 中文名,自写
+lyd_0009,上斜宽距俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0010,上斜曲杆卧推,项目自制,自制,净室重写
+lyd_0011,上斜杠铃卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0012,上斜窄距俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0013,上斜绳索卧推,MoveKit,MoveKit 中文名,自写
+lyd_0014,下斜俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0015,下斜史密斯卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0016,下斜哑铃卧推,MoveKit,MoveKit 中文名,自写
+lyd_0017,下斜哑铃飞鸟,MoveKit,MoveKit 中文名,净室重写
+lyd_0018,下斜器械推胸,MoveKit,MoveKit 中文名,自写
+lyd_0019,下斜曲杆卧推,项目自制,自制,净室重写
+lyd_0020,下斜杠铃卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0021,下斜跳深俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0022,伪俄挺俯卧撑,项目自制,自制,净室重写
+lyd_0023,俄挺,项目自制,自制,净室重写
+lyd_0024,俄挺前倾,项目自制,自制,净室重写
+lyd_0025,俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0026,俯卧撑加肩胛前伸,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0027,停顿卧推,项目自制,自制（查漏补缺）,自写
+lyd_0028,击掌俯卧撑,项目自制,自制,净室重写
+lyd_0029,分动式卧推,MoveKit,MoveKit 中文名,自写
+lyd_0030,单哑铃斯文德推胸,项目自制,自制,净室重写
+lyd_0031,单哑铃窄距俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0032,单臂俯卧撑,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0033,单臂哑铃中立握卧推,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0034,单臂哑铃卧推,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0035,双手垫高深度俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0036,双杠臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0037,史密斯卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0038,哑铃卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0039,哑铃地板卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0040,哑铃对握卧推,MoveKit,MoveKit 中文名,自写
+lyd_0041,哑铃斯文德推胸,项目自制,自制,净室重写
+lyd_0042,哑铃飞鸟,MoveKit,MoveKit 中文名,净室重写
+lyd_0043,器械卧推,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0044,器械推胸,MoveKit,MoveKit 中文名,净室重写
+lyd_0045,器械辅助双杠臂屈伸,项目自制,自制,净室重写
+lyd_0046,坐姿下斜绳索推胸,MoveKit,MoveKit 中文名,自写
+lyd_0047,坐姿器械臂屈伸,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0048,平板绳索卧推,MoveKit,MoveKit 中文名,自写
+lyd_0049,平板绳索飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0050,垫高深度俯卧撑,项目自制,自制,净室重写
+lyd_0051,大角度上斜哑铃对握卧推,MoveKit,MoveKit 中文名,自写
+lyd_0052,大角度上斜杠铃卧推,MoveKit,MoveKit 中文名,自写
+lyd_0053,宽距俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0054,弓箭手俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0055,扶墙俯卧撑,项目自制,自制,净室重写
+lyd_0056,拍肩俯卧撑,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0057,斯波托卧推,项目自制,自制,净室重写
+lyd_0058,曲杆卧推,项目自制,自制,净室重写
+lyd_0059,曲杆地板卧推,项目自制,自制,净室重写
+lyd_0060,杠铃卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0061,杠铃反握卧推,MoveKit,MoveKit 中文名,自写
+lyd_0062,杠铃地板卧推,MoveKit,MoveKit 中文名,自写
+lyd_0063,杠铃宽握卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0064,爆发式俯卧撑,项目自制,自制,净室重写
+lyd_0065,直杠臂屈伸,项目自制,自制,净室重写
+lyd_0066,站姿单臂绳索夹胸,MoveKit,MoveKit 中文名,自写
+lyd_0067,站姿单臂绳索推胸,MoveKit,MoveKit 中文名,自写
+lyd_0068,站姿绳索推胸,MoveKit,MoveKit 中文名,净室重写
+lyd_0069,绳索低位夹胸,MoveKit,MoveKit 中文名,自写
+lyd_0070,绳索夹胸,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0071,绳索高位夹胸,MoveKit,MoveKit 中文名,自写
+lyd_0072,脚垫高健身球俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0073,蜘蛛侠俯卧撑,项目自制,自制,净室重写
+lyd_0074,蝴蝶机夹胸,MoveKit,MoveKit 中文名,净室重写
+lyd_0075,负重双杠臂屈伸,项目自制,自制,净室重写
+lyd_0076,超宽距俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0077,跪姿俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0078,45度哑铃山羊挺身,MoveKit,MoveKit 中文名,自写
+lyd_0079,45度山羊挺身,MoveKit,MoveKit 中文名,自写
+lyd_0080,L字支撑引体向上,MoveKit,MoveKit 中文名,自写
+lyd_0081,T杠划船,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0082,三头绳直臂下压,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0083,上斜哑铃划船,MoveKit,MoveKit 中文名,自写
+lyd_0084,仰卧哑铃直臂上拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0085,仰卧杠铃直臂上拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0086,俯卧Y字T字上举,MoveKit,MoveKit 中文名,自写
+lyd_0087,俯卧哑铃凳上划船,项目自制,自制,净室重写
+lyd_0088,俯卧弓形杠铃划船,MoveKit,MoveKit 中文名,自写
+lyd_0089,俯卧杠铃凳上划船,项目自制,自制,净室重写
+lyd_0090,俯身单臂地雷管划船（拉向下肋）,MoveKit,MoveKit 中文名,自写
+lyd_0091,俯身单臂地雷管划船（拉向髋部）,MoveKit,MoveKit 中文名,自写
+lyd_0092,俯身双哑铃划船,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0093,俯身双哑铃对握划船,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0094,俯身史密斯划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0095,俯身杠铃反握划船,MoveKit,MoveKit 中文名,自写
+lyd_0096,停顿引体向上,项目自制,自制,净室重写
+lyd_0097,六角杠铃耸肩,MoveKit,MoveKit 中文名,自写
+lyd_0098,凳端俯身杠铃划船,MoveKit,MoveKit 中文名,自写
+lyd_0099,分动式划船,MoveKit,MoveKit 中文名,自写
+lyd_0100,分动式宽握高位下拉,MoveKit,MoveKit 中文名,自写
+lyd_0101,分动式高位划船,MoveKit,MoveKit 中文名,自写
+lyd_0102,前水平,项目自制,自制,净室重写
+lyd_0103,单臂分动式划船,MoveKit,MoveKit 中文名,自写
+lyd_0104,单臂分动式高位划船,MoveKit,MoveKit 中文名,自写
+lyd_0105,单臂哑铃划船,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0106,单臂哑铃划船（双脚着地）,MoveKit,MoveKit 中文名,自写
+lyd_0107,单臂绳索反握划船,MoveKit,MoveKit 中文名,自写
+lyd_0108,单臂绳索翻掌划船,MoveKit,MoveKit 中文名,自写
+lyd_0109,单臂胸托哑铃划船,项目自制,自制,净室重写
+lyd_0110,单臂高位下拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0111,坐地反握单臂高位下拉,项目新增,项目增补命名,项目补录，未做逐句溯源
+lyd_0112,交替高位下拉,旧库恢复改编,恢复后改名,项目补录，未做逐句溯源
+lyd_0113,双力臂,MoveKit,MoveKit 中文名,净室重写
+lyd_0114,反向划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0115,反手引体向上,MoveKit,MoveKit 中文名,净室重写
+lyd_0116,反握高位下拉,项目自制,自制,净室重写
+lyd_0117,史密斯反握划船,项目自制,自制,净室重写
+lyd_0118,后水平,项目自制,自制,净室重写
+lyd_0119,哑铃叛逆者划船,项目自制,自制,净室重写
+lyd_0120,哑铃耸肩,MoveKit,MoveKit 中文名,净室重写
+lyd_0121,哑铃超人式,MoveKit,MoveKit 中文名,自写
+lyd_0122,器械反握划船,MoveKit,MoveKit 中文名,自写
+lyd_0123,器械对握划船,MoveKit,MoveKit 中文名,自写
+lyd_0124,坐姿器械上拉,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0125,器械耸肩,项目自制,自制,净室重写
+lyd_0126,器械辅助引体向上,MoveKit,MoveKit 中文名,净室重写
+lyd_0127,地雷管T杠划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0128,坐姿划船,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0129,坐姿单臂绳索划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0130,胸托坐姿单臂绳索高位划船,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0131,坐姿哑铃耸肩,MoveKit,MoveKit 中文名,自写
+lyd_0132,坐姿器械背伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0133,坐姿宽握划船,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0134,宽握引体向上,MoveKit,MoveKit 中文名,净室重写
+lyd_0135,宽握高位下拉,MoveKit,MoveKit 中文名,自写
+lyd_0136,对握引体向上,MoveKit,MoveKit 中文名,净室重写
+lyd_0137,对握高位下拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0138,屈臂悬垂,项目自制,自制,净室重写
+lyd_0139,山羊挺身,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0140,弓箭手引体向上,项目自制,自制,净室重写
+lyd_0141,引体向上,MoveKit,MoveKit 中文名,净室重写
+lyd_0142,彭德雷划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0143,抓举握高拉,MoveKit,MoveKit 中文名,自写
+lyd_0144,曲杆俯身划船,项目自制,自制,净室重写
+lyd_0145,曲杆反握划船,项目自制,自制,净室重写
+lyd_0146,曲杆屈臂上拉,项目自制,自制,净室重写
+lyd_0147,曲杆直臂上拉,项目自制,自制,净室重写
+lyd_0148,曲杆耸肩,项目自制,自制,净室重写
+lyd_0149,杠铃俯身划船,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0150,杠铃反握划船,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0151,杠铃屈臂上拉,项目自制,自制,净室重写
+lyd_0152,杠铃抓举提拉,MoveKit,MoveKit 中文名,自写
+lyd_0153,杠铃耸肩,MoveKit,MoveKit 中文名,净室重写
+lyd_0154,梅多斯划船,MoveKit,MoveKit 中文名,自写
+lyd_0155,海豹划船,MoveKit,MoveKit 中文名,自写
+lyd_0156,直臂下压,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0157,离心引体向上,项目自制,自制,净室重写
+lyd_0158,突击队引体向上,项目自制,自制,净室重写
+lyd_0159,窄握引体向上,项目自制,自制,净室重写
+lyd_0160,窄握高位下拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0161,站姿三头绳直臂下拉,MoveKit,MoveKit 中文名,自写
+lyd_0162,站姿单臂绳索中立握划船,MoveKit,MoveKit 中文名,自写
+lyd_0163,站姿史密斯耸肩,MoveKit,MoveKit 中文名,净室重写
+lyd_0164,站姿提踵机耸肩,MoveKit,MoveKit 中文名,自写
+lyd_0165,站姿绳索对握划船,MoveKit,MoveKit 中文名,自写
+lyd_0166,绳索30度耸肩,MoveKit,MoveKit 中文名,自写
+lyd_0167,绳索俯身划船,项目自制,自制,净室重写
+lyd_0168,耶茨划船,MoveKit,MoveKit 中文名,自写
+lyd_0169,肩胛引体,MoveKit,MoveKit 中文名,净室重写
+lyd_0170,背后30度杠铃耸肩,MoveKit,MoveKit 中文名,净室重写
+lyd_0171,胸托史密斯划船,项目自制,自制,净室重写
+lyd_0172,胸托哑铃耸肩,项目自制,自制,净室重写
+lyd_0173,胸托器械划船,项目自制,自制,净室重写
+lyd_0174,胸部支撑T杠划船,MoveKit,MoveKit 中文名,自写
+lyd_0175,胸部支撑哑铃划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0176,脚踩地辅助引体向上,MoveKit,MoveKit 中文名,自写
+lyd_0177,负重引体向上,MoveKit,MoveKit 中文名,净室重写
+lyd_0178,超人式,MoveKit,MoveKit 中文名,净室重写
+lyd_0179,跪姿绳索划船,项目自制,自制,净室重写
+lyd_0180,颈后引体向上,项目自制,自制,净室重写
+lyd_0181,颈后高位下拉,项目自制,自制,净室重写
+lyd_0182,高位下拉,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0183,高位下拉（拉至下巴）,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0184,三头绳直立划船,MoveKit,MoveKit 中文名,自写
+lyd_0185,上斜侧卧单臂哑铃侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0186,上斜哑铃前平举,MoveKit,MoveKit 中文名,自写
+lyd_0187,仰卧前平举接直臂上拉,MoveKit,MoveKit 中文名,自写
+lyd_0188,侧倾单臂哑铃侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0189,侧倾单臂绳索侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0190,侧卧单臂哑铃侧平举,MoveKit,MoveKit 中文名,净室重写
+lyd_0191,侧卧哑铃外旋,项目自制,自制（查漏补缺）,自写
+lyd_0192,侧平举转前平举,MoveKit,MoveKit 中文名,自写
+lyd_0193,侧平板支撑侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0194,俯卧上斜哑铃推举,MoveKit,MoveKit 中文名,自写
+lyd_0195,俯卧单臂哑铃反向飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0196,俯卧哑铃反向飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0197,俯卧颈部伸展,MoveKit,MoveKit 中文名,自写
+lyd_0198,俯身哑铃反向飞鸟,MoveKit,MoveKit 中文名,净室重写
+lyd_0199,倒立撑,项目自制,自制,净室重写
+lyd_0200,半跪姿三头绳面拉,MoveKit,MoveKit 中文名,自写
+lyd_0201,单臂哑铃借力推举,项目自制,自制,净室重写
+lyd_0202,单臂哑铃直立划船,MoveKit,MoveKit 中文名,自写
+lyd_0203,单臂哑铃过头行走,项目自制,自制,净室重写
+lyd_0204,单臂器械侧平举,项目自制,自制,净室重写
+lyd_0205,单臂器械推肩,项目自制,自制,净室重写
+lyd_0206,单臂地雷管推举,MoveKit,MoveKit 中文名,净室重写
+lyd_0207,双哑铃过头行走,项目自制,自制,净室重写
+lyd_0208,双手地雷管推举,MoveKit,MoveKit 中文名,净室重写
+lyd_0209,反向蝴蝶机,MoveKit,MoveKit 中文名,净室重写
+lyd_0210,古巴推举,MoveKit,MoveKit 中文名,自写
+lyd_0211,史密斯直立划船,项目自制,自制,净室重写
+lyd_0212,哑铃侧平举,MoveKit,MoveKit 中文名,净室重写
+lyd_0213,哑铃借力推举,MoveKit,MoveKit 中文名,净室重写
+lyd_0214,哑铃前平举,MoveKit,MoveKit 中文名,净室重写
+lyd_0215,哑铃土耳其起立,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0216,哑铃弯举推举,项目自制,自制,净室重写
+lyd_0217,哑铃直立划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0218,哑铃面拉,项目自制,自制,净室重写
+lyd_0219,器械侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0220,器械侧平举（挂片式）,项目自制,自制,净室重写
+lyd_0221,器械推肩,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0222,坐地推举,MoveKit,MoveKit 中文名,自写
+lyd_0223,坐姿三头绳面拉,MoveKit,MoveKit 中文名,自写
+lyd_0224,坐姿单臂史密斯肩推,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0225,坐姿史密斯推举（无靠背）,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0226,坐姿史密斯推举（有靠背）,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0227,坐姿哑铃侧平举,MoveKit,MoveKit 中文名,净室重写
+lyd_0228,坐姿哑铃全程侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0229,坐姿哑铃反向飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0230,坐姿哑铃推肩,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0231,坐姿器械颈前推举,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0232,坐姿杠铃推举,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0233,坐姿颈部侧屈,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0234,屈体俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0235,布拉德福德推举,MoveKit,MoveKit 中文名,自写
+lyd_0236,恶魔推举,MoveKit,MoveKit 中文名,自写
+lyd_0237,曲杆前平举,项目自制,自制,净室重写
+lyd_0238,曲杆直立划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0239,杠铃借力推举,项目自制,自制,净室重写
+lyd_0240,杠铃前平举,MoveKit,MoveKit 中文名,净室重写
+lyd_0241,杠铃后束划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0242,杠铃直立划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0243,直杆面拉,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0244,站姿交替哑铃推肩,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0245,站姿单臂哑铃中立握推肩,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0246,站姿单臂哑铃推肩,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0247,站姿单臂绳索后束划船,MoveKit,MoveKit 中文名,自写
+lyd_0248,站姿哑铃掌心朝内推肩,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0249,站姿哑铃推肩,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0250,站姿哑铃过头静态支撑,MoveKit,MoveKit 中文名,自写
+lyd_0251,站姿杠铃推举,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0252,站姿绳索推肩,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0253,绳索Y字上举,项目自制,自制（查漏补缺）,自写
+lyd_0254,绳索前平举,MoveKit,MoveKit 中文名,净室重写
+lyd_0255,绳索单臂侧平举,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0256,绳索单臂水平侧拉,项目自制,自制,自写（已有草稿）
+lyd_0257,绳索反向飞鸟,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0258,绳索直杆前平举,项目自制,自制,净室重写
+lyd_0259,绳索直立划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0260,绳索肩外旋,MoveKit,MoveKit 中文名,净室重写
+lyd_0261,绳索面拉,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0262,胸部支撑哑铃后束划船,MoveKit,MoveKit 中文名,自写
+lyd_0263,阿诺德推举,MoveKit,MoveKit 中文名,净室重写
+lyd_0264,颈后推举,MoveKit,MoveKit 中文名,净室重写
+lyd_0265,颈部侧屈静力抗阻,项目自制,自制,净室重写
+lyd_0266,JM推举,MoveKit,MoveKit 中文名,自写
+lyd_0267,V形把下压,MoveKit,MoveKit 中文名,净室重写
+lyd_0268,三头绳下压,MoveKit,MoveKit 中文名,自写
+lyd_0269,三头绳锤式弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0270,上斜哑铃弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0271,上斜哑铃锤式弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0272,上斜窄握卧推,项目自制,自制,净室重写
+lyd_0273,下斜仰卧哑铃臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0274,严格哑铃弯举,项目自制,自制,净室重写
+lyd_0275,交叉哑铃锤式弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0276,交替哑铃锤式弯举,MoveKit,MoveKit 中文名,自写
+lyd_0277,仰卧哑铃臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0278,仰卧曲杆臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0279,仰卧杠铃臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0280,低位三头绳颈后臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0281,佐特曼弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0282,俯身单臂绳索臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0283,俯身哑铃臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0284,借力杠铃弯举,项目自制,自制,净室重写
+lyd_0285,六角杠铃农夫行走,MoveKit,MoveKit 中文名,自写
+lyd_0286,凳上臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0287,单臂三头绳下压,MoveKit,MoveKit 中文名,净室重写
+lyd_0288,单臂交叉绳索臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0289,单臂哑铃牧师凳弯举,项目自制,自制,净室重写
+lyd_0290,单臂哑铃颈后臂屈伸,项目自制,自制,净室重写
+lyd_0291,单臂绳索颈后臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0292,双手哑铃颈后臂屈伸,项目自制,自制,净室重写
+lyd_0293,反向平板臂屈伸,项目自制,自制,净室重写
+lyd_0294,史密斯窄握卧推,MoveKit,MoveKit 中文名,自写
+lyd_0295,哑铃交替弯举,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0296,哑铃伸腕,MoveKit,MoveKit 中文名,净室重写
+lyd_0297,哑铃农夫行走,MoveKit,MoveKit 中文名,净室重写
+lyd_0298,哑铃前臂旋前旋后,MoveKit,MoveKit 中文名,自写
+lyd_0299,哑铃反握弯举,项目自制,自制,净室重写
+lyd_0300,哑铃弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0301,哑铃牧师凳弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0302,哑铃窄距卧推,项目自制,自制,净室重写
+lyd_0303,哑铃腕弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0304,哑铃锤式弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0305,哑铃锤式牧师凳弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0306,哑铃集中弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0307,器械三头伸展,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0308,器械二头弯举,项目自制,自制,净室重写
+lyd_0309,坐姿单臂哑铃颈后臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0310,坐姿哑铃弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0311,坐姿哑铃颈后臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0312,坐姿器械牧师凳弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0313,坐姿绳索单臂集中弯举,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0314,坐姿绳索过头弯举,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0315,曲杆反握弯举,项目自制,自制,净室重写
+lyd_0316,曲杆反握牧师凳弯举,MoveKit,MoveKit 中文名,自写
+lyd_0317,曲杆弯举,项目自制,自制,净室重写
+lyd_0318,曲杆牧师凳弯举,MoveKit,MoveKit 中文名,自写
+lyd_0319,曲杆窄握卧推,项目自制,自制,净室重写
+lyd_0320,曲杆窄握弯举,项目自制,自制,净室重写
+lyd_0321,曲杆腕弯举,项目自制,自制,净室重写
+lyd_0322,曲杆蜘蛛弯举,项目自制,自制,净室重写
+lyd_0323,曲杆颈后臂屈伸,项目自制,自制,净室重写
+lyd_0324,杠铃反握弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0325,杠铃宽握弯举,MoveKit,MoveKit 中文名,自写
+lyd_0326,杠铃弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0327,杠铃牧师凳弯举,项目自制,自制,净室重写
+lyd_0328,杠铃窄握卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0329,杠铃窄握弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0330,杠铃腕弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0331,杠铃贴身弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0332,杠铃颈后臂屈伸,项目自制,自制,净室重写
+lyd_0333,泰特推举,MoveKit,MoveKit 中文名,自写
+lyd_0334,直杆下压,MoveKit,MoveKit 中文名,净室重写
+lyd_0335,直臂悬垂,MoveKit,MoveKit 中文名,净室重写
+lyd_0336,直臂支撑,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0337,窄距俯卧撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0338,站姿单臂哑铃弯举,MoveKit,MoveKit 中文名,自写
+lyd_0339,站姿单臂哑铃牧师凳弯举,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0340,站姿单臂哑铃锤式弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0341,站姿哑铃颈后臂屈伸,项目自制,自制,净室重写
+lyd_0342,站姿绳索直杆颈后臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0343,绳索单臂弯举,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0344,绳索单臂牧师凳弯举,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0345,绳索反握三头下压,MoveKit,MoveKit 中文名,自写
+lyd_0346,绳索弯举,项目自制,自制,净室重写
+lyd_0347,绳索横杆弯举,MoveKit,MoveKit 中文名,自写
+lyd_0348,绳索直杆反握弯举,MoveKit,MoveKit 中文名,自写
+lyd_0349,绳索腕弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0350,蜘蛛弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0351,螃蟹式臂屈伸,项目自制,自制,净室重写
+lyd_0352,贝叶斯弯举,MoveKit,MoveKit 中文名,自写
+lyd_0353,负重腕伸肌离心训练,MoveKit,MoveKit 中文名,自写
+lyd_0354,负重腕屈肌离心训练,MoveKit,MoveKit 中文名,自写
+lyd_0355,高位三头绳颈后臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0356,45度罗马椅体侧屈,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0357,RKC平板支撑,MoveKit,MoveKit 中文名,自写
+lyd_0358,V字两头起,MoveKit,MoveKit 中文名,净室重写
+lyd_0359,V字坐,项目自制,自制,净室重写
+lyd_0360,上斜平板支撑,项目自制,自制,净室重写
+lyd_0361,下斜仰卧起坐,MoveKit,MoveKit 中文名,自写
+lyd_0362,下斜卷腹,MoveKit,MoveKit 中文名,净室重写
+lyd_0363,下斜哑铃卷腹,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0364,中空支撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0365,举腿架提膝,MoveKit,MoveKit 中文名,净室重写
+lyd_0366,举腿架直腿举腿,项目自制,自制,净室重写
+lyd_0367,人体旗帜,项目自制,自制,净室重写
+lyd_0368,仰卧交替踢腿,项目自制,自制,净室重写
+lyd_0369,仰卧剪刀腿,项目自制,自制,净室重写
+lyd_0370,仰卧团身收腹,项目自制,自制,净室重写
+lyd_0371,仰卧左右触踝,项目自制,自制,净室重写
+lyd_0372,仰卧直腿举腿,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0373,仰卧起坐,MoveKit,MoveKit 中文名,净室重写
+lyd_0374,奥蒂斯起身,旧库恢复改编,恢复后改名,项目补录，未做逐句溯源
+lyd_0375,下斜凳奥蒂斯起身,项目新增,项目增补命名,项目补录，未做逐句溯源
+lyd_0376,仰卧起坐推举,MoveKit,MoveKit 中文名,自写
+lyd_0377,仰卧雨刷,项目自制,自制,净室重写
+lyd_0378,侧平板支撑抬腿,项目自制,自制,净室重写
+lyd_0379,健腹轮,项目自制,自制,净室重写
+lyd_0380,凳上收腿,项目自制,自制,净室重写
+lyd_0381,凳上空心支撑,项目自制,自制,净室重写
+lyd_0382,单臂平板支撑,项目自制,自制,净室重写
+lyd_0383,卷腹,MoveKit,MoveKit 中文名,净室重写
+lyd_0384,双杠L字支撑,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0385,双杠提膝,MoveKit,MoveKit 中文名,自写
+lyd_0386,反向卷腹,MoveKit,MoveKit 中文名,净室重写
+lyd_0387,反向平板支撑,项目自制,自制,净室重写
+lyd_0388,哑铃仰卧起坐,MoveKit,MoveKit 中文名,自写
+lyd_0389,哑铃体侧屈,MoveKit,MoveKit 中文名,净室重写
+lyd_0390,哑铃侧平板支撑,MoveKit,MoveKit 中文名,自写
+lyd_0391,下斜凳俄罗斯转体,项目新增,项目增补命名,项目补录，未做逐句溯源
+lyd_0392,哑铃手提箱行走,MoveKit,MoveKit 中文名,自写
+lyd_0393,哑铃风车,MoveKit,MoveKit 中文名,净室重写
+lyd_0394,哥本哈根侧抬,项目自制,自制,净室重写
+lyd_0395,器械卷腹,MoveKit,MoveKit 中文名,净室重写
+lyd_0396,器械转体,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0397,四点跪姿胸椎旋转,MoveKit,MoveKit 中文名,自写
+lyd_0398,地面侧卷腹,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0399,对侧卷腹,项目自制,自制,净室重写
+lyd_0400,屈膝哥本哈根侧抬,项目自制,自制,净室重写
+lyd_0401,平板支撑,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0402,平板支撑收膝,项目自制,自制,净室重写
+lyd_0403,悬垂L字支撑,项目自制,自制,净室重写
+lyd_0404,悬垂举腿,MoveKit,MoveKit 中文名,净室重写
+lyd_0405,悬垂举腿触杠,MoveKit,MoveKit 中文名,净室重写
+lyd_0406,悬垂屈体举腿,项目自制,自制,净室重写
+lyd_0407,悬垂提膝,MoveKit,MoveKit 中文名,净室重写
+lyd_0408,杠铃腹轮滚动,项目自制,自制,净室重写
+lyd_0409,死虫式,MoveKit,MoveKit 中文名,净室重写
+lyd_0410,熊爬式支撑,项目自制,自制,净室重写
+lyd_0411,直臂平板支撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0412,站姿绳索卷腹,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0413,绳索伐木式转体（低位斜上拉）,MoveKit,MoveKit 中文名,自写
+lyd_0414,绳索伐木式转体（斜下拉转脚移重心）,MoveKit,MoveKit 中文名,自写
+lyd_0415,绳索伐木式转体（胸前横拉）,MoveKit,MoveKit 中文名,自写
+lyd_0416,绳索伐木式转体（高位斜下拉）,MoveKit,MoveKit 中文名,自写
+lyd_0417,绳索体侧屈,MoveKit,MoveKit 中文名,自写
+lyd_0418,绳索帕洛夫推,MoveKit,MoveKit 中文名,净室重写
+lyd_0419,肘撑侧平板支撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0420,脚踩凳平板支撑,项目自制,自制,净室重写
+lyd_0421,自行车卷腹,MoveKit,MoveKit 中文名,净室重写
+lyd_0422,俄罗斯转体,MoveKit,MoveKit 中文名,净室重写
+lyd_0423,负重双杠直腿举腿,MoveKit,MoveKit 中文名,自写
+lyd_0424,负重死虫式,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0425,跪姿绳索卷腹,MoveKit,MoveKit 中文名,净室重写
+lyd_0426,鸟狗式,MoveKit,MoveKit 中文名,净室重写
+lyd_0427,麦吉尔卷腹,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0428,龙旗,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0429,45度单腿腿举,MoveKit,MoveKit 中文名,自写
+lyd_0430,B字站姿双哑铃硬拉,项目自制,自制,净室重写
+lyd_0431,B字站姿哑铃硬拉,项目自制,自制,净室重写
+lyd_0432,B字站姿哑铃罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0433,B字站姿臀推,MoveKit,MoveKit 中文名,自写
+lyd_0434,交替哑铃前弓步蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0435,交替哑铃高脚杯交叉弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0436,交替杠铃前弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0437,交替自重侧弓步蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0438,侧卧抬腿,项目自制,自制,净室重写
+lyd_0439,侧卧髋内收,项目自制,自制,净室重写
+lyd_0440,俯卧单腿器械腿弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0441,俯卧反向挺身,MoveKit,MoveKit 中文名,自写
+lyd_0442,俯卧腿弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0443,倒蹬,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0444,借力挺,MoveKit,MoveKit 中文名,净室重写
+lyd_0445,停顿深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0446,停顿硬拉,项目自制,自制,净室重写
+lyd_0447,六角杠铃硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0448,冲刺弓步提膝,MoveKit,MoveKit 中文名,自写
+lyd_0449,凳上俯卧哑铃腿弯举,MoveKit,MoveKit 中文名,自写
+lyd_0450,凳上绳索直腿后踢腿,MoveKit,MoveKit 中文名,自写
+lyd_0451,前弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0452,前架杠铃登阶提膝,MoveKit,MoveKit 中文名,自写
+lyd_0453,前脚垫高分腿蹲,MoveKit,MoveKit 中文名,自写
+lyd_0454,北欧挺,MoveKit,MoveKit 中文名,净室重写
+lyd_0455,单腿45度山羊挺身,MoveKit,MoveKit 中文名,自写
+lyd_0456,单腿下阶,MoveKit,MoveKit 中文名,自写
+lyd_0457,单腿哑铃提踵,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0458,单腿哑铃罗马尼亚硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0459,单腿哑铃臀推,MoveKit,MoveKit 中文名,自写
+lyd_0460,单腿箱式深蹲,项目自制,自制,净室重写
+lyd_0461,单腿腿屈伸,项目自制,自制,净室重写
+lyd_0462,单腿臀推,MoveKit,MoveKit 中文名,净室重写
+lyd_0463,单腿臀桥,MoveKit,MoveKit 中文名,净室重写
+lyd_0464,单腿跨步跳,MoveKit,MoveKit 中文名,自写
+lyd_0465,单腿跳,MoveKit,MoveKit 中文名,自写
+lyd_0466,单臂哑铃抓举,MoveKit,MoveKit 中文名,自写
+lyd_0467,单臂哑铃摆荡,项目自制,自制,净室重写
+lyd_0468,单臂哑铃翻铃推举,MoveKit,MoveKit 中文名,净室重写
+lyd_0469,原地纵跳,MoveKit,MoveKit 中文名,自写
+lyd_0470,双脚提踵转单脚落地,MoveKit,MoveKit 中文名,自写
+lyd_0471,反向北欧挺,项目自制,自制,净室重写
+lyd_0472,反向哈克深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0473,反向桌式挺髋,项目自制,自制,净室重写
+lyd_0474,史密斯保加利亚分腿蹲,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0475,史密斯分腿蹲,项目自制,自制,净室重写
+lyd_0476,史密斯前蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0477,史密斯后撤弓步蹲,项目自制,自制,净室重写
+lyd_0478,史密斯提踵,MoveKit,MoveKit 中文名,净室重写
+lyd_0479,史密斯早安式,项目自制,自制,净室重写
+lyd_0480,史密斯深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0481,史密斯相扑罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0482,史密斯罗马尼亚硬拉,项目自制,自制,净室重写
+lyd_0483,史密斯臀推,项目自制,自制,净室重写
+lyd_0484,哈克机提踵,项目自制,自制,净室重写
+lyd_0485,哑铃交叉罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0486,哑铃侧弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0487,哑铃保加利亚分腿蹲,MoveKit,MoveKit 中文名,自写
+lyd_0488,哑铃俯卧撑划船接深蹲翻铃推举,MoveKit,MoveKit 中文名,自写
+lyd_0489,哑铃分腿蹲,项目自制,自制,净室重写
+lyd_0490,哑铃前蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0491,哑铃前蹲（节奏）,MoveKit,MoveKit 中文名,自写
+lyd_0492,哑铃后撤弓步蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0493,哑铃哥萨克深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0494,哑铃手枪深蹲,项目自制,自制,净室重写
+lyd_0495,哑铃提脚尖,MoveKit,MoveKit 中文名,自写
+lyd_0496,哑铃提踵,项目自制,自制,净室重写
+lyd_0497,哑铃早安式,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0498,哑铃深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0499,哑铃深蹲推举,MoveKit,MoveKit 中文名,自写
+lyd_0500,哑铃登阶（低箱）,MoveKit,MoveKit 中文名,自写
+lyd_0501,哑铃登阶（高箱）,MoveKit,MoveKit 中文名,自写
+lyd_0502,哑铃直腿硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0503,哑铃相扑深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0504,哑铃硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0505,哑铃罗马尼亚硬拉,项目自制,自制,净室重写
+lyd_0506,哑铃臀推,项目自制,自制,净室重写
+lyd_0507,哑铃行进弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0508,哑铃过头深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0509,哑铃速度罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0510,哑铃高脚杯保加利亚分腿蹲,MoveKit,MoveKit 中文名,自写
+lyd_0511,哑铃高脚杯分腿蹲,MoveKit,MoveKit 中文名,自写
+lyd_0512,哑铃高脚杯前弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0513,哑铃高脚杯后撤弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0514,哑铃高脚杯深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0515,器械哈克深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0516,悍马机深蹲（V字深蹲）,项目新增,项目增补命名,项目补录，未做逐句溯源
+lyd_0517,器械罗马尼亚硬拉,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0518,器械臀推,MoveKit,MoveKit 中文名,自写
+lyd_0519,器械臀推（挂片式）,项目自制,自制,净室重写
+lyd_0520,器械跪姿腿弯举,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0521,器械驴式提踵,项目自制,自制,净室重写
+lyd_0522,器械高脚杯西斯深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0523,四点跪姿屈膝伸髋,MoveKit,MoveKit 中文名,自写
+lyd_0524,四点跪姿屈膝髋外展,MoveKit,MoveKit 中文名,净室重写
+lyd_0525,地雷管深蹲,项目自制,自制（查漏补缺）,自写
+lyd_0526,地面俯卧哑铃腿弯举,MoveKit,MoveKit 中文名,自写
+lyd_0527,坐姿单腿腿举,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0528,坐姿哑铃提踵,MoveKit,MoveKit 中文名,净室重写
+lyd_0529,坐姿器械提踵,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0530,坐姿器械提踵（顶端停顿）,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0531,坐姿器械髋内收,MoveKit,MoveKit 中文名,净室重写
+lyd_0532,坐姿器械髋外展,MoveKit,MoveKit 中文名,净室重写
+lyd_0533,坐姿腿举,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0534,坐姿腿弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0535,垫脚跟哑铃4字臀推,MoveKit,MoveKit 中文名,自写
+lyd_0536,垫脚跟哑铃前蹲,MoveKit,MoveKit 中文名,自写
+lyd_0537,垫脚跟杠铃深蹲,项目自制,自制,净室重写
+lyd_0538,垫高哑铃罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0539,垫高杠铃罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0540,垫高硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0541,安全杠深蹲,项目自制,自制（查漏补缺）,自写
+lyd_0542,宽站距倒蹬,项目自制,自制,净室重写
+lyd_0543,屈膝比目鱼肌提踵,MoveKit,MoveKit 中文名,自写
+lyd_0544,弓步跳,项目自制,自制,净室重写
+lyd_0545,弹力带杠铃颈后深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0546,弹踝跳,MoveKit,MoveKit 中文名,自写
+lyd_0547,快速下落缓冲,MoveKit,MoveKit 中文名,自写
+lyd_0548,悬垂抓举,MoveKit,MoveKit 中文名,净室重写
+lyd_0549,悬垂翻,MoveKit,MoveKit 中文名,净室重写
+lyd_0550,悬垂高翻,MoveKit,MoveKit 中文名,净室重写
+lyd_0551,手枪深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0552,抓举握硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0553,挂片式腿屈伸,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0554,提脚尖,MoveKit,MoveKit 中文名,自写
+lyd_0555,收腹跳,MoveKit,MoveKit 中文名,自写
+lyd_0556,曲杆罗马尼亚硬拉,项目自制,自制,净室重写
+lyd_0557,杠铃保加利亚分腿蹲,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0558,杠铃保加利亚分腿蹲（后脚垫低箱）,MoveKit,MoveKit 中文名,自写
+lyd_0559,杠铃分腿蹲,MoveKit,MoveKit 中文名,自写
+lyd_0560,杠铃前弓步蹲,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0561,杠铃前蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0562,杠铃后撤弓步蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0563,杠铃哈克深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0564,杠铃实力抓,MoveKit,MoveKit 中文名,净室重写
+lyd_0565,杠铃抓举,MoveKit,MoveKit 中文名,净室重写
+lyd_0566,杠铃挺举,MoveKit,MoveKit 中文名,净室重写
+lyd_0567,杠铃早安式,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0568,杠铃架上硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0569,杠铃深蹲,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0570,杠铃深蹲推举,MoveKit,MoveKit 中文名,净室重写
+lyd_0571,杠铃直腿硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0572,杠铃硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0573,杠铃站姿提踵,项目自制,自制,净室重写
+lyd_0574,杠铃箱式深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0575,杠铃罗马尼亚硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0576,杠铃翻铃推举,MoveKit,MoveKit 中文名,自写
+lyd_0577,杠铃臀推,MoveKit,MoveKit 中文名,净室重写
+lyd_0578,杠铃臀桥,MoveKit,MoveKit 中文名,净室重写
+lyd_0579,杠铃行进弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0580,杠铃过头深蹲,项目自制,自制,净室重写
+lyd_0581,杠铃高抓,MoveKit,MoveKit 中文名,自写
+lyd_0582,杠铃高翻,项目自制,自制,净室重写
+lyd_0583,水平腿举提踵,MoveKit,MoveKit 中文名,自写
+lyd_0584,泽奇深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0585,深蹲小幅弹动,项目自制,自制,净室重写
+lyd_0586,深蹲接提踵,MoveKit,MoveKit 中文名,自写
+lyd_0587,深蹲跳,MoveKit,MoveKit 中文名,净室重写
+lyd_0588,滑冰跳,MoveKit,MoveKit 中文名,自写
+lyd_0589,相扑硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0590,离心北欧挺,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0591,离心提踵,MoveKit,MoveKit 中文名,自写
+lyd_0592,窄站距倒蹬,项目自制,自制,净室重写
+lyd_0593,立定跳远,MoveKit,MoveKit 中文名,自写
+lyd_0594,站姿单腿双哑铃提踵,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0595,站姿器械提踵,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0596,站姿绳索髋外展（绳索经身前）,MoveKit,MoveKit 中文名,自写
+lyd_0597,站姿绳索髋外展（脚跟引导）,MoveKit,MoveKit 中文名,自写
+lyd_0598,站姿自重髋外展,MoveKit,MoveKit 中文名,净室重写
+lyd_0599,箭步挺,MoveKit,MoveKit 中文名,净室重写
+lyd_0600,绳索后踢腿,MoveKit,MoveKit 中文名,净室重写
+lyd_0601,绳索罗马尼亚硬拉,项目自制,自制（查漏补缺）,自写
+lyd_0602,绳索胯下拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0603,绳索髋内收,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0604,脚垫高哑铃臀推,MoveKit,MoveKit 中文名,自写
+lyd_0605,脚垫高哑铃臀桥,MoveKit,MoveKit 中文名,自写
+lyd_0606,腰带深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0607,腿举提踵,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0608,腿屈伸,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0609,膝下悬垂高翻,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0610,臀桥,MoveKit,MoveKit 中文名,净室重写
+lyd_0611,臀腿抬升,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0612,自重交替后撤弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0613,自重低箱登阶,MoveKit,MoveKit 中文名,自写
+lyd_0614,自重保加利亚分腿蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0615,自重分腿蹲,项目自制,自制,净室重写
+lyd_0616,自重前脚垫高后撤弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0617,自重单腿罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0618,自重后撤弓步蹲,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0619,自重哥萨克深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0620,自重弓步蹲,项目自制,自制,净室重写
+lyd_0621,自重提踵,项目自制,自制,净室重写
+lyd_0622,自重早安式,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0623,自重深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0624,自重深蹲到站立,MoveKit,MoveKit 中文名,自写
+lyd_0625,自重登阶提膝,MoveKit,MoveKit 中文名,净室重写
+lyd_0626,自重硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0627,自重箱式深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0628,自重驴式提踵,MoveKit,MoveKit 中文名,净室重写
+lyd_0629,虾式深蹲,项目自制,自制,净室重写
+lyd_0630,蚌式开合,项目自制,自制,净室重写
+lyd_0631,行进弓步蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0632,行进弓步蹲转体,MoveKit,MoveKit 中文名,自写
+lyd_0633,西斯深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0634,跨步跳,MoveKit,MoveKit 中文名,自写
+lyd_0635,跪姿后踢腿,项目自制,自制,净室重写
+lyd_0636,跪姿器械后踢腿,MoveKit,MoveKit 中文名,自写
+lyd_0637,跳箱,MoveKit,MoveKit 中文名,净室重写
+lyd_0638,辅助手枪深蹲,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0639,钟摆深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0640,青蛙臀桥,MoveKit,MoveKit 中文名,自写
+lyd_0641,靠墙静蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0642,颈后杠铃登阶提膝,MoveKit,MoveKit 中文名,自写
+lyd_0643,髋铰链练习,MoveKit,MoveKit 中文名,自写
+lyd_0644,高脚位倒蹬,项目自制,自制,净室重写
+lyd_0645,开合跳,MoveKit,MoveKit 中文名,净室重写
+lyd_0646,波比跳,MoveKit,MoveKit 中文名,净室重写
+lyd_0647,立卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0648,上斜壶铃卧推,MoveKit,MoveKit 中文名,自写
+lyd_0649,健身球俯卧撑（手撑球）,项目自制,自制,净室重写
+lyd_0650,健身球俯卧撑（脚在球上）,项目自制,自制,净室重写
+lyd_0651,单腿悬挂带推胸,MoveKit,MoveKit 中文名,自写
+lyd_0652,单臂壶铃地板卧推,项目自制,自制,净室重写
+lyd_0653,单臂壶铃臀桥地板推,项目自制,自制,净室重写
+lyd_0654,单臂悬挂带推胸,MoveKit,MoveKit 中文名,自写
+lyd_0655,双壶铃地板卧推,MoveKit,MoveKit 中文名,净室重写
+lyd_0656,吊环俯卧撑,项目自制,自制,净室重写
+lyd_0657,吊环直臂支撑,项目自制,自制,净室重写
+lyd_0658,吊环臂屈伸,项目自制,自制,净室重写
+lyd_0659,壶铃卧推,MoveKit,MoveKit 中文名,自写
+lyd_0660,壶铃斯文德推胸,项目自制,自制,净室重写
+lyd_0661,壶铃爆发式俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0662,弹力带俯卧撑,项目自制,自制,净室重写
+lyd_0663,弹力带辅助臂屈伸,项目自制,自制（查漏补缺）,自写
+lyd_0664,悬挂带原子俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0665,悬挂带推胸,MoveKit,MoveKit 中文名,净室重写
+lyd_0666,悬挂带时钟推胸,MoveKit,MoveKit 中文名,自写
+lyd_0667,悬挂带飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0668,杠铃片斯文德推胸,项目自制,自制,净室重写
+lyd_0669,脚垫高悬挂带俯卧撑,MoveKit,MoveKit 中文名,自写
+lyd_0670,药球胸前推,项目自制,自制（查漏补缺）,自写
+lyd_0671,药球过头掷墙,MoveKit,MoveKit 中文名,自写
+lyd_0672,俯身双壶铃划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0673,凳上背伸保持,项目自制,自制,净室重写
+lyd_0674,单臂壶铃划船（前臂撑腿）,MoveKit,MoveKit 中文名,自写
+lyd_0675,单臂壶铃划船（单手撑凳）,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0676,单臂悬挂带划船,MoveKit,MoveKit 中文名,自写
+lyd_0677,单臂悬挂带旋转划船,MoveKit,MoveKit 中文名,自写
+lyd_0678,吊环双力臂,项目自制,自制,净室重写
+lyd_0679,吊环反向划船,项目自制,自制,净室重写
+lyd_0680,吊环直臂悬垂,项目自制,自制,净室重写
+lyd_0681,地面壶铃直臂上拉,项目自制,自制,净室重写
+lyd_0682,坐姿弹力带高位下拉,MoveKit,MoveKit 中文名,自写
+lyd_0683,壶铃大猩猩划船,MoveKit,MoveKit 中文名,自写
+lyd_0684,壶铃平板支撑划船,MoveKit,MoveKit 中文名,自写
+lyd_0685,壶铃直臂上拉,项目自制,自制,净室重写
+lyd_0686,壶铃耸肩,MoveKit,MoveKit 中文名,净室重写
+lyd_0687,弹力带划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0688,弹力带直臂下压,MoveKit,MoveKit 中文名,自写
+lyd_0689,弹力带耸肩,MoveKit,MoveKit 中文名,自写
+lyd_0690,弹力带辅助引体向上,MoveKit,MoveKit 中文名,净室重写
+lyd_0691,悬挂带划船,MoveKit,MoveKit 中文名,净室重写
+lyd_0692,悬挂带反向划船,MoveKit,MoveKit 中文名,自写
+lyd_0693,拉雪橇,MoveKit,MoveKit 中文名,自写
+lyd_0694,杠铃片直臂上拉,项目自制,自制,净室重写
+lyd_0695,爬绳,项目自制,自制,净室重写
+lyd_0696,站姿弹力带直臂下拉,MoveKit,MoveKit 中文名,自写
+lyd_0697,背包划船,MoveKit,MoveKit 中文名,自写
+lyd_0698,胸托壶铃划船,项目自制,自制,净室重写
+lyd_0699,跪姿弹力带高位下拉,MoveKit,MoveKit 中文名,自写
+lyd_0700,门框毛巾划船,MoveKit,MoveKit 中文名,自写
+lyd_0701,雪橇拉绳,项目自制,自制,净室重写
+lyd_0702,仰卧负重颈部屈曲,MoveKit,MoveKit 中文名,自写
+lyd_0703,倒立保持,项目自制,自制,净室重写
+lyd_0704,单侧壶铃后撤弓步推举,项目自制,自制,净室重写
+lyd_0705,单臂壶铃倒握推举,项目自制,自制,净室重写
+lyd_0706,单臂壶铃借力推举,项目自制,自制,净室重写
+lyd_0707,单臂壶铃推举,项目自制,自制,净室重写
+lyd_0708,单臂壶铃过头行走,项目自制,自制,净室重写
+lyd_0709,单臂弹力带侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0710,双壶铃借力推举,项目自制,自制,净室重写
+lyd_0711,双壶铃后束划船,项目自制,自制,净室重写
+lyd_0712,双壶铃过头行走,项目自制,自制,净室重写
+lyd_0713,吊环面拉,项目自制,自制,净室重写
+lyd_0714,地雷管单臂过头保持,项目自制,自制,净室重写
+lyd_0715,坐姿壶铃推举,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0716,壶铃倒握保持,项目自制,自制,净室重写
+lyd_0717,壶铃借力推举,MoveKit,MoveKit 中文名,自写
+lyd_0718,壶铃前平举,MoveKit,MoveKit 中文名,自写
+lyd_0719,壶铃前架保持,项目自制,自制,净室重写
+lyd_0720,壶铃弓步推举,项目自制,自制,净室重写
+lyd_0721,壶铃相扑高拉,项目自制,自制,净室重写
+lyd_0722,壶铃过头保持,项目自制,自制,净室重写
+lyd_0723,弹力带侧平举,MoveKit,MoveKit 中文名,自写
+lyd_0724,弹力带拉开,项目自制,自制,净室重写
+lyd_0725,弹力带肩外旋,MoveKit,MoveKit 中文名,净室重写
+lyd_0726,弹力带高位面拉,MoveKit,MoveKit 中文名,自写
+lyd_0727,悬挂带I字上举,MoveKit,MoveKit 中文名,自写
+lyd_0728,悬挂带T字飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0729,悬挂带W字飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0730,悬挂带Y字上举,MoveKit,MoveKit 中文名,净室重写
+lyd_0731,悬挂带倒立肩推,MoveKit,MoveKit 中文名,自写
+lyd_0732,悬挂带分臂飞鸟,MoveKit,MoveKit 中文名,自写
+lyd_0733,悬挂带稻草人式肩外旋,MoveKit,MoveKit 中文名,自写
+lyd_0734,悬挂带面拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0735,收下巴保持,项目自制,自制,净室重写
+lyd_0736,杠铃片前平举,MoveKit,MoveKit 中文名,自写
+lyd_0737,相扑硬拉高拉,项目自制,自制（查漏补缺）,自写
+lyd_0738,站姿单臂壶铃推举,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0739,站姿双壶铃推举,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0740,站姿弹力带推肩,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0741,仰卧悬挂带二头弯举,MoveKit,MoveKit 中文名,自写
+lyd_0742,俯身弹力带臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0743,凳上臂屈伸保持,项目自制,自制,净室重写
+lyd_0744,单手杠铃片握持,MoveKit,MoveKit 中文名,净室重写
+lyd_0745,单臂壶铃弯举,项目自制,自制,净室重写
+lyd_0746,单臂壶铃臂屈伸后踢,项目自制,自制,净室重写
+lyd_0747,单臂悬挂带二头弯举,MoveKit,MoveKit 中文名,自写
+lyd_0748,卷腕器卷绳,MoveKit,MoveKit 中文名,净室重写
+lyd_0749,双壶铃弯举,项目自制,自制,净室重写
+lyd_0750,双杠臂屈伸保持,项目自制,自制,净室重写
+lyd_0751,壶铃仰卧臂屈伸,项目自制,自制,净室重写
+lyd_0752,壶铃农夫行走,MoveKit,MoveKit 中文名,净室重写
+lyd_0753,壶铃反握腕弯举,项目自制,自制,净室重写
+lyd_0754,壶铃弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0755,壶铃弯举静态保持,项目自制,自制,净室重写
+lyd_0756,壶铃窄握地板卧推,项目自制,自制,净室重写
+lyd_0757,壶铃腕弯举,项目自制,自制,净室重写
+lyd_0758,壶铃锤式弯举,项目自制,自制,净室重写
+lyd_0759,壶铃集中弯举,项目自制,自制,净室重写
+lyd_0760,壶铃颈后臂屈伸,项目自制,自制,净室重写
+lyd_0761,壶铃高脚杯弯举,MoveKit,MoveKit 中文名,自写
+lyd_0762,弹力带弯举,MoveKit,MoveKit 中文名,自写
+lyd_0763,悬挂带二头弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0764,悬挂带反握弯举,MoveKit,MoveKit 中文名,自写
+lyd_0765,毛巾悬垂,MoveKit,MoveKit 中文名,自写
+lyd_0766,毛巾等长弯举,MoveKit,MoveKit 中文名,自写
+lyd_0767,站姿悬挂带臂屈伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0768,背包弯举,MoveKit,MoveKit 中文名,自写
+lyd_0769,跪姿悬挂带臂屈伸,MoveKit,MoveKit 中文名,自写
+lyd_0770,仰卧举腿悬停,项目自制,自制,净室重写
+lyd_0771,侧平板抬腿保持,项目自制,自制,净室重写
+lyd_0772,健身球屈体收腹,项目自制,自制,净室重写
+lyd_0773,健身球收膝,项目自制,自制,净室重写
+lyd_0774,反向桌式保持,项目自制,自制,净室重写
+lyd_0775,吊环L字支撑,项目自制,自制,净室重写
+lyd_0776,吊环平板支撑,项目自制,自制,净室重写
+lyd_0777,壶铃土耳其起立（全程直臂）,MoveKit,MoveKit 中文名,自写
+lyd_0778,壶铃土耳其起立（还原后屈肘收铃）,MoveKit,MoveKit 中文名,净室重写
+lyd_0779,壶铃手提箱行走,MoveKit,MoveKit 中文名,净室重写
+lyd_0780,壶铃风车,MoveKit,MoveKit 中文名,净室重写
+lyd_0781,大锤砸轮胎,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0782,平板支撑交替触肩,项目自制,自制（查漏补缺）,自写
+lyd_0783,开书式胸椎旋转,MoveKit,MoveKit 中文名,自写
+lyd_0784,开书式胸椎旋转（双手朝镜头起始）,MoveKit,MoveKit 中文名,自写
+lyd_0785,弹力带伐木式转体,MoveKit,MoveKit 中文名,自写
+lyd_0786,弹力带帕洛夫推,MoveKit,MoveKit 中文名,净室重写
+lyd_0787,悬垂团身保持,项目自制,自制,净室重写
+lyd_0788,悬挂带侧平板支撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0789,悬挂带屈体,MoveKit,MoveKit 中文名,自写
+lyd_0790,悬挂带抗阻转体,MoveKit,MoveKit 中文名,自写
+lyd_0791,悬挂带收膝,MoveKit,MoveKit 中文名,自写
+lyd_0792,悬挂带直臂平板支撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0793,悬挂带锯式平板支撑,MoveKit,MoveKit 中文名,自写
+lyd_0794,杠铃泽奇抱杠保持,项目自制,自制,净室重写
+lyd_0795,滑盘锯式平板支撑,MoveKit,MoveKit 中文名,自写
+lyd_0796,空心摇,项目自制,自制（查漏补缺）,自写
+lyd_0797,药球下砸,项目自制,自制,净室重写
+lyd_0798,药球侧向抛掷,项目自制,自制,净室重写
+lyd_0799,负重靠墙卷腹,项目自制,自制,净室重写
+lyd_0800,跪姿悬挂带展腹,MoveKit,MoveKit 中文名,自写
+lyd_0801,鸟狗式保持,项目自制,自制,净室重写
+lyd_0802,B字站姿壶铃硬拉,项目自制,自制,净室重写
+lyd_0803,交替壶铃交叉弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0804,侧卧髋内收保持,项目自制,自制,净室重写
+lyd_0805,侧向跨栏跳,项目自制,自制（查漏补缺）,自写
+lyd_0806,俯卧弹力带腿弯举,MoveKit,MoveKit 中文名,自写
+lyd_0807,健身球腿弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0808,健身球臀桥,项目自制,自制,净室重写
+lyd_0809,健身球靠墙深蹲,项目自制,自制,净室重写
+lyd_0810,分腿蹲等长保持,MoveKit,MoveKit 中文名,净室重写
+lyd_0811,单腿硬拉保持,项目自制,自制,净室重写
+lyd_0812,单腿臀桥保持,项目自制,自制,净室重写
+lyd_0813,单臂壶铃前架深蹲,项目自制,自制,净室重写
+lyd_0814,单臂壶铃单腿罗马尼亚硬拉,项目自制,自制,净室重写
+lyd_0815,单臂壶铃摆荡,项目自制,自制,净室重写
+lyd_0816,双壶铃分腿挺举,项目自制,自制,净室重写
+lyd_0817,双壶铃挺举,项目自制,自制,净室重写
+lyd_0818,双壶铃摆荡抓举,项目自制,自制,净室重写
+lyd_0819,双壶铃翻铃,项目自制,自制,净室重写
+lyd_0820,双壶铃翻铃推举,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0821,双壶铃静止翻铃,项目自制,自制,净室重写
+lyd_0822,哑铃悬垂翻,项目自制,自制（查漏补缺）,自写
+lyd_0823,哥本哈根平板支撑,MoveKit,MoveKit 中文名,净室重写
+lyd_0824,垫高单腿壶铃罗马尼亚硬拉,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0825,墙球,MoveKit,MoveKit 中文名,净室重写
+lyd_0826,壶铃保加利亚分腿蹲,项目自制,自制,净室重写
+lyd_0827,壶铃勾脚尖,项目自制,自制,净室重写
+lyd_0828,壶铃单腿硬拉,项目自制,自制,净室重写
+lyd_0829,壶铃单臂抓举,项目自制,自制（查漏补缺）,自写
+lyd_0830,壶铃单臂翻铃,项目自制,自制（查漏补缺）,自写
+lyd_0831,壶铃后撤弓步蹲,项目自制,自制,净室重写
+lyd_0832,壶铃手枪深蹲,项目自制,自制,净室重写
+lyd_0833,壶铃提踵,MoveKit,MoveKit 中文名,自写
+lyd_0834,壶铃摆荡,MoveKit,MoveKit 中文名,净室重写
+lyd_0835,壶铃摆荡翻铃,项目自制,自制,净室重写
+lyd_0836,壶铃深蹲推举,MoveKit,MoveKit 中文名,自写
+lyd_0837,壶铃相扑硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0838,壶铃硬拉,项目自制,自制,净室重写
+lyd_0839,壶铃罗马尼亚硬拉,MoveKit,MoveKit 中文名,自写
+lyd_0840,壶铃臀推,MoveKit,MoveKit 中文名,净室重写
+lyd_0841,壶铃行进弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0842,壶铃转体弓步蹲,项目自制,自制,净室重写
+lyd_0843,壶铃高脚杯弓步蹲,项目自制,自制,净室重写
+lyd_0844,壶铃高脚杯深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0845,壶铃高脚杯深蹲（底部撑膝后起身）,MoveKit,MoveKit 中文名,自写
+lyd_0846,壶铃高脚杯深蹲（底部撑膝左右移髋）,MoveKit,MoveKit 中文名,自写
+lyd_0847,弹力带侧向走,项目自制,自制,净室重写
+lyd_0848,弹力带坐姿髋外展,项目自制,自制,净室重写
+lyd_0849,弹力带怪兽走,MoveKit,MoveKit 中文名,自写
+lyd_0850,弹力带早安式,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0851,弹力带末端伸膝,项目自制,自制,净室重写
+lyd_0852,弹力带消防栓式,项目自制,自制,净室重写
+lyd_0853,弹力带深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0854,弹力带相扑走,项目自制,自制,净室重写
+lyd_0855,弹力带离心提脚尖,MoveKit,MoveKit 中文名,自写
+lyd_0856,弹力带站姿腿弯举,项目自制,自制,净室重写
+lyd_0857,弹力带站姿髋内收,项目自制,自制,净室重写
+lyd_0858,弹力带罗马尼亚硬拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0859,弹力带胯下拉,MoveKit,MoveKit 中文名,净室重写
+lyd_0860,弹力带臀推,项目自制,自制,净室重写
+lyd_0861,弹力带臀桥,MoveKit,MoveKit 中文名,净室重写
+lyd_0862,弹力带蚌式开合,MoveKit,MoveKit 中文名,净室重写
+lyd_0863,弹力带跪姿臀推,项目自制,自制,净室重写
+lyd_0864,悬挂带交叉平衡弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0865,悬挂带弓步蹲,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_0866,悬挂带手枪深蹲,项目自制,自制,净室重写
+lyd_0867,悬挂带波比跳,MoveKit,MoveKit 中文名,自写
+lyd_0868,悬挂带深蹲,MoveKit,MoveKit 中文名,净室重写
+lyd_0869,悬挂带深蹲划船,MoveKit,MoveKit 中文名,自写
+lyd_0870,悬挂带腿弯举,MoveKit,MoveKit 中文名,净室重写
+lyd_0871,悬挂带臀桥,MoveKit,MoveKit 中文名,自写
+lyd_0872,悬挂带辅助侧弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0873,悬挂带辅助单腿深蹲,MoveKit,MoveKit 中文名,自写
+lyd_0874,悬挂带辅助单腿髋铰链,MoveKit,MoveKit 中文名,自写
+lyd_0875,悬挂带辅助后撤弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0876,悬挂带辅助深蹲跳,MoveKit,MoveKit 中文名,自写
+lyd_0877,悬挂带辅助髋铰链,MoveKit,MoveKit 中文名,自写
+lyd_0878,扶杆辅助壶铃保加利亚分腿蹲,MoveKit,MoveKit 中文名,自写
+lyd_0879,推雪橇,MoveKit,MoveKit 中文名,净室重写
+lyd_0880,提踵保持,项目自制,自制,净室重写
+lyd_0881,杠铃泽奇深蹲保持,项目自制,自制,净室重写
+lyd_0882,杠铃深蹲静态保持,项目自制,自制,净室重写
+lyd_0883,杠铃片前弓步蹲,MoveKit,MoveKit 中文名,自写
+lyd_0884,毛巾滑行腿弯举,MoveKit,MoveKit 中文名,自写
+lyd_0885,沙袋搬运,项目自制,自制,净室重写
+lyd_0886,深蹲底部保持,项目自制,自制,净室重写
+lyd_0887,深蹲静态保持,项目自制,自制,净室重写
+lyd_0888,单腿滑盘腿弯举,MoveKit,MoveKit 中文名,自写
+lyd_0889,站姿弹力带髋外展,MoveKit,MoveKit 中文名,净室重写
+lyd_0890,翻轮胎,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0891,自重站姿腿弯举,exercises-dataset,我们重新命名,改写原数据集（MIT）
+lyd_0892,蚌式开合保持,项目自制,自制,净室重写
+lyd_0893,跪姿滑盘髋内收,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0894,跳深,项目自制,自制（查漏补缺）,自写
+lyd_0895,高翻提拉,项目自制,自制（查漏补缺）,自写
+lyd_0896,战绳双臂下砸,项目自制,自制,净室重写
+lyd_0897,悬挂带胸部拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0898,爆发式俯卧撑测试,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0899,仰卧抱膝拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0900,仰卧泡沫轴胸椎伸展,MoveKit,MoveKit 中文名,自写
+lyd_0901,仰卧肩屈,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0902,哑铃杰斐逊卷曲,MoveKit,MoveKit 中文名,净室重写
+lyd_0903,坐姿肩胛后缩,MoveKit,MoveKit 中文名,自写
+lyd_0904,坐姿胸椎伸展,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0905,壶铃杰斐逊卷曲,MoveKit,MoveKit 中文名,自写
+lyd_0906,婴儿式,项目自制,自制（查漏补缺）,自写
+lyd_0907,弓式,项目自制,自制,净室重写
+lyd_0908,普拉提天鹅式,项目自制,自制（查漏补缺）,自写
+lyd_0909,普拉提游泳式,项目自制,自制（查漏补缺）,自写
+lyd_0910,杠铃杰斐逊卷曲,MoveKit,MoveKit 中文名,自写
+lyd_0911,泡沫轴放松上背,项目自制,自制（查漏补缺）,自写
+lyd_0912,泡沫轴放松背阔肌,项目自制,自制（查漏补缺）,自写
+lyd_0913,猫牛式,MoveKit,MoveKit 中文名,净室重写
+lyd_0914,站姿上背部拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0915,站姿背阔肌侧拉,项目自制,自制（查漏补缺）,自写
+lyd_0916,脊柱伸展,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0917,自重杰斐逊卷曲,MoveKit,MoveKit 中文名,自写
+lyd_0918,蝗虫式,项目自制,自制,净室重写
+lyd_0919,三腿下犬式,项目自制,自制,净室重写
+lyd_0920,下犬式转上犬式,项目自制,自制,净室重写
+lyd_0921,下犬式转平板,项目自制,自制,净室重写
+lyd_0922,侧卧肩内旋拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0923,哑铃绕头,MoveKit,MoveKit 中文名,自写
+lyd_0924,坐姿收下巴,MoveKit,MoveKit 中文名,自写
+lyd_0925,壶铃绕头,MoveKit,MoveKit 中文名,净室重写
+lyd_0926,弹力带转肩,MoveKit,MoveKit 中文名,自写
+lyd_0927,手臂绕环,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0928,斜方肌上束拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0929,横臂肩后侧拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0930,海豚式,项目自制,自制,净室重写
+lyd_0931,站姿扶墙开肩拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0932,肩袖耐力测试,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0933,训练棍转肩,MoveKit,MoveKit 中文名,自写
+lyd_0934,靠墙天使,项目自制,自制（查漏补缺）,自写
+lyd_0935,乌鸦式,项目自制,自制,净室重写
+lyd_0936,坐姿腕伸肌拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0937,坐姿腕屈肌拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0938,过头肱三头肌拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0939,上犬式,项目自制,自制（查漏补缺）,自写
+lyd_0940,下犬式提膝,项目自制,自制,净室重写
+lyd_0941,下犬式收膝,项目自制,自制,净室重写
+lyd_0942,仰卧脊柱扭转,项目自制,自制（查漏补缺）,自写
+lyd_0943,健身球腹部拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0944,半月式,项目自制,自制,净室重写
+lyd_0945,坐姿骨盆倾斜,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0946,悬挂带登山跑,MoveKit,MoveKit 中文名,自写
+lyd_0947,扭转幻椅式,项目自制,自制,净室重写
+lyd_0948,扭转新月式,项目自制,自制,净室重写
+lyd_0949,拜日式A,项目自制,自制（查漏补缺）,自写
+lyd_0950,普拉提V字卷起,项目自制,自制（查漏补缺）,自写
+lyd_0951,普拉提侧弯,项目自制,自制,净室重写
+lyd_0952,普拉提单腿画圈,项目自制,自制（查漏补缺）,自写
+lyd_0953,普拉提卷起,项目自制,自制（查漏补缺）,自写
+lyd_0954,普拉提双腿伸展,项目自制,自制（查漏补缺）,自写
+lyd_0955,普拉提反向拉腿,项目自制,自制,净室重写
+lyd_0956,普拉提正向拉腿,项目自制,自制,净室重写
+lyd_0957,普拉提百次拍击,项目自制,自制（查漏补缺）,自写
+lyd_0958,普拉提翻滚,项目自制,自制,净室重写
+lyd_0959,登山跑,MoveKit,MoveKit 中文名,净室重写
+lyd_0960,眼镜蛇式腹部拉伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0961,站姿侧屈腹部拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0962,站姿过头腹部拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0963,美人鱼式,MoveKit,MoveKit 中文名,自写
+lyd_0964,肩倒立,项目自制,自制,净室重写
+lyd_0965,胸椎桥,项目自制,自制,净室重写
+lyd_0966,船式,项目自制,自制,净室重写
+lyd_0967,骆驼式,项目自制,自制（查漏补缺）,自写
+lyd_0968,髋关节绕环,MoveKit,MoveKit 中文名,自写
+lyd_0969,90/90髋转换,MoveKit,MoveKit 中文名,自写
+lyd_0970,三角式,项目自制,自制（查漏补缺）,自写
+lyd_0971,下犬式,项目自制,自制（查漏补缺）,自写
+lyd_0972,下阶平衡,MoveKit,MoveKit 中文名,自写
+lyd_0973,世界上最伟大的拉伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0974,仰卧4字拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0975,仰卧腘绳肌拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0976,伸髋测试,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0977,侧弓步内收肌拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0978,侧角伸展式,项目自制,自制,净室重写
+lyd_0979,前后脚直线站立,项目自制,自制,净室重写
+lyd_0980,半跪姿悬挂带髋屈肌拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0981,半跪姿髋屈肌摇摆拉伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0982,单腿平衡触地,MoveKit,MoveKit 中文名,自写
+lyd_0983,单腿站立平衡,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0984,哑铃登阶单腿平衡,项目自制,自制,净室重写
+lyd_0985,坐姿分腿内收肌拉伸,MoveKit,MoveKit 中文名,净室重写
+lyd_0986,坐姿踝关节绕环,MoveKit,MoveKit 中文名,自写
+lyd_0987,坐姿髋旋转,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_0988,壶铃登阶单腿平衡,项目自制,自制,净室重写
+lyd_0989,尺蠖爬,项目自制,自制,净室重写
+lyd_0990,屈膝比目鱼肌拉伸,项目自制,自制（查漏补缺）,自写
+lyd_0991,幻椅式,项目自制,自制,净室重写
+lyd_0992,弹力带踝背屈松动,MoveKit,MoveKit 中文名,自写
+lyd_0993,快乐婴儿式,项目自制,自制（查漏补缺）,自写
+lyd_0994,悬挂带冲刺起跑,MoveKit,MoveKit 中文名,自写
+lyd_0995,悬挂带腘绳肌拉伸,MoveKit,MoveKit 中文名,自写
+lyd_0996,战士一式,项目自制,自制,净室重写
+lyd_0997,战士三式,项目自制,自制,净室重写
+lyd_0998,战士二式,项目自制,自制,净室重写
+lyd_0999,扶墙前后摆腿（侧视）,MoveKit,MoveKit 中文名,净室重写
+lyd_1000,扶墙前后摆腿（正面斜视）,MoveKit,MoveKit 中文名,自写
+lyd_1001,扶墙单腿站立,项目自制,自制,净室重写
+lyd_1002,扶墙小腿拉伸,项目自制,自制（查漏补缺）,自写
+lyd_1003,新月式弓步,项目自制,自制,净室重写
+lyd_1004,普拉提跪姿侧踢腿,项目自制,自制,净室重写
+lyd_1005,树式,项目自制,自制,净室重写
+lyd_1006,沙发拉伸,项目自制,自制（查漏补缺）,自写
+lyd_1007,泡沫轴放松大腿内侧,项目自制,自制（查漏补缺）,自写
+lyd_1008,泡沫轴放松大腿外侧,项目自制,自制（查漏补缺）,自写
+lyd_1009,泡沫轴放松小腿,项目自制,自制（查漏补缺）,自写
+lyd_1010,泡沫轴放松股四头肌,项目自制,自制（查漏补缺）,自写
+lyd_1011,泡沫轴放松腘绳肌,项目自制,自制（查漏补缺）,自写
+lyd_1012,泡沫轴放松臀部,项目自制,自制（查漏补缺）,自写
+lyd_1013,登阶单腿平衡,项目自制,自制,净室重写
+lyd_1014,站姿股四头肌拉伸,项目自制,自制（查漏补缺）,自写
+lyd_1015,站姿腘绳肌拉伸,项目自制,自制（查漏补缺）,自写
+lyd_1016,筋膜球放松足底,项目自制,自制（查漏补缺）,自写
+lyd_1017,罗马尼亚硬拉腘绳肌扫地拉伸,MoveKit,MoveKit 中文名,自写
+lyd_1018,脚跟贴脚尖直线走,项目自制,自制,净室重写
+lyd_1019,脚跟走与脚尖走,MoveKit,MoveKit 中文名,自写
+lyd_1020,膝关节屈伸活动度练习,MoveKit,MoveKit 中文名,自写
+lyd_1021,膝触墙测试,MoveKit,MoveKit 中文名（已本土化）,自写
+lyd_1022,舞王式,项目自制,自制,净室重写
+lyd_1023,蜘蛛侠拉伸,MoveKit,MoveKit 中文名,自写
+lyd_1024,蝴蝶式拉伸,项目自制,自制（查漏补缺）,自写
+lyd_1025,行进抱膝,MoveKit,MoveKit 中文名,自写
+lyd_1026,计时侧跳测试,MoveKit,MoveKit 中文名,自写
+lyd_1027,跪姿髋屈肌拉伸,项目自制,自制（查漏补缺）,自写
+lyd_1028,青蛙趴前后摇摆,MoveKit,MoveKit 中文名,净室重写
+lyd_1029,鸽子式拉伸,项目自制,自制（查漏补缺）,自写
+lyd_1030,鹰式,项目自制,自制,净室重写
+lyd_1031,仰泳,MoveKit,MoveKit 中文名,自写
+lyd_1032,健走,项目自制,自制,净室重写
+lyd_1033,划船机冲刺,MoveKit,MoveKit 中文名,自写
+lyd_1034,划船机稳态训练,MoveKit,MoveKit 中文名,净室重写
+lyd_1035,划船机间歇训练,MoveKit,MoveKit 中文名,自写
+lyd_1036,双摇跳绳,项目自制,自制（查漏补缺）,自写
+lyd_1037,后踢腿跑,项目自制,自制,净室重写
+lyd_1038,垂直攀爬机,MoveKit,MoveKit 中文名,自写
+lyd_1039,室内骑行,MoveKit,MoveKit 中文名（已本土化）,净室重写
+lyd_1040,弧线滑步机,MoveKit,MoveKit 中文名,自写
+lyd_1041,徒步,MoveKit,MoveKit 中文名,自写
+lyd_1042,战绳波浪,MoveKit,MoveKit 中文名,净室重写
+lyd_1043,户外骑行,项目自制,自制,净室重写
+lyd_1044,折返跑,项目自制,自制（查漏补缺）,自写
+lyd_1045,椭圆机,MoveKit,MoveKit 中文名,净室重写
+lyd_1046,游泳冲刺间歇训练,MoveKit,MoveKit 中文名,自写
+lyd_1047,游泳划手练习,MoveKit,MoveKit 中文名,自写
+lyd_1048,游泳打腿练习,MoveKit,MoveKit 中文名,自写
+lyd_1049,滑雪机,MoveKit,MoveKit 中文名,净室重写
+lyd_1050,熊爬,MoveKit,MoveKit 中文名,净室重写
+lyd_1051,爬楼机,MoveKit,MoveKit 中文名,净室重写
+lyd_1052,稳态骑行,MoveKit,MoveKit 中文名,自写
+lyd_1053,空击,MoveKit,MoveKit 中文名,自写
+lyd_1054,绳梯敏捷步,项目自制,自制（查漏补缺）,自写
+lyd_1055,自由泳,MoveKit,MoveKit 中文名,自写
+lyd_1056,节奏跑,MoveKit,MoveKit 中文名,自写
+lyd_1057,蛙泳,MoveKit,MoveKit 中文名,自写
+lyd_1058,蝶泳,MoveKit,MoveKit 中文名,自写
+lyd_1059,跑后放松慢跑,MoveKit,MoveKit 中文名,自写
+lyd_1060,跑步,MoveKit,MoveKit 中文名,净室重写
+lyd_1061,跑步机坡度走,MoveKit,MoveKit 中文名,净室重写
+lyd_1062,跑步机跑步,MoveKit,MoveKit 中文名,净室重写
+lyd_1063,跳绳,MoveKit,MoveKit 中文名,净室重写
+lyd_1064,长距离跑,MoveKit,MoveKit 中文名,自写
+lyd_1065,间歇跑,MoveKit,MoveKit 中文名,自写
+lyd_1066,风阻单车,MoveKit,MoveKit 中文名,净室重写
+lyd_1067,骑行冲刺,MoveKit,MoveKit 中文名,自写
+lyd_1068,骑行放松,MoveKit,MoveKit 中文名,自写
+lyd_1069,骑行热身,MoveKit,MoveKit 中文名,自写
+lyd_1070,骑行爬坡重复训练,MoveKit,MoveKit 中文名,自写
+lyd_1071,骑行间歇训练,MoveKit,MoveKit 中文名,自写
+lyd_1072,高抬腿跑,MoveKit,MoveKit 中文名,净室重写

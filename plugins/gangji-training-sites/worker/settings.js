@@ -83,18 +83,13 @@ function querySettings(name,args,backup,now) {
     const gym = activeGym(settings,args.gymId);
     const keys = changeExerciseIndex(backup);
     const item = changeResolve(args,keys,'key');
-    const blocked = new Set([...(settings?.excluded ?? []),...(args.exclude ?? [])].map(keys.keyOf));
+    const blocked = new Set([...(settings?.excluded ?? []),...(args.exclude ?? [])]);
     const allowed = gymIndex.filter(gym);
     const custom = format.customExercises(backup).map(ex=>({...ex,custom:true}));
-    const source = format.catalogFor(backup, catalog, catalogV1);
-    stats.setAliases(source.legacy);
-    // The Android scorer looks up the source in the candidate array. Include just
-    // this retired entry, which it excludes by key, never the whole history table.
-    const past = source.retired?.find(ex=>ex.k===item.key);
     const items = stats.recommendReplacements(item.key,{
-      catalog:[...source.exercises,...custom,...(past ? [past] : [])],history:backup?.history ?? [],now,
-      allow:ex=>!blocked.has(ex.k) && allowed({...ex,k:catalog.legacy[ex.k] ?? ex.k}),limit:args.limit ?? 8,
-    }).map(({key,ex,reason})=>({key,name:ex.n,equipment:ex.e,reason,favorite:settings?.favorites?.some(id => keys.keyOf(id) === key) ?? false}));
+      catalog:[...catalog.exercises,...custom],history:backup?.history ?? [],now,
+      allow:ex=>!blocked.has(ex.k) && allowed(ex),limit:args.limit ?? 8,
+    }).map(({key,ex,reason})=>({key,name:ex.n,equipment:ex.e,reason,favorite:settings?.favorites?.includes(key) ?? false}));
     return {filteredByGym:!!gym,items};
   }
   const s = sharedSettings(backup);
@@ -103,10 +98,9 @@ function querySettings(name,args,backup,now) {
     return {gymId:id,rack:s['rack_'+id] ?? defaultRack,usingDefaults:!s['rack_'+id]};
   }
   if (args.section==='customExercises') return page((backup.personal.customExercises ?? []).filter(e=>!args.key || e.k===args.key));
-  const ids = changeExerciseIndex(backup);
   if (args.section==='exercisePrefs') return page(Object.entries(backup.personal.exercisePrefs ?? {})
-    .filter(([key])=>!args.key || ids.keyOf(args.key)===ids.keyOf(key)).map(([key,value])=>({key:ids.keyOf(key),...value})));
-  if (['favorites','excluded'].includes(args.section)) return page([...new Set((s[args.section] ?? []).map(ids.keyOf))]);
+    .filter(([key])=>!args.key || args.key===key).map(([key,value])=>({key,...value})));
+  if (['favorites','excluded'].includes(args.section)) return page([...new Set(s[args.section] ?? [])]);
   const value = s[args.section] ?? null;
   return Array.isArray(value) ? page(value) : {[args.section]:value};
 }
@@ -142,8 +136,7 @@ function buildSetting(name,args,backup,pending,now,index) {
       return change('custom',entry,k,old);
     }
     case 'set_exercise_preferences': {
-      const requested = exercise();
-      const key = prefs.has(requested) ? requested : [...prefs.keys()].find(k => index.keyOf(k) === requested) ?? requested;
+      const key = exercise();
       const old = prefs.get(key);
       if (args.reset && (args.load || args.splitSides!==undefined)) changeBad('reset','重置和设置不能同时进行。');
       if (!args.reset && !args.load && args.splitSides===undefined) changeBad('设置','请指定计重或拆分方式。');
@@ -154,7 +147,7 @@ function buildSetting(name,args,backup,pending,now,index) {
       return change('exercisePref',Object.keys(value).length ? value : null,key,old);
     }
     case 'set_exercise_list': {
-      const key = exercise(), list = new Set((s[args.list] ?? []).map(index.keyOf));
+      const key = exercise(), list = new Set(s[args.list] ?? []);
       if (args.enabled) list.add(key); else list.delete(key);
       return change(args.list,[...list]);
     }

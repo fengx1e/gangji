@@ -15,20 +15,11 @@ window.GangjiMotionVariants = (() => {
 
   function create(keys, index, manifest = readManifest()) {
     const entries = new Map();
-    // R4 files are immutable. Resolve the physical filename only at the media boundary.
-    const aliases = window.LEGACY_EXERCISE_KEYS || {};
-    const canonical = k => Object.hasOwn(aliases,k) ? aliases[k] : k;
-    const files = new Map();
-    for (const raw of keys) {
-      if (!/^[a-z][a-z0-9_-]{0,63}$/.test(raw)) continue;
-      const id = canonical(raw);
-      if (!files.has(id) || id === raw) files.set(id,raw);
-    }
-    const has = key => files.has(canonical(key));
+    const files = new Set([...keys].filter(key => /^lyd_[0-9]{4,}$/.test(key)));
+    const has = key => files.has(key);
     if (index && manifest?.version === 1 && manifest.items && typeof manifest.items === 'object') {
-      for (const [raw, item] of Object.entries(manifest.items)) {
-        const key = canonical(raw);
-        if (files.get(key) !== raw || !item) continue;
+      for (const [key, item] of Object.entries(manifest.items)) {
+        if (!files.has(key) || !item) continue;
         const {station, primary, alternative} = item;
         // A stale manifest must never broaden a restricted equipment route.
         if (!kinds.includes(primary) || !kinds.includes(alternative) || primary === alternative) continue;
@@ -39,7 +30,6 @@ window.GangjiMotionVariants = (() => {
     }
 
     function select(key, gym) {
-      key = canonical(key);
       const pair = entries.get(key);
       if (!pair) return '';
       const type = gym?.equipment?.includes(pair.station) && gym.loading?.[pair.station];
@@ -50,7 +40,7 @@ window.GangjiMotionVariants = (() => {
       if (!files.has(key)) return '';
       const pair = entries.get(key);
       const dir = pair && type === pair.alternative ? pair.alternative + '/' : '';
-      return 'motions/' + dir + files.get(key) + '.webp';
+      return 'motions/' + dir + key + '.webp';
     }
 
     function controls(key, gym) {

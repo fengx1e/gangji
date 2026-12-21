@@ -348,7 +348,7 @@
     const ex = ctx.resolveEx(page.key);
     const last = h.points[h.points.length - 1];
     const name = nameOf(page.key, last && last.detail && h.records && h.records.name);
-    const note = (personal().notes || {})[S.storedKey(personal().notes, page.key)] || '';
+    const note = (personal().notes || {})[page.key] || '';
     let html = header(name) + '<div class="scroll-pane"><div class="page-pad ins-page">' +
       '<section class="card ins-ex-hero">' + ctx.gifHtml(page.key, 'gif-md') + '<div class="ins-ex-meta">' +
       (ex ? '<span>' + esc(ex.p + ' · ' + ex.e) + '</span>' : '') +
@@ -1528,7 +1528,7 @@
         return;
       }
       case 'insNote': {
-        const key = S.storedKey(personal().notes, ds.key);
+        const key = ds.key;
         ctx.editNote(key, personal().notes?.[key] || '');
         return;
       }

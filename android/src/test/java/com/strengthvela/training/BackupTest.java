@@ -14,14 +14,23 @@ import static org.junit.Assert.*;
 public class BackupTest {
     private static final long START = 1_800_000_000_000L;
 
-    @Test public void earlierIdsDoNotDuplicatePlansOrLoseSessionLinks() throws Exception {
+    @Test public void rejectUnconvertedTemplateBeforeImport() throws Exception {
+        JSONObject plan = LegacyFixture.defaultTemplate();
+        plan.getJSONArray("moves").getJSONObject(0).put("key", "barbell-bench-press");
+        JSONObject file = Wire.object("format", Backup.FORMAT, "version", 2,
+                "templates", new JSONArray().put(plan));
+        assertThrows(IllegalArgumentException.class, () -> Backup.read(file, new HashSet<>(), new JSONArray()));
+    }
+
+    @Test public void migratedIdsDoNotDuplicatePlansOrLoseSessionLinks() throws Exception {
         JSONObject current = Templates.parse(LegacyFixture.defaultTemplate(), false);
         current.put("id", 42);
         current.getJSONArray("moves").getJSONObject(0).put("key", "lyd_0060");
-        for (String key : new String[]{"ex_0025", "barbell-bench-press", "lyd_0060"}) {
+        for (int version : new int[]{1, 2}) {
+            String key = "lyd_0060";
             JSONObject old = new JSONObject(current.toString()).put("ref", 9);
             old.getJSONArray("moves").getJSONObject(0).put("key", key);
-            JSONObject file = Wire.object("format", Backup.FORMAT, "version", key.equals("ex_0025") ? 1 : 2,
+            JSONObject file = Wire.object("format", Backup.FORMAT, "version", version,
                     "templates", new JSONArray().put(old));
             Backup.Restore restored = Backup.read(file, new HashSet<>(), new JSONArray().put(current));
             assertEquals(0, restored.templates().size());
@@ -145,13 +154,13 @@ public class BackupTest {
     @Test public void v2RoundTripPreservesMetaDistanceAndPrefsAndReadsV1() throws Exception {
         Workout w = new Workout();
         w.start(LegacyFixture.defaultTemplate(), START);
-        String longKey = "single-leg-dumbbell-romanian-deadlift-elevated";
+        String longKey = "cx_aabbccddaabbccddaabbccddaabbccdd";
         assertEquals("ok", w.structure(Wire.object("action", "addMove", "key", longKey, "name", "跑步",
                 "log", "distance_time", "sides", "both", "load", "none", "weight", 0, "reps", 1800, "distance", 5000, "sets", 1)));
         w.end(START + 3_600_000L, true);
 
         JSONArray plans = new JSONArray().put(Templates.parse(w.template().put("name", "综合"), false));
-        JSONObject personal = Wire.object("name", "A", "exercisePrefs", Wire.object("ex_0294", Wire.object("load", "total")));
+        JSONObject personal = Wire.object("name", "A", "exercisePrefs", Wire.object("lyd_0300", Wire.object("load", "total")));
         JSONObject file = Backup.build(Wire.object("version", "0.5.0"), plans, List.of(w), personal, START);
         assertEquals(2, file.getInt("version"));
 
@@ -164,21 +173,21 @@ public class BackupTest {
         assertEquals("distance_time", run.getString("log"));
         assertEquals(1800, run.getJSONArray("sets").getJSONArray(0).getInt(2));
         assertEquals(5000, restored.distanceOf(run.getJSONArray("sets").getJSONArray(0).getInt(0)));
-        assertEquals("total", fresh.personal().getJSONObject("exercisePrefs").getJSONObject("ex_0294").getString("load"));
+        assertEquals("total", fresh.personal().getJSONObject("exercisePrefs").getJSONObject("lyd_0300").getString("load"));
 
         // Rejects version > 2
         assertThrows(IllegalArgumentException.class, () -> Backup.read(Wire.object("format", "gangji-backup", "version", 3),
                 new HashSet<>(), new JSONArray()));
 
         // PersonalData.mergeExercisePrefs merges missing valid prefs without overwriting existing
-        JSONObject mine = Wire.object("ex_0294", Wire.object("load", "per_hand"));
+        JSONObject mine = Wire.object("lyd_0300", Wire.object("load", "per_hand"));
         JSONObject incoming = Wire.object(
-                "ex_0294", Wire.object("load", "total"),
+                "lyd_0300", Wire.object("load", "total"),
                 longKey, Wire.object("load", "one", "splitSides", true),
                 "../bad", Wire.object("load", "total"),
                 "ex_9999", Wire.object("load", "bogus"));
         assertEquals(1, PersonalData.mergeExercisePrefs(mine, incoming));
-        assertEquals("per_hand", mine.getJSONObject("ex_0294").getString("load"));
+        assertEquals("per_hand", mine.getJSONObject("lyd_0300").getString("load"));
         assertEquals("one", mine.getJSONObject(longKey).getString("load"));
         assertTrue(mine.getJSONObject(longKey).getBoolean("splitSides"));
     }

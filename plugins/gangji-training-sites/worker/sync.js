@@ -2,6 +2,7 @@ const MAX_COMPRESSED = 8 * 1024 * 1024;
 const MAX_JSON = 32 * 1024 * 1024;
 
 const syncErrors = {
+  migration_required: [422, '请先在本地转换旧动作编号，再同步新版备份。'],
   invalid_backup: [400, '备份格式无效或无法读取。'],
   unauthorized: [401, '上传密钥无效或已作废。'],
   stale: [409, '服务器已有更新的快照。'],
@@ -93,6 +94,7 @@ async function parseUpload(request) {
   const gzip = new Blob(chunks);
   const backup = await decodeSnapshot(gzip.stream());
   validateSnapshot(backup, request.headers.get('X-Gangji-Exported-At'));
+  if (format.hasForeignIds(backup)) throw new SyncError('migration_required');
   return { backup, compressed: new Uint8Array(await gzip.arrayBuffer()) };
 }
 

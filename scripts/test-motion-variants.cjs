@@ -89,7 +89,7 @@ async function checkPairs(page, variants, host, files) {
 }
 
 async function checkDragAndFallback(page, variants, host, shots, files) {
-  const key = await page.evaluate(()=>LEGACY_EXERCISE_KEYS['machine-pec-fly'])
+  const key = 'lyd_0074'
   if (!variants.items[files[key]]) return
   const {station, primary, alternative} = variants.items[files[key]]
   await page.setViewportSize({width:344,height:742})

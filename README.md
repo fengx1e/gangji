@@ -149,7 +149,7 @@ Android 手机与小米表沿用原包名、签名、备份和计划码。手机
 
 在 [GitHub Releases](https://github.com/fengx1e/gangji/releases) 查看已发布的 APK 与 RPK。手机通过文件管理器安装 APK，也可以用 ADB 执行 `adb install -r <APK>`。手表沿用之前成功的表盘自定义工具安装 RPK，保留小米运动健康中的原绑定。Watch 0.4.0 起改为**单一通用 RPK**（本地构建产物为 `StrengthVela-<版本>-watch.rpk`），通过 `device.getInfo()` 运行时自动适配圆表（S4/S3/S5）、宽方表（Redmi Watch 6）、窄方手环（手环 9 Pro）和窄条跑道屏手环（手环 9/10），无需按型号挑选安装包。手表点选动作需要手机 0.3.2 或更新、手表 0.3.2 或更新，旧手机会拒绝这一操作，其余功能两端混用仍可工作。组类型、RPE 和备注只保存在手机。0.3.2 在协议 v2 上新增了 `select` 事件和 hello 的 `pending` 字段，协议版本号不变。0.1.x 是早期协议的历史包，使用它时请在两端选对应版本。
 
-内置动图与动作总表按同一套编号匹配。旧动作编号仅供历史记录和计划兼容，不能指定动图。应用不会读取旧数字 GIF 或从 ZIP 导入图库。
+内置动图与动作总表共用来硬的编号。打包使用已换号的动图目录。导入含旧编号的备份前先[离线转换](docs/exercise-ids.md)，覆盖安装和合并恢复均不会重写手机已有会话。
 
 自行构建时，可解压同一版本的鸿蒙 DevEco 工程，将环境变量 `LAIYINGDE_MOTION_ASSETS` 设为解压后的 `entry/src/main/resources/rawfile/phone` 绝对路径。目录应包含 `motions/index.json` 和配套 WebP。Android 和鸿蒙均使用这个变量。
 

@@ -31,7 +31,7 @@ GangjiTools.register(T=>{
   }
   function recommendations(key,data){
     const gym=GangjiGyms.current(model().personal);
-    const planned=new Set((model().templates||[]).flatMap(p=>(p.moves||[]).map(g=>stats.canonicalKey(g.key))));
+    const planned=new Set((model().templates||[]).flatMap(p=>(p.moves||[]).map(g=>g.key)));
     return GangjiLoad.related(ctx.list(),key,GangjiGyms.filter(gym),data.used,new Set(prefs().favorites||[]),planned);
   }
   function exercise(r){

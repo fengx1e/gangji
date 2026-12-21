@@ -12,7 +12,7 @@ const list = window.EXERCISE_LIST;
 const byKey = key => list.find(ex => ex.k === key);
 
 test('press and squat preserve the target and name lower-weight helpers in priority order', () => {
-  const bench = byKey(window.LEGACY_EXERCISE_KEYS.ex_0025);
+  const bench = byKey('lyd_0060');
   assert.deepEqual(rows(bench), [['主练', ['胸大肌']], ['辅助', ['三角肌', '肱三头肌']]]);
   assert.ok(matches(bench, '肱三头肌'));
   assert.deepEqual(rows(byKey('lyd_0569')), [['主练', ['股四头肌']], ['辅助', ['臀肌', '腘绳肌']]]);
@@ -34,8 +34,8 @@ test('cardio, recovery and unclassified entries do not invent strength roles', (
   }
 });
 
-test('the catalog and retired entries never show duplicate or empty labels', () => {
-  for (const ex of [...list, ...window.RETIRED_EXERCISES]) {
+test('current entries never show duplicate or empty labels', () => {
+  for (const ex of list) {
     const labels = rows(ex);
     const names = labels.flatMap(([, muscles]) => muscles);
     assert.equal(names[0], ex.t, ex.k);
@@ -59,7 +59,7 @@ test('chest emphasis follows the movement, including opposite lyd_0025 and bench
       assert.ok(!matches(ex, opposite), key);
     }
   }
-  assert.ok(matches(byKey(window.LEGACY_EXERCISE_KEYS.ex_0047), '胸大肌上部'));
+  assert.ok(matches(byKey('lyd_0011'), '胸大肌上部'));
   assert.ok(matches(byKey('lyd_0018'), '下胸肌'));
 });
 

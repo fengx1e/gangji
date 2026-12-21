@@ -9,7 +9,7 @@ const source = name => readFileSync(new URL('../../main/assets/'+name+'.js',impo
 runInNewContext(source('catalog'),{window});
 const active = new Map(window.EXERCISE_LIST.map(x=>[x.k,x]));
 
-test('active catalog, replacement targets and legacy aliases remain unambiguous',()=>{
+test('active catalog, replacement targets use only current IDs',()=>{
   assert.equal(active.size,window.EXERCISE_LIST.length);
   for(const x of active.values()){
     assert.match(x.k,/^[a-z][a-z0-9_-]{0,63}$/);
@@ -19,11 +19,8 @@ test('active catalog, replacement targets and legacy aliases remain unambiguous'
       assert.notEqual(x.k,k);
     }
   }
-  for(const [alias,k] of Object.entries(window.LEGACY_EXERCISE_KEYS)){
-    assert.ok(active.has(k),alias);
-    assert.ok(!active.has(alias)||alias===k,alias);
-  }
-  for(const x of window.RETIRED_EXERCISES)assert.equal(active.has(x.k),false);
+  assert.equal(window.LEGACY_EXERCISE_KEYS,undefined);
+  assert.equal(window.RETIRED_EXERCISES,undefined);
 });
 
 test('mobile course library and independent watch use current IDs and names',()=>{
@@ -71,10 +68,9 @@ test('mobile course library and independent watch use current IDs and names',()=
 });
 
 test('restored exercises keep their own history IDs and their instructions in the picker',()=>{
-  for(const [old,key,name] of [['ex_0641','lyd_0374','奥蒂斯起身'],['ex_0007','lyd_0112','交替高位下拉']]){
+  for(const [key,name] of [['lyd_0374','奥蒂斯起身'],['lyd_0112','交替高位下拉']]){
     const row=active.get(key);
     assert.equal(row?.n,name);
-    assert.equal(window.LEGACY_EXERCISE_KEYS[old],key);
     assert.ok(row.s.length>=3 && row.tp.length>=2,key);
     assert.ok(row.al.every(k=>active.has(k)),key);
   }
@@ -84,14 +80,12 @@ test('restored exercises keep their own history IDs and their instructions in th
   assert.equal(active.get('lyd_0247').sd,'single');
 });
 
-test('machine chest press and seated dips stay separate and inner chest press remains history-only',()=>{
+test('machine chest press and seated dips stay separate without a third entry',()=>{
   assert.equal(active.get('lyd_0044').n,'器械推胸');
   assert.equal(active.get('lyd_0047').n,'坐姿器械臂屈伸');
-  assert.equal(window.LEGACY_EXERCISE_KEYS.ex_1451,'lyd_0047');
-  for(const k of ['ex_0576','ex_0577'])assert.equal(window.LEGACY_EXERCISE_KEYS[k],'lyd_0044');
+  assert.equal(active.get('lyd_0047').p,'手臂');
+  assert.equal(active.get('lyd_0044').p,'胸部');
   assert.equal(active.has('ex_1301'),false);
-  assert.equal(window.LEGACY_EXERCISE_KEYS.ex_1301,undefined);
-  assert.equal(window.RETIRED_EXERCISES.find(x=>x.k==='ex_1301').n,'器械内侧胸推');
 });
 
 test('motion audit labels match the demonstrated variants without losing old searches',()=>{
@@ -152,10 +146,6 @@ test('floor and decline variations preserve the old forms and history keys',()=>
     assert.match(row.s.join(''),/下斜凳.*滚垫/);
     assert.equal(row.p,'核心');
   }
-  for(const key of ['ex_0845','ex_0846','ex_2371','dumbbell-russian-twist','gj_0210']){
-    assert.equal(window.LEGACY_EXERCISE_KEYS[key],'lyd_0422');
-  }
-  assert.equal(window.LEGACY_EXERCISE_KEYS.ex_0832,'lyd_0383');
   for(const key of ['lyd_0375','lyd_0391','lyd_0362','lyd_0383','lyd_0422','lyd_0374']){
     const ex=active.get(key);
     assert.deepEqual([ex.lt,ex.ld,ex.w],['bw_reps','added',0],key);
