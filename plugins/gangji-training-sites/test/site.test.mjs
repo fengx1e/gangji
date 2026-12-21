@@ -9,7 +9,7 @@ import worker from '../dist/server/index.js';
 const origin = 'https://gangji.example';
 const siteOwner = 'synthetic-owner';
 const now = Date.parse('2026-01-01T12:00:00+08:00');
-const migration = ['0000_sync.sql', '0001_changes.sql']
+const migration = ['0000_sync.sql', '0001_changes.sql', '0002_delivery.sql']
   .map(name => readFileSync(new URL('../drizzle/' + name, import.meta.url), 'utf8')).join('\n');
 const overview = 'get_overview';
 
@@ -161,10 +161,10 @@ test('only the pinned owner signs into MCP and key management; bypass-only reque
   const page = await request(env, '/manage/sync', { headers: { 'oai-authenticated-user-id': siteOwner } });
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const { result } = await (await rpc(env, 'tools/list')).json();
-  assert.equal(result.tools.length, 18);
+  assert.equal(result.tools.length, 23);
   const readOnly = result.tools.filter(tool => tool.annotations.readOnlyHint).map(tool => tool.name);
   assert.deepEqual(readOnly, ['get_overview', 'list_workouts', 'get_workout', 'get_exercise_history', 'get_period_stats',
-    'get_body_records', 'search_exercises', 'list_templates', 'list_changes']);
+    'get_body_records', 'search_exercises', 'list_templates', 'list_changes', 'get_sync_status', 'preview_changes']);
   assert.equal((await rpc(env, 'tools/call', { name: 'add_workout', arguments: {} }, 'synthetic-other-user')).status, 401);
 });
 
@@ -481,4 +481,59 @@ test('protect advanced plans on legacy phones', async t => {
   data.app.planRevision = 1;
   assert.equal((await sync(env,'PUT',key,data)).status, 200);
   assert.equal((await tool(env,'save_template',edit)).status, 'pending');
+});
+
+async function modern(t, modify = () => {}) {
+  const env = database(t), key = await issue(env);
+  t.mock.method(Date,'now',() => now);
+  const data = structuredClone(sample);
+  data.version = 2;
+  data.app = {planRevision:2,code:60,version:'test'};
+  modify(data);
+  assert.equal((await sync(env,'PUT',key,data)).status,200);
+  return {env,key,data};
+}
+
+test('multi-day plans preview and commit once, round-trip targets, reject stale proposals',async t => {
+  const {env,key,data} = await modern(t);
+  assert.equal((await tool(env,'get_sync_status')).planRevision,2);
+  const target = {min:5,max:8,effort:8.5,pct:80,rest:120};
+  const cycle = {since:now,weeks:[{name:'基础',load:100,rpe:8},{name:'减量',load:65,sets:-1}]};
+  const exercises = [{key:'ex_0025',rule:'double:2.5:2:10',sets:[{weightKg:50,reps:6,target}]}];
+  const batch = {changes:['A','B'].map(name => ({save_template:{name,cycle,exercises}}))};
+  const preview = await tool(env,'preview_changes',batch);
+  assert.equal(preview.preview.length,2);
+  assert.equal((await tool(env,'list_changes')).changes.length,0);
+  const commit = {...batch,previewId:preview.previewId,confirmed:true};
+  assert.equal((await toolError(env,'commit_changes',{...commit,confirmed:false})).code,'INVALID_ARGUMENTS');
+  assert.equal((await toolError(env,'commit_changes',{...commit,changes:batch.changes.slice(1)})).code,'STALE_PREVIEW');
+  assert.equal((await tool(env,'commit_changes',commit)).changes.length,2);
+  assert.equal((await toolError(env,'commit_changes',commit)).code,'STALE_PREVIEW');
+  const pulled = (await (await changes(env,key)).json()).changes;
+  assert.deepEqual(pulled.map(op => op.name),['A','B']);
+  assert.deepEqual(pulled[0].moves[0].sets[0],[0,500,6,0,'',0,'',target]);
+  data.templates = pulled;
+  await sync(env,'PUT',key,data);
+  const [a] = (await tool(env,'list_templates')).templates;
+  assert.deepEqual(a.cycle,cycle);
+  assert.deepEqual(a.exercises[0].sets[0].target,target);
+  assert.equal(a.exercises[0].rule,exercises[0].rule);
+  for (const rule of ['linear:0.1:2:10','double:2:3:40'])
+    assert.equal((await toolError(env,'save_template',{name:'A',exercises:[{...exercises[0],rule}]})).code,'INVALID_ARGUMENTS');
+  target.effort = 8.1;
+  assert.equal((await toolError(env,'preview_changes',batch)).code,'INVALID_ARGUMENTS');
+});
+
+test('cancel before delivery only, retry delivery, request phone undo once',async t => {
+  const {env,key} = await modern(t);
+  const note = {key:'ex_0025',text:'测试'};
+  const first = await tool(env,'set_exercise_note',note);
+  assert.equal((await tool(env,'cancel_pending_change',{id:first.id,confirmed:true})).status,'cancelled');
+  const {id} = await tool(env,'set_exercise_note',note);
+  for (let i=0;i<2;i++) assert.deepEqual((await (await changes(env,key)).json()).changes.map(row=>row.id),[id]);
+  assert.equal((await toolError(env,'cancel_pending_change',{id,confirmed:true})).code,'NOT_CANCELLABLE');
+  await changes(env,key,'POST',{results:[{id,status:'applied'}]});
+  await tool(env,'undo_change',{id,confirmed:true});
+  assert.equal((await toolError(env,'undo_change',{id,confirmed:true})).code,'INVALID_ARGUMENTS');
+  assert.equal((await (await changes(env,key)).json()).changes[0].targetId,id);
 });
