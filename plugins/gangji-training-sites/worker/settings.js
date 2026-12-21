@@ -86,9 +86,10 @@ function querySettings(name,args,backup,now) {
     const blocked = new Set([...(settings?.excluded ?? []),...(args.exclude ?? [])].map(keys.keyOf));
     const allowed = gymIndex.filter(gym);
     const custom = (backup?.personal?.customExercises ?? []).map(ex=>({...ex,custom:true}));
-    stats.setAliases(backup?.version===2 ? catalog.legacy : {});
+    const source = keys.v2 ? catalog : catalogV1;
+    stats.setAliases(keys.v2 ? catalog.legacy : {});
     const items = stats.recommendReplacements(item.key,{
-      catalog:[...catalog.exercises,...custom],history:backup?.history ?? [],now,
+      catalog:[...source.exercises,...custom],history:backup?.history ?? [],now,
       allow:ex=>!blocked.has(ex.k) && allowed(ex),limit:args.limit ?? 8,
     }).map(({key,ex,reason})=>({key,name:ex.n,equipment:ex.e,reason,favorite:settings?.favorites?.includes(key) ?? false}));
     return {filteredByGym:!!gym,items};
