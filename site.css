@@ -97,6 +97,7 @@ img[width][height]:not(.brand img){height:auto}
 .explore{position:absolute;bottom:32px;font-size:14px;font-weight:600}
 .explore svg{width:28px;height:28px;border-radius:50%;border:1px solid #ffffff66;padding:5px}
 .explore:hover{color:var(--lime)}
+#motion-toggle{width:100%;background:#0c122c;color:var(--lime);font-size:15px;padding:14px}
 #features{--night:#0c122c;--symbol-bg:var(--night);color:#fff;background:var(--night)}
 .stage{overflow:hidden;isolation:isolate;position:relative;background:radial-gradient(ellipse 60% 87% at 78% 58%,#1b367e77,transparent)}
 .stage-bar,.stage-foot{justify-content:space-between;position:relative;z-index:3}
@@ -104,6 +105,11 @@ img[width][height]:not(.brand img){height:auto}
 .stage-bar a{font-size:15px;font-weight:700;color:var(--lime)}
 .chapters{height:100%;gap:clamp(26px,4vw,64px)}
 .chapters button{height:100%;color:#afb8d8;position:relative;font-weight:600}
+.stage-bar{white-space:nowrap}
+.numbered .chapters{gap:0;flex:1;max-width:340px}
+.numbered .chapters button{flex:1;font-size:0}
+.numbered .chapters button span:first-child{display:inline;font-size:14px;margin:0}
+.numbered .stage-bar a svg{display:none}
 .chapters span:first-child,.float{font-family:Arial,"Microsoft YaHei",sans-serif}
 .chapters span:first-child{font:600 13px Arial;margin-right:6px;letter-spacing:.07em}
 .chapters [aria-current],.chapters button:hover,.advance:hover{color:#fff}
@@ -188,6 +194,7 @@ img[width][height]:not(.brand img){height:auto}
  .caption .eyebrow{justify-content:center;margin-bottom:10px}
  .caption h2{font-size:clamp(28px,7.3vw,43px);margin-bottom:13px}
  .caption h2 br{display:none}
+ .caption h2{text-wrap:balance}
  .caption p{font-size:15px;line-height:1.75;margin:auto;max-width:24em;text-align:left}
  .demo{--screen:min(51vw,235px)}
  .pinned .scene{grid-template-rows:auto auto;align-content:center;gap:4.5svh;border:0}
@@ -241,6 +248,31 @@ img[width][height]:not(.brand img){height:auto}
 @media(max-width:360px){
  .benefits svg{width:21px;height:21px}.benefits p{font-size:12px}
 }
+/* Older in-app browsers do not resolve svh inside custom properties. */
+@supports not (height:1svh){
+ .pinned .demo,.pinned #journal .demo{--screen:min(22vw,30vh,332px)}
+ @media(max-width:720px){
+  .pinned .demo,.pinned #journal .demo{--screen:min(44vw,21vh)}
+  .pinned .scene{gap:3.6vh}
+  .pinned .halo{width:min(135vw,73vh)}
+  .benefits{gap:12px}.benefits li{padding:14px 5%}
+ }
+}
+.compact .stage-bar,.compact .stage-foot{height:44px}
+.compact .scene{gap:14px}
+.compact .caption .eyebrow{margin-bottom:4px;font-size:13px}
+.compact .caption h2{margin-bottom:7px;font-size:min(6.8vw,26px)}
+.compact .caption p{font-size:14px;line-height:1.5}
+.compact .demo,.compact #journal .demo{--screen:min(43vw,18vh)}
+@supports (height:1svh){
+ .compact .demo,.compact #journal .demo{--screen:min(43vw,18svh)}
+}
+.compact .benefits{gap:8px}
+.compact .benefits li{padding:9px 4%;border-radius:14px}
+.compact .benefits h3{font-size:16px;margin:0}
+.compact .benefits p{line-height:1.4}
+.compact .stage-foot>span{display:none}
+.compact .advance{margin-left:auto}
 .section p,.notice{color:var(--muted);margin-top:10px}
 .platforms{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 #get h2{margin-bottom:10px}
@@ -276,7 +308,7 @@ html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
 }
 @media(max-height:560px){#preview{width:min(90vw,390px);overflow:auto}}
 @media(prefers-reduced-motion:reduce){
- :root.ready{scroll-behavior:auto}
- *,*:before,*:after{transition:none!important;animation:none!important}
+ :root.ready:not(.allow-motion){scroll-behavior:auto}
+ :root:not(.allow-motion) *,:root:not(.allow-motion) *:before,:root:not(.allow-motion) *:after{transition:none!important;animation:none!important}
 }
 

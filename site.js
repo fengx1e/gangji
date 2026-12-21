@@ -58,7 +58,10 @@ const stage = one('.stage');
 const scenes = [...story.querySelectorAll('.scene')];
 const steps = [...story.querySelectorAll('.chapters button')];
 const next = one('.advance');
-const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 600px)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const motionToggle = one('#motion-toggle');
+const stageBar = one('.stage-bar');
+const portrait = matchMedia('(max-width: 720px) and (orientation: portrait)');
 const records = one('#records');
 const journalLabel = records.parentElement;
 let stops = [];
@@ -152,16 +155,29 @@ function onKey(event) {
   window.scrollTo({ top: stops[i + direction] });
 }
 
+function fitsStage() {
+  const area = one('.scenes').getBoundingClientRect();
+  return [...story.querySelectorAll('.caption,.demo')].every(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.top >= area.top + 4 && rect.bottom <= area.bottom - 4;
+  });
+}
+
 function configureStory() {
-  // Keep all content reachable on short screens, with large fonts or reduced motion.
-  story.classList.toggle('pinned', motion.matches && CSS.supports('position', 'sticky'));
-  if (story.classList.contains('pinned')) {
-    const area = one('.scenes').getBoundingClientRect();
-    const clipped = [...story.querySelectorAll('.caption,.demo')].some(el => {
-      const rect = el.getBoundingClientRect();
-      return rect.top < area.top - 1 || rect.bottom > area.bottom + 1;
-    });
-    if (clipped) story.classList.remove('pinned');
+  // A browser toolbar can leave a portrait phone with less than 600px.
+  // Try tighter spacing before switching the whole story to normal flow.
+  const available = window.innerHeight >= (portrait.matches ? 480 : 600);
+  const canPin = available && CSS.supports('position', 'sticky');
+  story.classList.toggle('pinned', canPin);
+  story.classList.remove('compact', 'numbered');
+  if (canPin && stageBar.scrollWidth > stageBar.clientWidth + 1) story.classList.add('numbered');
+  if (canPin && !fitsStage()) {
+    if (portrait.matches) story.classList.add('compact');
+    if (!portrait.matches || !fitsStage()) story.classList.remove('pinned', 'compact');
+  }
+  motionToggle.hidden = !reducedMotion.matches || !story.classList.contains('pinned');
+  if (reducedMotion.matches && !document.documentElement.classList.contains('allow-motion')) {
+    story.classList.remove('pinned', 'compact', 'numbered');
   }
   const pinned = story.classList.contains('pinned');
   clearTimeout(settleTimer);
@@ -207,7 +223,10 @@ function configureStory() {
 function goToChapter(index) {
   window.scrollTo({ top: stops[index + 1] });
 }
-steps.forEach((step, index) => { step.onclick = () => goToChapter(index); });
+steps.forEach((step, index) => {
+  step.setAttribute('aria-label', scenes[index].querySelector('.eyebrow').textContent);
+  step.onclick = () => goToChapter(index);
+});
 next.onclick = () => goToChapter(current + 1);
 window.addEventListener('resize', configureStory);
 window.addEventListener('pageshow', () => {
@@ -215,5 +234,11 @@ window.addEventListener('pageshow', () => {
   configureStory();
   requestAnimationFrame(() => document.documentElement.classList.add('ready'));
 });
-motion.addEventListener?.('change', configureStory);
+function setMotionOverride(enabled) {
+  document.documentElement.classList.toggle('allow-motion', enabled);
+  motionToggle.textContent = enabled ? '关闭分屏动画' : '开启分屏动画';
+  configureStory();
+}
+motionToggle.onclick = () => setMotionOverride(!document.documentElement.classList.contains('allow-motion'));
+reducedMotion.addEventListener?.('change', () => setMotionOverride(false));
 configureStory();
