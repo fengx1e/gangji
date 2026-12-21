@@ -33,3 +33,21 @@ one('#watch').onclick = () => {
   phone.alt = resting ? '手机同步完成第一组' : '手机端杠铃卧推训练记录，45 公斤，10 次';
   one('#watch').ariaLabel = resting ? '返回记组画面' : '模拟完成一组，查看休息倒计时';
 };
+const tip = one('.try');
+tip.onclick = () => one('#watch').click();
+one('#watch').addEventListener('click', () => {
+  tip.textContent = resting ? '再点一下，返回记组' : '点手表，试试记一组';
+});
+const preview = one('#preview');
+one('#preview .close').onclick = () => preview.close();
+preview.onclick = event => { if (event.target === preview) preview.close(); };
+for (const button of document.querySelectorAll('.crop')) {
+  button.onclick = () => {
+    const image = button.querySelector('img');
+    const large = preview.querySelector('img');
+    large.src = image.src;
+    large.alt = image.alt;
+    preview.querySelector('h3').textContent = button.closest('article').querySelector('h3').textContent;
+    preview.showModal();
+  };
+}
