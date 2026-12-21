@@ -38,7 +38,7 @@ final class Backup {
             // our own package is always installed
         }
         return Wire.object("version", version, "code", code, "package", context.getPackageName(),
-                "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
+                "planRevision", 1, "android", Build.VERSION.RELEASE, "sdk", Build.VERSION.SDK_INT);
     }
 
     /**

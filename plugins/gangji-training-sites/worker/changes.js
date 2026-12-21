@@ -518,6 +518,11 @@ async function changeBuild(name, args, backup, pending, now) {
       if (args.newName !== undefined && !rename) changeBad('newName', '不能为空。');
       if (!args.exercises && !rename && args.restSeconds === undefined) changeBad('', '请给出 exercises、newName 或 restSeconds 中至少一项。');
       const exists = changeTemplateKnown(title, backup, pending);
+      const prior = backup?.templates.find(plan => plan.name === title);
+      if (!(backup?.app?.planRevision >= 1) && (prior?.cycle || prior?.moves?.some(move =>
+          move.rule || move.rest != null || move.circuit || move.alternate || move.sets.some(row => row[7])))) {
+        throw new ToolError('PHONE_UPDATE_REQUIRED', '请先升级手机并同步，以保留计划的周期与目标。');
+      }
       if (!args.exercises || rename) {
         if (!exists) changeTemplateMissing(title, backup);
         changePhoneSupports(backup, '修改计划名称或只改休息时间');

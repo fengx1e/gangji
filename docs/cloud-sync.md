@@ -140,3 +140,10 @@
 - 无 Sites 网关凭证的请求由网关拦截。只通过网关、上传密钥缺失或错误的请求在三个接口上均返回 JSON 401。
 - 部署后验证两层鉴权、拒绝无所有者身份的 MCP 请求、上传后工具读取、409 防回退及删除后的「暂无数据」。
 - 写入工具（`add_workout`、`update_workout`、`delete_workout`、`save_body_record`、`delete_body_record`、`save_template`、`delete_template`、`set_exercise_note`）要求所有者身份，只校验参数、解析动作名称并把手机格式的改动写入队列，不改快照。动作名称有歧义或不在动作库时返回相近动作及其 key，不猜测；只有去掉括号、分隔符后与动作库名称相同时才直接采用。`exercises[].custom: true` 用于动作库里确实没有的动作。`add_workout`、`update_workout`、`save_template` 支持 `dryRun: true`，只校验并返回动作对应结果，不入队。只读的 `search_exercises` 在动作库和用户练过的动作里按名称模糊搜索（含常见别称，如「面拉」「蝴蝶机」），可用 `queries` 一次查多个名称；ChatGPT 根据动作本身自己挑选最贴近的 key 写入，写入后告知用户对应关系，只在候选明显是不同动作时询问。服务器本身不做模糊替换。等待中的改动最多 200 条。`list_changes` 只读，显示最近改动的状态；`get_overview` 附带 `pendingChanges`。
+
+### 计划兼容性（Sites 0.3.4）
+
+手机在 app.planRevision 写 1，表示修改计划保留原有周期和动作扩展字段。旧快照仍可查询和编辑普通计划。
+对于有周期、进阶、组目标、动作休息、备选或循环组的计划，旧手机先升级同步，再通过 ChatGPT 修改。
+整体替换动作时，同 key 按出现次序匹配，原组按位置保留目标。删除动作或组会移除对应目标。
+v1/v2 快照沿用原格式。与手机统计一致，已完成热身组计入容量，不计入正式组数和个人纪录。
