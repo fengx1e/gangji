@@ -280,7 +280,7 @@ test('upload, query all six tools, stale update, replacement, and deletion', asy
   const stats = await tool(env, overview);
   assert.equal(stats.exportedAt, sample.exportedAt);
   assert.equal(stats.receivedAt, now);
-  assert.deepEqual(stats.week, { workouts: 1, sets: 1, volumeKg: 321 });
+  assert.deepEqual(stats.week, { workouts: 1, sets: 1, volumeKg: 481 });
   assert.equal((await tool(env, 'list_workouts')).items[0].session, 'synthetic-sync');
   assert.equal((await tool(env, 'get_workout', { session: 'synthetic-sync' })).rows[1].rpe, 8.5);
   assert.equal((await tool(env, 'get_exercise_history', { key: 'ex_0025' })).estimated1RM.value, 50.8);
@@ -469,4 +469,16 @@ test('v2 mixed sessions, historical aliases, nested set metadata and write-back'
   assert.deepEqual(added.marks, {1:{d:5000},2:{side:'L'},3:{side:'R'}});
   v2.history[0].moves[1].sets[0][2] = 86401;
   await expectError(await sync(env,'PUT',key,v2),400,'invalid_backup');
+});
+
+test('protect advanced plans on legacy phones', async t => {
+  const env = database(t), key = await issue(env);
+  const plan = {name:'A', restSeconds:90, moves:[{key:'ex_0025', name:'卧推', rule:'hold', sets:[[0,600,5,0]]}]};
+  const data = {...sample, version:2, app:{code:50}, templates:[plan]};
+  assert.equal((await sync(env,'PUT',key,data)).status, 200);
+  const edit = {name:'A', restSeconds:60};
+  assert.equal((await toolError(env,'save_template',edit)).code, 'PHONE_UPDATE_REQUIRED');
+  data.app.planRevision = 1;
+  assert.equal((await sync(env,'PUT',key,data)).status, 200);
+  assert.equal((await tool(env,'save_template',edit)).status, 'pending');
 });

@@ -210,6 +210,23 @@ public class GptChangesTest {
                 + "\",\"name\":\"" + label + "\",\"sets\":[[0,600,8,0]]}]}";
     }
 
+    @Test public void oldPlanEditsKeepCycleAndGoals() throws JSONException {
+        Phone phone = new Phone();
+        JSONObject save = op(plan("A", "ex_0025", "卧推"));
+        GptChanges.apply(phone, save, NOW);
+        JSONObject plan = phone.plans.get(1L);
+        plan.put("cycle", Wire.object("since", NOW, "weeks", new JSONArray().put(Wire.object("name","低量","load",70))));
+        JSONObject move = plan.getJSONArray("moves").getJSONObject(0);
+        move.put("rule", "hold");
+        PlanSet.targets(move.getJSONArray("sets").getJSONArray(0), Wire.object("pct", 80));
+        GptChanges.apply(phone, op(plan("A", "ex_0025", "卧推")), NOW);
+        JSONObject result = phone.plans.get(1L);
+        assertEquals(NOW, result.getJSONObject("cycle").getLong("since"));
+        JSONObject updated = result.getJSONArray("moves").getJSONObject(0);
+        assertEquals("hold", updated.getString("rule"));
+        assertEquals(80, updated.getJSONArray("sets").getJSONArray(0).getJSONObject(7).getInt("pct"));
+    }
+
     @Test public void plansAreRenamedAndReorderedWithUndo() throws JSONException {
         Phone phone = new Phone();
         GptChanges.apply(phone, op(plan("推日", "ex_0025", "杠铃卧推")), NOW);

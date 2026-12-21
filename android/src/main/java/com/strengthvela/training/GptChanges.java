@@ -129,6 +129,10 @@ final class GptChanges {
                 JSONArray moves = op.isNull("moves") ? before.getJSONArray("moves") : op.getJSONArray("moves");
                 JSONObject draft = Wire.object("id", before == null ? 0L : before.optLong("id"), "name", title, "restSeconds", rest, "moves", moves);
                 if (before != null && before.has("position")) Wire.put(draft, "position", before.optInt("position"));
+                if (before != null) {
+                    if (before.has("cycle")) Wire.put(draft, "cycle", before.getJSONObject("cycle"));
+                    if (!op.isNull("moves")) inheritTargets(before.getJSONArray("moves"), moves);
+                }
                 long id = target.saveTemplate(Templates.parse(draft, false));
                 String summary = before == null ? "新建计划 · " + name
                         : title.equals(name) ? "修改计划 · " + name : "修改计划 · " + name + " → " + title;
@@ -210,6 +214,27 @@ final class GptChanges {
 
     private static String label(Workout record) {
         return DAY.format(Instant.ofEpochMilli(record.startedAt).atZone(ZoneId.systemDefault())) + "「" + record.name + "」";
+    }
+
+    // Match repeated moves by occurrence, even if other exercises were reordered.
+    private static void inheritTargets(JSONArray previous, JSONArray moves) throws JSONException {
+        boolean[] used = new boolean[previous.length()];
+        for (int i = 0; i < moves.length(); i++) {
+            JSONObject move = moves.getJSONObject(i);
+            for (int k = 0; k < previous.length(); k++) {
+                JSONObject old = previous.getJSONObject(k);
+                if (used[k] || !old.getString("key").equals(move.getString("key"))) continue;
+                used[k] = true;
+                for (String field : List.of("rule", "rest", "alternate", "circuit", "log", "sides", "load"))
+                    if (!move.has(field) && old.has(field)) Wire.put(move, field, old.get(field));
+                JSONArray rows = move.getJSONArray("sets"), prior = old.getJSONArray("sets");
+                for (int r = 0; r < Math.min(rows.length(), prior.length()); r++) {
+                    JSONArray row = rows.getJSONArray(r);
+                    if (row.length() <= 7) PlanSet.targets(row, prior.getJSONArray(r).optJSONObject(7));
+                }
+                break;
+            }
+        }
     }
 
     // ---- Log, undo and reports ----
