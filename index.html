@@ -10,8 +10,8 @@
 <meta property="og:description" content="离线力量训练记录，支持安卓手机和小米手表。">
 <meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="site.css?v=3">
-<script src="site.js?v=2" defer></script>
+<link rel="stylesheet" href="site.css?v=4">
+<script src="site.js?v=4" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -20,12 +20,20 @@
 <symbol id="wrist" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="5"/><path d="m8 5 1-3h6l1 3M8 19l1 3h6l1-3m-4-10v3l2 1"/></symbol>
 <symbol id="scan" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 14v3h-2m8-3h-2v4h2v3m-5 0h-2"/></symbol>
 <symbol id="android" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M1 18a11 11 0 0 1 22 0ZM6.3 13a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0m9.2 0a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0"/><path stroke-width="1.3" d="m5 4 3 5m11-5-3 5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="9" y="2" width="6" height="4" rx="1" fill="var(--symbol-bg)"/><path d="m8 13 3 3 5-6"/></symbol>
+<symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h.1m4 0h.1m4 0h.1"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8v8l6-4z"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6Q4 19 12 22q8-3 8.5-11V5zM8 12l3 3 5-6"/></symbol>
 </svg>
 <main>
 <section class="hero" id="top">
+<div class="notice wrap" hidden>若无法下载，请用系统浏览器打开本页。<button class="copy-url">复制网址</button></div>
 <header class="wrap">
 <a class="brand" href="#top"><img src="assets/logo.svg" width="42" height="42" alt="">来硬的</a>
-<nav><a href="#features">功能介绍</a><a href="#get">下载中心</a><a href="#help">常见问题</a><a class="github" href="https://github.com/fengx1e/gangji">GitHub <svg><use href="#arrow"/></svg></a></nav>
+<nav><a href="#features">功能介绍</a><a href="#records" class="log-link">训练档案</a><a href="#get">下载中心</a><a href="#help">常见问题</a><a class="github" href="https://github.com/fengx1e/gangji">GitHub <svg><use href="#arrow"/></svg></a></nav>
 </header>
 <div class="lead wrap">
 <div class="copy">
@@ -37,53 +45,109 @@
 <a class="secondary" data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#wrist"/></svg>下载手表版</a>
 </div>
 <div class="meta"><span data-version="phone">v0.6.0</span>　·　<span data-size="phone">387 MiB</span>　·　Android 8.0+　<a href="#upgrade">旧版升级须知</a></div>
+<a class="explore" href="#features"><svg aria-hidden="true"><use href="#down"/></svg>下滑看训练过程</a>
 </div>
 <div class="visual" aria-label="手机和手表同步记录训练的界面模拟">
 <div class="orbits"></div>
-<div class="phone"><div><img id="phone-screen" src="assets/wrist-start.png" alt="手机端杠铃卧推训练记录，45 公斤，10 次"></div></div>
-<button id="watch" aria-label="模拟完成一组，查看休息倒计时"><img src="assets/watch.png" alt="手表端杠铃卧推，第 1 组"></button>
+<div class="phone"><div><img id="phone-screen" src="assets/wrist-start.webp" fetchpriority="high" width="975" height="2110" alt="手机端杠铃卧推训练记录，45 公斤，10 次"></div></div>
+<button id="watch" aria-label="模拟完成一组，查看休息倒计时"><img src="assets/watch.webp" fetchpriority="high" width="534" height="518" alt="手表端杠铃卧推，第 1 组"></button>
 <button class="try" type="button">点手表，试试记一组</button>
 </div>
 </div>
 </section>
-<div class="notice wrap" hidden>如果无法下载，请点右上角菜单，用系统浏览器打开本页。<button class="copy-url">复制网址</button></div>
-<section class="wrap section" id="features">
-<h2>从训练计划到练后复盘</h2>
-<p class="intro">一部安卓手机就能开始。无需注册，训练记录默认保存在本机。</p>
-<div class="features">
-<article>
-<h3>排好计划，到场就练</h3><p>从 25 套课表里挑一套，或用 1,072 个动作自建计划。动作怎么做，离线也能看演示。</p>
-<button class="crop plan" aria-label="放大查看训练首页的计划、排程和课表库" aria-haspopup="dialog"><img loading="lazy" src="assets/home.png" alt="训练首页的计划、排程和课表库"><span aria-hidden="true">＋</span></button>
+<section id="features" aria-label="一次力量训练的三个阶段">
+<div class="stage">
+<div class="stage-bar wrap">
+<div class="chapters" role="group" aria-label="选择训练阶段">
+<button type="button" aria-controls="plan"><span>01</span> 训练前</button>
+<button type="button" aria-controls="work"><span>02</span> 训练中</button>
+<button type="button" aria-controls="review"><span>03</span> 训练后</button>
+</div>
+<a href="#get">去下载 <svg aria-hidden="true"><use href="#download"/></svg></a>
+</div>
+<div class="scenes wrap">
+<div class="halo" aria-hidden="true"><i></i></div>
+<article class="scene active" id="plan">
+<div class="caption">
+<div class="eyebrow"><svg aria-hidden="true"><use href="#list"/></svg>训练计划</div>
+<h2>今天练什么，<br><em>提前排好。</em></h2>
+<p>从 25 套课表里挑一套，或从 1,072 个动作中搭配自己的计划。到健身房，打开手机就能按组开练。</p>
+</div>
+<div class="demo">
+<button type="button" class="crop device" aria-label="放大查看训练计划" aria-haspopup="dialog">
+<img src="assets/home.webp" loading="lazy" width="975" height="2110" alt="训练首页的计划、排程和课表库">
+</button>
+<div class="float schedule" aria-hidden="true">
+<span><i></i> 今天 · 下一练</span><b>背部训练</b>
+<div>5 个动作<small> / </small>20 组</div>
+</div>
+</div>
 </article>
-<article>
-<h3>这组做了几次，就记几次</h3><p>计划推 10 次，实际推了 8 次？把次数改成 8，点一下完成。下一组还能对照上次的重量和次数。</p>
-<button class="crop sets" aria-label="放大查看杠铃卧推的组数、重量和次数" aria-haspopup="dialog"><img loading="lazy" src="assets/rest.png" alt="杠铃卧推的组数、重量和次数"><span aria-hidden="true">＋</span></button>
+<article class="scene" id="work">
+<div class="caption">
+<div class="eyebrow"><svg aria-hidden="true"><use href="#wrist"/></svg>手表记组</div>
+<h2>记完这组，<br><em>开始倒计时。</em></h2>
+<p>把计划同步到小米手表。计划推 10 次，实际推了 8 次？抬腕改成 8 次，点完成就能计时休息。练完保存，重连后同步回手机。</p>
+</div>
+<div class="demo">
+<button type="button" class="crop device" aria-label="放大查看手机端的记组界面" aria-haspopup="dialog">
+<img src="assets/rest.webp" loading="lazy" width="975" height="2110" alt="杠铃卧推的组数、重量和次数">
+</button>
+<button type="button" class="crop float countdown" aria-label="放大查看小米手表组间倒计时" aria-haspopup="dialog"><img src="assets/timer.webp" loading="lazy" width="534" height="518" alt="小米手表上的组间倒计时"></button>
+</div>
 </article>
-<article>
-<h3>只带手表，也能练完</h3><p>提前把计划同步到小米手表。训练中抬腕记组、看休息倒计时，练完保存，重连后传回手机。</p>
-<button class="crop timer" aria-label="放大查看小米手表上的组间倒计时" aria-haspopup="dialog"><img loading="lazy" src="assets/timer.png" alt="小米手表上的组间倒计时"><span aria-hidden="true">＋</span></button>
-</article>
-<article>
-<h3>胸、肩、手臂各练了多少</h3><p>卧推练胸，肩和肱三头肌也会发力。肌群图把主练和辅助都算上，点一个部位就能看训练负荷。</p>
-<button class="crop bodymap" aria-label="放大查看各部位负荷和肌群折算组" aria-haspopup="dialog"><img loading="lazy" src="assets/muscle.png" alt="各部位负荷和肌群折算组"><span aria-hidden="true">＋</span></button>
-</article>
-<article>
-<h3>翻出上次的训练记录</h3><p>在日历上点一天，回看那次练了哪些动作、每组做了多少。月度打卡天数、总容量和组数也在这里。</p>
-<button class="crop calendar" aria-label="放大查看训练日历及当日记录" aria-haspopup="dialog"><img loading="lazy" src="assets/history.png" alt="训练日历及当日记录"><span aria-hidden="true">＋</span></button>
-</article>
-<article>
-<h3>把这周和上周放在一起看</h3><p>看看最近 12 周练得是否规律，再用雷达图对比前后两周的肌群训练量。想看卧推进步了多少，还能查单个动作的曲线。</p>
-<button class="crop progress" aria-label="放大查看训练热力图与两周肌群训练量对比" aria-haspopup="dialog"><img loading="lazy" src="assets/progress.png" alt="训练热力图与两周肌群训练量对比"><span aria-hidden="true">＋</span></button>
+<article class="scene" id="review">
+<div class="caption">
+<div class="eyebrow"><svg aria-hidden="true"><use href="#pulse"/></svg>肌群负荷</div>
+<h2>哪里练得多，<br><em>一眼看清。</em></h2>
+<p>卧推时，胸、肩和手臂都在发力。肌群图会把主练和辅助动作一起算进去，点一下就能看到各部位这周练了多少。</p>
+</div>
+<div class="demo">
+<button type="button" class="crop device" aria-label="放大查看肌群负荷" aria-haspopup="dialog">
+<img src="assets/muscle.webp" loading="lazy" width="975" height="2110" alt="各部位负荷和肌群折算组">
+</button>
+<div class="float load" aria-hidden="true"><span><i></i> 胸大肌 · 本周</span><b>12 <small>折算组</small></b><div class="meter"></div></div>
+</div>
 </article>
 </div>
-<small>点击图片可放大查看。界面为模拟预览，训练数据为示例。</small>
+<div class="stage-foot wrap">
+<span>点图片可放大 · 界面数据为示例</span>
+<button type="button" class="advance"><span>下一步 · 手表记组</span><svg aria-hidden="true"><use href="#down"/></svg></button>
+</div>
+</div>
+</section>
+<section class="wrap section" id="records">
+<div class="eyebrow"><svg aria-hidden="true"><use href="#calendar"/></svg>训练档案</div>
+<h2>上次练了多少，这次进步了吗？</h2>
+<div class="journal">
+<article>
+<h3>回到任意一个训练日</h3>
+<p>在日历里点一天，就能翻出当天的动作、重量和次数。这个月练了几天、做了多少组，也都有记录。</p>
+<button class="crop calendar" aria-label="放大查看训练日历" aria-haspopup="dialog"><img loading="lazy" src="assets/history.webp" width="975" height="2110" alt="训练日历及当日记录"><span aria-hidden="true">＋</span></button>
+</article>
+<article>
+<h3>看看最近 12 周的变化</h3>
+<p>热力图能看出训练是否规律，雷达图能对比这周和上周的肌群训练量。还可以单独看卧推等动作的进步曲线。</p>
+<button class="crop progress" aria-label="放大查看训练热力图和肌群雷达图" aria-haspopup="dialog"><img loading="lazy" src="assets/progress.webp" width="780" height="1688" alt="训练热力图与两周肌群训练量对比"><span aria-hidden="true">＋</span></button>
+</article>
+</div>
+</section>
+<section class="offline" aria-labelledby="offline-title">
+<div class="wrap">
+<div><h2 id="offline-title">没网，也能练。</h2><p>一部安卓手机就能开始，手表按需搭配。</p></div>
+<ul>
+<li><svg aria-hidden="true"><use href="#user"/></svg><div><h3>无需注册</h3><p>打开应用就能选计划、记训练。</p></div></li>
+<li><svg aria-hidden="true"><use href="#play"/></svg><div><h3>离线动作演示</h3><p>动作演示随安装包提供，断网也能看。</p></div></li>
+<li><svg aria-hidden="true"><use href="#shield"/></svg><div><h3>记录默认留在本机</h3><p>换手机或卸载前，记得导出完整备份。</p></div></li>
+</ul>
+</div>
 </section>
 <section class="downloads" id="get"><div class="wrap section">
 <h2>下载来硬的</h2>
 <p class="intro">默认从腾讯 CNB 直接下载，无需登录。</p>
 <p id="upgrade"><strong>从 0.6.0 以前的版本升级？</strong> 0.6.0 更换了动作编号，覆盖安装不会自动转换历史记录和计划。请先导出完整备份，保留原件，并按<a href="https://github.com/fengx1e/gangji/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。小米手表也需同步升级。</p>
-<div class="file"><div><h3>安卓手机</h3><p><span data-version="phone">v0.6.0</span> · Android 8.0 及以上 · <span data-size="phone">387 MiB</span></p><p><a data-fallback="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk">GitHub 备用下载</a></p></div><a data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
-<div class="file" id="vela"><div><h3>小米手表和手环</h3><p><span data-version="vela">v0.6.0</span> · 国行 Vela 通用包 · <span data-size="vela">35 KiB</span></p><p><a data-fallback="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk">GitHub 备用下载</a> · <a href="#models">适配型号和安装方法</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div>
+<div class="platforms"><div class="file"><div><h3><svg aria-hidden="true"><use href="#android"/></svg>安卓手机</h3><p><span data-version="phone">v0.6.0</span> · Android 8.0 及以上 · <span data-size="phone">387 MiB</span></p><p><a data-fallback="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk">GitHub 备用下载</a></p></div><a data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
+<div class="file" id="vela"><div><h3><svg aria-hidden="true"><use href="#wrist"/></svg>小米手表和手环</h3><p><span data-version="vela">v0.6.0</span> · 国行 Vela 通用包 · <span data-size="vela">35 KiB</span></p><p><a data-fallback="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk">GitHub 备用下载</a> · <a href="#models">适配型号和安装方法</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div></div>
 <details><summary>怎么核对安装包？</summary>
 <p>下载后可将文件的 SHA-256 校验值与下方的官方发布记录比对。</p>
 <p>安卓 APK<code data-sha256="phone">e6760e1933f3e974a88fac175a4a7afce435d39f562ccf79c8cde977d35cc1d0</code></p>
@@ -98,5 +162,5 @@
 </main>
 <footer class="wrap"><a href="#top" class="brand"><img src="assets/logo.svg" width="34" height="34" alt="">来硬的</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈 ↗</a></footer>
 <dialog><button aria-label="关闭" class="close">×</button><h3>手机扫码下载</h3><img src="assets/qr.png" alt="来硬的下载页二维码" width="236" height="236"><br><button class="copy-url">复制网页地址</button></dialog>
-<dialog id="preview" aria-label="界面预览"><button aria-label="关闭预览" class="close">×</button><h3></h3><div><img src="assets/watch.png" alt=""></div></dialog>
+<dialog id="preview" aria-label="界面预览"><button aria-label="关闭预览" class="close">×</button><h3></h3><div><img src="assets/watch.webp" alt=""></div></dialog>
 </body></html>
