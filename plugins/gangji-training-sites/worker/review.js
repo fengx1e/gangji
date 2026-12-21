@@ -53,7 +53,7 @@ async function reviewTool(db, name, args, snapshot, now) {
     requirePlanPhone(backup);
     const id = crypto.randomUUID();
     const op = {type:'undoChange', id, createdAt:now, targetId:args.id};
-    const row = await db.prepare("INSERT INTO gangji_changes(id,created_at,op,summary) SELECT ?,?,?,? FROM gangji_changes " +
+    const row = await db.prepare("INSERT INTO gangji_changes(id,created_at,op,summary,claimed) SELECT ?,?,?,?,0 FROM gangji_changes " +
       "WHERE id=? AND status='applied' AND json_extract(op,'$.type') <> 'undoChange' AND " + pendingSize + " < ? " +
       "AND NOT EXISTS (SELECT 1 FROM gangji_changes WHERE status='pending' AND json_extract(op,'$.targetId')=?) RETURNING id")
       .bind(id,now,JSON.stringify(op),'撤销改动 · '+args.id,args.id,CHANGE_PENDING_LIMIT,args.id).first();
@@ -80,8 +80,8 @@ async function reviewTool(db, name, args, snapshot, now) {
   if (name === 'preview_changes') return {previewId,preview};
   // One guarded INSERT, including the snapshot and queue compare-and-swap. No partial batch on a retry.
   const result = await db.prepare(
-    "INSERT INTO gangji_changes(id,created_at,op,summary) " +
-    "SELECT json_extract(value,'$.id'),?,json_extract(value,'$.op'),json_extract(value,'$.summary') FROM json_each(?) " +
+    "INSERT INTO gangji_changes(id,created_at,op,summary,claimed) " +
+    "SELECT json_extract(value,'$.id'),?,json_extract(value,'$.op'),json_extract(value,'$.summary'),0 FROM json_each(?) " +
     "WHERE (SELECT snapshot_id FROM gangji_state WHERE id=1) IS ? AND " + queueRevision + "=? AND " + pendingSize + "=? ORDER BY key")
     .bind(now,JSON.stringify(rows),snapshot?.snapshotId ?? null,state.revision,state.count).run();
   if (result.meta.changes !== rows.length) throw staleReview();
