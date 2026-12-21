@@ -19,12 +19,13 @@ function upstream(name) {
   return read('../../gangji-training/server/' + (name.endsWith('.cjs') ? '' : 'vendor/') + name);
 }
 
-const coach = commonJS(existsSync(file('../upstream/coach.js')) ? read('../upstream/coach.js') :
-  read('../../../android/src/main/assets/coach.js'), ['Date','globalThis'], ['ShanghaiDate','{}']);
+const phoneAsset = name => existsSync(file('../upstream/'+name)) ? read('../upstream/'+name) :
+  read('../../../android/src/main/assets/'+name);
+const coach = commonJS(phoneAsset('coach.js'), ['Date','globalThis'], ['ShanghaiDate','{}']);
 const stats = commonJS(upstream('stats.js'), ['Date', 'globalThis'], ['ShanghaiDate', '{}']);
 const catalog = JSON.parse(upstream('catalog.json'));
 const tools = commonJS(upstream('tools.cjs'), ['require', 'Date'], ['importGangji', 'ShanghaiDate']);
-const parts = ['storage', 'sync', 'plans', 'changes', 'review', 'analysis', 'admin', 'index'];
+const parts = ['storage', 'sync', 'plans', 'changes', 'settings', 'review', 'analysis', 'admin', 'index'];
 const output = [
   read('../worker/shanghai-date.js'),
   'const format = ' + commonJS(upstream('format.cjs'), [], []) + ';',
@@ -32,6 +33,9 @@ const output = [
   'const stats = ' + stats + ';',
   'const catalog = ' + JSON.stringify(catalog) + ';',
   'const catalogV1 = ' + upstream('catalog-v1.json') + ';',
+  'const gymIndex = (function(window){',
+  phoneAsset('gym-catalog.js'), phoneAsset('gym-index.js'),
+  'return window.GangjiGymIndex;})({EXERCISE_LIST:catalog.exercises});',
   read('../worker/data-source.js'),
   'const engine = ' + tools + ';',
   ...parts.map(name => read('../worker/' + name + '.js')),

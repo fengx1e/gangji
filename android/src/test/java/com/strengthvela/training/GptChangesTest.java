@@ -20,7 +20,7 @@ public class GptChangesTest {
     private static final long NOW = 1_767_240_000_000L; // 2026-01-01 12:00 +08:00
 
     /** Stores in memory, mirroring WorkoutStore and PersonalData. */
-    static final class Phone implements GptChanges.Target {
+    static class Phone implements GptChanges.Target {
         final Map<String, String> workouts = new LinkedHashMap<>();
         final Map<String, JSONObject> body = new LinkedHashMap<>();
         final Map<Long, JSONObject> plans = new LinkedHashMap<>();
@@ -208,6 +208,21 @@ public class GptChangesTest {
     private static String plan(String name, String key, String label) {
         return "{\"type\":\"saveTemplate\",\"name\":\"" + name + "\",\"restSeconds\":null,\"moves\":[{\"key\":\"" + key
                 + "\",\"name\":\"" + label + "\",\"sets\":[[0,600,8,0]]}]}";
+    }
+
+    @Test public void failedReportRetriesStayBoundedAndKeepConcurrentUndo() throws JSONException {
+        JSONArray stored = new JSONArray();
+        for (int retry = 0; retry < 5; retry++) {
+            for (int i = 0; i < 75; i++) stored.put(Wire.object("id", "op-" + i, "status", "applied"));
+        }
+        JSONArray sent = GptChanges.compactReports(stored, 60);
+        assertEquals(60, sent.length());
+        stored.put(Wire.object("id", "op-0", "status", "undone"));
+        JSONArray kept = GptChanges.unreported(stored, sent);
+        assertEquals(16, kept.length());
+        assertEquals("undone", kept.getJSONObject(0).getString("status"));
+        assertEquals("op-60", kept.getJSONObject(1).getString("id"));
+        assertEquals(0, GptChanges.unreported(stored, GptChanges.compactReports(stored, 100)).length());
     }
 
     @Test public void remoteUndoChecksPostImageAndReportsOnce() throws JSONException {

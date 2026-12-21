@@ -2,7 +2,7 @@
 
 手机经私有 Sites 网关上传 gzip 备份。插件通过 ChatGPT 身份鉴权从 Sites 的原生 D1 读取最新快照。上传接口和 MCP 工具分别授权。日期和周期使用上海时区。
 
-初版除了 6 个查询工具，插件还提供 9 个写入工具（含调整计划顺序的 `order_templates`），以及只读的 `list_templates`（按手机上的顺序读取训练计划）、`search_exercises`（按名称搜索动作库，可一次查多个，用于从其他 App 迁移时由 ChatGPT 自己对应动作）和 `list_changes`。补录训练、修改训练和保存计划支持 `dryRun` 先校验，动作库里没有的动作可以用 `custom: true` 记为自定义动作。写入工具只把改动排进 D1 的改动队列，杠迹手机端拉取后写入本机、回报结果，并可撤销。约定见 `docs/cloud-sync.md`。部署需要新的迁移 `drizzle/0001_changes.sql`。
+0.6.0 共 44 个工具，23 个只读、21 个写入。原有训练、身体记录、计划和备注工具保留。写入先进入 D1 等待队列，手机拉取并执行，再同步快照。只有重新同步后才能从查询中看到新值。部署需包含 0000_sync.sql、0001_changes.sql、0002_delivery.sql，旧站升级只执行未应用的迁移。
 
 ## 配置同步
 
@@ -17,7 +17,7 @@
 
 接口约定见仓库 `docs/cloud-sync.md`。从本目录用 Node.js 24 运行 `node scripts/build.mjs` 和 `node --test test/site.test.mjs`。测试用构造数据和内存 SQLite 模拟 D1 的原子批处理。
 
-通过 Sites 的 source helper 打开现有 Site 后，从本目录运行 `node scripts/stage.mjs <Sites 工作副本的绝对路径>`，再从该副本构建和打包。脚本只同步授权范围内的源码、动作数据和 D1 迁移，保留原 Site 项目 ID。构建从同仓库的本地插件复用 stats.js、动作目录和六个工具实现。仅在部署确认站点访问范围为所有者本人后启用同步。D1 只保留当前快照的分块和元数据。分块和快照指针在同一批事务中提交。
+通过 Sites 的 source helper 打开现有 Site 后，从本目录运行 `node scripts/stage.mjs <Sites 工作副本的绝对路径>`，再从该副本构建和打包。脚本只同步授权范围内的源码、动作数据和 D1 迁移，保留原 Site 项目 ID。构建从同仓库的本地插件复用 stats.js、动作目录和六个工具实现。仅在部署确认站点访问范围为所有者本人后启用同步。D1 只保留最新快照，另存密钥哈希、所有者标识哈希和改动队列。分块和快照指针在同一批事务中提交。
 
 ## 0.4.0 计划与队列
 
@@ -30,3 +30,24 @@
 按上海时间、本周从周一开始。用 get_training_trends 查 4/8/12 周，get_muscle_load 查肌群加权组数与间隔，get_personal_records 看新纪录，get_workout_comparison 对比两次训练，get_training_report 看周、月、年与上期同期。重量和容量用 kg，时间类动作按秒，汇总 duration 用毫秒。get_body_trends 只在用户明确询问时读取单一指标。
 
 get_progression 复用 Android coach.js，仅对计划内不重复的重量次数动作给建议。get_plateaus 列出同动作、同负荷方式最近 3–10 次有效估算 1RM 连续未提高的情况，不能据此判断疲劳或诊断伤病。get_training_adherence 用**当前**计划作对照，未同步排程时不推算缺勤。例问「近八周卧推有没有停滞」「这个月比上个月同期多练了哪些部位」。
+
+## 0.6.0 可选训练设置
+
+升级手机后在「我的 → 同步到 ChatGPT」选择「同步训练设置」，保存并同步。在 ChatGPT 私有应用中刷新工具，调用 get_sync_status，确认 planRevision ≥ 2、settingsEnabled 为 true。开关默认关闭。关闭时请保持自动上传开启，完成一次同步替换原快照。关闭总同步不清除已有快照和队列。旧版 App 仍能使用基本工具。
+
+| 场景 | 工具和行为 |
+| --- | --- |
+| 单项查询 | get_training_settings 选择 gyms、rack、customExercises、exercisePrefs、favorites、excluded、schedule、reminder 或 folders |
+| 场地和器械 | list_equipment 查编号，save_gym 修改场地、器械与当前选择，save_equipment 设置杠重、片重与对数、步进和档位 |
+| 动作 | save_custom_exercise 新建或按原键改名，set_exercise_preferences 设置计重和左右拆分，set_exercise_list 设置收藏或排除，recommend_replacements 按器械和肌群推荐 |
+| 排程 | set_schedule 固定星期或轮换，reschedule_training 覆盖一天或延后轮换，set_training_reminder 设置手机本地提醒，save_template_folder 按计划 ref 整理文件夹 |
+
+候选替代动作会过滤排除项。未同步场地时不限制器械。进阶建议按共享场地配重或手机默认值估算，不读取场地打卡轨迹和本地单机覆盖参数。手机通知权限仍需在系统中开启。
+
+例问「我在家只有哑铃，给我三个能代替杠铃卧推的动作」「把周四的训练移到周五，先给我看排程变化」。固定排程调日需把原日设为休息，再设置目标日，先检查目标日是否已安排训练。以下请求只用于 preview_changes，示意每项一个操作，实际编号从 list_templates 取得。
+
+```json
+{"changes":[{"set_schedule":{"method":"fixed","week":[0,7,0,8,0,7,0]}},{"set_training_reminder":{"enabled":true,"at":"19:30","gap":2}}]}
+```
+
+发布前用站点所有者账号打开原项目，保留私有访问，不重建项目或更换凭证。发布后检查 tools/list、get_sync_status 和所有者鉴权。在线验证写入只用预览或 dryRun，不提交测试数据。

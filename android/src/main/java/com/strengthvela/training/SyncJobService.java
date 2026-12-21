@@ -64,7 +64,7 @@ public final class SyncJobService extends JobService {
         CloudSync.Result pulled = sync.changes(auth);
         JSONArray queued = pulled.outcome() == CloudSync.Outcome.OK ? pulled.body().optJSONArray("changes") : null;
         if (queued != null && queued.length() > 0) onMain(() -> {
-            int count = changes.applyAll(GptChanges.local(training.store, personal), queued, System.currentTimeMillis());
+            int count = changes.applyAll(GptChanges.local(training.store, personal, this), queued, System.currentTimeMillis());
             if (count > 0) sync.markDirty(System.currentTimeMillis());
             training.log("ChatGPT 改动 · 收到 " + queued.length() + " 条 · 写入 " + count + " 条");
             refresh(training);
@@ -85,7 +85,7 @@ public final class SyncJobService extends JobService {
         // 2. The snapshot, when something changed since the last upload.
         long snapshotAt = System.currentTimeMillis();
         JSONObject backup = onMain(() -> sync.pending() ? Backup.build(Backup.appInfo(this), training.store.templates(),
-                training.store.history(), personal.backup(), snapshotAt) : null);
+                training.store.history(), CloudTraining.backup(personal, sync.shareTraining()), snapshotAt) : null);
         if (backup == null) {
             main.post(() -> {
                 if (worker != self) return;

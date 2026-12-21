@@ -439,7 +439,7 @@ public final class MainActivity extends Activity {
             case "cloudSyncTest" -> testCloudSync();
             case "gptUndo" -> {
                 try {
-                    String summary = new GptChanges(this).undo(GptChanges.local(training.store, personal),
+                    String summary = new GptChanges(this).undo(GptChanges.local(training.store, personal, this),
                             command.getString("id"), System.currentTimeMillis());
                     toast("已撤销：" + summary);
                 } catch (IllegalArgumentException refused) {
@@ -599,13 +599,16 @@ public final class MainActivity extends Activity {
             }
             default -> throw new IllegalArgumentException();
         }
-        if (SYNCED.contains(type)) CloudSync.changed(this);
+        boolean setting = "saveGyms".equals(type) || ("preference".equals(type)
+                && CloudTraining.shared(command.optString("key")));
+        if (SYNCED.contains(type) || (setting && new CloudSync(this).shareTraining())) CloudSync.changed(this);
     }
 
     private boolean saveCloudSync(JSONObject command) {
         CloudSync sync = new CloudSync(this);
         try {
-            sync.configure(command.optString("url"), command.optString("key"), command.optString("token"), command.optBoolean("enabled"));
+            sync.configure(command.optString("url"), command.optString("key"), command.optString("token"), command.optBoolean("enabled"),
+                    command.optBoolean("shareTraining"));
         } catch (IllegalArgumentException invalid) {
             toast(invalid.getMessage());
             return false;

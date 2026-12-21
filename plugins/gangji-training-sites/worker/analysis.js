@@ -30,7 +30,7 @@ function analyze(name,args,backup,now) {
   const custom = backup.personal?.customExercises ?? [];
   const source = backup.version === 2 ? catalog : catalogV1;
   const map = Object.assign(Object.create(null), Object.fromEntries(
-    [...(source.retired ?? []),...source.exercises,...custom].map(item=>[item.k,item])));
+    [...custom,...(source.retired ?? []),...source.exercises].map(item=>[item.k,item])));
   stats.setAliases(source.legacy ?? {});
   const result = {timeZone:'Asia/Shanghai',asOf:backup.exportedAt};
   switch (name) {
@@ -61,10 +61,15 @@ function analyze(name,args,backup,now) {
         if ((move.log || 'weight_reps')!=='weight_reps' || plan.moves.filter(m=>stats.canonicalKey(m.key)===key).length!==1) continue;
         const sessions = past.map(w=>({feel:coach.feelOf(w),sets:stats.working(w).filter(s=>
           s.key===key && s.log==='weight_reps' && s.load===(move.load||'total'))}));
-        const hint = coach.progress(move,sessions,coach.loads());
+        const shared = backup.personal?.trainingSettings;
+        const rack = shared?.['rack_'+(shared.gyms?.active || 'default')] ?? defaultRack;
+        const equipment = map[key]?.e;
+        const machine = {step:equipment==='哑铃' ? rack.db || 2 : rack.step,
+          pin:['固定器械','绳索'].includes(equipment) ? rack.pin : undefined,bar:equipment==='杠铃' ? rack.bar : 0};
+        const hint = coach.progress(move,sessions,coach.loads(machine,rack.stock));
         items.push({key,name:move.name,kind:hint.kind,reason:hint.reason,weightsKg:hint.weights,reps:hint.reps,sets:hint.sets});
       }
-      return {...result,matchedSessions:past.length,defaultStepKg:2.5,items};
+      return {...result,matchedSessions:past.length,equipmentSource:backup.personal?.trainingSettings ? "shared-or-default" : "default",items};
     }
     case 'get_training_trends':
       return {...result,weeks:Array.from({length:weeks},(_,i)=>{
