@@ -36,7 +36,7 @@
 | `Content-Encoding` | `gzip` |
 | `X-Gangji-Exported-At` | 快照生成时间，毫秒时间戳，与正文 `exportedAt` 相同 |
 
-正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 2`（兼容 `version = 1`）、`exportedAt`、`app`、`templates`、`history`、`personal`），唯一区别是上传时去掉 `personal.name`（昵称不上传）。
+正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 2`（兼容 `version = 1`）、`exportedAt`、`app`、`templates`、`history`、`personal`），上传时去掉 `personal.name`（昵称不上传）。开启可选训练设置后另带下文的 `personal.trainingSettings`，不直接上传本地导出的 tools。
 - Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e, log?, sides?, load?}]`（`k` 为 `cx_` 加 8 位十六进制，与插件按名称算出的自定义动作键相同；`p` 为部位，`e` 为器械分组；v2 起可选带 `log`、`sides`、`load`，省略表示默认 `weight_reps` / `both` / `total`），插件把它们并入动作搜索。
 - 备份 v2 起：
   - `history[].moves[]`、`history[].kept[]` 与 `templates[].moves[]` 可带动作记录元数据快照 `log`（`weight_reps` / `bw_reps` / `assisted_reps` / `reps` / `time` / `weight_time` / `distance_time` / `weight_distance`）、`sides`（`both` / `single` / `alternating`）、`load`（`total` / `per_hand` / `one` / `added` / `assist` / `none`）；缺失时一律按旧数据默认 `weight_reps` + `both` + `total` 解释，不回溯改写历史容量。
@@ -71,7 +71,7 @@
 
 ### `GET /gangji/v1/changes`：拉取 ChatGPT 的改动
 
-鉴权与上传相同。返回最多 100 条等待写入的改动，按提交顺序：
+鉴权与上传相同。返回最多 100 条等待写入的改动（Sites 0.4.0 起每批 60 条），按提交顺序：
 
 ```json
 { "ok": true, "changes": [ { "id": "<uuid>", "createdAt": 1767240000000, "type": "addWorkout", "workout": { ... } } ] }
@@ -143,7 +143,7 @@
 
 ### 计划兼容性（Sites 0.3.4）
 
-手机在 app.planRevision 写 1，表示修改计划保留原有周期和动作扩展字段。旧快照仍可查询和编辑普通计划。
+手机在 app.planRevision 写 1 或更高值，表示修改计划保留原有周期和动作扩展字段。旧快照仍可查询和编辑普通计划。
 对于有周期、进阶、组目标、动作休息、备选或循环组的计划，旧手机先升级同步，再通过 ChatGPT 修改。
 整体替换动作时，同 key 按出现次序匹配，原组按位置保留目标。删除动作或组会移除对应目标。
 v1/v2 快照沿用原格式。与手机统计一致，已完成热身组计入容量，不计入正式组数和个人纪录。
@@ -154,3 +154,11 @@ v1/v2 快照沿用原格式。与手机统计一致，已完成热身组计入�
 - preview_changes 和 commit_changes 使用同一组 1–12 项操作。预览不落库，指纹绑定参数、快照与队列。确认后一次入队，过期或重复请求需重新核对。手机依序逐条执行和回报，某项失败不回滚其他项。
 - 迁移 0002_delivery.sql 标记首次领取，旧队列视为已领取。GET 仍可重复领取等待项。只有从未领取的项可取消，取消后从队列移除。手机每次最多领 60 项，避免超出本地撤销日志。
 - undoChange.targetId 指向已成功改动，需新版手机。手机检查本地撤销记录和写入后的状态，拒绝过期或已被修改的目标；成功则原项回报 undone，撤销请求回报 applied。撤销请求本身不能再撤销。旧版手机和服务端继续使用原有改动与回报。
+
+### Sites 0.6.0 可选训练设置
+
+手机「同步到 ChatGPT」新增默认关闭的「同步训练设置」。开启后才允许设置类写入，手机执行时再次检查。关闭后保持自动同步开启并完成一次上传以替换旧快照，关闭总同步不会删除服务器数据，已排队的改动需另行取消。普通训练查询与原有写入不依赖此开关。
+
+- personal.trainingSettings.revision = 1。白名单为 gyms（含场地名称、器械和装载方式）、对应 rack_<场地编号或 default>（杠重、杠铃片库存、步进、哑铃和插销档位）、favorites、excluded（插件替代推荐排除项）、schedule、reminder、folders。排程和文件夹引用 templates[].ref。固定排程 week 从周日开始，0 休息，exceptions 按日期覆盖。轮换 order 按完成进度推进，defer 延后生效。不同步场地打卡轨迹、照片、计时器、凭证或整份偏好设置。customExercises 和 exercisePrefs 仍走已有字段。
+- 手机领取 trainingSetting 时按 field 和可选 key 定位单个设置，expected 为生成改动时的原值（不存在为 null），value 为新值。旧值不符、未授权、引用失效或范围错误均拒绝。只在本地保留撤销所需旧值，撤销和其他改动一样走回报接口。改名保留自定义动作键和已记录历史的名称。提醒只配置已有通知机制，系统通知权限仍由用户控制。
+- 设置工具建议通过 preview_changes → commit_changes 确认，直接调用需 dryRun 或 confirmed。多项操作顺序处理。先等新计划写入并重新同步，取得 ref 后再安排排程或文件夹。

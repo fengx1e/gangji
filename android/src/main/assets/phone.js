@@ -1904,6 +1904,8 @@
             [[true, '开'], [false, '关']].map(([v, label]) => '<button type="button" class="ins-seg-btn' + (v === on ? ' on' : '') +
               '" aria-pressed="' + (v === on) + '" data-act="syncEnabled" data-on="' + (v ? 1 : 0) + '">' + label + '</button>').join('') +
           '</div><input type="hidden" name="enabled" value="' + (on ? 1 : 0) + '"></div>' +
+          '<label class="setting-row"><span>同步训练设置</span><input type="checkbox" name="shareTraining"'+(c.shareTraining?' checked':'')+'></label>' +
+          '<p class="profile-note">可选。允许 ChatGPT 读取和修改场地名称、器械、动作偏好、收藏、排除项、排程、提醒和计划文件夹。关闭后请保持自动上传开启并同步一次，以替换服务器快照。</p>' +
           '<p class="sync-status warn sync-form-error" hidden></p>' +
           '<p class="profile-note">服务器地址是「杠迹训练」私有站点的网址；网关令牌（Sign in with ChatGPT bypass token）在该站点的 Sites 设置中生成；上传密钥在站点的「管理上传密钥」页面生成。两份凭证加密保存在本机，保存后不再显示，更换后需在这里重新填写。关闭同步或清除凭证不会删除服务器上的数据。</p></div>' +
           '<button class="btn btn-primary btn-wide" type="submit">保存</button>' +
@@ -4000,7 +4002,7 @@
         : !key && !c.hasKey ? '请填写上传密钥' : '';
       const note = form.querySelector('.sync-form-error');
       if (problem) { note.textContent = problem; note.hidden = false; return; }
-      bridgeSend('cloudSyncSave', { url, key, token, enabled: form.elements.enabled.value === '1' });
+      bridgeSend('cloudSyncSave', { url, key, token, shareTraining: form.elements.shareTraining.checked, enabled: form.elements.enabled.value === '1' });
       form.elements.key.value = '';
       form.elements.token.value = '';
       closeOverlay();

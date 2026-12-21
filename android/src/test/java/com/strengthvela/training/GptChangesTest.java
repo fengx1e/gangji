@@ -20,7 +20,7 @@ public class GptChangesTest {
     private static final long NOW = 1_767_240_000_000L; // 2026-01-01 12:00 +08:00
 
     /** Stores in memory, mirroring WorkoutStore and PersonalData. */
-    static final class Phone implements GptChanges.Target {
+    static class Phone implements GptChanges.Target {
         final Map<String, String> workouts = new LinkedHashMap<>();
         final Map<String, JSONObject> body = new LinkedHashMap<>();
         final Map<Long, JSONObject> plans = new LinkedHashMap<>();

@@ -61,11 +61,19 @@ final class PersonalData {
         catch (JSONException | IllegalArgumentException e) { return GymProfiles.empty(); }
     }
 
+    void setTrainingTool(String key, Object value) throws JSONException {
+        if (!CloudTraining.shared(key)) throw new IllegalArgumentException("无效设置");
+        JSONObject next = tools();
+        if (value == null || value == JSONObject.NULL) next.remove(key);
+        else next.put(key, value);
+        preferences.edit().putString("trainingTools", next.toString()).apply();
+    }
+
     void saveGyms(JSONObject input) throws JSONException {
         preferences.edit().putString("gyms", GymProfiles.checked(input).toString()).apply();
     }
 
-    /** Local exports can carry venue names. CloudSync only receives backup(). */
+    /** Local exports can carry venue names. Sharing training settings is separate and opt-in. */
     JSONObject deviceBackup() {
         JSONObject data = backup();
         Wire.put(data, "gyms", gyms());

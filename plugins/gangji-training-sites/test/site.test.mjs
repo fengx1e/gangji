@@ -161,10 +161,13 @@ test('only the pinned owner signs into MCP and key management; bypass-only reque
   const page = await request(env, '/manage/sync', { headers: { 'oai-authenticated-user-id': siteOwner } });
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const { result } = await (await rpc(env, 'tools/list')).json();
-  assert.equal(result.tools.length, 32);
+  assert.equal(result.tools.length, 44);
+  assert.equal(new Set(result.tools.map(t=>t.name)).size,44);
+  assert.equal(result.tools.filter(t=>t.annotations.readOnlyHint).length,23);
+  assert.equal((await (await rpc(env,'initialize',{protocolVersion:'2025-06-18'})).json()).result.serverInfo.version,'0.6.0');
   const readOnly = result.tools.filter(tool => tool.annotations.readOnlyHint).map(tool => tool.name);
   assert.deepEqual(readOnly, ['get_overview', 'list_workouts', 'get_workout', 'get_exercise_history', 'get_period_stats',
-    'get_body_records', 'search_exercises', 'list_templates', 'list_changes', 'get_sync_status', 'preview_changes',
+    'get_body_records', 'search_exercises', 'list_templates', 'list_changes', 'get_training_settings','recommend_replacements','list_equipment', 'get_sync_status', 'preview_changes',
     'get_muscle_load','get_progression','get_training_trends','get_plateaus','get_personal_records',
     'get_training_adherence','get_workout_comparison','get_body_trends','get_training_report']);
   assert.equal((await rpc(env, 'tools/call', { name: 'add_workout', arguments: {} }, 'synthetic-other-user')).status, 401);
@@ -587,4 +590,108 @@ test('legacy empty history yields no records or inferred schedule',async t=>{
   assert.equal((await tool(env,'get_plateaus')).total,0);
   assert.equal((await tool(env,'get_personal_records')).records.total,0);
   assert.equal((await toolError(env,'get_workout_comparison')).code,'WORKOUT_NOT_FOUND');
+});
+
+function withSettings(data) {
+  data.personal.trainingSettings = {revision:1,gyms:{active:'',items:[]},favorites:[],excluded:[],
+    folders:[{name:'旧',ids:[7]}]};
+  data.templates = [{ref:7,name:'A',restSeconds:90,moves:[{key:'ex_0025',name:'卧推',sets:[[0,400,8,0]]}]}];
+}
+
+test('private settings require opt-in and confirmation, scope every read and allow dry runs',async t=>{
+  const {env,key,data} = await modern(t);
+  const args = {section:'gyms'};
+  assert.equal((await toolError(env,'get_training_settings',args)).code,'SETTINGS_DISABLED');
+  assert.equal((await toolError(env,'set_schedule',{method:'off',confirmed:true})).code,'SETTINGS_DISABLED');
+  withSettings(data);
+  data.personal.trainingSettings.privateMarker = 'not-visible';
+  await sync(env,'PUT',key,data);
+  assert.deepEqual(await tool(env,'get_training_settings',args),{gyms:{active:'',items:[]}});
+  assert.equal((await toolError(env,'get_training_settings',{section:'privateMarker'})).code,'INVALID_ARGUMENTS');
+  assert.equal((await toolError(env,'set_schedule',{method:'off'})).code,'INVALID_ARGUMENTS');
+  assert.equal((await tool(env,'set_schedule',{method:'off',dryRun:true})).dryRun,true);
+  assert.equal((await toolError(env,'set_schedule',{method:'rotate',order:[8],dryRun:true})).code,'INVALID_ARGUMENTS');
+  assert.equal((await toolError(env,'save_equipment',{stock:[{kg:1.01,pairs:1}],dryRun:true})).code,'INVALID_ARGUMENTS');
+  assert.equal((await tool(env,'list_changes')).changes.length,0);
+});
+
+test('preview and queue custom exercise, preferences, lists, gym equipment, scheduling, reminder and folder',async t=>{
+  const {env,key} = await modern(t,withSettings);
+  const batch = {changes:[
+    {save_custom_exercise:{key:'cx_59e590f3',name:'改名外旋',part:'肩部',equipment:'其他'}},
+    {set_exercise_preferences:{key:'cx_59e590f3',load:'one',splitSides:true}},
+    {set_exercise_list:{key:'cx_59e590f3',list:'favorites',enabled:true}},
+    {save_gym:{id:'gym1',name:'训练室',equipment:[{code:'bb'},{code:'bench'}],active:true}},
+    {save_equipment:{step:1.25,db:1,pin:[1,2],stock:[{kg:2.5,pairs:2}]}},
+    {set_schedule:{method:'fixed',week:[0,7,0,0,7,0,0]}},
+    {reschedule_training:{date:'2026-01-02',ref:7}},
+    {set_training_reminder:{enabled:true,at:'19:30',gap:3}},
+    {save_template_folder:{name:'新',ids:[7]}},
+  ]};
+  const {previewId} = await tool(env,'preview_changes',batch);
+  await tool(env,'commit_changes',{...batch,previewId,confirmed:true});
+  const ops = (await (await changes(env,key)).json()).changes;
+  assert.deepEqual(ops.map(op=>op.field),['custom','exercisePref','favorites','gyms','rack_gym1','schedule','schedule','reminder','folders']);
+  assert.equal(ops[0].value.k,ops[0].expected.k);
+  assert.equal(ops[0].value.n,'改名外旋');
+  assert.equal(ops[1].value.splitSides,true);
+  assert.deepEqual(ops[2].value,['cx_59e590f3']);
+  assert.equal(ops[3].value.active,'gym1');
+  assert.deepEqual(ops[4].value.stock,[[2.5,2]]);
+  assert.equal(ops[4].value.bar,20);
+  assert.deepEqual(ops[6].expected,ops[5].value);
+  assert.equal(ops[6].value.exceptions['2026-01-02'],7);
+  assert.deepEqual(ops[7].value,{at:'19:30',gap:3});
+  assert.deepEqual(ops[8].value,[{name:'旧',ids:[]},{name:'新',ids:[7]}]);
+  const added = await tool(env,'save_custom_exercise',{name:'测试动作',part:'核心',equipment:'其他',confirmed:true});
+  assert.match(added.key,/^cx_[a-f0-9]{8}$/);
+  assert.equal((await tool(env,'search_exercises',{query:'测试动作'})).results[0].key,added.key);
+});
+
+test('equipment lookup, gym-filtered replacements and hard exclusions; rotation deferral',async t=>{
+  const {env} = await modern(t,d=>{
+    withSettings(d);
+    d.personal.trainingSettings.gyms = {active:'test',items:[{id:'test',name:'测试',equipment:[]}]};
+    d.personal.trainingSettings.schedule = {method:'rotate',since:now-86400000,order:[7]};
+  });
+  assert.ok((await tool(env,'list_equipment',{query:'杠铃'})).items.some(x=>x.code==='bb'));
+  const first = await tool(env,'recommend_replacements',{key:'ex_0025'});
+  assert.equal(first.filteredByGym,true);
+  assert.ok(first.items.length>0);
+  assert.ok(first.items.every(item=>item.equipment!=='杠铃'));
+  const blocked = first.items.map(item=>item.key);
+  const second = await tool(env,'recommend_replacements',{key:'ex_0025',exclude:blocked});
+  assert.ok(second.items.every(item=>!blocked.includes(item.key)));
+  assert.equal((await tool(env,'get_training_adherence')).next,'A');
+  assert.equal((await tool(env,'reschedule_training',{date:'2026-01-03',dryRun:true})).value.defer,'2026-01-03');
+});
+
+test('delivery migration preserves previous queue and snapshot, protects previously fetched work',t=>{
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(()=>sqlite.close());
+  const migrate = file=>sqlite.exec(readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
+  migrate('0000_sync.sql');
+  migrate('0001_changes.sql');
+  sqlite.exec("UPDATE gangji_state SET snapshot_id='synthetic',workouts=3 WHERE id=1");
+  const insert = sqlite.prepare("INSERT INTO gangji_changes(id,created_at,op,summary) VALUES (?,1,'{}','test')");
+  insert.run('old');
+  migrate('0002_delivery.sql');
+  insert.run('new');
+  assert.deepEqual(sqlite.prepare('SELECT claimed FROM gangji_changes ORDER BY seq').all().map(row=>row.claimed),[1,0]);
+  assert.equal(sqlite.prepare("SELECT workouts FROM gangji_state WHERE snapshot_id='synthetic'").get().workouts,3);
+});
+
+test('same timestamp replacement invalidates preview and concurrent commits only queue once',async t=>{
+  const {env,key,data} = await modern(t);
+  const batch = {changes:[{set_exercise_note:{key:'ex_0025',text:'测试'}}]};
+  const first = await tool(env,'preview_changes',batch);
+  await sync(env,'PUT',key,data);
+  const args = {...batch,previewId:first.previewId,confirmed:true};
+  assert.equal((await toolError(env,'commit_changes',args)).code,'STALE_PREVIEW');
+  args.previewId=(await tool(env,'preview_changes',batch)).previewId;
+  const calls = await Promise.all([1,2].map(async ()=> (await (await rpc(env,'tools/call',
+    {name:'commit_changes',arguments:args})).json()).result.structuredContent));
+  assert.equal(calls.filter(row=>row.status==='pending').length,1);
+  assert.equal(calls.filter(row=>row.error?.code==='STALE_PREVIEW').length,1);
+  assert.equal((await tool(env,'list_changes')).changes.length,1);
 });

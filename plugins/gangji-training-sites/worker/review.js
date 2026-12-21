@@ -39,7 +39,7 @@ async function reviewTool(db, name, args, snapshot, now) {
   if (name === 'get_sync_status') {
     const pendingChanges = await changePendingCount(db);
     return backup ? {version:backup.version, phoneVersion:backup.app.version, phoneCode:backup.app.code,
-      planRevision:backup.app.planRevision ?? 0, exportedAt:backup.exportedAt, receivedAt:snapshot.receivedAt, pendingChanges}
+      planRevision:backup.app.planRevision ?? 0, settingsEnabled:backup.personal?.trainingSettings?.revision===1, exportedAt:backup.exportedAt, receivedAt:snapshot.receivedAt, pendingChanges}
       : {message:'暂无数据', pendingChanges};
   }
   if (name !== 'preview_changes' && !args.confirmed) changeBad('confirmed','请先获得用户明确确认。');
@@ -62,7 +62,7 @@ async function reviewTool(db, name, args, snapshot, now) {
   }
 
   const state = await db.prepare(queueState).first();
-  const previewId = await hash(JSON.stringify([snapshot?.snapshotId,state,canonical(args.changes)]));
+  const previewId = await hash(JSON.stringify([snapshot?.snapshotId,state.revision,state.count,canonical(args.changes)]));
   if (name === 'commit_changes' && previewId !== args.previewId) throw staleReview();
   const pending = await changePending(db);
   if (pending.length + args.changes.length > CHANGE_PENDING_LIMIT) throw new ToolError('QUEUE_FULL','请先同步手机。');

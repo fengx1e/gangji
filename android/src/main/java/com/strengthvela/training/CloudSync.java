@@ -138,19 +138,20 @@ final class CloudSync {
     String base() { return prefs.getString("url", ""); }
     boolean hasKey() { return prefs.contains("keyData"); }
     boolean hasToken() { return prefs.contains("tokenData"); }
+    boolean shareTraining() { return prefs.getBoolean("shareTraining", false); }
     boolean pending() { return prefs.getBoolean("pending", false); }
     long dirtyAt() { return prefs.getLong("dirtyAt", 0); }
 
     /** What the page may see. Never includes the key. */
     JSONObject snapshot() {
-        return Wire.object("enabled", enabled(), "url", base(), "hasKey", hasKey(), "hasToken", hasToken(), "pending", pending(),
+        return Wire.object("enabled", enabled(), "shareTraining", shareTraining(), "url", base(), "hasKey", hasKey(), "hasToken", hasToken(), "pending", pending(),
                 "lastSuccessAt", prefs.getLong("lastSuccessAt", 0), "lastExportedAt", prefs.getLong("lastExportedAt", 0),
                 "lastWorkouts", prefs.getInt("lastWorkouts", 0), "lastError", prefs.getString("lastError", ""),
                 "lastErrorAt", prefs.getLong("lastErrorAt", 0));
     }
 
     /** Saves the server and, when given, a new key or token. A blank key or token keeps the stored one. */
-    void configure(String url, String key, String token, boolean enable) throws GeneralSecurityException {
+    void configure(String url, String key, String token, boolean enable, boolean shareTraining) throws GeneralSecurityException {
         String base = normalizeBase(url);
         if (base == null) throw new IllegalArgumentException("请填写以 https:// 开头的服务器地址");
         String trimmed = key == null ? "" : key.trim();
@@ -160,7 +161,7 @@ final class CloudSync {
         if (trimmed.isEmpty() && !hasKey()) throw new IllegalArgumentException("请填写上传密钥");
         if (!gate.isEmpty() && !validToken(gate)) throw new IllegalArgumentException("网关令牌格式不对，请从 Sites 设置里重新复制");
         if (gate.isEmpty() && !hasToken()) throw new IllegalArgumentException("请填写网关令牌");
-        SharedPreferences.Editor edit = prefs.edit().putString("url", base).putBoolean("enabled", enable)
+        SharedPreferences.Editor edit = prefs.edit().putString("url", base).putBoolean("enabled", enable).putBoolean("shareTraining", shareTraining)
                 .remove("lastError").remove("lastErrorAt");
         if (!base.equals(base())) edit.remove("lastSuccessAt").remove("lastExportedAt").remove("lastWorkouts");
         if (!trimmed.isEmpty()) {

@@ -24,6 +24,9 @@ final class GptChanges {
 
     /** What the applier needs from the phone's stores; tests use an in-memory one. */
     interface Target {
+        default boolean sharing() { return false; }
+        default Object setting(String field, String key) throws JSONException { throw new IllegalArgumentException(); }
+        default void setting(String field, String key, Object value) throws JSONException { throw new IllegalArgumentException(); }
         Workout workout(String session);
         void putWorkout(Workout record);
         boolean deleteWorkout(String session);
@@ -52,6 +55,7 @@ final class GptChanges {
     static Applied apply(Target target, JSONObject op, long now) throws JSONException {
         String type = op.optString("type");
         switch (type) {
+            case "trainingSetting": return CloudTraining.apply(target, op);
             case "addWorkout": {
                 Workout record = Backup.finished(op.optJSONObject("workout"));
                 if (record == null || !record.session.startsWith("gpt-")) throw new IllegalArgumentException("训练数据无效");
@@ -299,6 +303,7 @@ final class GptChanges {
                     Workout record = target.workout(session);
                     yield record == null ? null : record.json();
                 }
+                case "trainingSetting" -> target.setting(undo.getString("field"), undo.optString("key"));
                 case "restoreBody" -> target.body(undo.getString("day"));
                 case "pinNote" -> target.note(undo.getString("key"));
                 case "restoreTemplate", "deleteTemplateId", "orderTemplates" -> target.templates();
@@ -394,6 +399,7 @@ final class GptChanges {
     /** A summary for a change that could not be applied. */
     static String describe(JSONObject op) {
         return switch (op.optString("type")) {
+            case "trainingSetting" -> "训练设置";
             case "undoChange" -> "撤销改动";
             case "addWorkout" -> "补录训练";
             case "editWorkout" -> "修改训练";
@@ -410,8 +416,17 @@ final class GptChanges {
 
     // ---- The phone's stores ----
 
-    static Target local(WorkoutStore store, PersonalData personal) {
+    static Target local(WorkoutStore store, PersonalData personal, Context context) {
         return new Target() {
+            @Override public boolean sharing() { return new CloudSync(context).shareTraining(); }
+            @Override public Object setting(String field, String key) throws JSONException {
+                return CloudTraining.read(personal, field, key);
+            }
+            @Override public void setting(String field, String key, Object value) throws JSONException {
+                CloudTraining.write(personal, field, key, value);
+                if ("reminder".equals(field)) Reminders.schedule(context);
+                if ("schedule".equals(field)) TrainingWidget.update(context, store, store.load());
+            }
             @Override public Workout workout(String session) { return session.isEmpty() ? null : store.historyEntry(session); }
             @Override public void putWorkout(Workout record) { store.putHistory(record); }
             @Override public boolean deleteWorkout(String session) { return store.deleteHistory(session); }

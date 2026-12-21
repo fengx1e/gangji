@@ -294,6 +294,10 @@ function changeExerciseIndex(backup, pending = []) {
   }
   for (const plan of backup?.templates ?? []) for (const move of plan.moves ?? []) add(move, false);
   for (const op of pending) {
+    if (op.type==='trainingSetting' && op.field==='custom' && op.value) {
+      const {k,n,p} = op.value;
+      index.set(k,{key:k,name:n,part:p,aliases:[n],uses:index.get(k)?.uses ?? 0,custom:true,...format.metadata(op.value)});
+    }
     for (const move of op.workout?.moves ?? op.moves ?? []) add(move, false);
   }
   for (const item of index.values()) item.loose = Array.from(new Set(item.aliases.filter(Boolean).map(changeLoose)));
@@ -331,7 +335,7 @@ function changeTemplateMissing(title, backup) {
 function changeTemplates(args, backup, pending) {
   const index = changeExerciseIndex(backup, pending);
   const plans = (backup?.templates ?? []).map((plan, i) => ({
-    order: i + 1, name: plan.name, ...(plan.cycle ? {cycle:plan.cycle} : {}), restSeconds: plan.restSeconds,
+    order: i + 1, ref:plan.ref, name: plan.name, ...(plan.cycle ? {cycle:plan.cycle} : {}), restSeconds: plan.restSeconds,
     exercises: (plan.moves ?? []).map(move => ({
       key: move.key, name: move.name, ...format.metadata(move),
       ...Object.fromEntries(['rule','rest','alternate','circuit'].filter(k => move[k] !== undefined).map(k => [k,move[k]])),
@@ -453,6 +457,7 @@ function changeLabel(at, name) {
 
 async function changeBuild(name, args, backup, pending, now) {
   const index = changeExerciseIndex(backup, pending);
+  if (settingWrites.has(name)) return buildSetting(name,args,backup,pending,now,index);
   switch (name) {
     case 'add_workout': {
       const startedAt = changeTime(args.date, args.start, 'date');
@@ -586,6 +591,8 @@ async function callWriteTool(db, name, args, snapshot, now = Date.now()) {
   const backup = snapshot?.backup;
   const spec = writeTools.find(tool => tool.name === name);
   changeCheck(args, spec.inputSchema, '');
+  if (settingQueries.has(name)) return querySettings(name,args,backup,now);
+  if (settingWrites.has(name) && !args.dryRun && !args.confirmed) changeBad('confirmed','请先获得用户明确确认。');
   if (analysisNames.has(name)) return analyze(name,args,backup,now);
   if (reviewNames.has(name)) return reviewTool(db, name, args, snapshot, now);
   if (name === 'list_changes') return changeList(db, args.limit ?? 20);
