@@ -675,9 +675,15 @@ test('delivery migration preserves previous queue and snapshot, protects previou
   sqlite.exec("UPDATE gangji_state SET snapshot_id='synthetic',workouts=3 WHERE id=1");
   const insert = sqlite.prepare("INSERT INTO gangji_changes(id,created_at,op,summary) VALUES (?,1,'{}','test')");
   insert.run('old');
+  const writes = sqlite.prepare('SELECT total_changes() AS n').get().n;
   migrate('0002_delivery.sql');
-  insert.run('new');
-  assert.deepEqual(sqlite.prepare('SELECT claimed FROM gangji_changes ORDER BY seq').all().map(row=>row.claimed),[1,0]);
+  assert.equal(sqlite.prepare('SELECT total_changes() AS n').get().n,writes);
+  // A previous Worker may still handle requests during deployment or after a rollback.
+  insert.run('legacy-worker');
+  sqlite.exec("INSERT INTO gangji_changes(id,created_at,op,summary,claimed) VALUES ('new',1,'{}','test',0)");
+  const cancelled = sqlite.prepare("DELETE FROM gangji_changes WHERE status='pending' AND claimed=0 RETURNING id").all();
+  assert.deepEqual(cancelled.map(row=>row.id),['new']);
+  assert.deepEqual(sqlite.prepare('SELECT claimed FROM gangji_changes ORDER BY seq').all().map(row=>row.claimed),[1,1]);
   assert.equal(sqlite.prepare("SELECT workouts FROM gangji_state WHERE snapshot_id='synthetic'").get().workouts,3);
 });
 
