@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>来硬的 - 力量训练记录 | 安卓手机与小米手表下载</title>
+<meta name="description" content="用来硬的记录力量训练。在安卓手机上排好计划，用小米手表记重量和次数、看组间倒计时，练完回看肌群负荷。无需注册，支持离线使用。">
+<meta name="theme-color" content="#204adb">
+<meta property="og:title" content="来硬的 · 练完一组，抬腕就记">
+<meta property="og:description" content="离线力量训练记录，支持安卓手机和小米手表。">
+<meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg">
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="wrist" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="5"/><path d="m8 5 1-3h6l1 3M8 19l1 3h6l1-3m-4-10v3l2 1"/></symbol>
+<symbol id="scan" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 14v3h-2m8-3h-2v4h2v3m-5 0h-2"/></symbol>
+<symbol id="android" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M1 18a11 11 0 0 1 22 0ZM6.3 13a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0m9.2 0a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0"/><path stroke-width="1.3" d="m5 4 3 5m11-5-3 5"/></symbol>
+</svg>
+<main>
+<section class="hero" id="top">
+<header class="wrap">
+<a class="brand" href="#top"><img src="assets/logo.svg" width="42" height="42" alt="">来硬的</a>
+<nav><a href="#features">功能介绍</a><a href="#get">下载中心</a><a href="#help">常见问题</a><a class="github" href="https://github.com/fengx1e/gangji">GitHub <svg><use href="#arrow"/></svg></a></nav>
+</header>
+<div class="lead wrap">
+<div class="copy">
+<h1>练完一组，<br><em>抬腕就记。</em></h1>
+<p>用手机安排力量训练，在小米手表上记录重量和次数。<br class="wide">组间休息倒计时，抬手就能看。</p>
+<div class="actions">
+<a class="primary" data-file="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#android"/></svg>下载安卓版</a>
+<button class="qr" aria-label="手机扫码下载" aria-haspopup="dialog"><svg><use href="#scan"/></svg></button>
+<a class="secondary" href="#vela"><svg><use href="#wrist"/></svg>小米手表版</a>
+</div>
+<div class="meta">v0.6.0　·　387 MiB　·　Android 8.0+　<a href="#upgrade">旧版升级须知</a></div>
+</div>
+<div class="visual" aria-label="手机和手表同步记录训练的界面模拟">
+<div class="orbits"></div>
+<div class="phone"><div><img id="phone-screen" src="assets/wrist-start.png" alt="手机端杠铃卧推训练记录，45 公斤，10 次"></div></div>
+<button id="watch" aria-label="模拟完成一组，查看休息倒计时"><img src="assets/watch.png" alt="手表端杠铃卧推，第 1 组"></button>
+</div>
+</div>
+</section>
+<div class="notice wrap" hidden>如果无法下载，请点右上角菜单，用系统浏览器打开本页。<button class="copy-url">复制网址</button></div>
+<section class="wrap section" id="features">
+<h2>从训练计划到练后复盘</h2>
+<div class="features">
+<article><h3>先排好今天练什么</h3><p>从 25 套课表里选一套，或从 1,072 个动作中自己搭配。动作演示离线也能看。</p><div class="crop plan"><img loading="lazy" src="assets/home.png" alt="今日训练计划和课表库"></div></article>
+<article><h3>手机放在更衣柜也能练</h3><p>提前把计划同步到小米手表，独立记组、计时。练完保存，重连后再传回手机。</p><div class="crop timer"><img loading="lazy" src="assets/timer.png" alt="手表显示组间休息还剩 1 分 13 秒"></div></article>
+<article><h3>看看哪些部位练到了</h3><p>用肌群图查看各部位的训练负荷。再翻翻单个动作的重量曲线，看看自己进步了多少。</p><div class="crop bodymap"><img loading="lazy" src="assets/muscle.png" alt="肌群负荷正面和背面示意"></div></article>
+</div>
+<small>界面模拟，训练数据为示例。点击首屏手表，可切换记组与休息画面。</small>
+</section>
+<section class="downloads" id="get"><div class="wrap section">
+<h2>下载来硬的</h2>
+<p id="upgrade"><strong>从旧版升级？</strong> 0.6.0 更换了动作编号，覆盖安装不会自动转换历史记录和计划。请先导出完整备份，保留原件，并按<a href="https://github.com/fengx1e/gangji/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。小米手表也需同步升级。</p>
+<div class="file"><div><h3>安卓手机</h3><p>v0.6.0 · Android 8.0 及以上 · 387 MiB</p></div><a data-file="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
+<div class="file" id="vela"><div><h3>小米手表和手环</h3><p>v0.6.0 · 国行 Vela 通用包 · 35 KiB · <a href="#models">适配型号和安装方法</a></p></div><a data-file="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div>
+<details><summary>其他平台和文件校验</summary>
+<p><a href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-Watch-0.5.2.apk">安卓手表实验版 0.5.2</a>　<a href="https://github.com/fengx1e/gangji/blob/v0.6.0/wear/START-HERE.txt">连接说明</a></p>
+<p><a href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-HarmonyOS-DevEco-0.6.0.zip">HarmonyOS 5+ 开发工程 0.6.0</a>，需在 DevEco Studio 中配置签名运行，无法直接安装。</p>
+<p><a href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/SHA256SUMS.txt">下载 SHA-256 校验文件</a>　<a href="https://github.com/fengx1e/gangji/releases/latest">查看最新发布记录</a></p></details>
+</div></section>
+<section class="wrap section" id="help"><h2>常见问题</h2>
+<details open><summary>怎么在安卓手机上安装？</summary><p>点「下载安卓版」，等待下载完成，在文件管理器的「下载」目录中打开 APK，按系统提示安装。安装包内含离线动作演示，建议连接 Wi-Fi 下载。</p></details>
+<details id="models"><summary>哪些小米设备能用？怎么装手表版？</summary><p>国行小米 Watch S4 已做过真机验证。小米 Watch S3、S5、Redmi Watch 6 和小米手环 9、9 Pro、10 已做屏幕适配，尚未逐款真机验证。</p><p>先安装安卓手机版，保留小米运动健康中的原有绑定。用支持安装 Vela 应用的表盘自定义工具把 RPK 安装到手表，打开手机和手表两端的「来硬的」。独立训练前先同步计划，练完保存，重新连接后在手机记录中核对。</p></details>
+<details><summary>没有手表，或者不想注册账号，可以用吗？</summary><p>可以。只用安卓手机就能安排计划、记录训练、查看统计。无需注册，记录默认保存在本机，卸载或换机前请先导出备份。</p></details>
+<details><summary>微信里点下载没反应怎么办？</summary><p>点右上角菜单，选择在浏览器中打开，或<button class="copy-url">复制网页地址</button>到系统浏览器。安装包托管在 GitHub，网络不稳定时可切换网络重试。也可以查看<a href="https://github.com/fengx1e/gangji/releases/tag/v0.6.0">本版下载列表</a>。</p></details>
+</section>
+</main>
+<footer class="wrap"><a href="#top" class="brand"><img src="assets/logo.svg" width="34" height="34" alt="">来硬的</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈 ↗</a></footer>
+<dialog><button aria-label="关闭" class="close">×</button><h3>手机扫码下载</h3><img src="assets/qr.png" alt="来硬的下载页二维码" width="236" height="236"><br><button class="copy-url">复制网页地址</button></dialog>
+</body></html>
