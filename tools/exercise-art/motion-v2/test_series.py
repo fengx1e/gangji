@@ -34,6 +34,20 @@ def fixture():
 
 
 class SeriesTests(unittest.TestCase):
+    def test_current_app_ids_and_handoff_names(self):
+        catalog = series_verify.read(series_input.ROOT / "plugins/gangji-training/server/vendor/catalog.json")
+        master = {row["k"]: {"name": row["n"]} for row in catalog["exercises"]}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            overrides = root / "build/work/class_overrides.json"
+            overrides.parent.mkdir(parents=True)
+            overrides.write_text('{"drop":[]}', encoding="utf8")
+            data = SimpleNamespace(root=root, master=master)
+            self.assertEqual(set(series_verify.catalog(data)), set(master))
+            master["unregistered"] = master.pop("lyd_0060")
+            with self.assertRaisesRegex(ValueError, "master keys differ"):
+                series_verify.catalog(data)
+
     def setUp(self):
         self.data, self.item = fixture()
         temp = tempfile.TemporaryDirectory()

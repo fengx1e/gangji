@@ -4,6 +4,7 @@ import argparse
 import collections
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +51,8 @@ def catalog(data):
     _, sep, value = text.partition("window.EXERCISE_LIST=")
     require(sep, "Missing catalog array")
     rows = json.JSONDecoder().raw_decode(value.lstrip())[0]
+    require(all(re.fullmatch(r"lyd_[0-9]{4,}", r["k"]) for r in rows),
+            "Expected registered built-in IDs in the App catalog")
     by_key = {stem(r["k"]): r for r in rows}
     require(
         len(rows) == len(by_key) and set(by_key) == set(data.master),
