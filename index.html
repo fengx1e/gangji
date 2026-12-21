@@ -10,7 +10,7 @@
 <meta property="og:description" content="离线力量训练记录，支持安卓手机和小米手表。">
 <meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="site.css?v=2">
+<link rel="stylesheet" href="site.css?v=3">
 <script src="site.js?v=2" defer></script>
 </head>
 <body>
@@ -32,9 +32,9 @@
 <h1>练完一组，<br><em>抬腕就记。</em></h1>
 <p>用手机安排力量训练，在小米手表上记录重量和次数。<br class="wide">组间休息倒计时，抬手就能看。</p>
 <div class="actions">
-<a class="primary" data-file="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#android"/></svg>下载安卓版</a>
+<a class="primary" data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#android"/></svg>下载安卓版</a>
 <button class="qr" aria-label="手机扫码下载" aria-haspopup="dialog"><svg><use href="#scan"/></svg></button>
-<a class="secondary" href="#vela"><svg><use href="#wrist"/></svg>小米手表版</a>
+<a class="secondary" data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#wrist"/></svg>下载手表版</a>
 </div>
 <div class="meta">v0.6.0　·　387 MiB　·　Android 8.0+　<a href="#upgrade">旧版升级须知</a></div>
 </div>
@@ -80,9 +80,10 @@
 </section>
 <section class="downloads" id="get"><div class="wrap section">
 <h2>下载来硬的</h2>
+<p class="intro">默认从腾讯 CNB 直接下载，无需登录。</p>
 <p id="upgrade"><strong>从旧版升级？</strong> 0.6.0 更换了动作编号，覆盖安装不会自动转换历史记录和计划。请先导出完整备份，保留原件，并按<a href="https://github.com/fengx1e/gangji/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。小米手表也需同步升级。</p>
-<div class="file"><div><h3>安卓手机</h3><p>v0.6.0 · Android 8.0 及以上 · 387 MiB</p></div><a data-file="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
-<div class="file" id="vela"><div><h3>小米手表和手环</h3><p>v0.6.0 · 国行 Vela 通用包 · 35 KiB · <a href="#models">适配型号和安装方法</a></p></div><a data-file="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div>
+<div class="file"><div><h3>安卓手机</h3><p>v0.6.0 · Android 8.0 及以上 · 387 MiB</p><p><a data-fallback="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk">GitHub 备用下载</a></p></div><a data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Android-0.6.0.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
+<div class="file" id="vela"><div><h3>小米手表和手环</h3><p>v0.6.0 · 国行 Vela 通用包 · 35 KiB</p><p><a data-fallback="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk">GitHub 备用下载</a> · <a href="#models">适配型号和安装方法</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.0/LaiYingDe-Vela-0.6.0.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div>
 <details><summary>怎么核对安装包？</summary>
 <p>下载后可将文件的 SHA-256 校验值与下方的官方发布记录比对。</p>
 <p>安卓 APK<code>e6760e1933f3e974a88fac175a4a7afce435d39f562ccf79c8cde977d35cc1d0</code></p>
@@ -92,7 +93,7 @@
 <details open><summary>怎么在安卓手机上安装？</summary><p>点「下载安卓版」，等待下载完成，在文件管理器的「下载」目录中打开 APK，按系统提示安装。安装包内含离线动作演示，建议连接 Wi-Fi 下载。</p></details>
 <details id="models"><summary>哪些小米设备能用？怎么装手表版？</summary><p>国行小米 Watch S4 已做过真机验证。小米 Watch S3、S5、Redmi Watch 6 和小米手环 9、9 Pro、10 已做屏幕适配，尚未逐款真机验证。</p><p>先安装安卓手机版，保留小米运动健康中的原有绑定。用支持安装 Vela 应用的表盘自定义工具把 RPK 安装到手表，打开手机和手表两端的「来硬的」。独立训练前先同步计划，练完保存，重新连接后在手机记录中核对。</p></details>
 <details><summary>没有手表，或者不想注册账号，可以用吗？</summary><p>可以。只用安卓手机就能安排计划、记录训练、查看统计。无需注册，记录默认保存在本机，卸载或换机前请先导出备份。</p></details>
-<details><summary>微信里点下载没反应怎么办？</summary><p>点右上角菜单，选择在浏览器中打开，或<button class="copy-url">复制网页地址</button>到系统浏览器。安装包托管在 GitHub，网络不稳定时可切换网络重试。</p></details>
+<details><summary>微信里点下载没反应怎么办？</summary><p>点右上角菜单，选择在浏览器中打开，或<button class="copy-url">复制网页地址</button>到系统浏览器。若仍无法下载，请到<a href="#get">下载中心</a>选择对应设备的「GitHub 备用下载」。</p></details>
 </section>
 </main>
 <footer class="wrap"><a href="#top" class="brand"><img src="assets/logo.svg" width="34" height="34" alt="">来硬的</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈 ↗</a></footer>
