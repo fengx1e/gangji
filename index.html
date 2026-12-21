@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>来硬的 - 力量训练记录 | 安卓手机与小米手表下载</title>
-<meta name="description" content="用来硬的记录力量训练。在安卓手机上排好计划，用小米手表记重量和次数、看组间倒计时，练完回看肌群负荷。无需注册，支持离线使用。">
+<meta name="description" content="在安卓手机上安排和记录力量训练，无需注册，支持离线使用。从手机开始训练后，可用小米手表或手环记组、调整重量和次数、查看组间倒计时。">
 <meta name="theme-color" content="#204adb">
 <meta property="og:title" content="来硬的 · 练完一组，抬腕就记">
-<meta property="og:description" content="离线力量训练记录，支持安卓手机和小米手表。">
-<meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg">
+<meta property="og:description" content="安卓手机可离线记录力量训练。连接小米手表或手环后，从手机开练，抬腕记组、看倒计时。">
+<meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg?v=2">
 <link rel="icon" href="assets/logo.svg">
 <link rel="stylesheet" href="site.css?v=6">
 <script src="site.js?v=6" defer></script>
@@ -38,7 +38,7 @@
 <div class="lead wrap">
 <div class="copy">
 <h1>练完一组，<br><em>抬腕就记。</em></h1>
-<p>用手机安排力量训练，在小米手表上记录重量和次数。<br class="wide">组间休息倒计时，抬手就能看。</p>
+<p>在安卓手机上开始训练。搭配小米手表，<br>抬腕就能改重量、记次数、看休息倒计时。</p>
 <div class="actions">
 <a class="primary" data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk"><svg><use href="#android"/></svg>下载安卓版</a>
 <button class="qr" aria-label="手机扫码下载" aria-haspopup="dialog"><svg><use href="#scan"/></svg></button>
@@ -64,7 +64,7 @@
 <button type="button" aria-controls="work"><span>02</span> 训练中</button>
 <button type="button" aria-controls="review"><span>03</span> 训练后</button>
 <button type="button" aria-controls="journal"><span>04</span> <span class="full-label">训练</span>档案</button>
-<button type="button" aria-controls="offline"><span>05</span> 离线<span class="full-label">使用</span></button>
+<button type="button" aria-controls="offline"><span>05</span> <span class="full-label">手机</span>离线</button>
 </div>
 <a href="#get">去下载 <svg aria-hidden="true"><use href="#download"/></svg></a>
 </div>
@@ -90,7 +90,7 @@
 <div class="caption">
 <div class="eyebrow"><svg aria-hidden="true"><use href="#wrist"/></svg>手表记组</div>
 <h2>记完这组，<br><em>开始倒计时。</em></h2>
-<p>把计划同步到小米手表。计划推 10 次，实际推了 8 次？抬腕改成 8 次，点完成就能计时休息。练完保存，重连后同步回手机。</p>
+<p>在手机上开始训练，手表就会显示当前组。计划推 10 次，实际推了 8 次？在手表上改成 8 次，点「完成」就开始倒计时。</p>
 </div>
 <div class="demo">
 <button type="button" class="crop device" aria-label="放大查看手机端的记组界面" aria-haspopup="dialog">
@@ -125,9 +125,9 @@
 </article>
 <article class="scene" id="offline">
 <div class="caption">
-<div class="eyebrow"><svg aria-hidden="true"><use href="#shield"/></svg>离线使用</div>
+<div class="eyebrow"><svg aria-hidden="true"><use href="#shield"/></svg>手机离线</div>
 <h2>没网，<br><em>也能练。</em></h2>
-<p>一部安卓手机就能开练。有小米手表？提前同步计划，训练时就能把手机留在更衣柜里。</p>
+<p>没有网络，安卓手机也能选计划、看动作、记训练。搭配手表时，请保持手表和手机连接。</p>
 </div>
 <ul class="demo benefits">
 <li><svg aria-hidden="true"><use href="#user"/></svg><div><h3>无需注册</h3><p>打开应用就能选计划、记训练。</p></div></li>
@@ -145,9 +145,12 @@
 <section class="downloads" id="get"><div class="wrap section">
 <h2>下载来硬的</h2>
 <p class="intro">默认从腾讯 CNB 直接下载，无需登录。</p>
-<p id="upgrade"><strong>从 0.6.0 以前的版本升级？</strong> 0.6.0 更换了动作编号，覆盖安装不会自动转换历史记录和计划。请先导出完整备份，保留原件，并按<a href="https://github.com/fengx1e/gangji/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。小米手表也需同步升级。</p>
+<div id="upgrade">
+<p><strong>升级手表前，先同步旧记录。</strong> 结束旧版独立训练，保持两端应用打开。等「待回传」消失并核对手机历史后，再覆盖安装。请勿卸载或清除数据。新版无法续练旧版独立训练。</p>
+<p><strong>手机从 0.6.0 以前的版本升级？</strong> 动作编号已变更，旧记录和计划不会自动转换。请先导出完整备份，保留原件，按<a href="https://github.com/fengx1e/gangji/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。</p>
+</div>
 <div class="platforms"><div class="file"><div><h3><svg aria-hidden="true"><use href="#android"/></svg>安卓手机</h3><p><span data-version="phone">v0.6.1</span> · Android 8.0 及以上 · <span data-size="phone">387 MiB</span></p><p><a data-fallback="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk">GitHub 备用下载</a></p></div><a data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
-<div class="file" id="vela"><div><h3><svg aria-hidden="true"><use href="#wrist"/></svg>小米手表和手环</h3><p><span data-version="vela">v0.6.2</span> · 国行 Vela 通用包 · <span data-size="vela">32 KiB</span></p><p><a data-fallback="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk">GitHub 备用下载</a> · <a href="#models">适配型号和安装方法</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div></div>
+<div class="file" id="vela"><div><h3><svg aria-hidden="true"><use href="#wrist"/></svg>小米手表和手环</h3><p><span data-version="vela">v0.6.2</span> · 国行 Vela 通用包 · <span data-size="vela">32 KiB</span></p><p>需搭配安卓手机，从手机开始训练。</p><p><a data-fallback="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk">GitHub 备用下载</a> · <a href="#models">适配型号和安装方法</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div></div>
 <details><summary>怎么核对安装包？</summary>
 <p>下载后可将文件的 SHA-256 校验值与下方的官方发布记录比对。</p>
 <p>安卓 APK<code data-sha256="phone">f087e4a3eaca6813c616e0efef9868034ebad8c022639c420defeed94a78c80d</code></p>
@@ -155,7 +158,13 @@
 </div></section>
 <section class="wrap section" id="help"><h2>常见问题</h2>
 <details open><summary>怎么在安卓手机上安装？</summary><p>点「下载安卓版」，等待下载完成，在文件管理器的「下载」目录中打开 APK，按系统提示安装。安装包内含离线动作演示，建议连接 Wi-Fi 下载。</p></details>
-<details id="models"><summary>哪些小米设备能用？怎么装手表版？</summary><p>国行小米 Watch S4 已做过真机验证。小米 Watch S3、S5、Redmi Watch 6 和小米手环 9、9 Pro、10 已做屏幕适配，尚未逐款真机验证。</p><p>先安装安卓手机版，保留小米运动健康中的原有绑定。用支持安装 Vela 应用的表盘自定义工具把 RPK 安装到手表，打开手机和手表两端的「来硬的」。独立训练前先同步计划，练完保存，重新连接后在手机记录中核对。</p></details>
+<details id="models"><summary>哪些小米设备能用？怎么装手表版？</summary>
+<p>国行 Vela 通用包适配小米 Watch S3、S4、S5，Redmi Watch 6 和小米手环 9、9 Pro、10。此前已在国行 Watch S4 上验证过，手表 0.6.2 的真机安装和重连仍待验证。</p>
+<p>先安装安卓手机版，保留小米运动健康里的配对。用支持安装 Vela 应用的表盘自定义工具安装 RPK。升级前请先<a href="#upgrade">同步旧记录</a>。</p>
+<p>在手机端「我的 → 关于来硬的」里点「手表授权」，到小米运动健康确认设备在线。打开手表上的「来硬的」，看到「请在手机开始训练」后，在手机上开练即可。</p></details>
+<details><summary>手表能单独开练吗？中途断连怎么办？</summary>
+<p>从手表 0.6.2 起，训练由手机发起和保存。手表可以记组、改重量和次数、看总览、调整休息时间，也可以请求结束训练。安卓手机 0.6.1 的帮助里提到的模板缓存和独立训练仅适用于旧版手表。</p>
+<p>训练中短时断连，手表会暂存当前训练的操作，重连后自动补传。请在手机上确认记录已更新。</p></details>
 <details><summary>没有手表，或者不想注册账号，可以用吗？</summary><p>可以。只用安卓手机就能安排计划、记录训练、查看统计。无需注册，记录默认保存在本机，卸载或换机前请先导出备份。</p></details>
 <details><summary>微信里点下载没反应怎么办？</summary><p>点右上角菜单，选择在浏览器中打开，或<button class="copy-url">复制网页地址</button>到系统浏览器。若仍无法下载，请到<a href="#get">下载中心</a>选择对应设备的「GitHub 备用下载」。</p></details>
 </section>
