@@ -268,3 +268,87 @@ test('renamed custom exercise and body-part stats stay local to one backup, acro
     assert.equal(JSON.parse(await fs.readFile(file,'utf8')).history[0].moves[0].name,name);
   }
 });
+
+test('full catalog: direct alias resolution and historical-only retirement in both v2 directories', () => {
+  const current = require('../server/vendor/catalog.json');
+  const frozen = require('../server/vendor/catalog-v1.json');
+  const { catalogFor } = require('../server/format.cjs');
+  const { exerciseMap } = require('../server/tools.cjs');
+  const stats = require('../server/vendor/stats.js');
+  assert.equal(catalogFor({version:1},current,frozen),frozen);
+  for (const exerciseIds of [0,1]) {
+    const backup = {version:2,app:{exerciseIds}};
+    const source = catalogFor(backup,current,frozen);
+    const map = exerciseMap(source,backup);
+    const active = new Set(source.exercises.map(e=>e.k));
+    for (const [old,k] of Object.entries(current.legacy)) {
+      const expected = exerciseIds ? k : current.previous[k];
+      if (!expected) continue;
+      assert.ok(active.has(expected));
+      assert.equal(map[old].k,expected);
+      assert.equal(map[k].k,expected);
+    }
+    const retired = new Set(source.retired.map(e=>e.k));
+    for (const old of frozen.exercises) {
+      assert.ok(map[old.k]);
+      if (retired.has(old.k)) assert.equal(map[old.k].k,old.k);
+      else assert.ok(map[old.k].aliases.includes(old.n));
+    }
+    for (const e of source.exercises) {
+      assert.ok(e.t);
+      assert.ok((e.al ?? []).every(k=>active.has(k)));
+    }
+    stats.setAliases(source.legacy);
+    for (const e of source.retired) {
+      assert.ok(!active.has(e.k));
+      const [candidate] = stats.recommendReplacements(e.k,{catalog:[...source.exercises,e],limit:1});
+      assert.ok(candidate && active.has(candidate.key),e.k);
+    }
+  }
+});
+
+test('eight log types use Android records and units, including less assistance and longer distances', async t=>{
+  const dir = await temp(t);
+  const cases = [
+    ['weight_reps',100,8,'e1rm',12.7], ['bw_reps',50,6,'maxAdded',5],
+    ['assisted_reps',200,8,'minAssist',10], ['reps',0,15,'maxReps',15],
+    ['time',0,60,'maxTime',60], ['weight_time',100,30,'maxWeight',10],
+    ['distance_time',0,150,'bestPace',300], ['weight_distance',150,0,'maxDistance',100],
+  ];
+  const marks = {3:{t:'warmup'},4:{d:500},5:{d:100}};
+  const moves = cases.map(([log,weight,count],i)=>({
+    key:'cx_'+String(i).padStart(8,'0'),name:log,log,
+    sets:[[10+i,weight,count,1]],
+  }));
+  moves[0].sets.push([3,500,6,1],[50,600,6,0]);
+  moves[2].sets.push([2,100,5,1]);
+  moves[6].sets[0][0]=4;
+  moves[7].sets[0][0]=5;
+  const workout={...sample.history[0],kept:[],moves,marks};
+  const file=await save(dir,'logs.json',{...sample,version:2,app:{exerciseIds:1},history:[workout]});
+  for (const [i,[log,,,kind,value]] of cases.entries()) {
+    const result=await callTool('get_exercise_history',{key:moves[i].key},{now,env:{GANGJI_BACKUP:file}});
+    const [record]=result.recordsByMode, [point]=result.workouts.items;
+    assert.equal(record[kind].value,value,log);
+    if (i) assert.equal(result.estimated1RM,null);
+    if (log==='assisted_reps') assert.equal(point.top.weight,10);
+    if (log==='weight_reps') assert.deepEqual([point.sets,point.volumeKg],[1,380]);
+    if (log==='distance_time') assert.equal(point.bestPaceSecondsPerKm,300);
+    if (i>=4) assert.equal(point.top.reps,undefined);
+    if (i>=6) assert.equal(point.top.distanceMeters,marks[i-2].d);
+  }
+});
+
+test('only exact IDs merge history, and old catalog names still locate a renamed built-in', async t=>{
+  const dir=await temp(t);
+  const workout={...sample.history[0],kept:[],marks:{},moves:[
+    {key:'lyd_0247',name:'站姿单臂绳索后束划船',sides:'single',sets:[[1,100,8,1]]},
+    {key:'machine-face-pulls',name:'绳索面拉',sets:[[2,100,8,1]]},
+  ]};
+  const file=await save(dir,'aliases.json',{...sample,version:2,app:{exerciseIds:1},history:[workout]});
+  for (const [name,key,volume] of [['绳索后三角肌划船（绳把）','lyd_0247',160],['绳把面拉','lyd_0261',80]]) {
+    const result=await callTool('get_exercise_history',{name},{now,env:{GANGJI_BACKUP:file}});
+    assert.equal(result.key,key);
+    assert.equal(result.workouts.items[0].volumeKg,volume);
+  }
+});

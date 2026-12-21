@@ -22,7 +22,15 @@ if (keys.size !== window.EXERCISE_LIST.length ||
     [...keys].some(k => !/^[a-z][a-z0-9_-]{0,63}$/.test(k)) ||
     Object.values(window.LEGACY_EXERCISE_KEYS).some(k => !keys.has(k)) ||
     window.EXERCISE_LIST.some(e => e.al?.some(k => !keys.has(k)))) throw Error('Invalid exercise catalog');
-const project = ({ k, n, en, p, e, m, lt, sd, ld, rc, al }) => ({ k, n, en, p, e, m, lt, sd, ld, rc, al });
+// Copy the phone's explicit aliases only. Fuzzy matches never establish an ID mapping.
+const search = fs.readFileSync(path.join(android, 'search.js'), 'utf8');
+const literal = search.match(/const alternateNames\s*=\s*(\{[\s\S]*?\n\s*\});/)?.[1];
+if (!literal) throw Error('Missing phone search aliases');
+const aliases = vm.runInNewContext('(' + literal + ')');
+if (Object.entries(aliases).some(([k, names]) => !keys.has(k) || !Array.isArray(names) ||
+    names.some(n => typeof n !== 'string'))) throw Error('Invalid phone search aliases');
+const project = ({ k, n, en, p, e, t, m, lt, sd, ld, rc, al }) =>
+  ({ k, n, en, p, e, t, m, lt, sd, ld, rc, al, aliases: aliases[k] });
 const catalog = JSON.stringify({
   previous,
   legacy: window.LEGACY_EXERCISE_KEYS,

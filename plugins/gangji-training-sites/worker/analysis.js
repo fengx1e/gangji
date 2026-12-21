@@ -27,10 +27,8 @@ function analyze(name,args,backup,now) {
   const start = stats.startOfWeek(now) - (weeks-1)*7*DAY_MS;
   const history = backup.history.filter(w=>w.startedAt<=now).sort((a,b)=>b.startedAt-a.startedAt);
   const recent = history.filter(w=>w.startedAt>=start);
-  const custom = format.customExercises(backup);
   const source = format.catalogFor(backup, catalog, catalogV1);
-  const map = Object.assign(Object.create(null), Object.fromEntries(
-    [...custom,...(source.retired ?? []),...source.exercises].map(item=>[item.k,item])));
+  const map = engine.exerciseMap(source,backup);
   stats.setAliases(source.legacy ?? {});
   const result = {timeZone:'Asia/Shanghai',asOf:backup.exportedAt};
   switch (name) {
@@ -59,8 +57,14 @@ function analyze(name,args,backup,now) {
       for (const move of plan.moves) {
         const key = stats.canonicalKey(move.key);
         if ((move.log || 'weight_reps')!=='weight_reps' || plan.moves.filter(m=>stats.canonicalKey(m.key)===key).length!==1) continue;
-        const sessions = past.map(w=>({feel:coach.feelOf(w),sets:stats.working(w).filter(s=>
-          s.key===key && s.log==='weight_reps' && s.load===(move.load||'total'))}));
+        const targets = move.sets.filter(row=>row[4]!=='warmup');
+        const {load,sides} = stats.groupMeta(move);
+        const sessions = past.map(w=>{
+          const sets = stats.working(w).filter(s=>s.key===key);
+          const matches = sets.every((s,i)=>s.log==='weight_reps' && s.load===load &&
+            s.sides===sides && s.side===(targets[i]?.[6] || ''));
+          return {feel:coach.feelOf(w),sets:matches ? sets : []};
+        });
         const shared = backup.personal?.trainingSettings;
         const rack = shared?.['rack_'+(shared.gyms?.active || 'default')] ?? defaultRack;
         const equipment = map[key]?.e;
@@ -85,6 +89,7 @@ function analyze(name,args,backup,now) {
           if (s.log!=='weight_reps') continue;
           const id = [s.key,s.load,s.sides].join('/');
           const value = stats.e1rm(s.weight,s.reps,s.log);
+          if (!(value>0)) continue;
           if (!best.has(id) || value>best.get(id).value) best.set(id,{key:s.key,name:s.name,load:s.load,sides:s.sides,value});
         }
         for (const [id,entry] of best) {
@@ -100,9 +105,14 @@ function analyze(name,args,backup,now) {
     case 'get_personal_records':
     case 'get_training_report': {
       const report = args.period ? stats.period(history,args.period,now,map) : null;
-      const records = stats.recordsBySession(history);
+      const records = new Map(history.map(w=>[w.session,[]]));
+      for (const group of engine.byMode(history)) {
+        for (const [session,prs] of Object.entries(stats.recordsBySession(group.history))) {
+          for (const pr of prs) records.get(session).push({...group.meta,...pr});
+        }
+      }
       const rows = history.filter(w=>w.startedAt>=(report?.start ?? start)).flatMap(w=>
-        records[w.session].filter(r=>!args.key || r.key===stats.canonicalKey(args.key))
+        records.get(w.session).filter(r=>!args.key || r.key===stats.canonicalKey(args.key))
           .map(r=>({session:w.session,date:stats.dayKey(w.startedAt),...r})));
       return {...result,...(report ?? {}),records:bounded(rows),units:'重量和容量 kg，时间秒，距离米，汇总 duration 毫秒'};
     }
@@ -113,7 +123,9 @@ function analyze(name,args,backup,now) {
       const b = args.previous ? history.find(w=>w.session===args.previous) : history.find(w=>w.startedAt<a?.startedAt);
       if (!a || !b || a.session===b.session) throw new ToolError('WORKOUT_NOT_FOUND','需要两次不同的训练。');
       const summary = w=>{
-        const {sets,volume,parts,exercises} = stats.summary(w,map);
+        const {sets,volume,parts} = stats.summary(w,map);
+        const exercises = engine.byMode([w]).flatMap(group=>stats.summary(group.history[0],map).exercises)
+          .map(ex=>({...ex,top:engine.displayTop(ex.log,ex.top)}));
         return {session:w.session,date:stats.dayKey(w.startedAt),sets,volumeKg:volume,parts,exercises:exercises.slice(0,50)};
       };
       const current = summary(a), previous = summary(b);

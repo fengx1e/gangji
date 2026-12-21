@@ -85,11 +85,14 @@ function querySettings(name,args,backup,now) {
     const item = changeResolve(args,keys,'key');
     const blocked = new Set([...(settings?.excluded ?? []),...(args.exclude ?? [])].map(keys.keyOf));
     const allowed = gymIndex.filter(gym);
-    const custom = (format.customExercises(backup)).map(ex=>({...ex,custom:true}));
+    const custom = format.customExercises(backup).map(ex=>({...ex,custom:true}));
     const source = format.catalogFor(backup, catalog, catalogV1);
-    stats.setAliases(keys.v2 ? source.legacy : {});
+    stats.setAliases(source.legacy);
+    // The Android scorer looks up the source in the candidate array. Include just
+    // this retired entry, which it excludes by key, never the whole history table.
+    const past = source.retired?.find(ex=>ex.k===item.key);
     const items = stats.recommendReplacements(item.key,{
-      catalog:[...source.exercises,...custom],history:backup?.history ?? [],now,
+      catalog:[...source.exercises,...custom,...(past ? [past] : [])],history:backup?.history ?? [],now,
       allow:ex=>!blocked.has(ex.k) && allowed({...ex,k:catalog.legacy[ex.k] ?? ex.k}),limit:args.limit ?? 8,
     }).map(({key,ex,reason})=>({key,name:ex.n,equipment:ex.e,reason,favorite:settings?.favorites?.some(id => keys.keyOf(id) === key) ?? false}));
     return {filteredByGym:!!gym,items};

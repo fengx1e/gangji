@@ -31,7 +31,7 @@ const tools = [
   tool('get_workout', '查看一次训练的逐组明细和 RPE。组数较多时用 nextOffset 继续。', {
     session: token, offset: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, default: 0 },
   }, ['session']),
-  tool('get_exercise_history', '按动作名称或动作键查询进步、1–12RM 和置顶备注。名称含糊时返回候选。', {
+  tool('get_exercise_history', '按名称或编号查询动作历史、1–12RM 和置顶备注。recordsByMode 按计重、左右及记录方式区分纪录，顶层显示最近口径。', {
     name: token, key: token, ...queryWindow,
   }),
   tool('get_period_stats', '查看部位组数、周期总量及上一周期同期对比。', {
@@ -133,7 +133,9 @@ function workoutDetail(workout, offset = 0, catalog) {
     const [id, , , done] = row;
     const mark = workout.marks?.[id];
     return {
-      groupIndex: groupIndex + 1, setIndex: index + 1, key, name, id, ...format.metadata(move), ...format.setValues(move, row, mark), done: done === 1,
+      groupIndex: groupIndex + 1, setIndex: index + 1, key, name, id,
+      ...(move.storedKey ? {storedKey:move.storedKey} : {}), ...format.metadata(move),
+      ...format.setValues(move, row, mark), done: done === 1,
       type: ['warmup', 'drop', 'failure'].includes(mark?.t) ? mark.t : null,
       rpe: Number.isFinite(mark?.rpe) && mark.rpe > 0 ? mark.rpe : null,
     };
@@ -159,7 +161,8 @@ function exerciseMatches(history, notes, args, catalog) {
       entries.set(key, item);
     }
   }
-  for (const [key, note] of Object.entries(notes)) {
+  for (const [stored, note] of Object.entries(notes)) {
+    const key = stats.canonicalKey(stored);
     if (!entries.has(key) && typeof note === 'string') {
       const name = catalog[key]?.n || key;
       entries.set(key, { key, name, names: new Set([normalized(name)]) });
@@ -169,16 +172,16 @@ function exerciseMatches(history, notes, args, catalog) {
     if (catalog[item.key]?.custom) item.name = catalog[item.key].n;
   }
   if (args.key) {
-    const key = normalized(args.key);
+    const key = stats.canonicalKey(normalized(args.key));
     const entry = entries.get(key);
     return entry ? [entry] : [];
   }
   const query = normalized(args.name);
-  const exactKey = entries.get(query);
+  const exactKey = entries.get(stats.canonicalKey(query));
   if (exactKey) return [exactKey];
   const exact = [], partial = [];
   for (const item of entries.values()) {
-    const aliases = [...item.names, catalog[item.key]?.n, catalog[item.key]?.en].filter(Boolean).map(normalized);
+    const aliases = [...item.names, catalog[item.key]?.n, catalog[item.key]?.en, ...(catalog[item.key]?.aliases ?? [])].filter(Boolean).map(normalized);
     if (aliases.includes(query)) exact.push(item);
     else if (aliases.some(name => name.includes(query))) partial.push(item);
   }
@@ -204,12 +207,66 @@ function repMaxTo12(record, history) {
   return repMax;
 }
 
-function exerciseHistory(backup, args, catalog, legacy) {
+// Canonical IDs join generations of the same exercise. Stored units still
+// define independent PR baselines, even for two groups in the same session.
+function byMode(history) {
+  const modes = new Map();
+  for (const workout of history) {
+    const parts = new Map();
+    for (const move of groups(workout)) {
+      const meta = stats.groupMeta(move);
+      const id = [meta.log,meta.sides,meta.load].join('/');
+      if (!modes.has(id)) modes.set(id,{meta,history:[]});
+      if (!parts.has(id)) {
+        const part = {...workout,kept:[],moves:[]};
+        parts.set(id,part);
+        modes.get(id).history.push(part);
+      }
+      parts.get(id).moves.push(move);
+    }
+  }
+  return [...modes.values()];
+}
+
+function modeRecords(history,key) {
+  const record = stats.records(history)[key];
+  if (!record) return null;
+  const result = { ...stats.groupMeta(record), last:record.last, sessions:record.sessions };
+  for (const [kind] of stats.PR_BY_LOG[record.log]) result[kind] = record[kind];
+  if (record.log === 'weight_reps') result.repMax = repMaxTo12(record,history);
+  return result;
+}
+
+function displayTop(log, top) {
+  const result = {weight:top.weight};
+  if (format.timed(log)) result.durationSeconds = top.reps;
+  else if (log !== 'weight_distance') result.reps = top.reps;
+  if (top.distance) result.distanceMeters = top.distance;
+  return result;
+}
+
+function historyPoint(point, workout, catalog) {
+  const modes = byMode([workout]).flatMap(({meta,history:[part]}) => {
+    const {exercises,best} = stats.summary(part,catalog);
+    if (!exercises.length) return [];
+    const {top,sets,volume} = exercises[0];
+    return [{...meta, sets, volumeKg:volume, top:displayTop(meta.log,top), estimated1RMKg:best?.e1rm ?? null}];
+  });
+  return {
+    session:point.session, date:stats.dayKey(point.date), startedAt:point.date,
+    ...(modes.length === 1 ? modes[0] : {modes}),
+    sets:point.sets, reps:point.reps, volumeKg:point.volume,
+    ...(point.duration ? {durationSeconds:point.duration} : {}),
+    ...(point.distance ? {distanceMeters:point.distance} : {}),
+    ...(point.bestPace ? {bestPaceSecondsPerKm:point.bestPace} : {}),
+  };
+}
+
+function exerciseHistory(backup, args, catalog) {
   const notes = object(backup.personal.notes) ? backup.personal.notes : {};
-  const keyOf = k => backup.version === 2 && Object.hasOwn(legacy,k) ? legacy[k] : k;
+  const keyOf = stats.canonicalKey;
   const lookup = backup.history.map(w => ({ ...w, kept: [], moves: groups(w).map(m => ({...m, key:keyOf(m.key)})) }));
-  const noteKeys = new Map(Object.keys(notes).map(k => [keyOf(k),k]));
-  const matches = exerciseMatches(lookup, Object.fromEntries(noteKeys), args.key ? {...args,key:keyOf(args.key)} : args, catalog);
+  const matches = exerciseMatches(lookup, notes, args, catalog);
   if (!matches.length) throw new ToolError('EXERCISE_NOT_FOUND', '找不到该动作的训练记录或置顶备注。');
   if (matches.length > 1) {
     return { ambiguous: true, candidates: summaries(matches, MAX_RESULTS, ({ key, name }) => ({ key, name })),
@@ -221,20 +278,17 @@ function exerciseHistory(backup, args, catalog, legacy) {
     const moves = groups(workout).filter(move => move.key === key);
     return moves.length ? [{ ...workout, moves, kept: [] }] : [];
   });
-  const { points, records } = stats.exerciseHistory(history, key);
+  const {points} = stats.exerciseHistory(history,key);
+  const sessions = new Map(history.map(w=>[w.session,w]));
+  const recordsByMode = byMode(history).map(group=>modeRecords(group.history,key))
+    .filter(Boolean).sort((a,b)=>b.last-a.last);
+  const latest = recordsByMode[0];
   return {
-    key, name, pinnedNote: notes[key] ?? notes[noteKeys.get(key)] ?? null,
-    maxWeight: records?.maxWeight ?? null, estimated1RM: records?.e1rm ?? null, bestSet: records?.bestSet ?? null,
-    repMax: repMaxTo12(records, history),
-    workouts: summaries(points.reverse(), args.limit ?? MAX_RESULTS, point => ({
-      session: point.session, date: stats.dayKey(point.date), startedAt: point.date, sets: point.sets,
-      reps: point.reps, volumeKg: point.volume,
-      ...(point.log !== 'weight_reps' ? {log:point.log} : {}),
-      ...(point.duration ? {durationSeconds:point.duration} : {}),
-      ...(point.distance ? {distanceMeters:point.distance} : {}),
-      top: format.timed(point.log) ? {weight:point.top.weight, durationSeconds:point.top.reps} : point.top,
-      estimated1RMKg: point.e1rm || null,
-    })),
+    key, name, pinnedNote: notes[stats.storedKey(notes,key)] ?? null,
+    ...(latest ? stats.groupMeta(latest) : {}), recordsByMode,
+    maxWeight:latest?.maxWeight ?? null, estimated1RM:latest?.e1rm ?? null, bestSet:latest?.bestSet ?? null,
+    repMax:latest?.repMax ?? repMaxTo12(null,[]),
+    workouts:summaries(points.reverse(),args.limit ?? MAX_RESULTS,point=>historyPoint(point,sessions.get(point.session),catalog)),
   };
 }
 
@@ -287,15 +341,15 @@ async function callTool(name, args, { now = Date.now(), ...config } = {}) {
   const backup = await loadBackup(config);
   // One backup per synchronous query, shared stats module also used by the Android phone.
   const source = format.catalogFor(backup, currentCatalog, v1);
-  const legacy = backup.version === 2 ? source.legacy : {};
+  const legacy = source.legacy;
   const catalog = exerciseMap(source, backup);
   stats.setAliases(legacy);
   const original = backup.history.slice().sort((a, b) => b.startedAt - a.startedAt);
   // Keep the unmodified move names for historical alias searches.
-  if (name === 'get_exercise_history') return exerciseHistory(backup, args, catalog, legacy);
+  if (name === 'get_exercise_history') return exerciseHistory(backup, args, catalog);
   const currentMove = move => {
     const key = stats.canonicalKey(move.key);
-    return {...move, key, name: catalog[key]?.custom ? catalog[key].n : move.name};
+    return {...move, key, ...(move.key!==key ? {storedKey:move.key} : {}), name: catalog[key]?.custom ? catalog[key].n : move.name};
   };
   const history = original.map(w => ({...w, moves:w.moves.map(currentMove), kept:w.kept?.map(currentMove)}));
   switch (name) {
@@ -311,4 +365,4 @@ async function callTool(name, args, { now = Date.now(), ...config } = {}) {
   }
 }
 
-module.exports = { tools, callTool };
+module.exports = { tools, callTool, byMode, displayTop, exerciseMap };

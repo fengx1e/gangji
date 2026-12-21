@@ -44,6 +44,7 @@ const changeExercises = {
     type: 'object', additionalProperties: false, required: ['sets'],
     properties: {
       name: changeExerciseName, key: changeExerciseKey,
+      storedKey: {...changeExerciseKey, description:'编辑同一动作的多条旧记录时原样传回。新动作省略。'},
       log: { type:'string', enum:['weight_reps','reps','assisted_reps','bw_reps','time','weight_time','distance_time','weight_distance'] },
       load: { type:'string', enum:['total','per_hand','one','added','assist','none'] },
       sides: { type:'string', enum:['single','alternating','both'] },
@@ -185,7 +186,7 @@ function changeLoose(name) {
 
 // Words other apps use for the same thing. Each pair rewrites part of a name into the catalog's wording.
 const CHANGE_SYNONYMS = [
-  ['面拉', '后三角肌划船（绳把）'], ['facepull', 'rear delt row'], ['蝴蝶机', '固定器械'], ['器械', '固定器械'], ['固定固定器械', '固定器械'],
+  ['蝴蝶机', '固定器械'], ['器械', '固定器械'], ['固定固定器械', '固定器械'],
   ['反向飞鸟', '反向飞鸟'], ['夹胸', '飞鸟'], ['推举', '肩推'], ['肩上推举', '肩推'], ['抬腿', '举腿'], ['腿部上抬', '举腿'], ['腿上抬', '举腿'],
   ['单边', '单臂'], ['单侧', '单臂'], ['侧拉', '侧平举'], ['侧平拉', '侧平举'], ['起身', '卷腹'], ['抱臂', ''], ['手扶', ''], ['版', ''],
   ['高位下拉', '下拉'], ['史密斯', '史密斯机'], ['史密斯机机', '史密斯机'], ['龙门架', '绳索'], ['拉力器', '绳索'], ['坐姿划船', '坐姿划船'],
@@ -193,13 +194,13 @@ const CHANGE_SYNONYMS = [
 ];
 
 /** The name as given, without its "_variant" tail, and with other apps' words swapped for the catalog's. */
-function changeVariants(name) {
+function changeVariants(name, v2) {
   const base = changeNormalized(name);
   const out = new Map([[changeLoose(base), 1]]);
   const head = base.split(/[_＿]/)[0];
   if (head && head !== base) out.set(changeLoose(head), 0.9);
   for (const [source, weight] of [[base, 0.95], [head, 0.85]]) {
-    let swapped = source;
+    let swapped = v2 ? source : source.replaceAll('面拉','后三角肌划船（绳把）').replaceAll('facepull','rear delt row');
     for (const [from, to] of CHANGE_SYNONYMS) if (from !== to) swapped = swapped.split(from).join(to);
     const loose = changeLoose(swapped);
     if (loose && !out.has(loose)) out.set(loose, weight);
@@ -244,7 +245,7 @@ function changeScore(variants, item) {
 function changeSuggest(name, index, limit = 8, part) {
   const byId = index.get(index.keyOf(name.trim()));
   if (byId) return !part || byId.part===part ? [{item:byId,score:100}] : [];
-  const variants = changeVariants(name);
+  const variants = changeVariants(name, index.v2);
   return Array.from(index.values())
     .filter(item => !part || item.part === part)
     .map(item => ({ item, score: changeScore(variants, item) }))
@@ -262,7 +263,9 @@ function changeSearch(args, backup, pending) {
     query,
     results: changeSuggest(query, index, limit, args.part).map(({ item, score }) => ({
       key: item.key, name: item.name, ...(item.english ? { english: item.english } : {}), part: item.part,
-      ...format.metadata(item), timesTrained: item.uses, ...(item.custom ? { custom: true } : {}), match: score >= 99 ? 'exact' : score >= 60 ? 'close' : 'similar',
+      ...format.metadata(item), ...(item.splitSides ? {splitSides:true} : {}), timesTrained: item.uses,
+      ...(item.retired ? {retired:true} : {}), ...(item.custom ? { custom: true } : {}),
+      match: score >= 99 ? 'exact' : score >= 60 ? 'close' : 'similar',
     })),
   });
   const note = '从候选里选和原动作最贴近的一个直接用它的 key 写入，写入后告诉用户对应关系；没有相近的动作时写入时设 custom: true。';
@@ -278,7 +281,8 @@ function changeExerciseIndex(backup, pending = []) {
   index.registry = backup?.app?.exerciseIds === 1 && index.v2;
   index.keyOf = key => Object.hasOwn(source.legacy, key) ? source.legacy[key] : key;
   for (const entry of source.exercises) {
-    index.set(entry.k, { key: entry.k, name: entry.n, log:entry.lt, sides:entry.sd, load:entry.ld, english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en], uses: 0 });
+    index.set(entry.k, { key: entry.k, name: entry.n, log:entry.lt, sides:entry.sd, load:entry.ld,
+      english: entry.en, part: entry.p || '其他', aliases: [entry.n, entry.en, ...(entry.aliases ?? [])], uses: 0 });
   }
   // Added on the phone (Android 0.4.0+) with a body part and equipment; keys follow changeCustomKey.
   for (const entry of format.customExercises(backup)) {
@@ -286,12 +290,17 @@ function changeExerciseIndex(backup, pending = []) {
     index.set(entry.k, { key: entry.k, name: entry.n, ...format.metadata(entry), part: typeof entry.p === 'string' ? entry.p : '其他', aliases: [entry.n], uses: 0, custom: true });
   }
   const retired = new Map((source.retired ?? []).map(e=>[e.k,e]));
+  // A pinned note can outlive the last session or template using a retired key.
+  for (const key of Object.keys(backup?.personal?.notes ?? {})) {
+    const past = retired.get(key);
+    if (past) index.set(key,{key,name:past.n,part:past.p,aliases:[past.n,past.en],uses:0,retired:true});
+  }
   const add = (move, used) => {
     if (!move?.key || !move.name) return;
     const key = index.keyOf(move.key);
     const past = retired.get(key);
     const item = index.get(key) ?? {key, name:move.name, ...format.metadata(move), part:past?.p || '其他',
-      aliases:past ? [past.n,past.en] : [], uses:0, custom:!past};
+      aliases:past ? [past.n,past.en] : [], uses:0, retired:!!past, custom:!past && key.startsWith('cx_')};
     item.aliases.push(move.name);
     if (used) item.uses++;
     index.set(key, item);
@@ -308,7 +317,25 @@ function changeExerciseIndex(backup, pending = []) {
     }
     for (const move of op.workout?.moves ?? op.moves ?? []) add(move, false);
   }
-  for (const item of index.values()) item.loose = Array.from(new Set(item.aliases.filter(Boolean).map(changeLoose)));
+  const prefs = new Map(Object.entries(backup?.personal?.exercisePrefs ?? {}));
+  for (const op of pending) if (op.type==='trainingSetting' && op.field==='exercisePref') {
+    if (op.value) prefs.set(op.key,op.value);
+    else prefs.delete(op.key);
+  }
+  // Prefer a stored current key to older aliases (the phone's storedKey rule).
+  const defaults = new Map();
+  for (const [id,pref] of prefs) {
+    const key = index.keyOf(id);
+    if (key===id || !defaults.has(key)) defaults.set(key,pref);
+  }
+  for (const item of index.values()) {
+    item.loose = Array.from(new Set(item.aliases.filter(Boolean).map(changeLoose)));
+    const pref = index.v2 && defaults.get(item.key);
+    if (!pref) continue;
+    if (['total','one','per_hand'].includes(pref.load) &&
+        ['weight_reps','weight_time','weight_distance'].includes(item.log ?? 'weight_reps')) item.load = pref.load;
+    if (item.sides==='single' && pref.splitSides===true) item.splitSides=true;
+  }
   return index;
 }
 
@@ -324,15 +351,17 @@ function changePhoneSupports(backup, what) {
   }
 }
 
-function changeTemplateKnown(title, backup, pending) {
-  let known = (backup?.templates ?? []).some(plan => plan.name === title);
+// Resolve the plan as the phone will see it, including pending renames and edits.
+function changeTemplate(title, backup, pending) {
+  const plans = new Map((backup?.templates ?? []).map(p => [p.name,p]));
   for (const op of pending) {
-    if (op.type === 'saveTemplate' && op.name === title) known = true;
-    if (op.type === 'saveTemplate' && op.newName && op.name === title) known = false;
-    if (op.type === 'saveTemplate' && op.newName === title) known = true;
-    if (op.type === 'deleteTemplate' && op.name === title) known = false;
+    if (op.type === 'deleteTemplate') plans.delete(op.name);
+    if (op.type !== 'saveTemplate') continue;
+    const prior = plans.get(op.name);
+    plans.delete(op.name);
+    plans.set(op.newName || op.name, {moves:op.moves ?? prior?.moves, cycle:op.cycle ?? prior?.cycle});
   }
-  return known;
+  return plans.get(title);
 }
 
 function changeTemplateMissing(title, backup) {
@@ -345,6 +374,7 @@ function changeTemplates(args, backup, pending) {
   const plans = (backup?.templates ?? []).map((plan, i) => ({
     order: i + 1, ref:plan.ref, name: plan.name, ...(plan.cycle ? {cycle:plan.cycle} : {}), restSeconds: plan.restSeconds,
     exercises: (plan.moves ?? []).map(move => ({
+      ...(index.keyOf(move.key)!==move.key ? {storedKey:move.key} : {}),
       key: index.keyOf(move.key), name: index.get(index.keyOf(move.key))?.name ?? move.name, ...format.metadata(move),
       ...Object.fromEntries(['rule','rest','alternate','circuit'].filter(k => move[k] !== undefined).map(k => [k,move[k]])),
       part: index.get(index.keyOf(move.key))?.part ?? '其他',
@@ -353,7 +383,7 @@ function changeTemplates(args, backup, pending) {
   }));
   const queued = pending.filter(op => ['saveTemplate', 'deleteTemplate', 'orderTemplates'].includes(op.type));
   const chosen = args.name ? plans.filter(plan => plan.name === args.name.trim()) : plans;
-  if (args.name && !chosen.length && !changeTemplateKnown(args.name.trim(), backup, pending)) changeTemplateMissing(args.name.trim(), backup);
+  if (args.name && !chosen.length && !changeTemplate(args.name.trim(), backup, pending)) changeTemplateMissing(args.name.trim(), backup);
   return {
     templates: chosen,
     ...(queued.length ? { pendingChanges: queued.length, note: '还有 ' + queued.length + ' 条计划改动等待写入手机，上面是写入前的样子。' } : {}),
@@ -415,12 +445,21 @@ function changeResolve(spec, index, path) {
 }
 
 /** Exercises in the phone's format: rows are [id, weight×10, reps, done(, type)]. Workouts keep types and RPE in marks. */
-function changeMoves(exercises, index, forTemplate) {
+function changeMoves(exercises, index, forTemplate, previous = []) {
+  const remaining = [...previous], splitPlanMoves = new Set();
   let id = 1;
   const moves = [], marks = {}, resolved = [];
   exercises.forEach((exercise, i) => {
     const item = changeResolve(exercise, index, 'exercises[' + i + ']');
-    const meta = {...format.metadata(item), ...format.metadata(exercise)};
+    // Match each stored occurrence once. A new catalog default cannot reinterpret old sets.
+    const original = exercise.storedKey ?? exercise.key;
+    if (exercise.storedKey && index.keyOf(original)!==item.key) changeBad('storedKey','原编号与动作不匹配。');
+    let at = remaining.findIndex(m => m.key === original);
+    if (at < 0) at = remaining.findIndex(m => index.keyOf(m.key) === item.key);
+    const prior = at < 0 ? null : remaining.splice(at,1)[0];
+    const meta = {...format.metadata(prior ?? item), ...format.metadata(exercise)};
+    const split = forTemplate && !prior && meta.sides === 'single' && item.splitSides &&
+      !exercise.sets.some(s=>s.side);
     if (!index.v2 && Object.keys(meta).length) changeBad('exercises', '请先同步 v2 备份再使用扩展记录方式。');
     const timed = format.timed(meta.log);
     const distance = ['distance_time','weight_distance'].includes(meta.log);
@@ -449,10 +488,14 @@ function changeMoves(exercises, index, forTemplate) {
       if (Object.keys(mark).length) marks[id] = mark;
       return [id++, weight, count, 1];
     });
-    moves.push({ key: item.key, name: item.name, ...meta, sets });
-    resolved.push({ input: exercise.name ?? exercise.key, key: item.key, name: item.name, part: item.part, ...(item.custom ? { custom: true } : {}) });
+    const move = { key: prior?.key ?? item.key, name: prior?.name ?? item.name, ...meta, sets };
+    if (split) splitPlanMoves.add(move);
+    moves.push(move);
+    resolved.push({ input: exercise.name ?? exercise.key, key: item.key, name: item.name, part: item.part,
+      ...(move.key !== item.key ? {storedKey:move.key} : {}), ...meta,
+      ...(split ? {splitSides:true} : {}), ...(item.custom ? { custom: true } : {}) });
   });
-  return { moves, marks, resolved, sets: moves.reduce((sum, move) => sum + move.sets.length, 0) };
+  return { moves, marks, resolved, splitPlanMoves, sets: moves.reduce((sum, move) => sum + move.sets.length, 0) };
 }
 
 async function changePending(db) {
@@ -512,7 +555,8 @@ async function changeBuild(name, args, backup, pending, now, allocate) {
       if (args.name) { op.name = args.name.trim(); parts.push('名称改为「' + op.name + '」'); }
       let resolved;
       if (args.exercises) {
-        const built = changeMoves(args.exercises, index, false);
+        const previous = pending.findLast(op=>op.type==='editWorkout' && op.session===args.session && op.moves);
+        const built = changeMoves(args.exercises, index, false, previous?.moves ?? [...(base.kept ?? []),...base.moves]);
         Object.assign(op, { moves: built.moves, marks: built.marks });
         resolved = built.resolved;
         parts.push('动作改为 ' + built.moves.length + ' 个 ' + built.sets + ' 组');
@@ -547,8 +591,8 @@ async function changeBuild(name, args, backup, pending, now, allocate) {
       const rename = args.newName?.trim() ?? '';
       if (args.newName !== undefined && !rename) changeBad('newName', '不能为空。');
       if (!args.exercises && !rename && !args.cycle && !args.clearCycle && args.restSeconds === undefined) changeBad('', '请给出 exercises、newName 或 restSeconds 中至少一项。');
-      const exists = changeTemplateKnown(title, backup, pending);
-      const prior = backup?.templates.find(plan => plan.name === title);
+      const prior = changeTemplate(title, backup, pending);
+      const exists = Boolean(prior);
       if (!(backup?.app?.planRevision >= 1) && (prior?.cycle || prior?.moves?.some(move =>
           move.rule || move.rest != null || move.circuit || move.alternate || move.sets.some(row => row[7])))) {
         throw new ToolError('PHONE_UPDATE_REQUIRED', '请先升级手机并同步，以保留计划的周期与目标。');
@@ -557,16 +601,17 @@ async function changeBuild(name, args, backup, pending, now, allocate) {
         if (!exists) changeTemplateMissing(title, backup);
         changePhoneSupports(backup, '修改计划名称或只改休息时间');
       }
-      if (rename && rename !== title && changeTemplateKnown(rename, backup, pending)) {
+      if (rename && rename !== title && changeTemplate(rename, backup, pending)) {
         throw new ToolError('TEMPLATE_EXISTS', '已有名为「' + rename + '」的训练计划，请换一个名称。');
       }
-      const built = args.exercises ? changeMoves(args.exercises, index, true) : null;
+      const built = args.exercises ? changeMoves(args.exercises, index, true, prior?.moves) : null;
       const parts = [];
       if (rename && rename !== title) parts.push('改名为「' + rename + '」');
       if (args.restSeconds !== undefined) parts.push('休息 ' + args.restSeconds + ' 秒');
       if (built) parts.push(built.moves.length + ' 个动作');
       const op = { type: 'saveTemplate', name: title, restSeconds: args.restSeconds ?? null, moves: built?.moves ?? null };
       applyPlanFields(op, args, backup, index);
+      for (const move of built?.splitPlanMoves ?? []) splitNewPlanRows(move);
       if (args.cycle || args.clearCycle) parts.push(args.clearCycle ? '清除周期' : args.cycle.weeks.length + ' 周周期');
       if (rename && rename !== title) op.newName = rename;
       return [op, (exists ? '修改计划' : '新建计划') + ' ·「' + title + '」· ' + parts.join('，'),
@@ -576,13 +621,13 @@ async function changeBuild(name, args, backup, pending, now, allocate) {
       const names = args.names.map(item => item.trim());
       if (names.some(item => !item)) changeBad('names', '名称不能为空。');
       if (new Set(names).size !== names.length) changeBad('names', '名称不能重复。');
-      for (const title of names) if (!changeTemplateKnown(title, backup, pending)) changeTemplateMissing(title, backup);
+      for (const title of names) if (!changeTemplate(title, backup, pending)) changeTemplateMissing(title, backup);
       changePhoneSupports(backup, '调整计划顺序');
       return [{ type: 'orderTemplates', names }, '调整计划顺序 · ' + names.join(' → ')];
     }
     case 'delete_template': {
       const title = args.name.trim();
-      if (!changeTemplateKnown(title, backup, pending)) changeTemplateMissing(title, backup);
+      if (!changeTemplate(title, backup, pending)) changeTemplateMissing(title, backup);
       return [{ type: 'deleteTemplate', name: title }, '删除计划 ·「' + title + '」'];
     }
     case 'set_exercise_note': {

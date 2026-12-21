@@ -793,3 +793,191 @@ test('registry custom IDs survive rename, creation under old name and batch prev
   assert.deepEqual(ops[2].moves.map(m=>m.key),['cx_59e590f3',ops[1].key]);
   assert.deepEqual(preview[2].exercises.map(m=>m.key),ops[2].moves.map(m=>m.key));
 });
+
+for (const registry of [false,true]) {
+  test('v2 historical targets, face pulls and old names follow phone directory, registry='+registry, async t=>{
+    const {env}=await modern(t,b=>{
+      if (registry) b.app.exerciseIds=1;
+      b.history[0].moves.push({key:'ex_0009',name:'旧双杠',sets:[[4,100,6,1]]});
+    });
+    const key='ex_0009';
+    const first=await tool(env,'recommend_replacements',{key,limit:4});
+    assert.equal(first.items.length,4);
+    const exclude=first.items.map(e=>e.key);
+    const second=await tool(env,'recommend_replacements',{key,exclude});
+    assert.ok(second.items.length);
+    for (const e of [...first.items,...second.items]) {
+      assert.equal(e.key.startsWith('lyd_'),registry);
+      assert.notEqual(e.key,key);
+    }
+    assert.ok(second.items.every(e=>!exclude.includes(e.key)));
+    const press=await tool(env,'recommend_replacements',{key:'ex_0025'});
+    assert.ok(press.items.some(e=>e.reason.includes('主练')));
+    const rope=registry?'lyd_0261':'machine-face-pulls';
+    const row=registry?'lyd_0247':'cable-single-arm-rear-delt-row';
+    for(const [query,expected] of [['面拉',rope],['绳把面拉',rope],['face pull',rope],
+      ['ex_0203',row],['绳索后三角肌划船（绳把）',row]]) {
+      assert.equal((await tool(env,'search_exercises',{query})).results[0].key,expected);
+    }
+    const preview=await tool(env,'save_template',{dryRun:true,name:'新计划',
+      exercises:['面拉','绳索后三角肌划船（绳把）'].map(name=>({name,sets:[{weightKg:5,reps:10}]}))});
+    assert.deepEqual(preview.exercises.map(e=>e.key),[rope,row]);
+  });
+}
+
+test('editing old single-arm aliases retains snapshot semantics and raw IDs even after pending edits',async t=>{
+  const {env,key}=await modern(t,b=>{
+    withSettings(b);
+    b.app.exerciseIds=1;
+    b.personal.exercisePrefs={lyd_0247:{load:'one',splitSides:true}};
+    const old={key:'ex_0203',name:'旧划船'};
+    b.templates[0].moves=[{...old,sets:[[0,100,8,0]]}];
+    Object.assign(b.history[0],{marks:{},moves:[{...old,sets:[[1,100,8,1]]}]});
+  });
+  const exercises=(await tool(env,'list_templates')).templates[0].exercises;
+  assert.equal(exercises[0].key,'lyd_0247');
+  await tool(env,'save_template',{name:'A',newName:'B',exercises});
+  await tool(env,'save_template',{name:'B',exercises});
+  await tool(env,'update_workout',{session:'synthetic-sync',exercises:[{key:'lyd_0247',sets:[{weightKg:10,reps:8}]}]});
+  const ops=(await (await changes(env,key)).json()).changes;
+  for(const {moves:[m]} of ops) {
+    assert.deepEqual([m.key,m.name,m.log,m.sides,m.load,m.sets.length],['ex_0203','旧划船',undefined,undefined,undefined,1]);
+  }
+  assert.equal((await tool(env,'get_overview')).latestWorkout.volumeKg,80);
+});
+
+test('new moves use stored and queued preferences, split only plan working rows, keep targets',async t=>{
+  const {env,key}=await modern(t,b=>{
+    withSettings(b);
+    b.app.exerciseIds=1;
+    b.personal.exercisePrefs={ex_0292:{splitSides:true},ex_0289:{load:'total'}};
+  });
+  const set={weightKg:12,reps:8}, target={min:7,max:10};
+  const exercises=[{key:'lyd_0105',sets:[{...set,type:'warmup'},{...set,target}]},
+    {key:'lyd_0038',sets:[set]},{key:'ex_0289',load:'per_hand',sets:[set]}];
+  await tool(env,'save_template',{name:'新',exercises});
+  await tool(env,'set_exercise_preferences',{key:'lyd_0038',load:'one',confirmed:true});
+  await tool(env,'add_workout',{date:'2025-12-01',exercises:['ex_0292','ex_0289'].map(key=>({key,sets:[set]}))});
+  const [plan,,work]=(await (await changes(env,key)).json()).changes;
+  assert.deepEqual(plan.moves[0].sets,[[0,120,8,0,'warmup'],[0,120,8,0,'',0,'L',target],[0,120,8,0,'',0,'R',target]]);
+  assert.deepEqual(plan.moves.slice(1).map(m=>m.load),['total','per_hand']);
+  assert.equal(work.workout.moves[0].sets.length,1);
+  assert.equal(work.workout.moves[1].load,'one');
+  const invalid=await toolError(env,'save_template',{name:'超限',exercises:[{key:'lyd_0105',sets:Array(16).fill(set)}]});
+  assert.equal(invalid.code,'INVALID_ARGUMENTS');
+});
+
+test('no PR between different loads or sides, even across aliases in one workout',async t=>{
+  const {env}=await modern(t,b=>{
+    b.app.exerciseIds=1;
+    const base=b.history[0];
+    b.history=[['lyd_0038',30,'per_hand'],['dumbbell-bench-press',50,'total'],['ex_0289',20,'per_hand']].map(([key,kg,load],i)=>({
+      ...base,session:'w'+i,startedAt:base.startedAt-i*86400000,endedAt:base.endedAt-i*86400000,
+      marks:{},moves:[{key,name:'测试',load,sets:[[1,kg*10,5,1]]}]
+    }));
+    b.history[0].kept=[{key:'ex_0289',name:'单侧',sides:'single',sets:[[2,600,5,1]]}];
+  });
+  const r=await tool(env,'get_exercise_history',{key:'ex_0289'});
+  assert.equal(r.recordsByMode.length,3);
+  assert.equal(r.workouts.total,3);
+  assert.equal(r.workouts.items[0].volumeKg,900);
+  assert.equal(r.workouts.items[0].modes.length,2);
+  const pr=(await tool(env,'get_personal_records',{key:'lyd_0038'})).records.items.filter(r=>r.kind==='maxWeight');
+  assert.deepEqual(pr.map(r=>[r.value,r.previous,r.load]),[[30,20,'per_hand']]);
+  const summary=await tool(env,'get_workout_comparison',{session:'w0',previous:'w1'});
+  assert.equal(summary.current.exercises.length,2);
+});
+
+test('reordering two old keys mapped to one ID preserves their distinct units and targets',async t=>{
+  const {env,key}=await modern(t,b=>{
+    withSettings(b);
+    b.app.exerciseIds=1;
+    b.templates[0].moves=[
+      {key:'ex_0202',name:'动作甲',sets:[[0,100,8,0]]},
+      {key:'ex_0203',name:'动作乙',load:'one',sides:'single',sets:[[0,90,7,0,'',0,'L',{min:6,max:9}]]},
+    ];
+  });
+  const exercises=(await tool(env,'list_templates')).templates[0].exercises.reverse();
+  assert.deepEqual(exercises.map(e=>e.key),['lyd_0247','lyd_0247']);
+  await tool(env,'save_template',{name:'A',exercises});
+  const [{moves}]=(await (await changes(env,key)).json()).changes;
+  assert.deepEqual(moves.map(m=>[m.key,m.name,m.load,m.sides]),[
+    ['ex_0203','动作乙','one','single'],['ex_0202','动作甲',undefined,undefined],
+  ]);
+  assert.deepEqual(moves[0].sets[0].slice(6),['L',{min:6,max:9}]);
+  exercises[0].storedKey='ex_0025';
+  assert.equal((await toolError(env,'save_template',{name:'A',exercises})).code,'INVALID_ARGUMENTS');
+});
+
+test('all summaries agree on per-hand, alternating, split sides, warmups, skipped sets and recovery',async t=>{
+  const {env}=await modern(t,b=>{
+    b.app.exerciseIds=1;
+    Object.assign(b.history[0],{
+      kept:[{key:'ex_0289',name:'旧卧推',sets:[[1,100,5,1]]}],
+      moves:[
+        {key:'dumbbell-bench-press',name:'卧推',load:'per_hand',sets:[[2,100,6,1],[3,200,5,1],[4,900,5,0]]},
+        {key:'lyd_0112',name:'交替下拉',sides:'alternating',load:'one',sets:[[5,100,4,1]]},
+        {key:'ex_0292',name:'划船',sides:'single',load:'one',sets:[[6,100,5,1],[7,100,4,1]]},
+        {key:'suspension-chest-stretch',name:'拉伸',log:'time',sets:[[8,0,40,1]]},
+      ],
+      marks:{2:{t:'warmup'},3:{t:'drop'},6:{side:'L'},7:{side:'R',t:'failure'}},
+    });
+  });
+  const period=(await tool(env,'get_period_stats',{period:'all'})).current;
+  for(const item of [period,(await tool(env,'get_overview')).latestWorkout,
+    (await tool(env,'get_training_trends')).weeks.at(-1),
+    (await tool(env,'get_workout',{session:'synthetic-sync'}))]) {
+    assert.deepEqual([item.volumeKg,item.sets],[540,5]);
+  }
+  assert.deepEqual(period.parts,{'胸部':2,'背部':2});
+  const load=await tool(env,'get_muscle_load');
+  assert.deepEqual(load.parts,period.parts);
+  assert.equal(load.items.find(e=>e.muscle==='chest').weightedSets,2);
+});
+
+test('progression does not compare paired rows against unpaired rows of the same key',async t=>{
+  const {env}=await modern(t,b=>{
+    withSettings(b);
+    b.app.exerciseIds=1;
+    const move={key:'lyd_0105',name:'划船',sides:'single',load:'one'};
+    b.templates[0].moves=[{...move,sets:[[0,100,5,0],[0,100,5,0]]}];
+    const w=b.history[0];
+    b.history=[0,1].map(i=>({...w,session:'s'+i,templateId:7,startedAt:w.startedAt-i*86400000,
+      endedAt:w.endedAt-i*86400000,marks:{1:{side:'L'},2:{side:'R'}},
+      moves:[{...move,key:'ex_0292',sets:[[1,100,10,1],[2,100,10,1]]}]}));
+  });
+  assert.equal((await tool(env,'get_progression',{name:'A'})).items[0].kind,'hold');
+});
+
+test('note-only retired source honors registry gym routing, favorites and exclusion by old alias',async t=>{
+  const {env,key,data}=await modern(t,b=>{
+    withSettings(b);
+    b.app.exerciseIds=1;
+    b.personal.notes.ex_0009='模拟旧备注';
+    b.personal.trainingSettings.gyms={active:'home',items:[{id:'home',name:'测试',equipment:[]}]};
+  });
+  const args={key:'ex_0009'};
+  const old=await tool(env,'get_exercise_history',args);
+  assert.equal(old.pinnedNote,'模拟旧备注');
+  assert.equal(old.workouts.total,0);
+  const result=await tool(env,'recommend_replacements',args);
+  assert.ok(result.filteredByGym && result.items.length);
+  assert.ok(result.items.every(e=>e.key.startsWith('lyd_') && e.equipment!=='杠铃'));
+  const current=result.items[0].key;
+  const legacy=(await tool(env,'recommend_replacements',{key:'ex_0025'})).items;
+  assert.ok(legacy.length);
+  data.app.exerciseIds=0;
+  data.exportedAt++;
+  assert.equal((await sync(env,'PUT',key,data)).status,200);
+  const previous=(await tool(env,'recommend_replacements',args)).items[0].key;
+  assert.notEqual(previous,current);
+  data.app.exerciseIds=1;
+  data.personal.trainingSettings.favorites=[previous];
+  data.exportedAt++;
+  assert.equal((await sync(env,'PUT',key,data)).status,200);
+  const first=(await tool(env,'recommend_replacements',args)).items[0];
+  assert.equal(first.key,current);
+  assert.equal(first.favorite,true);
+  const filtered=await tool(env,'recommend_replacements',{...args,exclude:[previous]});
+  assert.ok(filtered.items.every(e=>e.key!==current));
+});

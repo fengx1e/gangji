@@ -46,6 +46,8 @@
   - 左右分记的模板行第 7 列为 L 或 R。无距离时第 6 列补 0，无组类型时第 5 列补空字符串。训练记录的每行仍是四个整数，左右信息保存在 marks。含左右行的计划分享码使用 GANGJI-PLAN-2，普通计划仍保留 GANGJI-PLAN-1。
   - MCP 的计时组用 `durationSeconds`，距离用 `distanceMeters`，实际次数用 `reps`，单侧用 `side`。传入 v2 计划或训练时，动作可显式携带 `log`、`sides`、`load`。新增记录缺省值从对应动作目录读取，已有快照缺省值仍按旧规则解释。
   - `personal.exercisePrefs` 保存用户的单动作口径覆盖 `{ [key]: { load?, splitSides? } }`。
+  - 插件按快照声明的目录解析动作。名称仅用于搜索，历史归并只认编号映射。停用动作可以作为替代推荐的起点，不作为新版候选。修改已有动作时保留原编号、名称和记录口径。若工具返回 `storedKey`，编辑时原样传回以区分映射到同一编号的旧动作。显式指定的计量字段优先。新增负重动作使用已同步的计重偏好，新计划可按单侧偏好拆分，补录已完成训练不自动复制组。
+  - 同一动作有多种记录口径时，插件按 `log`、`sides`、`load` 分开比较个人纪录。动作历史的 `recordsByMode` 列出各口径，顶层纪录取最近有正式组的口径。逐次容量和总组数仍按手机统计。
   - 动作编号正则放宽至 `^[a-z][a-z0-9_-]{0,63}$`（最长 64 字符，兼容旧版数字、英文、当前内置和自定义编号）。
 - 字段含义见 `Backup.java`、`Workout.java` 与 `docs/exercise-logging-design.md`；统计口径（含单双边 `loadFactor × sideFactor` 容量公式、8 种计分专属 PR、`recovery` 不计入热力图与抗阻组数）以 `android/src/main/assets/stats.js` 为准。
 
