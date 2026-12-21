@@ -1,0 +1,358 @@
+"""Run one exercise or each member of a handoff batch."""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from time import perf_counter, time_ns
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / "motion-v1"))
+from deliver import webp
+from inputs import Handoff, stem
+from PIL import Image, ImageDraw
+
+
+def encode(folder, key):
+    images = [
+        Image.open(folder / "frames" / f"{f:03}.png").convert("RGB")
+        for f in range(1, 91)
+    ]
+    assert all(i.size == (720, 720) for i in images)
+    assert images[0].tobytes() == images[-1].tobytes() != images[30].tobytes()
+    video = folder / (key + "-720.mp4")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-framerate",
+            "30",
+            "-start_number",
+            "1",
+            "-i",
+            str(folder / "frames/%03d.png"),
+            "-frames:v",
+            "90",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "15",
+            "-preset",
+            "fast",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            str(video),
+        ],
+        check=True,
+    )
+    data = json.loads(
+        subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-count_frames",
+                "-show_streams",
+                "-of",
+                "json",
+                str(video),
+            ]
+        )
+    )["streams"][0]
+    assert (
+        data["width"],
+        data["height"],
+        data["codec_name"],
+        data["avg_frame_rate"],
+    ) == (720, 720, "h264", "30/1")
+    assert int(data["nb_read_frames"]) == 90 and float(data["duration"]) == 3
+    for size in (720, 360):
+        webp(images, folder / f"{key}-{size}.webp", size)
+
+
+def sheet(folder, records, filename, title):
+    from deliver import font
+
+    background = "#F9F8F6"
+    ink = "#202C34"
+    tile = 384
+    block = tile + 52
+    image = Image.new("RGB", (tile * 3, 94 + block * len(records)), background)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, image.width, 60), fill=ink)
+    draw.text((22, 14), title, fill="white", font=font(26, True))
+    for col, label in enumerate(("起点", "中点", "完成点")):
+        draw.text((tile * col + 18, 65), label, fill=ink, font=font(20))
+    for i, r in enumerate(records):
+        y = 94 + i * block
+        draw.rectangle((0, y, image.width, y + 44), fill="#E4E8E8")
+        draw.text(
+            (18, y + 10),
+            f"{r['name']}   ·   {r['exercise']}",
+            fill=ink,
+            font=font(21, True),
+        )
+        key = stem(r["exercise"])
+        for col, label in enumerate(("start", "middle", "end")):
+            with Image.open(folder / key / f"{key}-{label}.png") as frame:
+                image.paste(
+                    frame.resize((tile, tile), Image.Resampling.LANCZOS),
+                    (tile * col, y + 46),
+                )
+    image.save(folder / filename, optimize=True)
+
+
+def background_sheet(folder):
+    from deliver import font
+
+    source = Image.open(folder / "background-before.png")
+    target = Image.open(folder / "background-after.png")
+    w = 680
+    image = Image.new("RGB", (w * 2, w + 55), "#202C34")
+    draw = ImageDraw.Draw(image)
+    for i, (im, label) in enumerate(
+        ((source, "原底色 · #F2F1EE"), (target, "提亮后 · #F9F8F6"))
+    ):
+        draw.text((i * w + 20, 12), label, fill="white", font=font(22, True))
+        image.paste(im.resize((w, w), Image.Resampling.LANCZOS), (w * i, 55))
+    image.save(folder / "background-comparison.png", optimize=True)
+
+
+def teaching_clip(folder, key, report, steps=(), destination=None):
+    """Add a real-time cut only where an explicit cue exceeds the app loop."""
+    from teaching import plan
+
+    timing = plan(report, steps)
+    timeline = timing["source_frames"]
+    if len(timeline) == 90:
+        return None
+    out = folder.parent
+    if destination is None:
+        teaching = (out.parent if out.name.startswith("batch-") else out) / "teaching"
+        details = folder / "teaching-timing.json"
+    else:
+        teaching = destination
+        details = destination / (key + "-timing.json")
+    teaching.mkdir(parents=True, exist_ok=True)
+    path = teaching / (key + "-teaching.mp4")
+    cmd = [
+        "ffmpeg",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "image2pipe",
+        "-framerate",
+        "30",
+        "-vcodec",
+        "png",
+        "-i",
+        "pipe:0",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-crf",
+        "15",
+        "-preset",
+        "fast",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        str(path),
+    ]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for f in timeline:
+            proc.stdin.write((folder / "frames" / f"{f:03}.png").read_bytes())
+        proc.stdin.close()
+        if proc.wait():
+            raise RuntimeError("Failed to encode teaching clip")
+    info = json.loads(
+        subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-count_frames",
+                "-show_streams",
+                "-of",
+                "json",
+                str(path),
+            ]
+        )
+    )["streams"][0]
+    if int(info["nb_read_frames"]) != len(timeline) or info["avg_frame_rate"] != "30/1":
+        raise ValueError("Teaching duration mismatch")
+    details.write_text(json.dumps(timing, indent=2), encoding="utf8")
+    return path
+
+
+def run(key, args, data=None):
+    # Keep pose evaluation deterministic even on a return stroke. Run
+    # separate processes to parallelize exercises, not the constraint graph.
+    ex = (data or Handoff(args.data)).exercise(key)
+    stem_key = stem(key)
+    command = [
+        args.blender,
+        "-b",
+        "-t",
+        "1",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        str(HERE / "run_blender.py"),
+        "--",
+        "--key",
+        key,
+        "--data",
+        str(args.data),
+        "--body",
+        str(args.body),
+        "--out",
+        str(args.out),
+    ]
+    if getattr(args, "camera_plan", None):
+        command.extend(["--camera-plan", str(args.camera_plan.resolve())])
+    if getattr(args, "loading", None):
+        command.extend(["--loading", args.loading])
+    proof = getattr(args, "proof_only", False)
+    if args.check_only:
+        command.append("--check-only")
+    elif proof:
+        command.append("--proof-only")
+    subprocess.run(command, check=True)
+    folder = args.out / stem_key
+    path = folder / "qa-report.json"
+    report = json.loads(path.read_text(encoding="utf8"))
+    if args.check_only or proof:
+        return report
+    start = perf_counter()
+    encode(folder, stem_key)
+    teaching_clip(folder, stem_key, report, ex.steps)
+    if (folder / "background-before.png").exists():
+        background_sheet(folder)
+    report["encode_seconds"] = round(perf_counter() - start, 2)
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8")
+    return report
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    select = cli.add_mutually_exclusive_group(required=True)
+    select.add_argument("--key")
+    select.add_argument("--batch", type=int)
+    for path in ("data", "body", "out"):
+        cli.add_argument("--" + path, required=True, type=Path)
+    cli.add_argument("--blender", default="blender")
+    cli.add_argument("--review-dir", type=Path)
+    cli.add_argument("--base", default="main")
+    cli.add_argument(
+        "--camera-plan",
+        type=Path,
+        help="Optional external key-to-camera mapping for reviewed shots",
+    )
+    scope = cli.add_mutually_exclusive_group()
+    scope.add_argument("--check-only", action="store_true")
+    scope.add_argument(
+        "--proof-only",
+        action="store_true",
+        help="Re-evaluate 90 poses and material states and render only the three stills into an empty folder",
+    )
+    cli.add_argument(
+        "--loading",
+        choices=("plate_loaded", "cable_stack"),
+        help="Supplementary equipment render for an unqualified machine; use a separate output directory",
+    )
+    args = cli.parse_args()
+    if args.loading and args.key is None:
+        cli.error("--loading requires --key")
+    args.out = args.out.resolve()
+    production = args.batch is not None and not (args.check_only or args.proof_only)
+    if production and not args.review_dir:
+        cli.error(
+            "Batch delivery requires --review-dir with previous.json and decisions.json"
+        )
+    if args.out.is_relative_to(HERE.parents[2]):
+        cli.error("Output must be outside the checkout")
+    if (
+        args.proof_only
+        and args.batch is not None
+        and args.out.exists()
+        and any(args.out.iterdir())
+    ):
+        cli.error("Use a fresh output folder for proof batches")
+    if production:
+        (args.out / f"machine-batch-{args.batch:03}.json").unlink(missing_ok=True)
+    data = Handoff(args.data)
+    keys = data.batch(args.batch) if args.batch is not None else [args.key]
+    records, failures = [], []
+    for key in keys:
+        started = time_ns()
+        try:
+            data.exercise(key)
+            records.append(run(key, args, data))
+        except (
+            ValueError,
+            KeyError,
+            AssertionError,
+            OSError,
+            subprocess.CalledProcessError,
+        ) as error:
+            failure = {"key": key, "error": str(error), "violations": []}
+            try:
+                report = args.out / stem(key) / "qa-report.json"
+            except ValueError:
+                print(f"{key}: {error}", file=sys.stderr)
+                failures.append(failure)
+                continue
+            if report.exists() and report.stat().st_mtime_ns >= started:
+                failure["violations"] = json.loads(report.read_text(encoding="utf8"))[
+                    "violations"
+                ]
+            failures.append(failure)
+            print(f"{key}: {error}", file=sys.stderr)
+    if args.batch is not None:
+        name = f"batch-{args.batch:03}"
+        args.out.mkdir(parents=True, exist_ok=True)
+        summary = {
+            "batch": args.batch,
+            "passed": [r["exercise"] for r in records],
+            "failures": failures,
+            "checks": {
+                r["exercise"]: {
+                    "summary": r["summary"],
+                    "defaults": r["defaults"],
+                    "deferred": r["deferred"],
+                    "violations": r["violations"],
+                }
+                for r in records
+            },
+        }
+        (args.out / (name + ".json")).write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf8"
+        )
+        if records and not args.check_only:
+            sheet(args.out, records, name + ".png", f"杠迹 · 第 {args.batch:03} 批")
+        if production:
+            from verify_batch import verify
+
+            if not verify(
+                data, args.batch, args.out, summary, args.review_dir, args.base
+            ):
+                raise SystemExit(1)
+    if failures:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
