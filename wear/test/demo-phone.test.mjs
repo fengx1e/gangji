@@ -20,7 +20,7 @@ function bench(){
     return JSON.parse(reply)
   }
   b.w.tick()
-  b.w.tap('foot')
+  b.w.tap('main')
   b.exchange()
   return b
 }

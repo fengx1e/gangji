@@ -53,13 +53,13 @@ footer{border-top:1px solid #303335;padding-top:20px;flex-wrap:wrap}
 <article><figure><div class="case compact"><iframe title="窄方表"></iframe></div></figure>
 <b><i>03</i>调整重量</b><small>窄方表 · 点数字打开键盘</small></article>
 <article><figure><div class="case band"><iframe title="窄屏"></iframe></div></figure>
-<b><i>04</i>选择动作</b><small>手环 · 左右切换动作</small></article>
+<b><i>04</i>连接手机</b><small>手环 · 等待手机训练</small></article>
 </section>
-<footer><span>点「取消」或「总览」查看训练计划。每块表都能独立操作，切换场景会重置演示。</span><span>布局预览 · 模拟数据 · 离线运行</span></footer>
+<footer><span>点「取消」或「总览」查看训练计划。每块表均连接模拟手机，切换场景会重置演示。</span><span>布局预览 · 模拟数据 · 离线运行</span></footer>
 </main>
 <script>
 const face=__FACE__
-const scenes={'选动作':[], '记组':['main'],'编辑':['main','weight'],'键盘':['main','weight','unit','4','2','dot','5'],
+const scenes={'连接':[], '记组':['main'],'编辑':['main','weight'],'键盘':['main','weight','unit','4','2','dot','5'],
   '休息':['main','main'],'总览':['main','plan'],'结束':['main','plan','slot3']}
 const captions=Array.from(document.querySelectorAll('article'),el=>[el.querySelector('b').lastChild.textContent,el.querySelector('small').textContent])
 const names=['圆表','宽方表','窄方表','跑道屏']
@@ -67,11 +67,12 @@ const sizes=['466 × 466','432 × 514','336 × 480','212 × 520']
 function reset(scene,paired=false){
   document.querySelector('#pair').setAttribute('aria-pressed',String(paired))
   document.querySelector('#gain').hidden=!paired
-  const starts=[['main'],['right','main','main'],['right','right','main','weight'],[]]
+  const starts=[['main'],['main','main'],['main','weight'],[]]
   document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',String(!paired && scene===b.textContent)))
   document.querySelectorAll('iframe').forEach((frame,i)=>{
     const actions=paired?[]:scene?scenes[scene]:starts[i]
-    frame.srcdoc=face.replace('<script>','<script>window.GangjiDemo='+JSON.stringify({actions,paired})+';')
+    const connected=paired || actions[0]==='main'
+    frame.srcdoc=face.replace('<script>','<script>window.GangjiDemo='+JSON.stringify({actions:actions.slice(1),paired:connected})+';')
     const article=frame.closest('article')
     article.querySelector('b').lastChild.textContent=scene?names[i]:captions[i][0]
     article.querySelector('small').textContent=scene?sizes[i]+' · '+(paired?'模拟手机联动':scene):captions[i][1]
@@ -87,7 +88,7 @@ document.querySelector('#pair').onclick=()=>reset('记组',true)
 document.querySelector('#gain').onclick=()=>document.querySelectorAll('iframe').forEach(frame=>{
   if(frame.contentWindow.adjustPhone)frame.contentWindow.adjustPhone()
 })
-document.querySelector('#home').onclick=()=>reset('选动作')
+document.querySelector('#home').onclick=()=>reset('连接')
 document.querySelector('#reset').onclick=()=>reset()
 reset('记组')
 </script></html>

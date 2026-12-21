@@ -43,6 +43,7 @@ async function run(){
     await page.locator('#home').click()
     await Promise.all(frames.map(f=>f.locator('#panel:visible').waitFor()))
     await Promise.all(frames.map(async f=>{
+      await check(f)
       await tap(f,'main')
       await check(f)
       await tap(f,'weight')
@@ -56,12 +57,12 @@ async function run(){
       await check(f)
       await tap(f,'right')
       assert.match(await f.locator('#timer').innerText(),/^01:(40|39|38)/)
-      for(const k of ['main','plan','slot3','main','main'])await tap(f,k)
-      assert.equal(await f.locator('#value').innerText(),'102.5×9')
+      for(const k of ['main','plan','slot3','main'])await tap(f,k)
+      assert.equal(await f.locator('#panel header').innerText(),'训练已结束')
       await check(f)
     }))
     assert.deepEqual(errors,[])
-    console.log('PASS 4 interactive layouts · edit, keypad, rest, finish and history')
+    console.log('PASS 4 interactive layouts · edit, keypad, rest, finish and phone confirmation')
   }finally{await browser.close()}
 }
 run().catch(err=>{console.error(err);process.exitCode=1})

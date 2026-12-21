@@ -35,7 +35,7 @@ try {
     assert.equal(cache.conflict,false)
   }
   watch.tick()
-  watch.tap('foot')
+  watch.tap('main')
   await exchange()
   assert.equal(page.title,'杠铃卧推')
   watch.tap('weight')

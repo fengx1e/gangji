@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { start } from '../../../../vela/src/common/standalone.js';
 
 const window = {};
 const source = name => readFileSync(new URL('../../main/assets/'+name+'.js',import.meta.url),'utf8');
@@ -23,7 +22,7 @@ test('active catalog, replacement targets use only current IDs',()=>{
   assert.equal(window.RETIRED_EXERCISES,undefined);
 });
 
-test('mobile course library and independent watch use current IDs and names',()=>{
+test('mobile course library uses current IDs and names',()=>{
   const routes=new Map();
   let draft;
   const tools={
@@ -64,7 +63,6 @@ test('mobile course library and independent watch use current IDs and names',()=
       if(day[2]?.circuit)assert.equal(draft.moves.filter(g=>g.circuit).length,day[2].circuit);
     });
   }
-  start('fixture',Date.now()).moves.forEach(verify);
 });
 
 test('restored exercises keep their own history IDs and their instructions in the picker',()=>{

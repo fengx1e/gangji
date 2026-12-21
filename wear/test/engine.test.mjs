@@ -16,7 +16,7 @@ function fixture({peer=false,async=false,seed=''}={}) {
   f.tap=(...keys)=>keys.forEach(k=>f.w.tap(k))
   f.receive=(params={})=>f.w.receive(JSON.stringify(state(params)))
   f.boot()
-  if(peer)f.tap('foot')
+  if(peer)f.tap('main')
   return f
 }
 function state({ack,rev=4,epoch='abc',session='active',weight=300,endedAt=0}={}) {
@@ -25,41 +25,17 @@ function state({ack,rev=4,epoch='abc',session='active',weight=300,endedAt=0}={})
     moves:[{name:'卧推',sets:[[1,weight,8,0],[2,300,8,0]]}],finishSupported:true
   }}
 }
-test('single exercise, edit and recover absolute deadline, skip, finish, inspect', t=>{
-  t.mock.timers.enable({apis:['Date'],now:1700000000000})
+test('watch cannot start or archive a workout without the phone',()=>{
   const f=fixture()
-  f.tap('right','main','right','unit','left','main')
-  assert.equal(f.page.value,'01:30')
-  f.tap('right')
-  t.mock.timers.tick(15000)
-  f.boot()
-  assert.equal(f.page.value,'01:25')
-  f.tap('main','main','main','main','main','main')
-  assert.equal(f.page.value,'3 / 3 组')
-  assert.equal(f.read().archive.length,1)
-  f.tap('main')
-  assert.equal(f.page.value,'30.5×7')
-})
-test('can jump to another set and cancel a discard',()=>{
-  const f=fixture()
-  f.tap('main','foot','right','main')
-  assert.equal(f.read().local.selected,2)
-  f.tap('plan','slot4','foot','slot0')
-  assert.ok(f.read().local)
-  f.tap('plan','slot4','main')
-  assert.equal(f.read().local,null)
-  assert.equal(f.read().archive.length,0)
-})
-test('keeps only latest five on-watch records',()=>{
-  const f=fixture()
-  for(let i=0;i<6;i++) {
-    for(let j=0;j<i;j++)f.tap('right')
-    f.tap('main','main','foot','foot','main','foot')
-  }
-  f.boot()
-  assert.equal(f.read().archive.length,5)
-  f.tap('foot')
-  assert.equal(f.page.title,'引体向上')
+  f.tap('right','main','unit','foot','main')
+  assert.equal(f.page.main,'连接手机')
+  assert.equal(f.page.running,false)
+  assert.equal(f.saved,0)
+  const paired=fixture({peer:true})
+  assert.equal(paired.page.running,false)
+  paired.receive()
+  assert.equal(paired.page.running,true)
+  assert.ok(!('local' in paired.read()) && !('archive' in paired.read()))
 })
 test('broken storage never gets overwritten',()=>{
   for (const seed of ['bad','{}',JSON.stringify({...fixtureRecord(),queue:[null]})]) {
@@ -68,7 +44,7 @@ test('broken storage never gets overwritten',()=>{
     assert.equal(f.saved,0)
     assert.equal(f.page.title,'读取记录失败')
   }
-  function fixtureRecord() { const f=fixture(); f.tap('main'); return f.read() }
+  function fixtureRecord() { const f=fixture({peer:true}); f.receive(); return f.read() }
 })
 test('storage is a barrier for ack, editing and sends, failed writes roll back',()=>{
   const f=fixture({peer:true,async:true})
@@ -136,15 +112,16 @@ test('remote finish stays pending until the authoritative state arrives',()=>{
   assert.equal(f.page.title,'等待手机确认')
   f.receive({rev:5,endedAt:Date.now(),ack:{client:e.client,seq:e.seq,result:'ok'}})
   f.tap('foot')
-  assert.equal(f.page.main,'腕上开始')
-  assert.deepEqual(f.read().archive,[])
+  assert.equal(f.page.main,'连接手机')
+  assert.equal(f.read().archive,undefined)
 })
 
 test('card edits stay local until confirmed, decimal pad rejects extra precision and supports undo',()=>{
-  const f=fixture()
-  f.tap('main','weight','right','unit','4','2','dot','5','8')
+  const f=fixture({peer:true})
+  f.receive()
+  f.tap('weight','right','unit','4','2','dot','5','8')
   assert.equal(f.page.value,'42.5 kg')
-  assert.equal(f.read().local.moves[0].sets[0][1],400)
+  assert.equal(f.read().phone.moves[0].sets[0][1],300)
   f.tap('back','7','main','count','unit','1','dot','2','main')
   assert.equal(f.page.weight,'42.7')
   assert.equal(f.page.count,'12')
@@ -152,15 +129,17 @@ test('card edits stay local until confirmed, decimal pad rejects extra precision
   assert.equal(f.page.count,'12')
 })
 test('wheel uses Vela labels and requires explicit confirmation before discarding',()=>{
-  const f=fixture()
-  f.tap('main','plan')
-  assert.deepEqual(f.page.slots.map(s=>s.label),['继续本组','深蹲  0/3','切换组次','完成训练','放弃训练'])
+  const f=fixture({peer:true})
+  f.receive()
+  f.tap('plan')
+  assert.deepEqual(f.page.slots.map(s=>s.label),['继续本组','卧推  0/2','切换组次','完成训练','放弃训练','断开联动'])
   f.tap('slot4')
   assert.equal(f.page.kind,'confirm')
   f.tap('foot','slot0')
-  assert.ok(f.read().local)
+  assert.equal(f.read().queue.length,0)
   f.tap('plan','slot4','main')
-  assert.equal(f.read().local,null)
+  assert.equal(f.read().queue[0].op,'finish')
+  assert.equal(f.read().queue[0].value,0)
 })
 test('a phone-side revision cancels the stale edit before any watch event can be queued',()=>{
   const f=fixture({peer:true})
@@ -182,5 +161,5 @@ test('paused phone sessions cannot be edited from the wrist, including after rec
   assert.equal(f.page.title,'训练已暂停')
   assert.ok(!f.out.some(p=>p.type==='event'))
   f.tap('foot')
-  assert.equal(f.page.main,'腕上开始')
+  assert.equal(f.page.main,'连接手机')
 })

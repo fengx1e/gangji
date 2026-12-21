@@ -1,31 +1,26 @@
 import storage from '@system.storage'
 
 const KEY = 'training-v2'
-const LIBRARY = 'watch-plans-v1'
-
-// A full or damaged template cache must never block loading the workout journal.
-export function loadLibrary(done) {
-  storage.get({
-    key: LIBRARY,
-    success(value) {
-      let data
-      try { data = JSON.parse(value) } catch (error) { data = null }
-      done(data)
-    },
-    fail() { done(null) }
-  })
-}
-
-export function saveLibrary(data, success, fail) {
-  storage.set({ key: LIBRARY, value: JSON.stringify(data), success, fail })
-}
-
 export function load(onLoad, onError) {
+  // Drop the old template copy without ever loading it into JS memory.
+  if (typeof storage.delete === 'function') storage.delete({ key: 'watch-plans-v1', fail() {} })
   storage.get({
     key: KEY,
     success(value) {
       try {
-        onLoad(value ? JSON.parse(value) : null)
+        const cache = value ? JSON.parse(value) : null
+        if (!cache || !cache.solo) {
+          onLoad(cache)
+          return
+        }
+        // Preserve an unfinished legacy workout separately. Never finish it on the user's behalf.
+        const solo = cache.solo
+        delete cache.solo
+        storage.set({
+          key: 'training-recovery-' + solo.session, value: JSON.stringify(solo),
+          success() { save(cache, () => onLoad(cache), onError) },
+          fail: onError
+        })
       } catch (error) {
         onError()
       }

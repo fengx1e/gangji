@@ -4,11 +4,9 @@ import { resolveWatchTheme } from '../vela/src/common/theme.js'
 
 // One portable watch controller. Native shells own storage and transport.
 // The shared Vela protocol supplies the wire format, optimistic preview and reassembly.
-const presets = ['深蹲', '卧推', '硬拉', '划船', '推举', '引体向上']
-const loads = [400, 300, 500, 200, 150, 0]
 function fresh() {
   return { schema: 1, client: 'watch-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10),
-    seq: 0, local: null, archive: [], phone: null, queue: [], retired: [], offset: 0,
+    seq: 0, phone: null, queue: [], retired: [], offset: 0,
     palette: null, theme: 'dark', conflict: false }
 }
 
@@ -16,24 +14,14 @@ function validate(raw) {
   const data = JSON.parse(raw)
   if (!data || data.schema !== 1 || !/^watch-[a-z0-9-]+$/.test(data.client) ||
       !Number.isSafeInteger(data.seq) || !Array.isArray(data.queue) || data.queue.length > LIMIT ||
-      !Array.isArray(data.retired) || !Array.isArray(data.archive) || !Number.isFinite(data.offset)) throw Error('cache')
-  for (const state of [data.local, data.phone].concat(data.archive)) {
-    if (state && !readState({v:VERSION, type:'state', at:0, state})) throw Error('record')
-  }
-  if (data.archive.length>5 || data.archive.some(s=>!s || !s.endedAt) ||
-      (data.local && (!active(data.local) || data.queue.length)) ||
-      data.queue.some(q=>!q || !active(data.phone) || q.type!=='event' || q.client!==data.client ||
+      !Array.isArray(data.retired) || !Number.isFinite(data.offset)) throw Error('cache')
+  if (data.phone && !readState({v:VERSION, type:'state', at:0, state:data.phone})) throw Error('record')
+  if (data.queue.some(q=>!q || !active(data.phone) || q.type!=='event' || q.client!==data.client ||
         !Number.isSafeInteger(q.seq) || q.seq>data.seq || q.session!==data.phone.session ||
         q.epoch!==data.phone.epoch || q.v!==VERSION)) throw Error('queue')
   return data
 }
 
-function start(index, at) {
-  const sets = [1,2,3].map(i => [i,loads[index],8,0])
-  return {epoch:'local',session:'local-'+at,rev:1,startedAt:at,endedAt:0,selected:1,
-    name:presets[index],moves:[{name:presets[index],sets}],restSeconds:90,restStarted:0,
-    restUntil:0,restToken:0,restSet:0,finishSupported:true}
-}
 function timeText(seconds) {
   const min=Math.floor(seconds/60)
   return (min<10?'0':'')+min+':'+two(seconds%60)
@@ -58,13 +46,19 @@ export default function createWatch(raw, save, transmit, render) {
   const receiver = new PartReceiver()
   let writing = false, inbox = [], message = '', menu = '', index = 0, reps = false
   let last = 0, nextPing = 0, retry = 0, online = false, previous = ''
-  let mode = data.local ? 'local' : data.queue.length ? 'phone' : 'home'
-  let draft=0, digits='', field='weight', recordIndex=0
+  let mode = data.queue.length ? 'phone' : 'home'
+  let draft=0, digits='', field='weight'
   let page = null
   let lastReceipt = ''
   let focus = 0
   function now() { return Date.now() + (mode === 'phone' ? data.offset : 0) }
-  function view() { return mode === 'local' ? data.local : preview(data.phone,data.queue) }
+  let projected = null
+  function view() {
+    if (mode !== 'phone') return null
+    if (!data.queue.length) return data.phone
+    if (!projected) projected = preview(data.phone, data.queue)
+    return projected
+  }
   function show() {
     const remote = mode === 'phone'
     const s = view()
@@ -72,31 +66,18 @@ export default function createWatch(raw, save, transmit, render) {
     const p = resolveWatchTheme(remote ? data.theme : 'dark', remote ? data.palette : null)
     const status = message || (writing ? '写入中' : remote ?
       (data.conflict ? '部分操作未采纳' : data.queue.length ? '待同步 · '+data.queue.length :
-        online ? '手机已同步' : '等待手机') : '腕上独立')
+        online ? '手机已同步' : '等待手机') : '等待手机')
     const meta = active(s)?metaText(s,now()):status
     const panel = (tag,title,value,left,unit,right,main,foot,color,ink) =>
       ({tag,title,value,left,unit,right,main,foot,color:color || p.accent,ink:ink || p.accentInk,
         kind:'panel',meta,status,slots:[],focus:0,danger:p.danger,weight:'',count:'',detail:'',next:'',percent:0,
         card:p.card,edge:p.cardBorder,btn:p.btn,track:p.restTrack,badge:p.restBg,
         soft:p.accentSoft,text:p.accentText,muted:p.muted,
-        running:mode==='local'||(remote&&active(s)),linked:remote})
+        running:remote&&active(s),linked:remote})
     if (broken) page = panel('来硬的','读取记录失败','请重开','','保留原数据','','','',p.danger)
-    else if (menu === 'history') {
-      const saved = data.archive[index]
-      page = saved ? panel('最近 '+data.archive.length+' 次',saved.name,summary(saved),'‹',
-        new Date(saved.startedAt).getMonth()+1+' 月 '+new Date(saved.startedAt).getDate()+' 日','›','逐组查看','返回') :
-        panel('腕上记录','暂无训练','—','','','','返回','')
-    } else if (menu === 'record') {
-      const saved = data.archive[index]
-      const entry=rows(saved)[recordIndex]
-      const row=entry.row
-      page = panel('已保存 · kg × 次',saved.name,row[3]?(row[1]/10)+'×'+row[2]:'未完成',
-        '‹','第 '+(recordIndex+1)+' 组','›','返回记录','')
-    } else if (mode === 'home') {
-      page = panel('来硬的  ·  单项训练',presets[index],'3 组','‹',transmit?'查看记录':'换动作','›','腕上开始',
-        transmit ? '连接手机' : '查看记录')
-
-    } else if (remote && active(s) && s.pausedAt) {
+    else if (mode === 'home') {
+      page = panel('来硬的','手机联动','待连接','','请在手机开始训练','','连接手机','')
+    } else if (active(s) && s.pausedAt) {
       page=panel(status,'训练已暂停','Ⅱ','','请在手机继续','','刷新',data.queue.length?'':'返回')
     } else if (menu==='wheel') {
       page=panel(status,s.name,summary(s),'‹','训练总览','›','选择','返回')
@@ -110,7 +91,7 @@ export default function createWatch(raw, save, transmit, render) {
       const discard=menu==='discard'
       page=panel(status,discard?'放弃训练？':'完成训练？',summary(s),'','','','确认','返回',discard?p.danger:p.accent)
       page.kind='confirm'
-      page.detail=discard?'本次训练不计入历史':(remote?'保存到手机':'保存在手表')+' · '+summary(s)
+      page.detail=discard?'本次训练不计入历史':'保存到手机'+' · '+summary(s)
     } else if (remote && data.queue.some(q=>q.op==='finish')) {
       page = panel(status,'等待手机确认','···','','已暂存','','重试','')
     } else if (!active(s)) {
@@ -176,7 +157,7 @@ export default function createWatch(raw, save, transmit, render) {
   function commit(next, after) {
     writing=true
     const done = ok => {
-      if (ok) { data=next; message=''; if (after) after() }
+      if (ok) { data=next; projected=null; message=''; if (after) after() }
       else message='写入失败 · 请重试'
       writing=false
       while (!writing && inbox.length) accept(inbox.shift())
@@ -236,18 +217,11 @@ export default function createWatch(raw, save, transmit, render) {
   function change(op,value,id) {
     const event=eventFor(view(),data.client,data.seq+1,op,value,now(),id)
     if (!event) { message='请在手机上操作';show();return }
-    const next=Object.assign({},data,{seq:event.seq})
-    if (mode==='phone') {
-      if (data.queue.length>=LIMIT) { message='队列已满';show();return }
-      next.queue=data.queue.concat(event)
-    } else if (op==='finish') {
-      if (value) next.archive=[Object.assign({},data.local,{endedAt:now()})].concat(data.archive).slice(0,5)
-      next.local=null
-    } else next.local=preview(data.local,[event])
+    if (data.queue.length>=LIMIT) { message='队列已满';show();return }
+    const next=Object.assign({},data,{seq:event.seq,queue:data.queue.concat(event)})
     commit(next,()=>{
       menu=''
       if (op==='done'||op==='select') reps=false
-      if (op==='finish' && mode==='local') { mode='home';index=0;if(value)menu='history' }
     })
   }
   function tap(key) {
@@ -324,23 +298,8 @@ export default function createWatch(raw, save, transmit, render) {
         if (draft!==current(s).row[kg?1:2]) return change(field,draft)
         menu=''
       }
-    } else if (menu==='record') {
-      if(main)menu='history'
-      if(delta) {
-        const length=rows(data.archive[index]).length
-        recordIndex=(recordIndex+delta+length)%length
-      }
-    }
-    else if (menu==='history') {
-      if (delta && data.archive.length) index=(index+delta+data.archive.length)%data.archive.length
-      else if (main && data.archive.length) { recordIndex=0;menu='record' }
-      else if (main||foot) { menu='';index=0 }
     } else if (mode==='home') {
-      if (delta) index=(index+delta+presets.length)%presets.length
-      else if (main) return commit(Object.assign({},data,{local:start(index,now())}),()=>{mode='local';index=0})
-      else if (foot && transmit) { mode='phone';last=0;nextPing=0;index=0 }
-      else if (!transmit && key==='unit') index=(index+1)%presets.length
-      else { index=0;menu='history' }
+      if (main && transmit) { mode='phone';last=0;nextPing=0;index=0 }
     } else if (menu==='discard'||menu==='finish') {
       if(main)return change('finish',menu==='finish'?1:0)
       if(foot){ menu='wheel';focus=0 }

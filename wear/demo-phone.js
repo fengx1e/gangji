@@ -9,7 +9,10 @@ export function createProbe(raw, persist, preset=1) {
     saved=next
   }
   function reset() {
-    const state=start(preset,Date.now())
+    const name=preset===0?'深蹲':'卧推'
+    const sets=[1,2,3].map(i=>[i,preset===0?400:300,8,0])
+    const state={rev:1,startedAt:Date.now(),endedAt:0,selected:1,name,moves:[{name,sets}],
+      restSeconds:90,restStarted:0,restUntil:0,restToken:0,restSet:0,finishSupported:true}
     state.epoch='probe-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
     state.session='sample-'+Date.now()
     save({state,receipt:{client:'',seq:0,result:''}})
