@@ -13,9 +13,16 @@ export function rows(state) {
 }
 
 export function current(state) {
-  const entries = rows(state)
-  return entries.find(entry => entry.row[0] === state.selected && !entry.row[3]) ||
-    entries.find(entry => !entry.row[3])
+  let first
+  for (const group of (state && state.moves) || []) {
+    for (let index = 0; index < group.sets.length; index++) {
+      const row = group.sets[index]
+      if (row[3]) continue
+      if (row[0] === state.selected) return { group, row, index }
+      if (!first) first = { group, row, index }
+    }
+  }
+  return first
 }
 
 export function readState(raw) {
@@ -140,7 +147,8 @@ export class PartReceiver {
     const key = String(id)
     if (!this.parts[key]) {
       const keys = Object.keys(this.parts)
-      if (keys.length >= 6) delete this.parts[keys[0]]
+      // Allow interleaved replies, but bound memory retained by interrupted transfers.
+      if (keys.length >= 2) delete this.parts[keys[0]]
       this.parts[key] = { chunks: [], count: 0, total }
     }
     const assembly = this.parts[key]

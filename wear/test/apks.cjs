@@ -56,7 +56,7 @@ async function run(){
       assert.deepEqual(cache.queue,[])
       assert.equal(cache.conflict,false)
     }
-    await tap('foot')
+    await tap('main')
     assert.equal(await page.evaluate(()=>window.chosen),true)
     await page.evaluate(()=>{window.ready=true;window.connected()})
     await exchange('hello')

@@ -106,9 +106,12 @@ export function wheelRows(state, hasCurrent) {
   const rows = []
   if (hasCurrent) rows.push({ type: 'resume', name: '继续本组', count: '', first: 0, state: '' })
   for (const group of state.moves) {
-    const done = group.sets.filter(row => row[3]).length
+    let done = 0, open = null
     const total = group.sets.length
-    const open = group.sets.find(row => !row[3])
+    for (const row of group.sets) {
+      if (row[3]) done++
+      else if (!open) open = row
+    }
     rows.push({ type: 'move', name: group.name, count: done + '/' + total, first: open ? open[0] : 0,
       state: total && done === total ? 'done' : done ? 'started' : 'todo' })
   }
@@ -120,10 +123,4 @@ export function wheelRows(state, hasCurrent) {
     rows.push({ type: 'hint', name: '更新手机后可结束', count: '', first: 0, state: '' })
   }
   return rows
-}
-
-export function rowsKey(rows) {
-  let key = ''
-  for (const r of rows) key += r.type + '|' + r.name + '|' + r.count + '|' + r.first + '|' + r.state + '\n'
-  return key
 }

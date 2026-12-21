@@ -47,7 +47,8 @@ svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
 #typed{font-size:9vmin;line-height:1.2}
 #panel .row{width:76%;height:14vmin;margin:1.8vmin 0 2.5vmin;justify-content:center}
 #panel .row button{width:25%;font-size:7.3vmin}
-#panel .row button:empty{display:block!important;visibility:hidden}
+#panel .row button:empty{display:none!important}
+#panel .row button:empty + button.plain{width:100%}
 #panel .row button.plain{width:50%;font-size:5.4vmin}
 #panel #main{width:66%}
 #tag,#foot{width:60%;font-size:5.1vmin;height:9vmin}
@@ -190,7 +191,7 @@ const root=document.querySelector('main')
 /*SIMULATOR*/
 const demo=window.GangjiDemo
 let bridge=window.Wrist
-if(demo && demo.paired && typeof createProbe==='function'){
+if(demo && typeof createProbe==='function'){
   const phone=createProbe('',()=>true,0)
   bridge={
     read:()=>'',write:()=>true,light(){},connect(){},disconnect(){},
@@ -301,7 +302,7 @@ function connected(){watch.connected()}
 function receive(data){watch.receive(data)}
 watch.tick()
 if(demo) {
-  if(demo.paired)watch.tap('foot')
+  if(demo.paired)watch.tap('main')
   Promise.resolve().then(()=>{for(const action of demo.actions)watch.tap(action)})
 }
 setInterval(()=>watch.tick(),500)

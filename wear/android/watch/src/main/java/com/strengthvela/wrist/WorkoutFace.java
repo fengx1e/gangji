@@ -73,7 +73,26 @@ public final class WorkoutFace extends Activity {
         super.onDestroy();
     }
     public final class Bridge {
-        @JavascriptInterface public String read(){return getSharedPreferences("wrist",0).getString("data","");}
+        @JavascriptInterface public String read() {
+            android.content.SharedPreferences prefs = getSharedPreferences("wrist", 0);
+            String raw = prefs.getString("data", "");
+            if (!raw.contains("\"archive\"") && !raw.contains("\"local\"")) return raw;
+            try {
+                JSONObject data = new JSONObject(raw);
+                if (!data.has("local") && !data.has("archive")) return raw;
+                // Back up former watch-only records outside the active preferences file.
+                if (!data.isNull("local") || data.getJSONArray("archive").length() > 0) {
+                    if (!getSharedPreferences("wrist_legacy", 0).edit().putString("data", raw).commit())
+                        return "invalid";
+                }
+                data.remove("local");
+                data.remove("archive");
+                String slim = data.toString();
+                return prefs.edit().putString("data", slim).commit() ? slim : "invalid";
+            } catch (org.json.JSONException error) {
+                return "invalid";
+            }
+        }
         @JavascriptInterface public boolean write(String value){return getSharedPreferences("wrist",0).edit().putString("data",value).commit();}
         @JavascriptInterface public void connect(){runOnUiThread(WorkoutFace.this::select);}
         @JavascriptInterface public void disconnect(){
