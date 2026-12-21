@@ -6,6 +6,8 @@ Android 手机与小米表沿用原包名、签名、备份和计划码。手机
 
 > [小米手表独立训练与模板缓存](docs/vela-offline.md)需要配套的 Android APK 和 Vela RPK。
 >
+> 开发分支的[安卓开源版应用内更新](docs/app-updates.md)默认每天最多检查一次 GitHub 正式版本，可在「我的 → 关于来硬的 → 版本更新」关闭。只在用户操作后下载安装包。商店版和鸿蒙端保留各自的更新接口。
+>
 > 开发分支的功能与测试范围见[分批验收记录](docs/batches.md)。共享核心编译后运行 `node harmony/prepare.mjs --demo` 可生成带独立模拟记录的 `build/Gangji-Experience.html`。离线桌面工作台可通过 `node scripts/build-desk.mjs` 生成到 `build/Gangji-Desktop.html`。下方版本说明对应已发布版本。
 
 离线力量训练记录，适配 Android 手机和国行小米手表、手环（支持的型号见下方「支持的手表」）。手机记录训练、计划和身体数据，手表在训练时记组、计时。数据默认只存在手机上，不需要注册账号。

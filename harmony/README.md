@@ -35,7 +35,9 @@ node --test harmony/test/host.test.mjs
 
 用 Chrome 或 Edge 可打开独立手机版预览 `build/Gangji-Phone.html`，或打开生成的 `build/Gangji-Demo.html`。点击手机模板中的「开始」或表上的「开始体验」。在表上点重量、次数进行调整，点「完成组」进入休息。切换表款不会丢失当前组。在手机点「结束」保存，或滚到训练页底部放弃。数据保存在当前浏览器本地，移动文件或清除存储可能影响恢复。演示文件内含许可文本，无需服务器。
 
-可选的页面回归需要 Playwright 和 Chrome，执行 `node harmony/test/demo.cjs`。它用临时浏览器环境在 `build/` 输出圆表和方表截图，另以模拟文件桥测试手机资源的加载和刷新恢复。
+在「我的 → 关于 → 帮助与反馈」或内置动作详情中检查[反馈入口](../docs/feedback.md)。ArkWeb 继续阻止网络访问，确认后通过系统打开指定链接。
+
+可选的页面回归需要 Playwright 和 Chrome，分别执行 `node harmony/test/demo.cjs` 和 `node harmony/test/feedback.cjs`。它用临时浏览器环境在 `build/` 输出圆表和方表截图，另以模拟文件桥测试手机资源的加载和刷新恢复。
 
 `--project` 按清单打包独立工程到 `build/Gangji-DevEco.zip`，从未配置个人签名的源码生成。只准备手机工程时省略 `--demo`。运行前两条命令后在 DevEco Studio 中打开本目录，配置 HarmonyOS SDK 和个人调试签名，选择手机目标。更新 Android 前端、Java 规则或图标后重新生成。不要提交 IDE 写入的签名信息。原有 Android、Vela 签名与绑定不变。
 

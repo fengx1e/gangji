@@ -10,7 +10,7 @@ await tap('[data-guide=exit]');
 await tab('profile');await tool('exchange');await tool('pastePlan');
 await p.fill('#t-suggestion','GANGJI-JSON {"name":"候选计划","restSeconds":90,"moves":[{"name":"lyd_0060","sets":3,"kg":20,"reps":8}]} END-GANGJI');
 await tap('#t-ok');assert.equal(await p.inputValue('#draft-name'),'候选计划');
-await p.reload();await tab('profile');await tap('[data-act=openAbout]');await tool('community');
+await p.reload();await tab('profile');await tap('[data-act=openAbout]');await tool('community');await tool('publicIssue');
 assert.equal(await p.inputValue('#t-address'),'https://github.com/fengx1e/gangji/issues/new');
 // An early-morning entry belongs to the selected day, even before a full hour has elapsed.
 await p.clock.setFixedTime(new Date('2026-12-15T00:10:00+08:00'));

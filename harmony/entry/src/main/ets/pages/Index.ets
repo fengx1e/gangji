@@ -6,12 +6,25 @@ import { common } from '@kit.AbilityKit';
 // Only the packaged page can access this fixed private file. Never accept a path from JS.
 class SnapshotStore {
   private path: string;
+  private context: common.UIAbilityContext;
+  private warn: (message: string) => void;
 
   private notice: WorkoutNotice;
 
   constructor(context: common.UIAbilityContext, warn: (message: string) => void) {
+    this.context = context;
+    this.warn = warn;
     this.path = context.filesDir + '/training-v1.json';
     this.notice = new WorkoutNotice(context, warn);
+  }
+
+  // Keep untrusted remote pages outside the ArkWeb instance that owns the disk bridge.
+  openFeedback(link: string): void {
+    if (link !== 'https://github.com/fengx1e/gangji/issues/new' &&
+        !link.startsWith('https://r0cha4lx2kh.feishu.cn/share/base/shrcnGQEtd4j6pwlEV16r98sBzc?prefill_')) return;
+    this.context.openLink(link).catch(() => {
+      this.warn('无法打开浏览器，请复制反馈链接');
+    });
   }
 
   syncNotice(done: number, total: number, until: number, start: boolean): void {
@@ -81,7 +94,7 @@ struct Index {
         .javaScriptProxy({
           object: this.store,
           name: 'GangjiDisk',
-          methodList: ['read', 'commit', 'syncNotice'],
+          methodList: ['read', 'commit', 'syncNotice', 'openFeedback'],
           controller: this.controller
         })
         .width('100%')

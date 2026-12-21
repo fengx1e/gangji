@@ -1,0 +1,117 @@
+package com.strengthvela.training;
+
+import android.app.DownloadManager;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import java.io.File;
+import java.io.IOException;
+import java.util.Arrays;
+
+/** DownloadManager owns retries and background transfer. The app only owns its recorded task. */
+final class ApkDownload {
+    private static final String DIR = "updates";
+    private static final String FILE = "phone.apk";
+    private final Context context;
+    private final DownloadManager manager;
+    private final SharedPreferences prefs;
+
+    ApkDownload(Context context, SharedPreferences prefs) {
+        this.context = context;
+        manager = context.getSystemService(DownloadManager.class);
+        this.prefs = prefs;
+    }
+
+    long id() { return prefs.getLong("download", -1); }
+
+    private File file() throws IOException {
+        File dir = context.getExternalFilesDir(DIR);
+        if (dir == null) throw new IOException("No storage");
+        return new File(dir, FILE);
+    }
+
+    String enqueue(PhoneRelease release, boolean metered, boolean alternate) throws IOException {
+        if (id() >= 0) return "";
+        File target = file();
+        if (target.exists() && !target.delete()) return "storage";
+        if (target.getParentFile().getUsableSpace() < release.size + (64L << 20)) return "space";
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(release.url(alternate)))
+                .setTitle("来硬的 " + release.version)
+                .setMimeType("application/vnd.android.package-archive")
+                .setAllowedOverMetered(metered)
+                .setAllowedOverRoaming(false)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationInExternalFilesDir(context, DIR, FILE);
+        request.addRequestHeader("User-Agent", "LaiYingDe-Android");
+        long task = manager.enqueue(request);
+        if (task < 0) return "transfer";
+        if (!prefs.edit().putLong("download", task).putBoolean("alternate", alternate).commit()) {
+            manager.remove(task);
+            return "storage";
+        }
+        return "";
+    }
+
+    static final class Progress {
+        final int status, reason;
+        final long bytes;
+        Progress(int status, int reason, long bytes) {
+            this.status = status;
+            this.reason = reason;
+            this.bytes = bytes;
+        }
+    }
+
+    Progress progress(long task) throws IOException {
+        try (Cursor c = manager.query(new DownloadManager.Query().setFilterById(task))) {
+            if (c == null) throw new IOException("Download service unavailable");
+            if (!c.moveToFirst()) return new Progress(DownloadManager.STATUS_FAILED, 0, 0);
+            return new Progress(c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
+                    c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)),
+                    c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)));
+        }
+    }
+
+    void remove() {
+        long task = id();
+        if (task >= 0) manager.remove(task);
+        prefs.edit().remove("download").apply();
+        try {
+            File old = file();
+            if (old.exists()) old.delete();
+        } catch (IOException ignored) { /* An unavailable volume is checked again before enqueue. */ }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Signature[] signers(PackageInfo info) {
+        if (Build.VERSION.SDK_INT >= 28)
+            return info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
+        return info.signatures;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long code(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    @SuppressWarnings("deprecation")
+    Uri verify(PhoneRelease release, long task) throws Exception {
+        File apk = file();
+        if (task != id() || !release.matches(apk)) return null;
+        PackageManager pm = context.getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo installed = pm.getPackageInfo(context.getPackageName(), flags);
+        PackageInfo next = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+        if (next == null || !context.getPackageName().equals(next.packageName)
+                || !release.version.equals(next.versionName) || code(next) <= code(installed)) return null;
+        Signature[] current = signers(installed);
+        if (current == null || current.length == 0 || !Arrays.equals(current, signers(next))) return null;
+        Uri uri = manager.getUriForDownloadedFile(task);
+        return uri != null && "content".equals(uri.getScheme()) ? uri : null;
+    }
+}

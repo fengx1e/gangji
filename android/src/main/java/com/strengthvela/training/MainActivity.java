@@ -70,6 +70,7 @@ public final class MainActivity extends Activity {
     private Training training;
     private PersonalData personal;
     private JSONObject app;
+    private AppUpdates updates;
     private ProgressPhotos photos;
     private JSONArray photoList = new JSONArray();
     private CustomMedia customMedia;
@@ -90,6 +91,11 @@ public final class MainActivity extends Activity {
         training = Training.get(this);
         personal = new PersonalData(this);
         app = Backup.appInfo(this);
+        Wire.put(app, "updateChannel", AppUpdates.CHANNEL);
+        updates = new AppUpdates(this, app.optString("version"), () -> training.state.active(), stateJson -> {
+            if (ready && !isDestroyed() && !isFinishing())
+                web.evaluateJavascript("window.strengthUpdateStatus(" + stateJson + ")", null);
+        });
         LegacyExerciseCleanup.start(getApplicationContext());
         Reminders.schedule(this);
         photos = new ProgressPhotos(this);
@@ -147,11 +153,13 @@ public final class MainActivity extends Activity {
         if (training.observer == observer) training.observer = null;
         training.updateLink();
         if (!isChangingConfigurations()) training.visibility(false);
+        updates.stop();
         super.onStop();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (ready) updates.resume();
         training.refreshNotification();
         updateIslandStatus();
     }
@@ -309,6 +317,7 @@ public final class MainActivity extends Activity {
                 ready = true;
                 sendState();
                 openWorkoutFromNotification();
+                updates.resume();
                 if (hasWindowFocus()) checkClipboard(false);
             });
         }
@@ -367,6 +376,7 @@ public final class MainActivity extends Activity {
     private void action(JSONObject command) throws JSONException {
         String type = command.getString("action");
         switch (type) {
+            case "appUpdate" -> updates.command(command.optString("op"));
             case "start" -> { training.start(Templates.parse(command.getJSONObject("template"), true)); changeService(true); }
             case "finish" -> { if (current(command)) training.end(true, command.optBoolean("update")); }
             case "discard" -> { if (current(command)) training.end(false, false); }
@@ -590,7 +600,8 @@ public final class MainActivity extends Activity {
             case "source" -> {
                 Uri url = Uri.parse(command.getString("url"));
                 if ("https".equals(url.getScheme()) && ("commons.wikimedia.org".equals(url.getHost())
-                        || "creativecommons.org".equals(url.getHost()) || "github.com".equals(url.getHost()))) {
+                        || "creativecommons.org".equals(url.getHost()) || "github.com".equals(url.getHost())
+                        || url.toString().startsWith("https://r0cha4lx2kh.feishu.cn/share/base/shrcnGQEtd4j6pwlEV16r98sBzc?prefill_"))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, url)); }
                     catch (ActivityNotFoundException ignored) {
                         Toast.makeText(this,Lang.of(this).t("未找到可打开来源链接的浏览器"),Toast.LENGTH_SHORT).show();
