@@ -12,7 +12,7 @@
 <link rel="icon" href="assets/logo.svg">
 <link rel="preload" href="assets/fonts/lyd-sans-900.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="common.css?v=2">
-<link rel="stylesheet" href="guide.css?v=5">
+<link rel="stylesheet" href="guide.css?v=6">
 <script src="guide.js?v=3" defer></script>
 </head>
 <body id="top" class="install">
@@ -31,7 +31,7 @@
 <div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 手表和手环</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>先看型号，两类手表的装法不一样。<br>Watch S 系列、REDMI Watch 6 和手环属于 Vela。</p><div class="buttons"><a class="solid" href="#prepare">Vela 手表和手环 <svg><use href="#forward"/></svg></a><a class="outline" href="#android-watch">小米 Watch 5 / 6</a></div></div><div class="art one" aria-hidden="true"><img alt="" src="assets/watch.webp" width="534" height="518"></div></div>
 </div>
 <main class="grid wrap">
-<aside><div class="sidehead">Vela 手表和手环</div><nav class="toc" aria-label="章节导航"><a href="#prepare">Vela 安装包</a><a href="#key">获取 AuthKey</a><a href="#bluetooth-install">蓝牙一键安装</a><a href="#authorize">授权和验证</a><a href="#trouble">Vela 常见问题</a><div class="sidehead">小米 Watch 5 / 6</div><a href="#android-watch">安卓手表 APK</a></nav></aside>
+<aside><div class="sidehead">Vela 手表和手环</div><nav class="toc" aria-label="章节导航"><a href="#prepare">Vela 安装包</a><a href="#key">获取 AuthKey</a><a href="#bluetooth-install">蓝牙一键安装</a><a href="#authorize">授权和验证</a><a href="#trouble">Vela 常见问题</a><div class="sidehead">小米 Watch 5 / 6</div><a href="#android-watch">安卓表准备</a><a href="#wrist-install">无线安装</a><a href="#wrist-link">连接手机</a><a href="#wrist-train">表上跟练</a><a href="#wrist-help">更新和排错</a></nav></aside>
 <div class="reading"><section id="prepare">
 <div class="section-no">安装前</div>
 <h2>小米 Vela 手表和手环</h2>
@@ -111,33 +111,75 @@
 </section>
 <section id="android-watch">
 <div class="section-no">安卓全智能表 · 实验版</div>
-<h2>小米 Watch&nbsp;5&nbsp;/&nbsp;6<br>用手机无线安装 APK</h2>
-<p>准备一部安卓手机和已配对的手表。全程可以只用手机操作，无需电脑、数据线或 AuthKey。<strong>REDMI Watch 6 和小米 Watch S5</strong> 请看<a href="#prepare">上面的 Vela 教程</a>。</p>
-<div class="warning"><b>先确认手表支持无线调试</b>需要允许安装第三方 APK、可用的系统 WebView 和经典蓝牙。安装步骤参考米坛社区，来硬的尚未在 Watch 5 / 6 真机验证。请先用示例训练测试，不要解除原配对。</div>
-<h3>准备手机版和手表版</h3>
+<h2>小米 Watch&nbsp;5&nbsp;/&nbsp;6<br>从安装到练完</h2>
+<p>准备一部安卓手机和已配对的手表。全程只用手机操作，无需电脑、数据线或 AuthKey。<strong>REDMI Watch 6 和小米 Watch S5</strong> 请看<a href="#prepare">上面的 Vela 教程</a>。</p>
+<div class="route"><small>全部步骤</small><div><span>下载两个 APK</span><i>›</i><span>无线装到手表</span><i>›</i><span>连接手机</span><i>›</i><span>开练</span></div></div>
+<div class="warning"><b>先确认手表支持无线调试</b>手表要能安装第三方 APK，并带有系统 WebView 和经典蓝牙。安装步骤参考米坛社区，来硬的尚未在 Watch 5 / 6 真机验证。请先用一场示例训练试用，不要解除原来的蓝牙配对。</div>
+<h3>下载手机版和手表版</h3>
 <div class="files">
 <div><strong>来硬的 · 安卓手机</strong><p>直接在手机上安装。已装最新版可跳过。旧版用户请先<a href="help.html#upgrade">备份并迁移记录</a>。</p><a class="get" data-package="phone" href="./#get">下载手机版</a></div>
-<div><strong>来硬的腕上 · 手表</strong><p>文件名含 Android-Watch。存到手机的「下载」文件夹，稍后用工具箱传给手表。</p><a class="get" data-package="wrist" href="./#android-watch">下载手表 APK</a></div>
+<div><strong>来硬的腕上 · 手表</strong><p>文件名含 Android-Watch。存到手机的「下载」文件夹，不要在手机上安装。</p><a class="get" data-package="wrist" href="./#android-watch">下载手表 APK</a></div>
 </div>
-<p>在手机安装第三方工具<a href="https://wearosbox.com/zh/download.html">WearOS 工具箱中国版 ↗</a>。如果下载受限，请用系统浏览器打开<a href="./#android-watch">下载页</a>，选择 GitHub 链接。</p>
-<h3>首次配对和安装</h3>
+<p>再在手机上安装第三方工具<a href="https://wearosbox.com/zh/download.html">WearOS 工具箱中国版 ↗</a>，稍后用它把手表 APK 传过去。如果来硬的安装包下载不了，请用系统浏览器打开<a href="./#android-watch">下载页</a>，选择 GitHub 链接。</p>
+</section>
+<section id="wrist-install">
+<div class="section-no">无线安装</div>
+<h2>把 APK 传到手表</h2>
 <ol class="steps">
 <li><b>连接同一个网络。</b>让手表连接手机的 2.4 GHz 热点，或让两端连接同一个能互访的可信 Wi-Fi。</li>
 <li><b>开启开发者模式。</b>在手表「设置 → 我的设备 → 关于本机」连续轻点 Xiaomi HyperOS，看到开发者提示后返回，打开「开发者模式 → 无线调试」。</li>
 <li><b>输入配对码。</b>手表点「与新设备配对」并保持亮屏。手机打开工具箱，点「扫描 → 可配对的设备」，选自己的手表，输入表上的配对码。</li>
 <li><b>连接手表。</b>配对后回到手表的无线调试主页。工具箱未自动连接时，填入主页显示的 IP 地址和端口。配对弹窗的端口只用于配对。</li>
-<li><b>传入手表 APK。</b>在手机工具箱里依次点「功能 → 安装 APK → 选择 APK」，选中带 Android-Watch 的文件，点「开始安装」。出现「来硬的腕上」后关闭无线调试，保留蓝牙。</li>
+<li><b>传入手表 APK。</b>在工具箱里依次点「功能 → 安装 APK → 选择 APK」，选中带 Android-Watch 的文件，点「开始安装」。</li>
+<li><b>关闭无线调试。</b>手表应用列表里出现「来硬的腕上」就装好了。关掉无线调试，蓝牙保持打开。</li>
 </ol>
-<p><a href="https://wiki.bandbbs.cn/Guides/Android-Watch/install-third-party-resources.html">查看米坛的 Watch 5 / 6 分步截图 ↗</a>。菜单名称以实际固件为准。下次更新如仍有配对记录，可从连接手表这一步开始。</p>
-<h3>安装后，先在表上连接手机</h3>
+<p><a href="https://wiki.bandbbs.cn/Guides/Android-Watch/install-third-party-resources.html">查看米坛的 Watch 5 / 6 分步截图 ↗</a>。菜单名称以实际固件为准。</p>
+<details><summary>配对成功，为什么工具箱还连不上？</summary><p>重新打开无线调试主页，确认 IP 地址和最新的连接端口。两台设备需在同一可互访网络。保持手表亮屏，必要时换用手机热点。</p></details>
+</section>
+<section id="wrist-link">
+<div class="section-no">首次联动</div>
+<h2>先点手表，再点手机</h2>
 <div class="route"><small>手表先操作，再在 30 秒内操作手机</small><div><span>手表 · 连接手机</span><i>→</i><span>手机 · 连接安卓表</span></div></div>
 <ol class="steps">
-<li>打开手表上的「来硬的腕上」，点「连接手机」，允许附近设备权限并选择已经配对的手机。</li>
-<li>在手机打开「来硬的 → 我的 → 关于来硬的 → 连接安卓表」，允许附近设备权限，选中这块手表。超时可在表上点「重新连接」。</li>
-<li>从手机开始一场示例训练。在手表修改次数、完成一组，再到手机确认次数和休息倒计时。手机应用进程重启后，可能需要重新选择「连接安卓表」。</li>
+<li><b>在手表上。</b>打开「来硬的腕上」，点「连接手机」，允许附近设备权限，在已配对的设备里选自己的手机。</li>
+<li><b>在手机上。</b>打开「来硬的 → 我的 → 关于来硬的」，在「安卓手表 · 实验」里点「连接安卓表」，再点「选已配对的表」，选中这块手表。</li>
+<li><b>确认连好了。</b>在手机上开始一场示例训练。手表出现同一个动作，下方显示「手机已同步」，就可以用了。</li>
 </ol>
-<details><summary>配对成功，为什么工具箱还连不上？</summary><p>重新打开无线调试主页，确认 IP 地址和最新的连接端口。两台设备需在同一可互访网络。保持手表亮屏，必要时换用手机热点。</p></details>
-<details><summary>提示缺少系统 WebView，或两端找不到对方</summary><p>当前实验版依赖系统 WebView。若固件没有提供，重复安装无法解决。若能打开应用但找不到设备，核对两端蓝牙、附近设备权限和系统已配对列表。请保留原配对，<a href="https://github.com/fengx1e/laiyingde/issues">反馈机型、固件版本和提示文字</a>，不要附配对码或设备地址。</p></details>
+<p>选择设备时，标题会写「仅用模拟数据」，这是实验版的提醒。超过 30 秒没连上，在手表上点「重新连接」再来一次。</p>
+<div class="tip"><div><b>同一时间只连一种手表</b>连接安卓表后，小米 Vela 手表的联动会暂停。要换回去，在手机同一个地方点「切回小米手表」。手机上的来硬的被系统关闭后重新打开，也会回到小米联动，需要再点一次「连接安卓表」。</div></div>
+</section>
+<section id="wrist-train">
+<div class="section-no">表上跟练</div>
+<h2>手机开练，手表记组</h2>
+<p>选计划、添加动作、暂停和继续都在手机上操作。训练开始后，手机可以放一边，用手表记组。训练中手表会保持亮屏，比平时费电。</p>
+<div class="faces">
+<figure><img loading="lazy" src="assets/guide/wrist-group.webp" alt="手表记组界面，显示重量、次数和完成按钮" width="400" height="400"><figcaption><b>记一组</b>核对重量和次数，做完点「完成」。</figcaption></figure>
+<figure><img loading="lazy" src="assets/guide/wrist-edit.webp" alt="手表编辑重量界面，有减号、数字和加号" width="400" height="400"><figcaption><b>改重量和次数</b>点重量或次数卡片，用 − 和 + 调。点中间的数字可以直接输入。</figcaption></figure>
+<figure><img loading="lazy" src="assets/guide/wrist-rest.webp" alt="手表组间休息倒计时" width="400" height="400"><figcaption><b>组间休息</b>倒计时自动开始。点 −10、+10 调整秒数，或点「跳过」。</figcaption></figure>
+<figure><img loading="lazy" src="assets/guide/wrist-wheel.webp" alt="手表训练总览，可上下滑动选择动作" width="400" height="400"><figcaption><b>换动作</b>记组时点「取消」，休息时点「组间休息」，就能打开总览选动作。</figcaption></figure>
+<figure><img loading="lazy" src="assets/guide/wrist-confirm.webp" alt="手表完成训练确认界面" width="400" height="400"><figcaption><b>结束训练</b>在总览里选「完成训练」，再点「确认」。选「放弃训练」不会计入历史。</figcaption></figure>
+<figure><img loading="lazy" src="assets/guide/wrist-ended.webp" alt="手表显示训练已结束" width="400" height="400"><figcaption><b>练完了</b>看到「训练已结束」，记录就存进手机了。可以到手机历史里核对。</figcaption></figure>
+</div>
+<p class="credit">画面来自手表端的模拟演示，数据为示例。方形屏幕的排列会略有不同，部分窄屏上「取消」显示为「总览」。</p>
+<h3>屏幕上的小字是什么意思？</h3>
+<div class="models"><div><b>手机已同步</b>两端记录一致。</div><div><b>待同步 · 数字</b>有几步操作还存在手表上，没传到手机。</div><div><b>等待手机</b>手表暂时收不到手机的消息。</div><div><b>部分操作未采纳</b>有操作没被手机接受，请到手机核对这场训练。</div></div>
+<h3>练到一半断开了</h3>
+<ol class="steps">
+<li>接着练，照常记组。操作会先存在手表上。</li>
+<li>两端靠近，点手表屏幕顶部的时间，重新选择手机。手机上的来硬的没有关闭时，会自动接上。</li>
+<li>等「待同步」消失，再到手机核对组数。</li>
+</ol>
+<p>两端都是 0.6.4 或更新的版本时，即使先在手机上结束并保存了训练，手表重连后也会把没传完的组补进这场记录。已放弃的训练不会补。</p>
+</section>
+<section id="wrist-help">
+<div class="section-no">更新和排错</div>
+<h2>以后怎么更新，出错怎么办</h2>
+<details open><summary>手表版怎么更新？</summary><p>手机里的「检查更新」只更新手机版，手表版要重新传一次。先结束训练，等「待同步」消失，再下载新的手表 APK，重新打开手表的无线调试，从<a href="#wrist-install">连接手表</a>那一步开始安装。工具箱里没有这块表时，再配对一次。新版会直接覆盖，不用先卸载。建议手机和手表都更新到最新版。</p><p>如果提示签名不一致或无法覆盖，请先停下，不要卸载有未同步记录的旧版。</p></details>
+<details><summary>打开后提示缺少系统 WebView</summary><p>当前实验版依赖系统 WebView。固件没有提供时，重复安装也无法解决，这块表暂时用不了。</p></details>
+<details><summary>手机和手表找不到对方</summary><p>核对两端蓝牙已打开、都允许了附近设备权限，并且在系统蓝牙设置里已经互相配对。请保留原来的配对，然后先点手表、再点手机重新连接。</p></details>
+<details><summary>手表上不能选计划，或显示「训练已暂停」</summary><p>训练由手机发起。请在手机上选计划并开始，暂停后也在手机上继续。标着「手机记」的动作要在手机上记录。</p></details>
+<details><summary>不想用了，怎么断开？</summary><p>等「待同步」消失后，在手表总览里选「断开联动」，再到手机点「切回小米手表」。卸载前先到手机历史里确认记录都在。</p></details>
+<details><summary>还有问题，怎么反馈？</summary><p>请到 <a href="https://github.com/fengx1e/laiyingde/issues">GitHub 反馈</a>机型、固件版本、卡住的步骤和提示文字，不要附配对码、设备地址或训练数据。</p></details>
 </section>
 <div class="end"><h2>准备好开练了？</h2><p>从选择课表、记录第一组，到回看一整年的进步。</p><div class="buttons"><a class="solid" href="features.html">浏览全部功能 <svg><use href="#forward"/></svg></a><a class="outline" href="./#get">去下载</a></div></div></div>
 </main>
