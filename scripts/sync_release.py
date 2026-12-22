@@ -44,9 +44,16 @@ def api(url, data=None, method=None):
 
 def phone_pattern(release):
     # Build 33 supersedes the original build 32, without changing any published bytes or URL.
+    # It is the only release allowed a build suffix: the app's update check only reads
+    # LaiYingDe-Android-X.Y.Z.apk, so a rebuilt package needs a new version number instead.
     if release["tag_name"] == "v0.6.1" and any(
             asset["name"] == "LaiYingDe-Android-0.6.1-b33.apk" for asset in release["assets"]):
         return r"LaiYingDe-Android-(0\.6\.1)-b33\.apk"
+    suffixed = [a["name"] for a in release["assets"]
+                if re.fullmatch(rf"LaiYingDe-Android-{VERSION}-b[0-9]+\.apk", a["name"])]
+    if suffixed:
+        raise ValueError(f"Phone packages must be named LaiYingDe-Android-X.Y.Z.apk without a build "
+                         f"suffix, found {', '.join(suffixed)}")
     return PACKAGES["phone"]
 
 
