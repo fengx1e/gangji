@@ -107,10 +107,12 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 ## 测试
 
 ~~~powershell
-.\gradlew.bat :android:testDebugUnitTest :android:lintRelease
-node --test android/src/test/js/*.test.mjs
-Push-Location vela; node --test; Pop-Location
+node scripts/test-all.mjs            # Node.js 与 Python 测试、数据一致性检查和版本号检查，不需要 SDK
+node scripts/test-all.mjs --gradle   # 再加安卓 JVM 单元测试与 lintRelease、鸿蒙核心
+node scripts/test-all.mjs --all      # 再加浏览器回归（需要本机 Chrome 和 Playwright）
 ~~~
+
+每一步失败后仍会继续跑完，最后列出哪几项失败。`--list` 只列出步骤不运行。真机上的连接、锁屏和通知仍按发版前清单手动测。
 
 修改共享核心、协议或插件时的完整验证清单见[训练核心和多端兼容](docs/shared-core.md)，各版本的验证记录见 [TEST-RESULTS.md](TEST-RESULTS.md)。
 
