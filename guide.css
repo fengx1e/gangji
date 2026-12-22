@@ -8,15 +8,10 @@ button,input{border:none;background:none;padding:0;font:inherit;color:inherit}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #5382ff;outline-offset:4px}
 img{display:block;max-width:100%;height:auto}
 svg{width:1.25em;height:1.25em;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
-.wrap{width:min(1190px,88%);margin:0 auto}
 .splash{background:radial-gradient(ellipse 68% 117% at 84% 92%,#4a75ff,transparent),linear-gradient(110deg,#183ac5,#1844d5);color:white;overflow:hidden}
 .install .splash{background:radial-gradient(ellipse 55% 110% at 78% 80%,#234cdf,transparent),#0c1431}
-header,header nav,.logo,.kicker,.buttons,.buttons a,.find,footer,footer a,.tip,.get,.route>div,.captions,.toc a{display:flex;align-items:center}
-header{height:94px;justify-content:space-between;position:relative;z-index:3}
-.logo{font-weight:950;font-size:27px;gap:12px;letter-spacing:-1px}
-header nav{gap:36px;font-size:15px;font-weight:620}
-header nav a:hover,header nav [aria-current],em,.kicker{color:var(--lime);font-style:normal}
-.navget{border:1px solid #ffffff88;border-radius:40px;padding:5px 19px}
+.kicker,.buttons,.buttons a,.find,.tip,.get,.route>div,.captions,.toc a{display:flex;align-items:center}
+em,.kicker{color:var(--lime);font-style:normal}
 .intro{display:grid;grid-template-columns:52% 48%;position:relative}
 .lead{padding:56px 0 77px;position:relative;z-index:1}
 .kicker{font-size:15px;font-weight:750;letter-spacing:.05em;gap:9px;margin-bottom:21px}
@@ -122,9 +117,6 @@ figcaption{text-align:center;margin-top:14px}
 .points .get{margin-top:20px;width:fit-content}
 .end{background:linear-gradient(115deg,#142758,#1f47d1);color:white;padding:42px;border-radius:28px}
 .end p{color:#e1e8ff;margin:11px 0 22px}
-footer{gap:32px;border-top:1px solid var(--rule);padding:30px 0;color:var(--muted);font-size:15px}
-footer .logo{color:var(--text);font-size:20px;gap:8px;margin-right:auto}
-footer a{gap:6px}
 #zoom{width:min(93vw,475px);max-height:96vh;max-height:96dvh;border:0;border-radius:23px;padding:15px;text-align:center;overflow:auto}
 #zoom img{width:auto;max-height:78vh;max-height:78dvh;margin:0 auto;border-radius:16px}
 #zoom button{position:absolute;right:9px;top:9px;border-radius:50%;background:var(--night);color:white;width:40px;height:40px;font:25px Arial}
@@ -132,9 +124,9 @@ footer a{gap:6px}
 #zoom::backdrop{background:#050c24dc}
 html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
 @media(max-width:1040px){
-.wrap{width:91%}.grid{grid-template-columns:173px minmax(0,1fr);gap:30px}
+.grid{grid-template-columns:173px minmax(0,1fr);gap:30px}
 .lead{padding:38px 0 54px}.buttons a{padding:0 18px;font-size:16px}
-header nav{gap:22px}.toc a{gap:9px;font-size:14px;padding:7px}
+.toc a{gap:9px;font-size:14px;padding:7px}
 .split{gap:24px}.points p{font-size:15px}
 }
 @media(max-width:900px){
@@ -152,9 +144,6 @@ section{scroll-margin-top:0}.features section{scroll-margin-top:42px}
 h1{font-size:6.9vw}
 }
 @media(max-width:720px){
-.wrap{width:89%}header{height:69px}
-.logo{font-size:21px;gap:7px;white-space:nowrap}.logo img{width:32px;height:32px}
-header nav{gap:14px;font-size:14px}header nav>a:first-child,.navget span{display:none}.navget{padding:4px 11px}
 .intro{display:block;text-align:center}.lead{padding:32px 0 0}.lead p{font-size:15px;line-height:1.7;margin:17px auto 23px;max-width:360px;text-wrap:balance}
 .kicker,.buttons{justify-content:center}.kicker{font-size:13px;margin-bottom:14px}
 h1{font-size:clamp(43px,12.7vw,68px)}.lead h1{padding-left:.5em}
@@ -188,14 +177,17 @@ summary{font-size:16px}
 .points h3{font-size:18px}.points p{margin:0}.points>div+div{margin-top:15px;padding-top:15px}
 .frontnote{margin-bottom:25px}
 .end{padding:27px 20px;border-radius:22px}.end .buttons{justify-content:flex-start}.end .buttons a{font-size:14px;padding:0 13px}
-footer{gap:18px;font-size:13px;flex-wrap:wrap}footer .logo{font-size:17px}footer .logo img{width:26px;height:26px}
 }
 @media(max-width:380px){
-header nav{gap:10px;font-size:13px}.logo{font-size:19px}.logo img{width:29px;height:29px}
 .buttons a{padding:0 11px;font-size:14px}
 .lead p{font-size:14px}.lead p br{display:none}
-footer{gap:11px}.transfer b{font-size:22px}
+.transfer b{font-size:22px}
 }
 @media(prefers-reduced-motion:reduce){
  :root{scroll-behavior:auto}*{transition:none!important}
 }
+/* FAQ page */
+.help .intro{grid-template-columns:minmax(0,1fr)}
+.help .lead{padding-bottom:70px}
+.copy-url{color:#1846ce;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:720px){.help .lead{padding-bottom:44px}}

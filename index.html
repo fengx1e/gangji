@@ -10,13 +10,13 @@
 <meta property="og:description" content="安卓手机可离线记录力量训练。连接小米手表或手环后，从手机开练，抬腕记组、看倒计时。">
 <meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg?v=2">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="site.css?v=7">
-<script src="site.js?v=6" defer></script>
+<link rel="stylesheet" href="common.css?v=1">
+<link rel="stylesheet" href="site.css?v=8">
+<script src="site.js?v=7" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
-<symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
 <symbol id="wrist" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="5"/><path d="m8 5 1-3h6l1 3M8 19l1 3h6l1-3m-4-10v3l2 1"/></symbol>
 <symbol id="scan" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 14v3h-2m8-3h-2v4h2v3m-5 0h-2"/></symbol>
 <symbol id="android" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M1 18a11 11 0 0 1 22 0ZM6.3 13a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0m9.2 0a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0"/><path stroke-width="1.3" d="m5 4 3 5m11-5-3 5"/></symbol>
@@ -31,9 +31,9 @@
 <main>
 <section class="hero" id="top">
 <div class="notice wrap" hidden>若无法下载，请用系统浏览器打开本页。<button class="copy-url">复制网址</button></div>
-<header class="wrap">
-<a class="brand" href="#top"><img src="assets/logo.svg" width="42" height="42" alt="">来硬的</a>
-<nav><a href="features.html">全部功能</a><a href="#records" class="log-link">训练档案</a><a href="install.html">安装教程</a><a href="#get">下载中心</a><a class="log-link" href="#help">常见问题</a><a class="github" href="https://github.com/fengx1e/gangji">GitHub <svg><use href="#arrow"/></svg></a></nav>
+<header class="site-header wrap">
+<a class="brand" href="./"><img src="assets/logo.svg" width="40" height="40" alt="来硬的"><span>来硬的</span></a>
+<nav class="site-nav" aria-label="官网导航"><a href="./" aria-current="page">首页</a><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a class="nav-get" href="#get"><svg aria-hidden="true"><use href="#download"/></svg>下载</a></nav>
 </header>
 <div class="lead wrap">
 <div class="copy">
@@ -144,32 +144,22 @@
 </section>
 <section class="downloads" id="get"><div class="wrap section">
 <h2>下载来硬的</h2>
-<p class="intro">默认从腾讯 CNB 直接下载，无需登录。<a href="features.html">浏览全部功能</a>　<a href="install.html">手表安装教程</a></p>
+<p class="intro">默认从腾讯 CNB 直接下载，无需登录。手表版需要先装好安卓手机版，再按<a href="install.html">手表安装教程</a>传到手表上。</p>
 <div id="upgrade">
+<h3>升级前请先看</h3>
 <p><strong>升级手表前，先同步旧记录。</strong> 结束旧版独立训练，保持两端应用打开。等「待回传」消失并核对手机历史后，再覆盖安装。请勿卸载或清除数据。新版无法续练旧版独立训练。</p>
 <p><strong>手机从 0.6.0 以前的版本升级？</strong> 动作编号已变更，旧记录和计划不会自动转换。请先导出完整备份，保留原件，按<a href="https://github.com/fengx1e/gangji/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。</p>
+<p><a href="help.html#upgrade">更多升级和迁移问题 →</a></p>
 </div>
 <div class="platforms"><div class="file"><div><h3><svg aria-hidden="true"><use href="#android"/></svg>安卓手机</h3><p><span data-version="phone">v0.6.1</span> · Android 8.0 及以上 · <span data-size="phone">387 MiB</span></p><p><a data-fallback="phone" href="https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk">GitHub 备用下载</a></p></div><a data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
-<div class="file" id="vela"><div><h3><svg aria-hidden="true"><use href="#wrist"/></svg>小米手表和手环</h3><p><span data-version="vela">v0.6.2</span> · 国行 Vela 通用包 · <span data-size="vela">32 KiB</span></p><p>需搭配安卓手机，从手机开始训练。</p><p><a data-fallback="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk">GitHub 备用下载</a> · <a href="#models">适配型号</a> · <a href="install.html">安装教程</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div></div>
+<div class="file" id="vela"><div><h3><svg aria-hidden="true"><use href="#wrist"/></svg>小米手表和手环</h3><p><span data-version="vela">v0.6.2</span> · 国行 Vela 通用包 · <span data-size="vela">32 KiB</span></p><p>需搭配安卓手机，从手机开始训练。</p><p><a data-fallback="vela" href="https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk">GitHub 备用下载</a> · <a href="help.html#models">适配型号</a> · <a href="install.html">安装教程</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div></div>
 <details><summary>怎么核对安装包？</summary>
-<p>下载后可将文件的 SHA-256 校验值与下方的官方发布记录比对。</p>
+<p>下载后可将文件的 SHA-256 校验值与下方的官方发布记录比对。在微信里点下载没反应，请先<button class="copy-url">复制网页地址</button>，用系统浏览器打开。</p>
 <p>安卓 APK<code data-sha256="phone">f087e4a3eaca6813c616e0efef9868034ebad8c022639c420defeed94a78c80d</code></p>
 <p>手表 RPK<code data-sha256="vela">826bb87754b6d6328d6042bbb08371de00a8570380a55ff0f9cb8d0bb50c5366</code></p></details>
 </div></section>
-<section class="wrap section" id="help"><h2>常见问题</h2>
-<details open><summary>怎么在安卓手机上安装？</summary><p>点「下载安卓版」，等待下载完成，在文件管理器的「下载」目录中打开 APK，按系统提示安装。安装包内含离线动作演示，建议连接 Wi-Fi 下载。</p></details>
-<details id="models"><summary>哪些小米设备能用？怎么装手表版？</summary>
-<p>国行 Vela 通用包适配小米 Watch S3、S4、S5，Redmi Watch 6 和小米手环 9、9 Pro、10。此前已在国行 Watch S4 上验证过，手表 0.6.2 的真机安装和重连仍待验证。</p>
-<p>先安装安卓手机版，保留小米运动健康里的配对。升级前请先<a href="#upgrade">同步旧记录</a>。再打开表盘自定义工具，进入「工具 → 蓝牙一键安装」，选择下载好的 RPK。</p><p><a href="install.html">查看完整教程，从获取 AuthKey 到手表授权 →</a></p>
-<p>在手机端「我的 → 关于来硬的」里点「手表授权」，到小米运动健康确认设备在线。打开手表上的「来硬的」，看到「请在手机开始训练」后，在手机上开练即可。</p></details>
-<details><summary>手表能单独开练吗？中途断连怎么办？</summary>
-<p>从手表 0.6.2 起，训练由手机发起和保存。手表可以记组、改重量和次数、看总览、调整休息时间，也可以请求结束训练。安卓手机 0.6.1 的帮助里提到的模板缓存和独立训练仅适用于旧版手表。</p>
-<p>训练中短时断连，手表会暂存当前训练的操作，重连后自动补传。请在手机上确认记录已更新。</p></details>
-<details><summary>没有手表，或者不想注册账号，可以用吗？</summary><p>可以。只用安卓手机就能安排计划、记录训练、查看统计。无需注册，记录默认保存在本机，卸载或换机前请先导出备份。</p></details>
-<details><summary>微信里点下载没反应怎么办？</summary><p>点右上角菜单，选择在浏览器中打开，或<button class="copy-url">复制网页地址</button>到系统浏览器。若仍无法下载，请到<a href="#get">下载中心</a>选择对应设备的「GitHub 备用下载」。</p></details>
-</section>
 </main>
-<footer class="wrap"><a href="#top" class="brand"><img src="assets/logo.svg" width="34" height="34" alt="">来硬的</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈 ↗</a></footer>
+<footer class="site-footer wrap"><a class="brand" href="./"><img src="assets/logo.svg" width="30" height="30" alt="来硬的"><span>来硬的</span></a><nav aria-label="页脚导航"><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a href="https://github.com/fengx1e/gangji">GitHub ↗</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈 ↗</a></nav></footer>
 <dialog><button aria-label="关闭" class="close">×</button><h3>手机扫码下载</h3><img src="assets/qr.png" alt="来硬的下载页二维码" width="236" height="236"><br><button class="copy-url">复制网页地址</button></dialog>
 <dialog id="preview" aria-label="界面预览"><button aria-label="关闭预览" class="close">×</button><h3></h3><div><img src="assets/watch.webp" alt=""></div></dialog>
 </body></html>

@@ -10,20 +10,23 @@
 <meta property="og:description" content="从小米运动健康获取自己设备的 AuthKey，用表盘自定义工具安装来硬的 Vela 通用 RPK，再回到手机授权，验证手表记组和休息倒计时。">
 <meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg?v=2">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="guide.css?v=1">
-<script src="guide.js?v=1" defer></script>
+<link rel="stylesheet" href="common.css?v=1">
+<link rel="stylesheet" href="guide.css?v=2">
+<script src="guide.js?v=2" defer></script>
 </head>
 <body id="top" class="install">
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
 <symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
 <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
-<symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
 <symbol id="bluetooth" viewBox="0 0 24 24"><path d="m5 6 13 12-6 4V2l6 4L5 18"/></symbol>
 </svg>
 <div class="splash">
-<header class="wrap"><a class="logo" href="./"><img src="assets/logo.svg" width="40" height="40" alt="">来硬的</a>
-<nav aria-label="官网导航"><a href="./">首页</a><a href="features.html">全部功能</a><a href="install.html" aria-current="page">安装教程</a><a class="navget" href="./#get">下载<span>中心</span></a></nav></header>
+<header class="site-header wrap">
+<a class="brand" href="./"><img src="assets/logo.svg" width="40" height="40" alt="来硬的"><span>来硬的</span></a>
+<nav class="site-nav" aria-label="官网导航"><a href="./">首页</a><a href="features.html">功能</a><a href="install.html" aria-current="page">手表安装</a><a href="help.html">常见问题</a><a class="nav-get" href="./#get"><svg aria-hidden="true"><use href="#download"/></svg>下载</a></nav>
+</header>
 <div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 国行 Vela</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>第一次连接，从获取设备密钥开始。<br>已经用过表盘自定义工具？可以直接装包。</p><div class="buttons"><a class="solid" href="#prepare">从头开始 <svg><use href="#forward"/></svg></a><a class="outline" href="#bluetooth-install">已连过，直接安装</a></div></div><div class="art" aria-hidden="true"><div class="orbit"></div><div class="transfer"><div><svg><use href="#bluetooth"/></svg></div><b>RPK</b><small>Vela 通用包</small></div><img class="watch" src="assets/watch.webp" alt="" width="534" height="518"><div class="sendline"></div></div></div>
 </div>
 <main class="grid wrap">
@@ -102,10 +105,11 @@
 <details><summary>提示预安装失败，或表里找不到应用</summary><p>先确认设备是受支持的国行 Vela 型号，文件下载完整，手表空间和快应用名额足够。可以在表盘自定义工具的「工具 → 快应用管理」查看已装应用。不要为重试卸载仍有待回传训练的旧版「来硬的」。</p></details>
 <details><summary>已装好，为什么手表上不能选计划？</summary><p>从手表 0.6.2 起，手表不再缓存模板或发起独立训练。手机 0.6.1 中若仍有旧版说明，请以本页为准。在手机上选计划并开始，手表会显示当前训练。</p></details>
 <details><summary>手机开练后，手表仍然在等待</summary><p>先退出安装工具，确认小米运动健康在线，再到「关于来硬的」重新授权。保持两端打开，点手机训练页顶部的手表图标重连。若切到后台后才断开，可检查系统对来硬的和小米运动健康的后台运行限制。</p></details>
+<p>安装以外的问题，比如适配型号、升级迁移和数据备份，见<a href="help.html">常见问题</a>。</p>
 <details><summary>还有问题，怎么反馈？</summary><p>在手机端「我的 → 关于来硬的 → 帮助与反馈」提交机型、系统和工具版本、卡住的步骤与报错原文。提交前遮住账号、设备标识、二维码和密钥，不要附完整日志。</p></details>
 </section>
-<div class="end"><h2>准备好开练了？</h2><p>从选择课表、记录第一组，到回看一整年的进步。</p><div class="buttons"><a class="solid" href="features.html">浏览全部功能 <svg><use href="#forward"/></svg></a><a class="outline" href="./#get">下载中心</a></div></div></div>
+<div class="end"><h2>准备好开练了？</h2><p>从选择课表、记录第一组，到回看一整年的进步。</p><div class="buttons"><a class="solid" href="features.html">浏览全部功能 <svg><use href="#forward"/></svg></a><a class="outline" href="./#get">去下载</a></div></div></div>
 </main>
-<footer class="wrap"><a class="logo" href="./"><img alt="" src="assets/logo.svg" width="30" height="30">来硬的</a><a href="./#get">下载中心</a><a href="features.html">全部功能</a><a href="#top">回到顶部 <svg aria-hidden="true"><use href="#up"/></svg></a></footer>
+<footer class="site-footer wrap"><a class="brand" href="./"><img src="assets/logo.svg" width="30" height="30" alt="来硬的"><span>来硬的</span></a><nav aria-label="页脚导航"><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a href="https://github.com/fengx1e/gangji">GitHub ↗</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈 ↗</a></nav></footer>
 <dialog id="zoom" aria-label="界面大图"><button type="button" aria-label="关闭大图">×</button><img alt=""><p></p></dialog>
 </body></html>

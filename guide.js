@@ -116,3 +116,15 @@ async function loadRelease() {
   } catch { /* Visitors can still use the homepage download cards. */ }
 }
 loadRelease();
+
+for (const button of document.querySelectorAll('.copy-url')) {
+  button.onclick = async () => {
+    const url = location.href.split('#')[0];
+    const label = button.textContent;
+    try {
+      await navigator.clipboard.writeText(url);
+      button.textContent = '已复制';
+      setTimeout(() => button.textContent = label, 1800);
+    } catch { window.prompt('复制网页地址', url); }
+  };
+}

@@ -6,17 +6,11 @@ button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
 button{border:0;background:none;padding:0}
 img{display:block}svg{width:1.25em;height:1.25em;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.9;fill:none}
 .symbols{position:absolute;width:0;height:0}
-.wrap{width:min(1160px,86%);margin:auto}
 h1,h2,h3,p{margin:0}
 .hero{background:radial-gradient(ellipse at 85% 88%,#4f78ff,transparent 59%),linear-gradient(115deg,#183ac5,#2450e3 68%,#1d45d2);color:white;overflow:hidden}
-header,footer,.brand,nav,.actions,.primary,.qr,.secondary,.file,.file>a,.github{display:flex;align-items:center}
-header,footer,.file{justify-content:space-between}
-header{height:94px;position:relative;z-index:2}
-.brand{font-size:27px;font-weight:950;gap:12px;letter-spacing:-1px}
-nav{gap:42px;font-size:15px;font-weight:550}
-.github{gap:6px;border:1px solid #fff7;border-radius:30px;padding:6px 18px}
-.github svg{width:16px}
-nav a:hover,.secondary:hover,.meta a:hover{color:var(--lime)}
+.actions,.primary,.qr,.secondary,.file,.file>a{display:flex;align-items:center}
+.file{justify-content:space-between}
+.secondary:hover,.meta a:hover{color:var(--lime)}
 .lead{display:grid;grid-template-columns:49% 51%;align-items:center;min-height:clamp(565px,45vw,625px);position:relative}
 .copy{z-index:1;padding:46px 0 98px}
 h1{font-size:clamp(62px,6.45vw,92px);font-weight:950;letter-spacing:.005em;line-height:1.14}
@@ -49,8 +43,8 @@ h3{font-size:22px;font-weight:800;line-height:1.45}
 .downloads{background:#f5f7fd}
 #upgrade{margin:0 0 30px;border-left:3px solid var(--blue);padding-left:18px;scroll-margin:40px}
 strong{color:var(--ink)}
-.section p a,.copy-url,footer>a:last-child{color:#1645cc;text-decoration:underline;text-underline-offset:3px}
-details,footer{padding:25px 0;border-top:1px solid var(--rule)}
+.section p a,.copy-url{color:#1645cc;text-decoration:underline;text-underline-offset:3px}
+details{padding:25px 0;border-top:1px solid var(--rule)}
 .file p{margin-top:4px}
 .file>a{padding:13px 24px;gap:9px;border-radius:14px;background:var(--blue);color:white;font-weight:700;white-space:nowrap;transition:transform .2s}
 #vela{scroll-margin-top:180px}
@@ -60,24 +54,21 @@ summary::-webkit-details-marker{display:none}
 summary:after{content:"+";position:absolute;right:0;top:0;font:24px/1.2 Arial}
 details[open] summary:after{content:"−"}
 details p{max-width:920px}
-footer .brand{font-size:21px}
 dialog{text-align:center;border:0;border-radius:26px;padding:36px;color:var(--ink)}
 dialog img{display:inline-block}
 dialog::backdrop{background:#060d3699}
 .close{position:absolute;top:4px;right:17px;font-size:26px}
 
 @media(max-width:1130px){
-.wrap{width:90%}.lead{min-height:510px}.visual{align-self:center}.copy{padding:46px 0 85px}
+.lead{min-height:510px}.visual{align-self:center}.copy{padding:46px 0 85px}
 .actions>*{height:54px;font-size:16px;padding:0 16px}.qr{width:54px}.qr svg{flex:none}
 .wide{display:none}.copy p{max-width:94%}.phone{top:3%}#watch{top:39%}
 h3{font-size:20px}}
 @media(max-width:900px){
 .qr{display:none}.lead{min-height:450px}.copy{padding:25px 0 64px}.copy p{font-size:16px}.meta{font-size:12px}
-h1{font-size:6.9vw}nav{gap:25px}.actions{gap:8px}.actions>*{gap:5px;padding:0 12px}
+h1{font-size:6.9vw}.actions{gap:8px}.actions>*{gap:5px;padding:0 12px}
 }
 @media(max-width:720px){
-.wrap{width:88%}header{height:72px}.brand{font-size:22px;gap:8px}.brand img{width:34px;height:34px}
-.github{display:none}nav{font-size:13px;gap:14px}
 .lead{display:block}.copy{padding:32px 0 0;position:relative;text-align:center}h1{font-size:clamp(49px,13.9vw,76px);letter-spacing:0;padding-left:.55em}
 .copy p{font-size:16px;max-width:345px;margin:19px auto 23px;line-height:1.7;text-wrap:balance}
 .actions{justify-content:center;gap:10px}.actions>*{border-radius:14px;gap:6px;padding:0 16px}
@@ -86,9 +77,7 @@ h1{font-size:6.9vw}nav{gap:25px}.actions{gap:8px}.actions>*{gap:5px;padding:0 12
 .section{padding:50px 0}h2{font-size:27px;margin-bottom:23px}.section p{font-size:15px}
 
 summary{font-size:17px}details{padding:22px 0}}
-@media(max-width:375px){.actions>*{padding:0 10px;font-size:15px}.copy p{font-size:15px}.meta{font-size:11px}nav{gap:9px;font-size:12px}.brand{font-size:19px}.brand img{width:30px;height:30px}}
-
-@media(max-width:345px){nav{gap:8px}.brand{gap:5px}}
+@media(max-width:375px){.actions>*{padding:0 10px;font-size:15px}.copy p{font-size:15px}.meta{font-size:11px}}
 /* Training walkthrough. Without JS each chapter stays in normal document flow. */
 img[width][height]:not(.brand img){height:auto}
 .explore,.eyebrow,.stage-bar,.chapters,.stage-bar a,.advance,.stage-foot,.file h3,.benefits li{
@@ -183,7 +172,7 @@ img[width][height]:not(.brand img){height:auto}
  .caption h2{font-size:5.3vw}.caption p{font-size:16px}
 }
 @media(max-width:720px){
- .explore,.log-link{display:none}
+ .explore{display:none}
  .stage-bar{height:64px}.chapters{gap:clamp(10px,3vw,24px)}
  .chapters button,.stage-bar a{font-size:clamp(13px,3.45vw,15px)}.chapters span{display:none}
  .stage-bar a,.advance{gap:6px}.advance{font-size:13px}
@@ -297,7 +286,7 @@ html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
  .try{top:96%;font-size:13px}.platforms{gap:16px}
 }
 @media(max-width:900px){
- .log-link{display:none}.file{padding:21px}
+ .file{padding:21px}
 }
 @media(max-width:720px){
  .try{display:none}
@@ -312,3 +301,4 @@ html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
  :root:not(.allow-motion) *,:root:not(.allow-motion) *:before,:root:not(.allow-motion) *:after{transition:none!important;animation:none!important}
 }
 
+#upgrade h3{font-size:18px;margin-bottom:6px}
