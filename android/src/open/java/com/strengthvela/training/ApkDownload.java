@@ -1,5 +1,6 @@
 package com.strengthvela.training;
 
+import android.annotation.SuppressLint;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -100,6 +101,17 @@ final class ApkDownload {
         new File(output.getPath() + ".part").delete();
     }
 
+    /**
+     * Android 9, 10 and early 13 builds read an APK file's certificates only when GET_SIGNATURES is set, and
+     * otherwise leave signingInfo null. Ask for both, so a good download is not taken for a foreign signature.
+     */
+    @SuppressLint("InlinedApi")
+    @SuppressWarnings("deprecation")
+    static int signatureFlags(int sdk) {
+        return sdk >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES
+                : PackageManager.GET_SIGNATURES;
+    }
+
     @SuppressWarnings("deprecation")
     private static Signature[] signers(PackageInfo info) {
         if (Build.VERSION.SDK_INT >= 28)
@@ -112,7 +124,6 @@ final class ApkDownload {
         return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
     }
 
-    @SuppressWarnings("deprecation")
     Uri verify(PhoneRelease release, long task) throws Exception {
         if (task != id()) return null;
         boolean patch = delta(release);
@@ -123,7 +134,7 @@ final class ApkDownload {
             ApkDelta.apply(base(),input,apk,release.baseHash,release.sha256,release.size);
         } else if (!patch && !release.matches(apk)) return null;
         PackageManager pm = context.getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        int flags = signatureFlags(Build.VERSION.SDK_INT);
         PackageInfo installed = pm.getPackageInfo(context.getPackageName(), flags);
         PackageInfo next = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
         if (next == null || !context.getPackageName().equals(next.packageName)
