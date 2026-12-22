@@ -191,7 +191,7 @@ final class WorkoutNotification {
     }
 
     private PendingIntent dismissIntent(String key) {
-        Uri identity = new Uri.Builder().scheme("gangji-card").appendPath(key)
+        Uri identity = new Uri.Builder().scheme("laiyingde-card").appendPath(key)
                 .appendPath(RestActionReceiver.DISMISSED).build();
         Intent intent = new Intent(app, RestActionReceiver.class).setData(identity)
                 .putExtra(RestActionReceiver.DISMISSED, true).putExtra("key", key);
@@ -200,7 +200,7 @@ final class WorkoutNotification {
 
     private Notification.Action action(RestSnapshot rest, int value, String label, int icon) {
         // PendingIntent identity includes the rest token so an old card cannot operate on a new rest.
-        Uri identity = new Uri.Builder().scheme("gangji-rest").appendPath(rest.session())
+        Uri identity = new Uri.Builder().scheme("laiyingde-rest").appendPath(rest.session())
                 .appendPath(String.valueOf(rest.token())).appendPath(String.valueOf(value)).build();
         Intent intent = new Intent(app, RestActionReceiver.class).setData(identity)
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)

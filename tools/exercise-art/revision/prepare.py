@@ -13,7 +13,7 @@ def revise_pairs(decisions, notes, active):
     if decisions.keys() != expected:
         raise ValueError("Unresolved pairing decisions")
     index = metadata("opengym-index.js")["names"]
-    pair_map, report = {}, [["杠迹编号", "动作", "撤下编号", "撤下名称", "结论", "建议编号", "建议名称", "依据"]]
+    pair_map, report = {}, [["来硬的编号", "动作", "撤下编号", "撤下名称", "结论", "建议编号", "建议名称", "依据"]]
     for k, action in decisions.items():
         old, ref = action["reject"], action["candidate"]
         status = action["confidence"]

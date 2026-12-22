@@ -1,4 +1,4 @@
-"""Build a GJD1 patch from the final, signed Android APKs without re-encoding ZIP entries."""
+"""Build a LYD1 patch from the final, signed Android APKs without re-encoding ZIP entries."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -42,7 +42,7 @@ def build(base, target, dest):
                 put(chunk)
                 start += len(chunk)
 
-        put(b"GJD1" + sha(base) + sha(target) + struct.pack(">Q", target.stat().st_size))
+        put(b"LYD1" + sha(base) + sha(target) + struct.pack(">Q", target.stat().st_size))
         for name, (offset, size) in payloads(target):
             if size < 128 or name not in old or size != old[name][1]:
                 continue
@@ -69,7 +69,7 @@ def main():
         parser.error("Use the signed release file name")
     args.out.mkdir(parents=True, exist_ok=True)
     for base in args.bases:
-        name = args.target.stem + "-from-" + sha(base).hex() + ".gjd"
+        name = args.target.stem + "-from-" + sha(base).hex() + ".lyd"
         dest = args.out / name
         build(base, args.target, dest)
         print(sha(dest).hex(), name, dest.stat().st_size)

@@ -29,7 +29,7 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inside(self.root, "../outside.webp")
         with self.assertRaises(ValueError):
-            keyed([{"key": "gj_0001"}, {"key": "gj_0001"}])
+            keyed([{"key": "lyd_0256"}, {"key": "lyd_0256"}])
         with self.assertRaises(ValueError):
             keyed([{"key": "bad/name"}])
 
@@ -149,10 +149,10 @@ class SnapshotTests(unittest.TestCase):
 
     def test_notes_remain_plain_data_and_keyframes_follow_keys(self):
         store(self.root / "current-media.json", {})
-        rows = [{"key": "gj_0332", "order": 222, "text": "</script><b>意外的标记</b>"}]
-        self.assertEqual(focus(rows[0], {"gj_0332": 51}), 51)
+        rows = [{"key": "lyd_0028", "order": 222, "text": "</script><b>意外的标记</b>"}]
+        self.assertEqual(focus(rows[0], {"lyd_0028": 51}), 51)
         with self.assertRaises(ValueError):
-            focus(rows[0], {"gj_0332": 0})
+            focus(rows[0], {"lyd_0028": 0})
         make_page(self.root, rows)
         page = (self.root / "总览.html").read_text(encoding="utf8")
         self.assertNotIn(rows[0]["text"], page)

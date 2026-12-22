@@ -19,7 +19,7 @@ def reason(key, entry, active, pairs):
         return "旧审"
     # An accepted catalogue entry or a bad reference match can hide an independent
     # issue in our own animation. The paired photos themselves are never opened.
-    if entry["prior_review"] == "reject" or key in ("single-arm-dumbbell-bench-press", "gj_0102"):
+    if entry["prior_review"] == "reject" or key in ("single-arm-dumbbell-bench-press", "lyd_0772"):
         return "冲突"
     return None
 

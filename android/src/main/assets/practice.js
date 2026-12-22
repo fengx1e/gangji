@@ -43,12 +43,12 @@ const Practice = (() => {
   }
   return {reference,plates};
 })();
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,work,model,stats,esc,btn,row,input,select,num,note,show,set,slot,close,send,save,prefs,val,el}=T;
   let cache,previous;
   function prepare(w){
     const h=model().history,scope=!!prefs().samePlan;
-    const place=T.gymOf?(r=>r.session===w.session?GangjiGyms.current(model().personal)?.id||'':T.gymOf(r)):null;
+    const place=T.gymOf?(r=>r.session===w.session?LaiyingdeGyms.current(model().personal)?.id||'':T.gymOf(r)):null;
     const here=place?place(w):'';
     if(cache?.history!==h||cache.session!==w.session||cache.scope!==scope||cache.here!==here)
       cache={history:h,scope,here,session:w.session,lookup:Practice.reference(h||[],w,scope,stats,place,T.fixedMachine)};
@@ -127,7 +127,7 @@ GangjiTools.register(T=>{
   }
   slot('profile',()=>btn('settings','训练设置'));
   // The saved language wins over the copy the page kept for its first paint.
-  slot('frame',f=>{window.GangjiLang?.set(f?.personal?.tools?.lang||'zh');});
+  slot('frame',f=>{window.LaiyingdeLang?.set(f?.personal?.tools?.lang||'zh');});
   slot('pad',ov=>btn('plates','配片',ctx.pad(ov)/10));
   set('plates',target=>{
     const r=T.rack();

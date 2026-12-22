@@ -1,6 +1,6 @@
 'use strict';
 // The compact card and the expanded chart use the same metric and date window.
-GangjiTools.register(T => {
+LaiyingdeTools.register(T => {
   const {ui, metrics:BODY_METRICS, bodyFields, entryMetrics, metricValue} = T.ctx;
   const {esc} = T;
   function trendMetrics() { return bodyFields().filter(key => key !== 'height'); }

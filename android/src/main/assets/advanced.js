@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {model,work,ctx,send,set,slot,btn,row,note,select,input,val,num,el,close,show,stats,save,prefs,clone}=T;
   const types={'':'正式组',warmup:'热身组',drop:'递减组',failure:'力竭组'};
   const levels={'0':'未指定'};

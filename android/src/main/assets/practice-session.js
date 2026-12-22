@@ -72,7 +72,7 @@ function beginPractice(T,course,index){
     original.model=real;pending=true;return true;
   }
   function close(){
-    T.close();GangjiInsights.reset();
+    T.close();LaiyingdeInsights.reset();
     T.rehearsal=null;
     for(const k of Object.keys(ui))if(!(k in original))delete ui[k];
     Object.assign(ui,original);

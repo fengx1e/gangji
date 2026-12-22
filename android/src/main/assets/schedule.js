@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {model,stats,save,prefs,btn,row,note,select,show,el,val,slot,set,esc,clone,close}=T;
   const plans=()=>model().templates||[], plan=id=>plans().find(p=>p.id===Number(id));
   const day=t=>stats.dayKey(t), today=()=>day(Date.now());

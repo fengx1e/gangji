@@ -19,7 +19,7 @@ import java.util.Set;
  * this phone does not have yet: workouts by session, plans that differ, body records by day.
  */
 final class Backup {
-    static final String FORMAT = "gangji-backup";
+    static final String FORMAT = "laiyingde-backup";
     static final int VERSION = 2;
     static final int MAX_BYTES = 64 << 20;
 
@@ -95,7 +95,8 @@ final class Backup {
     }
 
     static Restore read(JSONObject file, Set<String> sessions, JSONArray localTemplates) {
-        if (!FORMAT.equals(file.optString("format"))) throw new IllegalArgumentException("这不是来硬的的备份文件");
+        String format = file.optString("format");
+        if (!FORMAT.equals(format) && !Legacy.BACKUP_FORMAT.equals(format)) throw new IllegalArgumentException("这不是来硬的的备份文件");
         int version = file.optInt("version", 0);
         if (version < 1) throw new IllegalArgumentException("备份文件无法识别");
         if (version > VERSION) throw new IllegalArgumentException("备份来自更新的来硬的，请先更新应用");

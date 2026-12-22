@@ -1,5 +1,5 @@
 'use strict';
-const GangjiCsv=(()=>{
+const LaiyingdeCsv=(()=>{
   const columns=['session','name','start','end','move','key','exercise','log','load','sides','set','kg','lb','reps','seconds','meters','type','side','rpe','done'];
   function write(history){
     const rows=[columns];
@@ -141,8 +141,8 @@ const GangjiCsv=(()=>{
   }
   return {write,parse,label,convert,columns:columnsOf,header};
 })();
-if(typeof module!=='undefined')module.exports=GangjiCsv;
-if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
+if(typeof module!=='undefined')module.exports=LaiyingdeCsv;
+if(typeof LaiyingdeTools!=='undefined')LaiyingdeTools.register(T=>{
   const {ctx,model,send,btn,row,note,input,select,el,val,set,slot,show,close,esc}=T;
   const native=()=>!model().app?.localOnly&&window.Strength?.csv;
   slot('profile',()=>btn('exchange','导入与备份'));
@@ -150,10 +150,10 @@ if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
     note('每组一行，UTF-8，可在 Excel 打开。包含训练名称和动作数据，不含照片和身体记录。完整恢复请使用 JSON 备份。')+
     T.html('connections')));
   set('exportCsv',()=>{
-    const data=GangjiCsv.write(model().history);
+    const data=LaiyingdeCsv.write(model().history);
     if(native())window.Strength.csv(data);
     else{
-      const a=document.createElement('a');a.download='Gangji.csv';a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
+      const a=document.createElement('a');a.download='LaiYingDe.csv';a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     }
   });
@@ -165,9 +165,9 @@ if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
   set('selectCsv',()=>send('readCsv'));
   window.strengthCsv=text=>{if(el('csv'))el('csv').value=text;};
   function prepare(text){
-    const rows=GangjiCsv.parse(text),map=new Map(),missing=[],list=ctx.list();
+    const rows=LaiyingdeCsv.parse(text),map=new Map(),missing=[],list=ctx.list();
     for(const r of rows){
-      const name=GangjiCsv.label(r);
+      const name=LaiyingdeCsv.label(r);
       if(!name)throw Error('找不到动作名称列');
       if(map.has(name))continue;
       const candidates=list.filter(x=>[x.n,x.en].some(n=>n&&n.toLowerCase()===name.toLowerCase()));
@@ -176,9 +176,9 @@ if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
     }
     const review=()=>{
       for(const [i,name] of missing.entries())map.set(name,ctx.resolve(val('map'+i)));
-      const drafts=GangjiCsv.convert(rows,r=>r.key&&ctx.resolve(r.key)||map.get(GangjiCsv.label(r)));
+      const drafts=LaiyingdeCsv.convert(rows,r=>r.key&&ctx.resolve(r.key)||map.get(LaiyingdeCsv.label(r)));
       const add=drafts.filter(w=>!model().history.some(h=>h.session===w.session||h.startedAt===w.startedAt&&h.name===w.name));
-      const cols=GangjiCsv.columns(rows),weighted=add.some(w=>w.moves.some(g=>/weight/.test(g.log)));
+      const cols=LaiyingdeCsv.columns(rows),weighted=add.some(w=>w.moves.some(g=>/weight/.test(g.log)));
       const warn=[];
       if(weighted&&!cols.weight)warn.push('文件里没有可识别的重量列，负重动作的重量会记为 0。请确认表头，例如 Weight、Weight (kg)、重量（kg）。');
       else if(drafts.blank)warn.push(drafts.blank+' 组重量为空，会记为 0。');

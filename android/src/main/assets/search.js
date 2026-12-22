@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,model,stats,prefs,save,btn,row,note,slot,set,show,close,esc}=T;
   let mode='',cache,recent;
   const aliases=[['蝴蝶机',/夹胸|蝴蝶/],['龙门架',/绳索|滑轮|龙门/],['绳索下压',/下压/],['潘德勒',/彭德|潘德|pendlay|潘得/i],['倒蹬',/腿举|倒蹬/],['高位下拉',/下拉/]];
@@ -33,7 +33,7 @@ GangjiTools.register(T=>{
     if(q && ex.k===q)return true;
     if(alternateNames[ex.k]?.some(name=>name.includes(q)))return true;
     if(aliases.some(([a,r])=>a.includes(q)&&r.test(ex.n+ex.en)))return true;
-    return /^[a-z]+$/.test(q)&&Array.from(ex.n,c=>GangjiInitials[c]||c).join('').toLowerCase().includes(q);
+    return /^[a-z]+$/.test(q)&&Array.from(ex.n,c=>LaiyingdeInitials[c]||c).join('').toLowerCase().includes(q);
   }
   function used(){
     const h=model().history;
@@ -68,10 +68,10 @@ GangjiTools.register(T=>{
   set('mapTargets',key=>{
     const ex=ctx.resolve(key), muscles=prefs().muscles||{};
     show(ex.n+' · 肌群',note('主练每组计 1，辅助计 0.5。修改后将重算本机历史。清空可恢复未标记状态。')+
-      Object.entries(GangjiMuscles.names).map(([k,n])=>T.select('muscle-'+k,n,{0:'不计入',1:'主练',0.5:'辅助'},ex.m[k]||0)).join(''),
+      Object.entries(LaiyingdeMuscles.names).map(([k,n])=>T.select('muscle-'+k,n,{0:'不计入',1:'主练',0.5:'辅助'},ex.m[k]||0)).join(''),
       '保存映射',()=>{
         const map={};
-        for(const k in GangjiMuscles.names)if(+T.val('muscle-'+k))map[k]=+T.val('muscle-'+k);
+        for(const k in LaiyingdeMuscles.names)if(+T.val('muscle-'+k))map[k]=+T.val('muscle-'+k);
         if(Object.keys(map).length&&!Object.values(map).includes(1))throw Error('请至少标记一个主练肌群。');
         save('muscles',{...muscles,[key]:map});close();ctx.dismiss();
       });

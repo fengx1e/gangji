@@ -1,9 +1,9 @@
 'use strict';
 
 // Only the form's public fill link belongs here. Never embed the Base URL or an API token.
-GangjiTools.register(T => {
+LaiyingdeTools.register(T => {
   const form = 'https://r0cha4lx2kh.feishu.cn/share/base/shrcnGQEtd4j6pwlEV16r98sBzc';
-  const issues = 'https://github.com/fengx1e/gangji/issues/new';
+  const issues = 'https://github.com/fengx1e/laiyingde/issues/new';
   const paths = {
     chat:'M4 4h16v13H10l-6 4zM8 9h8m-8 4h5',
     bug:'M5 5h14v14H5zM12 9v3m0 3v.1',
@@ -48,15 +48,15 @@ GangjiTools.register(T => {
     const summary = [];
     for (const [name, pattern] of categories) {
       const count = lines.filter(line => pattern.test(line)).length;
-      if (count) summary.push(window.GangjiLang.t(name)+' × '+count);
+      if (count) summary.push(window.LaiyingdeLang.t(name)+' × '+count);
     }
-    return summary.join(' · ') || window.GangjiLang.t('未匹配到已知异常');
+    return summary.join(' · ') || window.LaiyingdeLang.t('未匹配到已知异常');
   }
 
   function confirm(title, url, body, action, summary) {
     const app = T.model().app;
     const harmony = app.localOnly && app.platform === 'HarmonyOS';
-    const canOpen = !app.localOnly || (harmony && typeof window.GangjiDisk?.openFeedback === 'function');
+    const canOpen = !app.localOnly || (harmony && typeof window.LaiyingdeDisk?.openFeedback === 'function');
     const optIn = summary ? '<div class="feedback-logs"><label><input id="t-diag" type="checkbox" autocomplete="off">附带诊断摘要</label>'+
       '<div class="feedback-counts" data-no-i18n>'+T.esc(summary)+'</div>'+
       T.note('仅统计最近 20 条应用日志。勾选后，摘要会出现在飞书链接和浏览器历史中。')+'</div>' : '';
@@ -71,7 +71,7 @@ GangjiTools.register(T => {
           T.el('diag').checked = false;
           T.el('diag').onchange();
         }
-        if (harmony) window.GangjiDisk.openFeedback(target);
+        if (harmony) window.LaiyingdeDisk.openFeedback(target);
         else T.send('source',{url:target});
       }, () => {
         const field = T.el('address'), copy = T.el('copy');
@@ -113,7 +113,7 @@ GangjiTools.register(T => {
       const stage = document.querySelector('#overlay .detail-stage');
       if (stage?.querySelector('[data-motion]')?.dataset.motion === ex.k) {
         const kind = stage.querySelector('[data-act="motionType"][aria-pressed="true"]')?.dataset.kind;
-        const loading = window.GangjiGymIndex;
+        const loading = window.LaiyingdeGymIndex;
         const type = kind || loading?.needsType.get(ex.k);
         fields['演示机型'] = loading?.styles[type] || '默认演示';
       }

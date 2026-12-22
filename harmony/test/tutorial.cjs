@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
-const file=name=>pathToFileURL(resolve('build/Gangji-'+name+'.html')).href;
+const file=name=>pathToFileURL(resolve('build/LaiYingDe-'+name+'.html')).href;
 (async()=>{
   const browser=await chromium.launch({channel:'chrome'});
   try {
@@ -37,7 +37,7 @@ const file=name=>pathToFileURL(resolve('build/Gangji-'+name+'.html')).href;
       assert.ok(valid,[name,await p.locator('#guide-hint').innerText(),JSON.stringify(box)].join(' '));
       const hint=await p.locator('#guide-hint').innerText();
       if(name==='toggleDone'){
-        assert.deepEqual(await p.evaluate(()=>GangjiTools.work().moves[0].sets[0].slice(1,3)),[200,8]);
+        assert.deepEqual(await p.evaluate(()=>LaiyingdeTools.work().moves[0].sets[0].slice(1,3)),[200,8]);
         assert.equal(await p.locator('[data-field=weight]').first().innerText(),'20');
         assert.equal(await p.locator('[data-field=reps]').first().innerText(),'8');
       }
@@ -53,7 +53,7 @@ const file=name=>pathToFileURL(resolve('build/Gangji-'+name+'.html')).href;
       for(let i=0;i<65&&!await p.locator('.learn-medal').count();i++)await doStep();
       assert.match(await p.locator('#walkthrough h1').innerText(),/完成/);
     };
-    const raw=()=>p.evaluate(()=>localStorage.getItem('gangji.browser.phone.v1'));
+    const raw=()=>p.evaluate(()=>localStorage.getItem('laiyingde.browser.phone.v1'));
     await p.goto(file('Phone'));
     assert.equal(await p.locator('.learn-hero').count(),1);
     const before=await raw();assert.equal(before,null);
@@ -76,7 +76,7 @@ const file=name=>pathToFileURL(resolve('build/Gangji-'+name+'.html')).href;
     await p.evaluate(()=>strengthBack());assert.equal(await p.locator('.learn-directory').count(),1);
     await go('exit');
     await p.goto(file('Experience'));assert.equal(await p.locator('#walkthrough').count(),0);
-    const sample=()=>p.evaluate(()=>localStorage.getItem('gangji.browser.experience.v1'));
+    const sample=()=>p.evaluate(()=>localStorage.getItem('laiyingde.browser.experience.v1'));
     const initial=await sample();
     assert.ok(initial);
     await tap('#guide');await tap('[data-tool=tutorial][data-ref=advanced]');await go('step:8');await doStep();await go('exit');

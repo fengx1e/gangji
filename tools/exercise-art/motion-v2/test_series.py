@@ -35,7 +35,7 @@ def fixture():
 
 class SeriesTests(unittest.TestCase):
     def test_current_app_ids_and_handoff_names(self):
-        catalog = series_verify.read(series_input.ROOT / "plugins/gangji-training/server/vendor/catalog.json")
+        catalog = series_verify.read(series_input.ROOT / "plugins/laiyingde-training/server/vendor/catalog.json")
         master = {row["k"]: {"name": row["n"]} for row in catalog["exercises"]}
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

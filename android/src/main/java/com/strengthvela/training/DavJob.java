@@ -21,7 +21,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Opt-in, append-only WebDAV snapshots. No pruning or remote deletion. */
 public final class DavJob extends JobService {
     private static final int ID=73061;
-    private static final String ALIAS="gangji-dav";
+    private static final String ALIAS="laiyingde-dav";
     private volatile Thread worker;
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("private-dav",MODE_PRIVATE);}
     static String status(Context c){return prefs(c).getString("status","未启用");}
@@ -41,15 +41,25 @@ public final class DavJob extends JobService {
     }
     static JSONObject readConfig(Context c)throws Exception{
         SharedPreferences p=prefs(c);
+        String alias=DeviceKeys.readable(ALIAS,Legacy.DAV_KEY_ALIAS);
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE,DeviceKeys.secret(ALIAS),new GCMParameterSpec(128,Base64.decode(p.getString("iv",""),Base64.NO_WRAP)));
-        return new JSONObject(new String(cipher.doFinal(Base64.decode(p.getString("data",""),Base64.NO_WRAP)),UTF_8));
+        cipher.init(Cipher.DECRYPT_MODE,DeviceKeys.secret(alias),new GCMParameterSpec(128,Base64.decode(p.getString("iv",""),Base64.NO_WRAP)));
+        JSONObject config=new JSONObject(new String(cipher.doFinal(Base64.decode(p.getString("data",""),Base64.NO_WRAP)),UTF_8));
+        if(!alias.equals(ALIAS)){
+            // Saved before the rename: seal again under the new key, then drop the old one.
+            Cipher seal=Cipher.getInstance("AES/GCM/NoPadding");
+            seal.init(Cipher.ENCRYPT_MODE,DeviceKeys.secret(ALIAS));
+            p.edit().putString("data",Base64.encodeToString(seal.doFinal(config.toString().getBytes(UTF_8)),Base64.NO_WRAP))
+                    .putString("iv",Base64.encodeToString(seal.getIV(),Base64.NO_WRAP)).commit();
+            DeviceKeys.delete(alias);
+        }
+        return config;
     }
     static JSONObject transfer(Context c,JSONObject config,String filename)throws Exception{
         boolean upload=filename.isEmpty();
         long now=System.currentTimeMillis();
-        String file=upload?"gangji-"+now+"-"+java.util.UUID.randomUUID().toString().substring(0,8)+".gjv":filename;
-        if(!file.matches("gangji-[0-9]+-[a-f0-9]{8}[.]gjv"))throw new IOException();
+        String file=upload?"laiyingde-"+now+"-"+java.util.UUID.randomUUID().toString().substring(0,8)+".lyv":filename;
+        if(!file.matches("laiyingde-[0-9]+-[a-f0-9]{8}[.]lyv")&&!file.matches(Legacy.DAV_FILE))throw new IOException();
         String base=config.getString("url");
         if(new URL(base).getQuery()!=null)throw new IOException();
         HttpsURLConnection connection=RemoteIO.connect(base+(base.endsWith("/")?"":"/")+file,upload?"PUT":"GET");

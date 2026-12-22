@@ -23,6 +23,7 @@ debug-logs/
 .env
 .env.*
 .claude/settings.local.json
-杠迹-备份-*.json
-.gangji-training.json
+来硬的-备份-*.json
+.laiyingde-training.json
 __pycache__/
+*.py[co]

@@ -6,7 +6,7 @@
  * Each day: [name, moves, {circuit: n}?]; each move: [key, sets, min reps, max reps, % of 1RM?]; for timed exercises
  * min = max = seconds. `cycle` names a week scheme of coach-tools.js (T.cycles); `rules` sets a move's progression
  * rule (coach.js parseRule) by key.
- * Loaded by phone.html as window.GangjiPrograms and by node tests through module.exports.
+ * Loaded by phone.html as window.LaiyingdePrograms and by node tests through module.exports.
  */
 (function (root) {
   const P = [
@@ -236,6 +236,6 @@
   }
 
   const api = { list: P, FILTERS, plan, recommend };
-  root.GangjiPrograms = api;
+  root.LaiyingdePrograms = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

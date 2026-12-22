@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,model,save,send,prefs,btn,row,note,input,select,show,val,set,esc,clone,close}=T;
   const plans=()=>model().templates||[];
   let folder='';
@@ -14,23 +14,23 @@ GangjiTools.register(T=>{
   set('shareFolder',i=>{
     const f=folders()[i],list=f.ids.map(id=>plans().find(p=>p.id===id)).filter(Boolean);
     if(!list.length)throw Error('这个文件夹里还没有计划。');
-    send('copyText',{text:GangjiShare.encodePack(f.name,list,own)});
+    send('copyText',{text:LaiyingdeShare.encodePack(f.name,list,own)});
     show('已复制「'+f.name+'」',note(list.length+' 个计划按顺序打包，含组数、次数、重量、休息和周期，不含个人备注与训练记录。粘贴到微信等发给好友，对方复制整段文字后打开来硬的即可导入。'));
   });
   const received=window.strengthClipboard;
   window.strengthClipboard=(text,asked)=>{
-    const pack=GangjiShare.hasPack(text)?GangjiShare.decodePack(text):null;
-    if(!pack)return GangjiShare.hasPack(text)?show('无法导入',note('计划合集不完整。请让对方重新复制整段文字。')):received(text,asked);
+    const pack=LaiyingdeShare.hasPack(text)?LaiyingdeShare.decodePack(text):null;
+    if(!pack)return LaiyingdeShare.hasPack(text)?show('无法导入',note('计划合集不完整。请让对方重新复制整段文字。')):received(text,asked);
     if(!asked&&(ctx.ui.overlay||ctx.ui.mode==='editor'||T.panel))return;
     const taken=plans().map(p=>p.name),names=[];
-    for(const p of pack.plans)names.push(GangjiShare.freeName(p.name,[...taken,...names]));
+    for(const p of pack.plans)names.push(LaiyingdeShare.freeName(p.name,[...taken,...names]));
     show('收到计划合集「'+pack.name+'」',pack.plans.map((p,i)=>'<section><b>'+esc(names[i])+'</b>'+note(p.moves.map(g=>g.name).join('、'))+'</section>').join('')+
       select('folder','文件夹',{1:'放进新文件夹「'+pack.name+'」',0:'不放进文件夹'},1)+note('导入后是普通计划，可在「训练」页修改。'),'导入 '+pack.plans.length+' 个计划',()=>{
         const custom=[...new Map(pack.plans.flatMap(p=>p.custom).filter(c=>!ctx.resolve(c.k)).map(c=>[c.k,c])).values()];
         pack.plans.forEach((p,i)=>send('importPlan',{template:{id:0,name:names[i],restSeconds:p.restSeconds,moves:p.moves,...(p.cycle?{cycle:p.cycle}:{})},custom:i?[]:custom}));
         const folder=val('folder')==='1';close();
         settle(names,ids=>{
-          if(folder)save('folders',[...folders(),{name:GangjiShare.freeName(pack.name.slice(0,24),folders().map(f=>f.name)),ids}]);
+          if(folder)save('folders',[...folders(),{name:LaiyingdeShare.freeName(pack.name.slice(0,24),folders().map(f=>f.name)),ids}]);
           show('已导入',note(names.length+' 个计划已加入「训练」页'+(folder?'，放在文件夹「'+pack.name+'」':'')+'。'));
         });
       });
@@ -67,11 +67,11 @@ GangjiTools.register(T=>{
   }
   // ---- 课表库: multi-day programs with filters, then the single-session examples --------------------------------
   const filter={level:'',goal:'',days:'',equip:'',fit:''};
-  const P=()=>window.GangjiPrograms;
+  const P=()=>window.LaiyingdePrograms;
   const build=(pg,i)=>P().plan(pg,i,ctx.resolve,ctx.meta);
   const lacking=p=>T.planIssues?T.planIssues(p).length:0;
   // Minutes as the app estimates the longest day (work plus rests), so the card matches what the plan shows later.
-  const minutesOf=pg=>Math.round(Math.max(...pg.plans.map((_,i)=>GangjiCoach.estimate(build(pg,i))))/60);
+  const minutesOf=pg=>Math.round(Math.max(...pg.plans.map((_,i)=>LaiyingdeCoach.estimate(build(pg,i))))/60);
   const weeksOf=pg=>pg.cycle&&T.cycles?.[pg.cycle]?' · 含 '+T.cycles[pg.cycle].weeks.length+' 周周期':'';
   const weeksNote=pg=>pg.cycle&&T.cycles?.[pg.cycle]?'包含 '+T.cycles[pg.cycle].weeks.length+' 周周期，从今天算第 1 周，目标 RPE 逐周变化。':'';
   function programCard(pg){
@@ -90,7 +90,7 @@ GangjiTools.register(T=>{
     show('课表库',note('来硬的按常见训练结构编排的多日方案，导入后是普通计划，可以随意修改。重量留空，开练后按自己的记录填写。')+
       '<button type="button" class="tool-link tool-primary-link" data-tool="quiz">回答 5 个问题，帮我挑一套 ›</button>'+
       row(pick('level','水平',F.level),pick('goal','目标',F.goal))+row(pick('days','频率',F.days),pick('equip','器材',F.equip))+
-      (GangjiGyms.current(model().personal)?'<label><span><input type="checkbox" data-f="fit" '+(filter.fit?'checked':'')+'> 只看当前场地能直接练的</span></label>':'')+
+      (LaiyingdeGyms.current(model().personal)?'<label><span><input type="checkbox" data-f="fit" '+(filter.fit?'checked':'')+'> 只看当前场地能直接练的</span></label>':'')+
       (list.length?list.map(programCard).join(''):note('没有符合条件的方案，换个筛选试试。'))+
       '<details><summary>单次示例 · '+catalog.length+' 个</summary>'+
       catalog.map((_,i)=>{const p=preset(i),n=lacking(p);return '<section>'+btn('preset',p.name,i)+note(p.moves.map(g=>g.name).join('、'))+note(n?'当前场地需替换 '+n+' 个动作':'')+'</section>';}).join('')+'</details>'+
@@ -101,7 +101,7 @@ GangjiTools.register(T=>{
   // ---- questionnaire: five answers pick a program, then it is fitted to the time and the gym ----------------------
   let quiz=null;
   set('quiz',()=>{
-    const done=(model().history||[]).length,here=GangjiGyms.current(model().personal);
+    const done=(model().history||[]).length,here=LaiyingdeGyms.current(model().personal);
     const a=quiz||{days:3,minutes:60,level:done>=60?'进阶':done>=15?'有基础':'新手',goal:'综合',place:here?'gym':'健身房'};
     show('帮我挑一套',note('按回答从课表库里排序，导入前还能看到每一天的动作。')+
       select('days','每周能练几天',{2:'2 天',3:'3 天',4:'4 天',5:'5 天',6:'6 天'},a.days)+
@@ -128,8 +128,8 @@ GangjiTools.register(T=>{
     const pg=P().list.find(x=>x.id===id),a=quiz,cut=[];
     const plans=pg.plans.map((_,i)=>{
       const p=build(pg,i);
-      if(GangjiCoach.estimate(p)<=a.minutes*60)return p;
-      const t=GangjiCoach.trim(p,a.minutes,new Set([0]));
+      if(LaiyingdeCoach.estimate(p)<=a.minutes*60)return p;
+      const t=LaiyingdeCoach.trim(p,a.minutes,new Set([0]));
       if(t.removed.length)cut.push(p.name+'：'+t.removed.map(r=>r.name+(r.whole?'':' −'+r.sets+' 组')).join('、'));
       return t.plan;
     });
@@ -149,7 +149,7 @@ GangjiTools.register(T=>{
    */
   T.importPlans=(title,built,extra={})=>{
     const taken=plans().map(p=>p.name),names=[];
-    for(const p of built)names.push(GangjiShare.freeName(p.name,[...taken,...names]));
+    for(const p of built)names.push(LaiyingdeShare.freeName(p.name,[...taken,...names]));
     const issues=built.map(p=>T.planIssues?T.planIssues(p):[]),missing=issues.reduce((n,l)=>n+l.length,0);
     const schedule=!!prefs().schedule;
     show('导入「'+title+'」',built.map((p,i)=>'<section><b>'+esc(names[i])+'</b>'+note(p.moves.map(g=>g.name).join('、'))+
@@ -164,7 +164,7 @@ GangjiTools.register(T=>{
           if(val('adapt')==='1'&&issues[i].length){
             const choices={},used=new Set();
             for(const it of issues[i]){const x=it.options.find(o=>!used.has(o.k));choices[it.i]=x||'keep';if(x)used.add(x.k);}
-            q=GangjiCoach.adapt(q,choices,ctx.meta,k=>T.stats.lastUsedSet(model().history,k));
+            q=LaiyingdeCoach.adapt(q,choices,ctx.meta,k=>T.stats.lastUsedSet(model().history,k));
           }
           if(cycle)q.cycle=cycle;
           return q;
@@ -173,7 +173,7 @@ GangjiTools.register(T=>{
         const folder=val('folder')==='1',rotate=val('rotate')==='1';
         close();ctx.dismiss();
         settle(names,ids=>{
-          const fname=GangjiShare.freeName(title.slice(0,24),folders().map(f=>f.name));
+          const fname=LaiyingdeShare.freeName(title.slice(0,24),folders().map(f=>f.name));
           if(folder)save('folders',[...folders().map(f=>({...f,ids:f.ids.filter(x=>!ids.includes(x))})),{name:fname,ids}]);
           if(rotate)save('schedule',{method:'rotate',week:{},order:ids,since:Date.now()});
           show('已导入',note(names.length+' 个计划已加入「训练」页'+(folder?'，放在文件夹「'+fname+'」':'')+(rotate?'，并设为完成后轮换':'')+'。'));

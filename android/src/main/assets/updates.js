@@ -2,7 +2,7 @@
 
 // Market and AppGallery adapters can implement the same status protocol when they ship.
 // Never send a URL, a path, a version or a checksum from the WebView to the installer.
-GangjiTools.register(T => {
+LaiyingdeTools.register(T => {
   const {ui}=T.ctx;
   const enabled=()=>T.model().app?.updateChannel==='open';
   const busy=()=>!!(T.work()?.session && !T.work().endedAt);

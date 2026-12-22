@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
 
 public class PhoneReleaseTest {
     private static final String SHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-    private static final String URL = "https://github.com/fengx1e/gangji/releases/download/v0.6.1/LaiYingDe-Android-0.6.1.apk";
+    private static final String URL = "https://github.com/fengx1e/laiyingde/releases/download/v0.6.1/LaiYingDe-Android-0.6.1.apk";
 
     private static JSONObject release() {
         JSONObject apk = Wire.object("name","LaiYingDe-Android-0.6.1.apk","size",3,"id",842,
@@ -38,22 +38,22 @@ public class PhoneReleaseTest {
     }
 
     @Test public void acceptBothRepositoryNamesAroundTheRename() throws Exception {
-        String renamed = URL.replace("/fengx1e/gangji/","/fengx1e/laiyingde/");
+        String old = URL.replace("/fengx1e/laiyingde/","/" + Legacy.REPOSITORY + "/");
         JSONObject root = release();
-        root.getJSONArray("assets").getJSONObject(2).put("browser_download_url",renamed);
+        root.getJSONArray("assets").getJSONObject(2).put("browser_download_url",old);
         PhoneRelease r = PhoneRelease.restore(PhoneRelease.parse(root).json().toString());
-        assertEquals("fengx1e/laiyingde",r.repo);
-        assertEquals(renamed,r.url(false));
+        assertEquals(Legacy.REPOSITORY,r.repo);
+        assertEquals(old,r.url(false));
         assertEquals("https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1.apk",r.url(true));
-        assertEquals("fengx1e/gangji",PhoneRelease.parse(release()).repo);
-        root.getJSONArray("assets").getJSONObject(2).put("browser_download_url",URL.replace("/fengx1e/gangji/","/fengx1e/other/"));
+        assertEquals("fengx1e/laiyingde",PhoneRelease.parse(release()).repo);
+        root.getJSONArray("assets").getJSONObject(2).put("browser_download_url",URL.replace("/fengx1e/laiyingde/","/fengx1e/other/"));
         assertThrows(JSONException.class,()->PhoneRelease.parse(root));
     }
 
     @Test public void releaseSavedBeforeRenameSupportKeepsTheOldRepository() throws Exception {
         JSONObject saved = PhoneRelease.parse(release()).json();
         saved.remove("repo");
-        assertEquals(URL,PhoneRelease.restore(saved.toString()).url(false));
+        assertEquals(URL.replace("/fengx1e/laiyingde/","/" + Legacy.REPOSITORY + "/"),PhoneRelease.restore(saved.toString()).url(false));
         assertThrows(JSONException.class,()->PhoneRelease.restore(saved.put("repo","someone/else").toString()));
     }
 
@@ -74,7 +74,7 @@ public class PhoneReleaseTest {
         File base = File.createTempFile("update-test", ".apk");
         try {
             Files.write(base.toPath(), "abc".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            String url = URL.replace(".apk","-from-" + SHA + ".gjd");
+            String url = URL.replace(".apk","-from-" + SHA + ".lyd");
             JSONObject patch = Wire.object("name",url.substring(url.lastIndexOf('/')+1),
                     "size",2,"state","uploaded","digest","sha256:"+SHA,"browser_download_url",url);
             JSONObject root = release();

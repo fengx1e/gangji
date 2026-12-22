@@ -488,7 +488,7 @@ test('replacements rank every catalog entry by target and muscles, so new exerci
     { k: 'row', n: '杠铃划船', p: '背部', e: '杠铃', t: '菱形肌', m: { 'upper-back': 1, biceps: 0.5, 'lower-back': 0.5 } },
     { k: 'pd_close', n: '窄握高位下拉', p: '背部', e: '绳索', t: '背阔肌', m: { 'upper-back': 1, biceps: 0.5 } },
     // Added later in the same format, listed in nobody's al
-    { k: 'gj_new_pulldown', n: '新加的对握下拉', p: '背部', e: '固定器械', t: '背阔肌', m: { 'upper-back': 1, biceps: 0.5 } },
+    { k: 'lyd_c_new_pulldown', n: '新加的对握下拉', p: '背部', e: '固定器械', t: '背阔肌', m: { 'upper-back': 1, biceps: 0.5 } },
     { k: 'shrug', n: '耸肩', p: '背部', e: '杠铃', t: '斜方肌', m: { trapezius: 1 } },
     { k: 'curl', n: '杠铃弯举', p: '手臂', e: '杠铃', t: '肱二头肌', m: { biceps: 1 } },
     { k: 'pushdown', n: '绳索下压', p: '手臂', e: '绳索', t: '肱三头肌', m: { triceps: 1 } },
@@ -497,7 +497,7 @@ test('replacements rank every catalog entry by target and muscles, so new exerci
   const keys = r => r.map(x => x.key);
   const recs = S.recommendReplacements('lat_pd', { catalog: cat, history: [] });
   // Same main target first, hand-picked order breaks the tie; the new entry outranks a curated row.
-  assert.deepEqual(keys(recs).slice(0, 3), ['pd_close', 'gj_new_pulldown', 'row']);
+  assert.deepEqual(keys(recs).slice(0, 3), ['pd_close', 'lyd_c_new_pulldown', 'row']);
   assert.equal(recs[1].reason, '主练背阔肌 · 换用固定器械');
   assert.ok(recs.every(r => r.ex.p === '背部'));
   assert.ok(keys(recs).includes('shrug'));
@@ -508,7 +508,7 @@ test('replacements rank every catalog entry by target and muscles, so new exerci
   assert.ok(any.includes('curl') && !any.includes('squat') && !any.includes('pushdown') && !any.includes('shrug'));
   // Equipment filter combines with the part, and exercises already in the workout fall back last
   assert.deepEqual(keys(S.recommendReplacements('lat_pd', { catalog: cat, equipFilter: '绳索' })), ['pd_close']);
-  assert.equal(S.recommendReplacements('lat_pd', { catalog: cat, excludeKeys: ['pd_close'] })[0].key, 'gj_new_pulldown');
+  assert.equal(S.recommendReplacements('lat_pd', { catalog: cat, excludeKeys: ['pd_close'] })[0].key, 'lyd_c_new_pulldown');
 });
 
 test('paired rows preserve total load, template volume and muscle equivalents', () => {

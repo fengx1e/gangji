@@ -1,6 +1,6 @@
 'use strict';
 // Visible cues for matching a station. The movement label on the actual machine takes priority.
-window.GangjiGearGuide = {
+window.LaiyingdeGearGuide = {
   db:'独立的短握把，两端各有配重。圆头、六角和可调款都算哑铃。',
   bb:'杠身为长直杆，两端套筒装片。登记杠铃套装时，系统会把杠铃片一起算上。',
   plate:'中央有贯通圆孔，能从挂杆上取下。若只有单独的片，也可以只登记这一项。',

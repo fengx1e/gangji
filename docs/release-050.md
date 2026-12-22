@@ -27,7 +27,7 @@ node wear/prepare.mjs
 node harmony/prepare.mjs --project
 ```
 
-使用新输出目录，确认清单中 missing 为空。安卓沿用本机已配置的签名。将生成的 `build/Gangji-DevEco.zip` 解压后用 DevEco Studio 打开工程，按测试设备配置签名。生成的单文件浏览器演示不打入动图。无需动图时在新终端中不设置该环境变量即可构建。
+使用新输出目录，确认清单中 missing 为空。安卓沿用本机已配置的签名。将生成的 `build/LaiYingDe-DevEco.zip` 解压后用 DevEco Studio 打开工程，按测试设备配置签名。生成的单文件浏览器演示不打入动图。无需动图时在新终端中不设置该环境变量即可构建。
 
 安装本机 Chrome 和 Playwright 后，使用以下命令检查两个手机包的动图哈希并模拟离线打开列表和详情。
 

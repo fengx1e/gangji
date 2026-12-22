@@ -4,7 +4,7 @@
 
 ## 在手机上试用
 
-用 DevEco Studio 打开解压后的 `Gangji-DevEco.zip` 根目录，里面已包含手机资源，无需再准备 Android 工程。只连接目标手机并开启 USB 调试，在 File → Project Structure → Project → Signing Configs 中使用自己的华为开发者账号[自动签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)，然后选中 entry 和目标手机运行。未签名的 HAP 不能直接安装。鸿蒙手机应用在开发者中心登记的包名为 `com.strengthvela.gangji`。Android 和 Vela 继续使用 `com.strengthvela.training`。此前沿用旧包名的鸿蒙本地构建与新包使用独立数据目录，无法直接覆盖迁移。请保留原应用与数据。
+用 DevEco Studio 打开解压后的 `LaiYingDe-DevEco.zip` 根目录，里面已包含手机资源，无需再准备 Android 工程。只连接目标手机并开启 USB 调试，在 File → Project Structure → Project → Signing Configs 中使用自己的华为开发者账号[自动签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)，然后选中 entry 和目标手机运行。未签名的 HAP 不能直接安装。鸿蒙手机应用在开发者中心登记的包名为 `com.strengthvela.laiyingde`。Android 和 Vela 继续使用 `com.strengthvela.training`。此前沿用旧包名的鸿蒙本地构建与新包使用独立数据目录，无法直接覆盖迁移。请保留原应用与数据。
 
 建议先用测试数据验证以下流程。
 
@@ -33,13 +33,13 @@ node harmony/prepare.mjs --project --demo
 node --test harmony/test/host.test.mjs
 ~~~
 
-用 Chrome 或 Edge 可打开独立手机版预览 `build/Gangji-Phone.html`，或打开生成的 `build/Gangji-Demo.html`。点击手机模板中的「开始」或表上的「开始体验」。在表上点重量、次数进行调整，点「完成组」进入休息。切换表款不会丢失当前组。在手机点「结束」保存，或滚到训练页底部放弃。数据保存在当前浏览器本地，移动文件或清除存储可能影响恢复。演示文件内含许可文本，无需服务器。
+用 Chrome 或 Edge 可打开独立手机版预览 `build/LaiYingDe-Phone.html`，或打开生成的 `build/LaiYingDe-Demo.html`。点击手机模板中的「开始」或表上的「开始体验」。在表上点重量、次数进行调整，点「完成组」进入休息。切换表款不会丢失当前组。在手机点「结束」保存，或滚到训练页底部放弃。数据保存在当前浏览器本地，移动文件或清除存储可能影响恢复。演示文件内含许可文本，无需服务器。
 
 在「我的 → 关于 → 帮助与反馈」或内置动作详情中检查[反馈入口](../docs/feedback.md)。ArkWeb 继续阻止网络访问，确认后通过系统打开指定链接。
 
 可选的页面回归需要 Playwright 和 Chrome，分别执行 `node harmony/test/demo.cjs` 和 `node harmony/test/feedback.cjs`。它用临时浏览器环境在 `build/` 输出圆表和方表截图，另以模拟文件桥测试手机资源的加载和刷新恢复。
 
-`--project` 按清单打包独立工程到 `build/Gangji-DevEco.zip`，从未配置个人签名的源码生成。只准备手机工程时省略 `--demo`。运行前两条命令后在 DevEco Studio 中打开本目录，配置 HarmonyOS SDK 和个人调试签名，选择手机目标。更新 Android 前端、Java 规则或图标后重新生成。不要提交 IDE 写入的签名信息。原有 Android、Vela 签名与绑定不变。
+`--project` 按清单打包独立工程到 `build/LaiYingDe-DevEco.zip`，从未配置个人签名的源码生成。只准备手机工程时省略 `--demo`。运行前两条命令后在 DevEco Studio 中打开本目录，配置 HarmonyOS SDK 和个人调试签名，选择手机目标。更新 Android 前端、Java 规则或图标后重新生成。不要提交 IDE 写入的签名信息。原有 Android、Vela 签名与绑定不变。
 
 已用 Windows Command Line Tools 6.1.1.280（SDK 6.1.1.125，Hvigor 6.24.2）从解压的独立工程编译 debug HAP。配置好[命令行工具](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-commandline-get/)后，在解压目录执行以下命令。未配置本地调试签名时会提示缺少 signingConfig，生成 `entry/build/default/outputs/default/entry-default-unsigned.hap`。
 

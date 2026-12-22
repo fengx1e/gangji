@@ -11,7 +11,7 @@ from gear_checks import require, extension
 
 LOWER_FIRST = {"single-leg-press", "lever-romanian-deadlift-plate-loaded"}
 REPLAYED = {"machine-plate-loaded-t-bar-row", "hammer-strength-single-arm-iso-lateral-row",
-            "gj_0309", "gj_0310"}
+            "lyd_0204", "lyd_0220"}
 
 
 def coordinates(record):

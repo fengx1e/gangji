@@ -8,7 +8,7 @@ for (const file of ['catalog','stats','gym-catalog','gym-index','gear-art','gear
   const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(url, 'utf8'), {window});
 }
-const { GangjiReview:review, GangjiGyms:gyms, GangjiGymIndex:ix, GangjiEquipment:equipment } = window;
+const { LaiyingdeReview:review, LaiyingdeGyms:gyms, LaiyingdeGymIndex:ix, LaiyingdeEquipment:equipment } = window;
 
 test('every built-in movement has exactly one rule and every requirement exists', () => {
   const known = new Set(Object.values(equipment.groups).flatMap(group => Object.keys(group)));
@@ -82,7 +82,7 @@ test('long prompts stop at movement boundaries and disclose omitted detail', () 
 });
 
 test('equipment illustrations cover the inventory and explicit loading rules keep generic moves',()=>{
-  const art=window.GangjiGearArt;
+  const art=window.LaiyingdeGearArt;
   const codes=Object.values(equipment.groups).flatMap(Object.keys);
   const drawings=codes.map(id=>art.photo(id));
   assert.equal(new Set(drawings).size,codes.length);
@@ -92,7 +92,7 @@ test('equipment illustrations cover the inventory and explicit loading rules kee
     assert.equal(codes.length,1);
     const code=codes[0];
     assert.ok(ix.types(code).includes(type),id);
-    assert.ok(window.GangjiGearGuide[code]);
+    assert.ok(window.LaiyingdeGearGuide[code]);
     const allowed=choice=>gyms.filter({equipment:codes,loading:{[code]:choice}})({k:id});
     for(const v of ['both',undefined,type])assert.ok(allowed(v),id);
     assert.equal(allowed(type==='pin'?'plate':'pin'),false,id);
@@ -111,10 +111,10 @@ test('inventory explains baseline, single-equipment and combined matches',()=>{
 });
 
 test('machine anatomy and loading options are independent',()=>{
-  const art=window.GangjiGearArt;
+  const art=window.LaiyingdeGearArt;
   assert.equal(art.variants.size,28);
   for(const code of art.variants){
-    assert.ok(window.GangjiGearGuide[code]);
+    assert.ok(window.LaiyingdeGearGuide[code]);
     for(const type of ['pin','plate']){
       const shown=art.example(code,type);
       assert.ok(art.paired(code));
@@ -126,7 +126,7 @@ test('machine anatomy and loading options are independent',()=>{
 });
 
 test('Blender views and thumbnails cover every machine, loading system and close-up exactly once',()=>{
-  const art=window.GangjiGearArt, guide=window.GangjiGearGuide;
+  const art=window.LaiyingdeGearArt, guide=window.LaiyingdeGearGuide;
   const assets=new URL('../../main/assets/',import.meta.url);
   const manifest=JSON.parse(readFileSync(new URL('../../../../tools/gear-studio/models.json',import.meta.url)));
   const codes=Object.values(equipment.groups).flatMap(Object.keys);
@@ -178,7 +178,7 @@ test('Blender views and thumbnails cover every machine, loading system and close
 });
 
 test('real equipment photos ship with local credits and a license for each source',()=>{
-  const photos=window.GangjiGearPhotos;
+  const photos=window.LaiyingdeGearPhotos;
   const asset=file=>readFileSync(new URL('../../main/assets/'+file,import.meta.url));
   const credits=asset('licenses/gear-photos.txt').toString(),css=asset('gyms.css').toString();
   const ids=Object.values(equipment.groups).flatMap(Object.keys).filter(id=>photos.source(id));

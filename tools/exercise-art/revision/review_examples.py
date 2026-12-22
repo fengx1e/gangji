@@ -31,28 +31,28 @@ def render():
         )
 
     pairs = [
-        ("gj_0240", "end"),
+        ("lyd_0087", "end"),
         ("neutral-grip-pull-up", "middle"),
         ("decline-sit-up", "end"),
         ("dumbbell-decline-chest-fly", "middle"),
-        ("gj_0113", "middle"),
+        ("lyd_0678", "middle"),
         ("ex_2459", "middle"),
-        ("gj_0195", "end"),
+        ("lyd_0964", "end"),
         ("knee-to-wall-ankle-dorsiflexion-test", "end"),
     ]
     picture(
         [row(*item) for item in pairs],
         REV / "器械与支撑.jpg",
-        "杠迹   /   器械与支撑",
+        "来硬的   /   器械与支撑",
         "同一动作的两次自制渲染。优先看握把、支点和活动范围。",
         w=278,
         label="本轮修订",
     )
-    angles = [("gj_0364", "end"), ("sled-pull", "end"), ("gj_0102", "middle"), ("gj_0361", "middle")]
+    angles = [("lyd_0505", "end"), ("sled-pull", "end"), ("lyd_0772", "middle"), ("lyd_0815", "middle")]
     picture(
         [row(*item, dual=True) for item in angles],
         REV / "动作双机位.jpg",
-        "杠迹   /   同一帧的两个机位",
+        "来硬的   /   同一帧的两个机位",
         "左侧观察器械与动作路径，右侧观察发力部位。",
         w=277,
         label="第二机位",
@@ -61,9 +61,9 @@ def render():
     for page, index in enumerate(range(0, len(alt), 8), 1):
         keys = list(alt)[index : index + 8]
         picture(
-            [row(k, "middle" if k in ("gj_0102", "gj_0361", "gj_0234") else "end", True) for k in keys],
+            [row(k, "middle" if k in ("lyd_0772", "lyd_0815", "lyd_0787") else "end", True) for k in keys],
             REV / f"双机位-{page:02d}.jpg",
-            "杠迹   /   双机位复核",
+            "来硬的   /   双机位复核",
             "两个机位使用同一帧。可在总览页暂停切换，逐个确认。",
             start=index + 1,
             label="第二机位",
@@ -81,8 +81,8 @@ def render():
     reel(
         "双机位同步",
         [
-            ("gj_0364", "primary", "哑铃罗马尼亚硬拉   /   主机位"),
-            ("gj_0364", "secondary", "臀大肌与腘绳肌"),
+            ("lyd_0505", "primary", "哑铃罗马尼亚硬拉   /   主机位"),
+            ("lyd_0505", "secondary", "臀大肌与腘绳肌"),
             ("sled-pull", "primary", "拉雪橇   /   主机位"),
             ("sled-pull", "secondary", "背阔肌"),
         ],

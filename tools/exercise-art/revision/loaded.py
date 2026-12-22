@@ -146,7 +146,7 @@ def calf_or_knee(machine):
         for q in (-1, 1):
             stand(pf, q*0.228, -0.796, 0.682, -0.49)
             foot(pf, q*0.228, p.y)
-    if machine.ex.key == "gj_0324":
+    if machine.ex.key == "lyd_0519":
         rail(pf, (-0.515, p.y), (0.515, p.y), 0.131)
         for sign in (-1, 1):
             x = 0.498 * sign

@@ -90,14 +90,14 @@ const table = (() => {
   if (!fs.existsSync(file)) return {};
   const box = { window: {} };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), box);
-  for (const k of box.window.GANGJI_EN_SKIP || []) skipped.add(k);
-  return box.window.GANGJI_EN || {};
+  for (const k of box.window.LAIYINGDE_EN_SKIP || []) skipped.add(k);
+  return box.window.LAIYINGDE_EN || {};
 })();
 
 const keys = [...all].sort();
 const missing = keys.filter(k => !(k in table) && !skipped.has(k));
 // Values may keep Chinese only where it is a name the user has to find as written, or the language picker itself.
-const bad = Object.entries(table).filter(([, v]) => CJK.test(v.replace(/杠迹训练|语言|跟随系统/g, ''))).map(([k]) => k);
+const bad = Object.entries(table).filter(([, v]) => CJK.test(v.replace(/来硬的训练|语言|跟随系统/g, ''))).map(([k]) => k);
 const arg = process.argv[2];
 if (arg === '--json') console.log(JSON.stringify(keys, null, 1));
 else if (arg === '--check') {

@@ -79,7 +79,7 @@ public final class Peer {
                     BluetoothManager manager=context.getSystemService(BluetoothManager.class);
                     BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
                     if (adapter==null || !adapter.isEnabled()) return;
-                    try (BluetoothServerSocket acceptor=adapter.listenUsingRfcommWithServiceRecord("Gangji lab", SERVICE)) {
+                    try (BluetoothServerSocket acceptor=adapter.listenUsingRfcommWithServiceRecord("LaiYingDe lab", SERVICE)) {
                         if (acceptor==null) return;
                         listener=acceptor;
                         if (closed) return;
@@ -94,7 +94,7 @@ public final class Peer {
                 if (closed || target.getBondState()!=BluetoothDevice.BOND_BONDED) return;
                 DataInputStream input=new DataInputStream(socket.getInputStream());
                 DataOutputStream output=new DataOutputStream(socket.getOutputStream());
-                writer=new Thread(()->writeTo(output),"Gangji-write");
+                writer=new Thread(()->writeTo(output),"LaiYingDe-write");
                 writer.start();
                 ready=true;
                 main.post(()->{if (!closed) events.connected();});
@@ -109,7 +109,7 @@ public final class Peer {
                 if (writer!=null) writer.interrupt();
                 main.post(events::disconnected);
             }
-        },"Gangji-read");
+        },"LaiYingDe-read");
         io.start();
     }
 

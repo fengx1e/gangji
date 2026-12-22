@@ -14,7 +14,7 @@ import static org.junit.Assert.*;
 
 public class CloudSyncTest {
     @Test public void acceptsOnlyPlainHttpsBaseUrls() {
-        assertEquals("https://gangji.example.com", CloudSync.normalizeBase("  https://Gangji.Example.com/ "));
+        assertEquals("https://laiyingde.example.com", CloudSync.normalizeBase("  https://LaiYingDe.Example.com/ "));
         assertEquals("https://example.com:8443/plugin", CloudSync.normalizeBase("https://example.com:8443/plugin//"));
         assertNull(CloudSync.normalizeBase("http://example.com"));
         assertNull(CloudSync.normalizeBase("example.com"));
@@ -52,7 +52,7 @@ public class CloudSyncTest {
         JSONObject backup = Backup.build(Wire.object("version", "0.3.0"), new JSONArray(), List.of(done),
                 Wire.object("name", "小王", "notes", Wire.object("ex_0025", "握距一拳半")), 1_800_004_000_000L);
         JSONObject body = CloudSync.payload(backup);
-        assertEquals("gangji-backup", body.getString("format"));
+        assertEquals("laiyingde-backup", body.getString("format"));
         assertEquals(Backup.VERSION, body.getInt("version"));
         assertEquals(1_800_004_000_000L, body.getLong("exportedAt"));
         assertEquals(1, body.getJSONArray("history").length());
@@ -62,7 +62,7 @@ public class CloudSyncTest {
     }
 
     @Test public void gzipRoundTrips() throws Exception {
-        byte[] raw = "{\"format\":\"gangji-backup\",\"history\":[]}".repeat(200).getBytes(StandardCharsets.UTF_8);
+        byte[] raw = "{\"format\":\"laiyingde-backup\",\"history\":[]}".repeat(200).getBytes(StandardCharsets.UTF_8);
         byte[] packed = CloudSync.gzip(raw);
         assertTrue(packed.length < raw.length);
         ByteArrayOutputStream out = new ByteArrayOutputStream();

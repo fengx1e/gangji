@@ -1,9 +1,9 @@
 'use strict';
-GangjiTools.register(T=>{
-  const {ui}=T.ctx, courses=GangjiLessons;
+LaiyingdeTools.register(T=>{
+  const {ui}=T.ctx, courses=LaiyingdeLessons;
   const titles={basic:'新手教程',advanced:'进阶教程'};
-  const preview=!!window.GangjiExperience;
-  const storageKey='gangji.tutorial.v1.'+(window.GangjiExperience?.storage?'sample':'local');
+  const preview=!!window.LaiyingdeExperience;
+  const storageKey='laiyingde.tutorial.v1.'+(window.LaiyingdeExperience?.storage?'sample':'local');
   const paths={
     cycle:'M3 10a9 9 0 0 1 16-3l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 3l-2-3m0 6v-6h6',
     play:'M6 4.5v15L19 12Z',library:'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v5H4zM17 14v7m-3.5-3.5h7',
@@ -68,7 +68,7 @@ GangjiTools.register(T=>{
       plate(46,56,false)+plate(67,53,true)+plate(88,45,false)+rod(103,33,13)+'<ellipse cx="137" rx="4" ry="8" fill="var(--accent)"/></g></svg>';
   }
   function welcome(){
-    return '<header><div class="learn-brand">'+window.GangjiInsights.iconSvg(34)+'来硬的</div>'+button('exit','跳过')+'</header>'+
+    return '<header><div class="learn-brand">'+window.LaiyingdeInsights.iconSvg(34)+'来硬的</div>'+button('exit','跳过')+'</header>'+
       '<div class="learn-scroll learn-intro">'+hero()+
       '<div class="learn-eyebrow">新手教程 · '+courses.basic.length+' 节互动练习</div><h1>记下你的第一练</h1>'+
       '<p>跟着高亮提示，在应用里点一遍。<br>使用示例数据，不会写入训练记录。</p></div>'+

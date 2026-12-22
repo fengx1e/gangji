@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {model,ctx,prefs,save,stats,btn,row,note,select,input,esc,val,num,el,set,slot,close,show}=T;
   const names={chest:'胸',deltoids:'肩',triceps:'三头',biceps:'二头',forearm:'前臂',abs:'腹直肌',obliques:'腹斜肌',neck:'颈部','upper-back':'上背','lower-back':'下背',trapezius:'斜方肌',gluteal:'臀部',quadriceps:'股四头肌',adductors:'内收肌',hamstring:'腘绳肌',calves:'小腿',tibialis:'胫骨前肌'};
   const history=()=>model().history||[];
@@ -25,7 +25,7 @@ GangjiTools.register(T=>{
     Object.assign(ctx.ui,{calYear:y,calMonth:m,selDate:date,tab:'history'});close();ctx.refresh();
   });
   function heatmap(data){
-    const d=new Date(GangjiLoad.monday(data.now));
+    const d=new Date(LaiyingdeLoad.monday(data.now));
     d.setDate(d.getDate()-11*7);
     let blocks='';
     for(let i=0;i<84;i++){
@@ -69,7 +69,7 @@ GangjiTools.register(T=>{
       heatmap(data)+note('近 12 周 · 从左到右，每列从周一开始。点日期查看记录。')+'</section>'+
       '<section class="rm-panel"><h2>肌群训练雷达</h2><div class="rm-key"><span>最近 7 天</span><span>前 7 天</span> · 折算组</div>'+
       radar(data)+'</section>'+
-      GangjiInsights.progressDetails()+
+      LaiyingdeInsights.progressDetails()+
       '<section class="rm-panel"><header><h2>身体目标</h2>'+btn('bodyGoal',goals.length?'调整 ›':'设置 ›')+'</header>'+
       (rows||note('可为体重、腰围等指标设置一个目标范围。'))+'</section>';
   });

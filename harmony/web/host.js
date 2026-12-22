@@ -204,11 +204,11 @@ if (typeof module !== 'undefined') module.exports = createPhone;
 else {
   const demo = document.documentElement.hasAttribute('data-demo');
   const phonePreview = document.documentElement.hasAttribute('data-phone-preview');
-  const key = phonePreview ? 'gangji.browser.phone.v1' : 'gangji.browser.demo.v1';
-  const storage = (phonePreview && window.GangjiExperience?.storage) || (demo || phonePreview ? {
+  const key = phonePreview ? 'laiyingde.browser.phone.v1' : 'laiyingde.browser.demo.v1';
+  const storage = (phonePreview && window.LaiyingdeExperience?.storage) || (demo || phonePreview ? {
     read: () => localStorage.getItem(key) ?? '',
     commit: data => { localStorage.setItem(key, data); return true; }
-  } : window.GangjiDisk);
+  } : window.LaiyingdeDisk);
   function notice(message, fatal = false) {
     const box = document.getElementById('notice');
     box.textContent = message;

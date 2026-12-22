@@ -1,6 +1,0 @@
-Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0.
-https://creativecommons.org/licenses/by/4.0/
-
-杠迹的动作目录用到了 MoveKit 的结构化数据（部分动作名称、英文名、部位、器械、肌群等字段）。
-项目独立分配动作编号，部分中文名称本土化，部位、器械和肌群权重重新整理，并加入了记录方式等字段。
-动作说明由本项目自己编写，不包含 MoveKit 的教学文字、视频或图片。

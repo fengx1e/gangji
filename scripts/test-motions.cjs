@@ -39,7 +39,7 @@ async function check(browser, archive, snapshot) {
       }, {index:JSON.stringify(keys), variants})
     } else {
       await page.addInitScript(() => {
-        window.GangjiDisk = {syncNotice:()=>{},read:()=>'',commit:()=>true}
+        window.LaiyingdeDisk = {syncNotice:()=>{},read:()=>'',commit:()=>true}
       })
     }
     await page.goto(pathToFileURL(join(folder,'phone.html')).href)

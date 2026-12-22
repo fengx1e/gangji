@@ -58,7 +58,7 @@ def cable(records, recipe):
 
 def check(qa, recipe):
     if recipe.get("adapter") or qa["exercise"] in {
-        "gj_0129", "bird-dog", "gj_0221", "gj_0100", "gj_0343"
+        "lyd_0216", "bird-dog", "lyd_0382", "lyd_0371", "lyd_0378"
     }:
         from pose_review import observe
         result = observe(qa, recipe)
@@ -268,7 +268,7 @@ def roller(qa):
     from math import sin, cos
     first = qa["frames"][0]["motion_sample"]["center"]
     gaps, shifts = [], []
-    inner = qa["exercise"] == "gj_0044"
+    inner = qa["exercise"] == "lyd_1007"
     for row in qa["frames"]:
         s = row["motion_sample"]
         x, y, z = s["center"]

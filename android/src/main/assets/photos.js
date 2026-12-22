@@ -362,7 +362,7 @@
     return true;
   }
 
-  window.GangjiPhotos = {
+  window.LaiyingdePhotos = {
     init(c) { ctx = c; },
     pageHtml, handle, sync, back, close,
     isOpen: () => state.open,

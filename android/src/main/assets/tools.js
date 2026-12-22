@@ -1,5 +1,5 @@
 'use strict';
-window.GangjiTools = (() => {
+window.LaiyingdeTools = (() => {
   const routes = new Map(), modules = [], slots = {};
   let ctx, panel, cleanup;
   const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -47,7 +47,7 @@ window.GangjiTools = (() => {
   }
   async function run(fn){try{await fn();}catch(e){error(e.message);}}
   const api={btn,row,note,input,select,el,val,num,esc,show,close,error,save,prefs,set,slot,html,model,work,send,clone,
-    stats:window.GangjiStats, get ctx(){return ctx;},get panel(){return panel;},
+    stats:window.LaiyingdeStats, get ctx(){return ctx;},get panel(){return panel;},
     register:fn=>modules.push(fn), init(c){ctx=c;modules.forEach(fn=>fn(api));},
     open:(op,id)=>run(()=>routes.get(op)(id))};
   set('close',close);

@@ -12,12 +12,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, urlopen
 
-REPO = "fengx1e/gangji"
+REPO = "fengx1e/laiyingde"
 GH = f"https://api.github.com/repos/{REPO}"
 SOURCE = f"https://github.com/{REPO}/releases"
 CNB = "https://api.cnb.cool/laiyingde/downloads/-/releases"
 MIRROR = "https://cnb.cool/laiyingde/downloads/-/releases/download"
-SITE = "https://fengx1e.github.io/gangji/"
+SITE = "https://fengx1e.github.io/laiyingde/"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 PACKAGES = {"phone": rf"LaiYingDe-Android-({VERSION})\.apk",
             "vela": rf"LaiYingDe-Vela-({VERSION})\.rpk"}
@@ -84,7 +84,7 @@ def patches(release, phone):
     result = {}
     for asset in release["assets"]:
         name = asset["name"]
-        if not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{64}\.gjd", name):
+        if not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{64}\.lyd", name):
             continue
         digest = asset.get("digest") or ""
         if (asset["state"] != "uploaded" or not 0 < asset["size"] < phone["size"]

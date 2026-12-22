@@ -54,7 +54,7 @@ public class BackupTest {
         JSONObject file = Backup.build(Wire.object("version", "0.3.0"), plans, List.of(first, second),
                 Wire.object("name", "A"), START);
         JSONObject parsed = new JSONObject(file.toString());
-        assertEquals("gangji-backup", parsed.getString("format"));
+        assertEquals("laiyingde-backup", parsed.getString("format"));
         assertFalse(parsed.getJSONArray("templates").getJSONObject(0).has("id"));
 
         Set<String> sessions = new HashSet<>(Set.of(first.session));
@@ -74,7 +74,7 @@ public class BackupTest {
 
     @Test public void rejectsForeignFilesAndSkipsBrokenRecords() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> Backup.read(new JSONObject("{}"), new HashSet<>(), new JSONArray()));
-        assertThrows(IllegalArgumentException.class, () -> Backup.read(Wire.object("format", "gangji-backup", "version", 99),
+        assertThrows(IllegalArgumentException.class, () -> Backup.read(Wire.object("format", "laiyingde-backup", "version", 99),
                 new HashSet<>(), new JSONArray()));
 
         JSONObject active = new Workout().json();
@@ -84,7 +84,7 @@ public class BackupTest {
         badKey.getJSONArray("moves").getJSONObject(0).put("key", "../x");
         JSONObject good = finished(START + 2).json();
         good.put("templateId", 7).put("restUntil", START + 9);
-        JSONObject file = Wire.object("format", "gangji-backup", "version", 1,
+        JSONObject file = Wire.object("format", "laiyingde-backup", "version", 1,
                 "history", new JSONArray().put(active).put(badWeight).put(badKey).put("x").put(good).put(good),
                 "templates", new JSONArray().put(Wire.object("name", "", "restSeconds", 90, "moves", new JSONArray())));
         Backup.Restore restore = Backup.read(file, new HashSet<>(), new JSONArray());
@@ -92,6 +92,10 @@ public class BackupTest {
         assertEquals(0, restore.history().get(0).templateId);
         assertEquals(0, restore.history().get(0).restUntil);
         assertEquals(5, restore.skipped());
+        // Backups exported before the rename read the same way.
+        file.put("format", Legacy.BACKUP_FORMAT);
+        assertEquals(1, Backup.read(file, new HashSet<>(), new JSONArray()).history().size());
+        assertThrows(IllegalArgumentException.class, () -> Backup.read(file.put("format", "other-backup"), new HashSet<>(), new JSONArray()));
     }
 
     @Test public void bodyRecordsMergeByDayWithoutOverwriting() throws Exception {
@@ -182,7 +186,7 @@ public class BackupTest {
         assertEquals("total", fresh.personal().getJSONObject("exercisePrefs").getJSONObject("lyd_0300").getString("load"));
 
         // Rejects version > 2
-        assertThrows(IllegalArgumentException.class, () -> Backup.read(Wire.object("format", "gangji-backup", "version", 3),
+        assertThrows(IllegalArgumentException.class, () -> Backup.read(Wire.object("format", "laiyingde-backup", "version", 3),
                 new HashSet<>(), new JSONArray()));
 
         // PersonalData.mergeExercisePrefs merges missing valid prefs without overwriting existing

@@ -4,14 +4,14 @@ const p=await b.newPage({viewport:{width:390,height:844},timezoneId:'Asia/Shangh
 p.setDefaultTimeout(2800);
 const error=[];p.on('pageerror',e=>{console.error(e);error.push(e.message)});p.on('console',m=>{if(m.type()==='error')console.log(m.text())});
 const tap=s=>p.locator(s).first().click(),tool=id=>tap('[data-tool="'+id+'"]'),tab=id=>tap('[data-tab="'+id+'"]');
-const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('gangji.browser.phone.v1'))),shot=name=>p.screenshot({path:'build/'+name+'.png'});
-await p.goto(require('node:url').pathToFileURL(require('node:path').resolve('build/Gangji-Phone.html')).href);
+const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('laiyingde.browser.phone.v1'))),shot=name=>p.screenshot({path:'build/'+name+'.png'});
+await p.goto(require('node:url').pathToFileURL(require('node:path').resolve('build/LaiYingDe-Phone.html')).href);
 await tap('[data-guide=exit]');
 await tab('profile');await tool('exchange');await tool('pastePlan');
-await p.fill('#t-suggestion','GANGJI-JSON {"name":"候选计划","restSeconds":90,"moves":[{"name":"lyd_0060","sets":3,"kg":20,"reps":8}]} END-GANGJI');
+await p.fill('#t-suggestion','LAIYINGDE-JSON {"name":"候选计划","restSeconds":90,"moves":[{"name":"lyd_0060","sets":3,"kg":20,"reps":8}]} END-LAIYINGDE');
 await tap('#t-ok');assert.equal(await p.inputValue('#draft-name'),'候选计划');
 await p.reload();await tab('profile');await tap('[data-act=openAbout]');await tool('community');await tool('publicIssue');
-assert.equal(await p.inputValue('#t-address'),'https://github.com/fengx1e/gangji/issues/new');
+assert.equal(await p.inputValue('#t-address'),'https://github.com/fengx1e/laiyingde/issues/new');
 // An early-morning entry belongs to the selected day, even before a full hour has elapsed.
 await p.clock.setFixedTime(new Date('2026-12-15T00:10:00+08:00'));
 await p.reload();

@@ -375,6 +375,6 @@
 
   const api = { loads, progress, parseRule, formatRule, ruleLabel, feelOf, nextSet, fit, adapt, estimate, trim, cycleWeek, applyCycle, bestE1rm, FEELS,
     STRENGTH, LEVELS, standing, strength };
-  root.GangjiCoach = api;
+  root.LaiyingdeCoach = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

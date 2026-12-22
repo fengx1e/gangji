@@ -52,11 +52,11 @@ def reference(key, scope):
         return "loop"
     if key == "spider-curl":
         return "adjustable"
-    if key == "gj_0095":
+    if key == "lyd_0366":
         return "leg_raise"
-    if key == "gj_0215":
+    if key == "lyd_0367":
         return "ladder"
-    if key == "gj_0240":
+    if key == "lyd_0087":
         return "seal"
     if key == "neutral-grip-pull-up":
         return "grips"
@@ -76,11 +76,11 @@ def reference(key, scope):
         "bulgarian-split-squat",
     ):
         return "flat"
-    if key in ("close-grip-incline-push-up", "gj_0238", "gj_0219", "gj_0104"):
+    if key in ("close-grip-incline-push-up", "lyd_0420", "lyd_0381", "lyd_0380"):
         return "flat"
-    if key in ("gj_0270", "bodyweight-elevated-push-up"):
+    if key in ("lyd_0050", "bodyweight-elevated-push-up"):
         return "steps"
-    if key in ("eccentric-calf-lowers", "gj_0203", "seated-dumbbell-calf-raise"):
+    if key in ("eccentric-calf-lowers", "lyd_0496", "seated-dumbbell-calf-raise"):
         return "steps"
     for term, tag in [
         ("翻轮胎", "tire"),

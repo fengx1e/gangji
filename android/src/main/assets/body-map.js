@@ -5,7 +5,7 @@
  * Colors always come from the theme's CSS variables; nothing here is hard-coded.
  */
 (function () {
-  const PATHS = window.GANGJI_BODY_PATHS || {};
+  const PATHS = window.LAIYINGDE_BODY_PATHS || {};
   // Crop boxes around each figure inside the source artboards: [x, y, width, height].
   const VIEW = {
     male: { front: [110, 40, 504, 1380], back: [834, 40, 504, 1380] },
@@ -91,5 +91,5 @@
     return box[2] * height / box[3];
   }
 
-  window.GangjiBody = { svg, interactive, draw, width, token, NAMES, OPACITY };
+  window.LaiyingdeBody = { svg, interactive, draw, width, token, NAMES, OPACITY };
 })();

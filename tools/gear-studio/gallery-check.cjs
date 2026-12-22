@@ -12,10 +12,10 @@ const {resolve}=require('node:path');
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url());});
-    await p.goto(pathToFileURL(resolve(__dirname,'../../build/Gangji-Equipment-Blender.html')).href);
+    await p.goto(pathToFileURL(resolve(__dirname,'../../build/LaiYingDe-Equipment-Blender.html')).href);
     await p.waitForSelector('.card');
     await p.evaluate(()=>Promise.all([...document.querySelectorAll('.card img')].slice(0,12).map(im=>im.decode())));
-    await p.screenshot({path:'build/Gangji-Equipment-Preview.png'});
+    await p.screenshot({path:'build/LaiYingDe-Equipment-Preview.png'});
     const counts=await p.evaluate(async()=>{
       const check=(ok,message)=>{if(!ok)throw new Error(message);};
       const $=s=>document.querySelector(s);

@@ -20,7 +20,7 @@ class SnapshotStore {
 
   // Keep untrusted remote pages outside the ArkWeb instance that owns the disk bridge.
   openFeedback(link: string): void {
-    if (link !== 'https://github.com/fengx1e/gangji/issues/new' &&
+    if (link !== 'https://github.com/fengx1e/laiyingde/issues/new' &&
         !link.startsWith('https://r0cha4lx2kh.feishu.cn/share/base/shrcnGQEtd4j6pwlEV16r98sBzc?prefill_')) return;
     this.context.openLink(link).catch(() => {
       this.warn('无法打开浏览器，请复制反馈链接');
@@ -93,7 +93,7 @@ struct Index {
         .blockNetwork(true)
         .javaScriptProxy({
           object: this.store,
-          name: 'GangjiDisk',
+          name: 'LaiyingdeDisk',
           methodList: ['read', 'commit', 'syncNotice', 'openFeedback'],
           controller: this.controller
         })

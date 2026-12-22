@@ -12,7 +12,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.zip.InflaterInputStream;
 
-/** GJD1 patches are data only. A single bounded pass produces the exact signed target. */
+/** LYD1 patches are data only. A single bounded pass produces the exact signed target. */
 final class ApkDelta {
     private static final int BLOCK = 131072;
     private ApkDelta() {}
@@ -54,7 +54,7 @@ final class ApkDelta {
              DataInputStream in = new DataInputStream(new BufferedInputStream(new InflaterInputStream(
                      new BufferedInputStream(new FileInputStream(patch), BLOCK)), BLOCK));
              BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(part), BLOCK)) {
-            if (in.readInt() != 0x474a4431) throw new IOException("Unsupported delta");
+            if (in.readInt() != 0x4c594431) throw new IOException("Unsupported delta");
             byte[] source = new byte[32], target = new byte[32];
             in.readFully(source);
             in.readFully(target);

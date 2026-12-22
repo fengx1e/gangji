@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
-<title>杠迹 · 训练工作台</title>
+<title>来硬的 · 训练工作台</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#090b0e;color:#eef0f5;font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif}
 main{max-width:1160px;margin:auto;padding:36px 28px}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -20,7 +20,7 @@ article .row{margin:7px 0}.bar{height:6px;background:#2b3038;border-radius:12px;
 #recent article b{display:block}textarea{width:100%;height:150px;cursor:text}#licenses{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#a7afbc}
 @media(max-width:740px){main{padding:18px 12px}.grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}section{padding:14px}}
 </style></head><body><main>
-<header><h1><strong>杠迹</strong>　训练工作台</h1><div class="row"><small>离线版 · 数据仅在本页处理</small><button id="choose" class="primary">打开 JSON 备份</button><input type="file" id="file" accept=".json" hidden></div></header>
+<header><h1><strong>来硬的</strong>　训练工作台</h1><div class="row"><small>离线版 · 数据仅在本页处理</small><button id="choose" class="primary">打开 JSON 备份</button><input type="file" id="file" accept=".json" hidden></div></header>
 <p id="status" role="status"></p>
 <div id="empty"><h2>查看训练变化，<br>排好下一次训练。</h2><p>在手机的「我的 → 关于 → 导出备份」中保存文件，再在这里打开。也可以先用模拟训练体验编辑流程。</p><button id="sample">使用示例记录　↗</button></div>
 <div id="desk" hidden>
@@ -32,7 +32,7 @@ article .row{margin:7px 0}.bar{height:6px;background:#2b3038;border-radius:12px;
 <div id="edit"></div>
 <div class="row"><input list="choices" id="add" placeholder="搜索动作名称"><datalist id="choices"></datalist><button id="insert">添加动作</button></div>
 <div class="row"><button class="primary" id="export">生成手机导入码</button><button id="download">下载计划文本</button></div>
-<textarea id="output" hidden readonly aria-label="计划导入文本"></textarea><p>复制整段文本，在杠迹训练页点「粘贴导入」后预览。重新选择计划会丢弃未导出的改动。</p>
+<textarea id="output" hidden readonly aria-label="计划导入文本"></textarea><p>复制整段文本，在来硬的训练页点「粘贴导入」后预览。重新选择计划会丢弃未导出的改动。</p>
 </section></div></div>
 <details><summary>开源许可和动作数据来源</summary><div id="licenses">LICENSES</div></details>
 </main><!--modules--></body></html>

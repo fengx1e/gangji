@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {model,btn,note,input,select,show,set,slot,send,val,el,esc,close}=T;
   slot('connections',()=>model().app?.localOnly?'':btn('dav','WebDAV 加密备份')+btn('davStatus','备份状态')+btn('davStop','关闭每日备份'));
   set('davStatus',()=>send('davStatus'));
@@ -8,7 +8,7 @@ GangjiTools.register(T=>{
   set('dav',()=>show('WebDAV 加密快照',note('只使用你信任的 HTTPS 目录。快照包括训练、计划、昵称、身体记录、动作及备注，不含照片、视频和场地。请单独保管加密口令，遗失后无法恢复。')+
     input('url','目录地址','','url')+input('user','用户名')+password('pass')+password('password')+
     select('operation','操作',{upload:'上传新快照',auto:'上传并启用每日自动备份',restore:'恢复指定快照'})+
-    input('file','仅恢复填写 · 远端 .gjv 文件名')+note('自动模式会在设备保存加密连接配置。单次操作不会取消已启用的定期任务。'),
+    input('file','仅恢复填写 · 远端备份文件名')+note('自动模式会在设备保存加密连接配置。单次操作不会取消已启用的定期任务。'),
     '检查操作',()=>{
       const op=val('operation'),data={op:op==='restore'?'restore':'upload',url:val('url'),user:val('user'),pass:el('pass').value,password:el('password').value,file:val('file'),auto:op==='auto'};
       if(new URL(data.url).protocol!=='https:'||data.password.length<12||!data.user||!data.pass||op==='restore'&&!data.file)throw Error('请检查目录、账号、口令和文件名。');
@@ -30,7 +30,7 @@ GangjiTools.register(T=>{
   });
   window.strengthRemote=(kind,text)=>{
     if(kind==='answer')show('模型回复','<div style="white-space:pre-wrap;user-select:text">'+esc(text)+'</div>'+
-      note('请核对建议。可将 GANGJI-JSON 计划打开为新草稿。'), '预览计划',text.includes('GANGJI-JSON')?()=>T.previewSuggestion(text):null);
+      note('请核对建议。可将 LAIYINGDE-JSON 计划打开为新草稿。'), '预览计划',(text.includes('LAIYINGDE-JSON')||!!window.LaiyingdeLegacy&&text.includes(window.LaiyingdeLegacy.replyStart))?()=>T.previewSuggestion(text):null);
     else show(kind==='error'?'操作未完成':'WebDAV 备份',note(text));
   };
 });

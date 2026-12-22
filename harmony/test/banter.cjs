@@ -15,7 +15,7 @@ const {resolve} = require('node:path');
     const shot = name => page.screenshot({path:'build/brand-'+name+'.png'});
     const toggle = '[data-act=toggleBanter]';
     const profile = '[data-tab=profile]';
-    await page.goto(pathToFileURL(resolve('build/Gangji-Phone.html')).href);
+    await page.goto(pathToFileURL(resolve('build/LaiYingDe-Phone.html')).href);
     await page.waitForSelector('[data-act=startTpl]');
     assert.equal(await page.title(), '来硬的');
     if (await page.locator('[data-guide=exit]').count()) await tap('[data-guide=exit]');
@@ -45,7 +45,7 @@ const {resolve} = require('node:path');
     await shot('summary');
     // Make the synthetic record yesterday's lighter lift to verify the PR line.
     await page.evaluate(() => {
-      const key = 'gangji.browser.phone.v1';
+      const key = 'laiyingde.browser.phone.v1';
       const state = JSON.parse(localStorage.getItem(key));
       const rec = state.history[0];
       rec.startedAt -= 86400000;

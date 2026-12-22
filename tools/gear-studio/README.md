@@ -1,14 +1,14 @@
-# 杠迹器材建模与复核
+# 来硬的器材建模与复核
 
 按[手机器材目录](../../android/src/main/assets/gym-catalog.js)中的 97 个功能代码组织 94 项器材。蝴蝶夹胸与反向飞鸟、二头弯举与三头伸展、髋内收与外展分别共用一张卡片。其中 25 项有两种配重机型。125 个在用场景加两种配重特写，另有 4 款无动作匹配的机型只存放在图册备用区和本地归档。全部 131 个场景通过 Blender Python 直接建立网格、支撑、材质、灯光和机位。素材以离线静态 WebP 供客户端显示，手机无需运行 Blender 或加载三维文件。
 
 ## 查看成品
 
-- 本地 `build/Gangji-Equipment-Blender.html` 是独立图册，按类别检索，可对比挂片款和插片款、两种机位以及许可实拍。实物产品页和手册仅作为外部链接，图册不会自动访问链接。
-- 解压 `build/Gangji-Equipment-Blender.zip` 后，按 `index.csv` 的场景代码查找 `library/<代码>.blend`。可以直接打开任意文件编辑，也可以在 Blender 偏好设置的资产库选项里添加整个 `library` 文件夹。保留其中的 `blender_assets.cats.txt`。各个资产都是独立的集合，可从资产浏览器拖到场景中。
+- 本地 `build/LaiYingDe-Equipment-Blender.html` 是独立图册，按类别检索，可对比挂片款和插片款、两种机位以及许可实拍。实物产品页和手册仅作为外部链接，图册不会自动访问链接。
+- 解压 `build/LaiYingDe-Equipment-Blender.zip` 后，按 `index.csv` 的场景代码查找 `library/<代码>.blend`。可以直接打开任意文件编辑，也可以在 Blender 偏好设置的资产库选项里添加整个 `library` 文件夹。保留其中的 `blender_assets.cats.txt`。各个资产都是独立的集合，可从资产浏览器拖到场景中。
 - 场景的主相机为 `Camera | primary`，另一个角度为 `Camera | secondary`。相机、灯光和地面在视口中隐藏，渲染时可用。F12 渲染当前机位。资产集合只含器材本体，集合实例以占地中心和模型的最低点定位。
-- `build/Gangji-Equipment-PNG.zip` 中每个场景有两张 896 × 896 的成品图。主图使用场景代码，第二个角度追加 `-side`。
-- `build/Gangji-Equipment-Actions.csv` 按动作列出主组合、可替代组合及机型要求。`build/Gangji-Equipment-Index.csv` 按场景列出登记项、功能、握持区数量、对应动作和参考链接。两份归档都包含这两张表。
+- `build/LaiYingDe-Equipment-PNG.zip` 中每个场景有两张 896 × 896 的成品图。主图使用场景代码，第二个角度追加 `-side`。
+- `build/LaiYingDe-Equipment-Actions.csv` 按动作列出主组合、可替代组合及机型要求。`build/LaiYingDe-Equipment-Index.csv` 按场景列出登记项、功能、握持区数量、对应动作和参考链接。两份归档都包含这两张表。
 - 源码与客户端 WebP 在 Git 中维护。可编辑场景、渲染原图、归档文件、日志和每次构建的校验报告保留在本地 `build/`。
 
 ## 从源码复现

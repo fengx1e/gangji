@@ -62,6 +62,6 @@ if(process.argv.includes('--groups')){
   // Keep the gallery self-contained. Do not fetch reference URLs.
   const template=readFileSync(join(here,'gallery.html'),'utf8');
   const html=template.replace('/* CATALOG */',()=>JSON.stringify(rows).replaceAll('<','\\u003c'));
-  writeFileSync(join(build,'Gangji-Equipment-Blender.html'),html);
+  writeFileSync(join(build,'LaiYingDe-Equipment-Blender.html'),html);
   console.log(models.length+' editable scenes · '+rows.filter(r=>r.photo).length+' licensed photos · '+Buffer.byteLength(html)+' bytes');
 }

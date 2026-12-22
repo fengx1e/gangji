@@ -10,7 +10,7 @@ function phoneAssets(hap) {
   if (!hap) return name => ({path:resolve(__dirname, '../entry/src/main/resources/rawfile/phone', name)});
   const read = name => execFileSync('tar', ['-xOf',resolve(hap),name], { maxBuffer:16*1024*1024 });
   const { app, module } = JSON.parse(read('module.json').toString());
-  assert.equal(app.bundleName,'com.strengthvela.gangji');
+  assert.equal(app.bundleName,'com.strengthvela.laiyingde');
   assert.deepEqual(module.deviceTypes,['phone']);
   assert.deepEqual(module.requestPermissions || [],[]);
   const api = JSON.parse(read('pack.info').toString()).summary.modules[0].apiVersion;
@@ -32,9 +32,9 @@ function phoneAssets(hap) {
     const out = resolve(__dirname, '../../build');
     const phone = page.frameLocator('iframe');
     const tap = act => phone.locator('[data-act="' + act + '"]').first().click();
-    const snapshot = () => page.evaluate(() => JSON.parse(localStorage.getItem('gangji.browser.demo.v1')));
+    const snapshot = () => page.evaluate(() => JSON.parse(localStorage.getItem('laiyingde.browser.demo.v1')));
     const watch = name => page.locator('#face').getByRole('button',{name,exact:true}).click();
-    await page.goto(pathToFileURL(resolve(out,'Gangji-Demo.html')).href);
+    await page.goto(pathToFileURL(resolve(out,'LaiYingDe-Demo.html')).href);
     await phone.locator('[data-act=startTpl]').first().waitFor();
     assert.equal(await phone.locator('[data-act=startTpl]').count(),3);
     await watch('开始体验');
@@ -69,7 +69,7 @@ function phoneAssets(hap) {
     }
     await tap('openFinish');
     await phone.locator('[data-act=doFinish][data-upd="0"]').click();
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('gangji.browser.demo.v1')).history.length === 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('laiyingde.browser.demo.v1')).history.length === 1);
     await page.reload();
     await tap('startBlank');
     await tap('openFinish');
@@ -87,7 +87,7 @@ function phoneAssets(hap) {
     packaged.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     packaged.setDefaultTimeout(4500);
     await packaged.addInitScript(() => {
-      window.GangjiDisk = {
+      window.LaiyingdeDisk = {
         syncNotice: (...args) => { window.latestNotice = args; },
         read: () => localStorage.getItem('sandbox') || '',
         commit: value => { localStorage.setItem('sandbox',value); return true; }
@@ -106,7 +106,7 @@ function phoneAssets(hap) {
     await packaged.waitForFunction(()=>JSON.parse(localStorage.sandbox).personal.tools.tutorial.seen);
     await packaged.reload();
     assert.equal(await packaged.locator('#walkthrough').count(),0);
-    const plan = await packaged.evaluate(() => GangjiShare.encode({
+    const plan = await packaged.evaluate(() => LaiyingdeShare.encode({
       name:'推举练习', restSeconds:30, moves:[{ key:'ex_0025', name:'推举', sets:[[0,150,8,0]] }]
     }, () => null));
     const paste = async text => {
@@ -142,7 +142,7 @@ function phoneAssets(hap) {
     assert.equal(await packaged.locator('[data-cmd=reconnect]').isVisible(),false);
     const deadline = await packaged.evaluate(() => JSON.parse(localStorage.sandbox).workout.restUntil);
     assert.deepEqual(await packaged.evaluate(() => latestNotice),[1,20,deadline,false]);
-    await packaged.evaluate(() => { GangjiDisk.commit = () => false; });
+    await packaged.evaluate(() => { LaiyingdeDisk.commit = () => false; });
     const finish = async () => {
       await packaged.locator('[data-act=openFinish]').click();
       await packaged.locator('[data-act=doFinish][data-upd="0"]').click();
@@ -181,7 +181,7 @@ function phoneAssets(hap) {
     await packaged.locator('#review-next').click();
     assert.match(await packaged.inputValue('#review-text'),/体重 72\.5kg/);
     await packaged.unrouteAll();
-    await packaged.goto(pathToFileURL(resolve(out,'Gangji-Phone.html')).href);
+    await packaged.goto(pathToFileURL(resolve(out,'LaiYingDe-Phone.html')).href);
     await packaged.locator('[data-guide=exit]').click();
     await packaged.locator('[data-act=startTpl]').first().waitFor();
     assert.equal(await packaged.locator('iframe').count(),0);

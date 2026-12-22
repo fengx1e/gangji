@@ -17,7 +17,7 @@ const fs = require('node:fs');
       p.setDefaultTimeout(5000);
       await p.addInitScript(() => {
         window.opened = [];
-        window.GangjiDisk = {read:()=>'',commit:()=>true,syncNotice:()=>{},
+        window.LaiyingdeDisk = {read:()=>'',commit:()=>true,syncNotice:()=>{},
           openFeedback:url=>window.opened.push(url)};
       });
       await p.goto(pathToFileURL(resolve('harmony/entry/src/main/resources/rawfile/phone/phone.html')).href);
@@ -26,7 +26,7 @@ const fs = require('node:fs');
       const snap = name => p.screenshot({path:'build/feedback-'+platform+'-'+name+'.png'});
       await tap('[data-guide=exit]');
       if (platform==='Android') await p.evaluate(() => {
-        GangjiTools.model().app = {version:'0.6.0',android:'16',sdk:36};
+        LaiyingdeTools.model().app = {version:'0.6.0',android:'16',sdk:36};
         Strength.send = raw => { const cmd=JSON.parse(raw); if(cmd.action==='source') opened.push(cmd.url); };
       });
       await tap('[data-tab=profile]');
@@ -73,13 +73,13 @@ const fs = require('node:fs');
       if (platform==='HarmonyOS') {
         const line=await p.evaluate(()=>{
           Strength.send(JSON.stringify({action:'uiError',message:'PRIVATE'}));
-          return GangjiTools.model().logs[0];
+          return LaiyingdeTools.model().logs[0];
         });
         assert.match(line,/手机界面错误$/);
         assert.doesNotMatch(line,/PRIVATE/);
       }
       await p.evaluate(() => {
-        GangjiTools.model().logs=[
+        LaiyingdeTools.model().logs=[
           '2026-12-21 23:59:58  手机界面错误 · PRIVATE_1', '手机界面错误 · 令牌 PRIVATE_2',
           '23:59:59  写入失败', ...Array(17).fill('PRIVATE 训练写入失败'), '恢复备份失败 · PRIVATE'
         ];
@@ -94,11 +94,11 @@ const fs = require('node:fs');
       await tool('publicIssue');
       assert.equal(await p.locator('#t-diag').count(),0);
       await tap('#t-ok');
-      assert.deepEqual(await p.evaluate(()=>opened.splice(0)),['https://github.com/fengx1e/gangji/issues/new']);
+      assert.deepEqual(await p.evaluate(()=>opened.splice(0)),['https://github.com/fengx1e/laiyingde/issues/new']);
       await tool('close');
       await tap('[data-tab=library]');
       const key='lyd_0002';
-      await p.fill('#lib-search', await p.evaluate(k=>GangjiTools.ctx.resolve(k).n,key));
+      await p.fill('#lib-search', await p.evaluate(k=>LaiyingdeTools.ctx.resolve(k).n,key));
       await tap('#lib-right [data-key="'+key+'"]');
       const swap=p.locator('#overlay [data-act=motionType][aria-pressed=false]');
       let expected;
@@ -113,7 +113,7 @@ const fs = require('node:fs');
       if (expected) assert.equal(link.searchParams.get('prefill_演示机型'),expected);
       assert.ok(await p.locator('#overlay [data-tool=correctMotion]').isVisible());
       await p.setViewportSize({width:320,height:600});
-      await p.evaluate(() => { GangjiLang.set('en'); GangjiTools.model().logs=[]; });
+      await p.evaluate(() => { LaiyingdeLang.set('en'); LaiyingdeTools.model().logs=[]; });
       await tool('correctMotion');
       await p.getByText('Include diagnostic summary',{exact:true}).waitFor();
       assert.equal(await p.locator('.feedback-counts').innerText(),'No recognized errors');

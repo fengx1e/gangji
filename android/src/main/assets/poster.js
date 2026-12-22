@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {slot,btn,set,model,show,note,el,stats,esc}=T;
   slot('report',r=>model().photos?.length?btn('poster','制作照片战报',r.session):'');
   set('poster',session=>{

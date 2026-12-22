@@ -1,8 +1,8 @@
-# 来硬的 · 原杠迹
+# 来硬的 · 原来硬的
 
 离线优先的力量训练记录 App。安卓手机负责计划、记录和统计，国行小米 Vela 手表和手环在训练时记组、看休息倒计时。不用注册账号，数据默认只存在手机上。
 
-[官网与下载](https://fengx1e.github.io/gangji/) · [全部功能](https://fengx1e.github.io/gangji/features.html) · [手表安装教程](https://fengx1e.github.io/gangji/install.html) · [GitHub Releases（备用）](https://github.com/fengx1e/gangji/releases) · [问题反馈](https://github.com/fengx1e/gangji/issues)
+[官网与下载](https://fengx1e.github.io/laiyingde/) · [全部功能](https://fengx1e.github.io/laiyingde/features.html) · [手表安装教程](https://fengx1e.github.io/laiyingde/install.html) · [GitHub Releases（备用）](https://github.com/fengx1e/laiyingde/releases) · [问题反馈](https://github.com/fengx1e/laiyingde/issues)
 
 ## 当前版本
 
@@ -22,7 +22,7 @@
 
 ## 功能概览
 
-各项的截图和说明见官网的[全部功能](https://fengx1e.github.io/gangji/features.html)。
+各项的截图和说明见官网的[全部功能](https://fengx1e.github.io/laiyingde/features.html)。
 
 - **计划与排程**：25 套课表可按目标、频率、经验和场地筛选，也能问卷推荐。自建计划可设组数、重量、次数和休息。排程支持固定星期或完成后轮换，可跳过、改期。有桌面小组件、训练日提醒和计划分享码。
 - **动作与器械**：1,072 个内置动作，可按部位、肌群、器械或中英文名称查找。正式安装包内置离线动作演示，其中 41 个动作另有挂片、插片两种机型的演示。可以登记自己的健身房和器械，添加带照片、GIF 或视频的自定义动作。
@@ -50,12 +50,12 @@
 
 ## 快速上手
 
-1. **安装**：从[官网](https://fengx1e.github.io/gangji/)下载安卓 APK，用文件管理器打开安装。以后升级直接覆盖安装。
+1. **安装**：从[官网](https://fengx1e.github.io/laiyingde/)下载安卓 APK，用文件管理器打开安装。以后升级直接覆盖安装。
 2. **填个人信息**：在「我的」填昵称，选性别（决定肌群图的体型），记一次身高和体重。
 3. **准备计划**：在「训练」页点右上角「＋」，可以新建模板、粘贴导入好友的计划，或从课表库添加。也可以直接「开始空白训练」，边练边加动作。
 4. **开始训练**：在计划卡片上开始，或点开计划预览后点「开始本次训练」。做完一组点勾，休息倒计时自动开始。数值和计划不同时，点数字直接改。练完点「结束」，保存后看练后小结。
 5. **回看进步**：「记录」页可切换日历、肌群、进度和复盘。
-6. **连手表（可选）**：按[手表安装教程](https://fengx1e.github.io/gangji/install.html)装好 RPK，在「我的 → 关于来硬的」点「手表授权」，保持小米运动健康里手表在线。之后在手机上开始训练，手表会自动跟上。
+6. **连手表（可选）**：按[手表安装教程](https://fengx1e.github.io/laiyingde/install.html)装好 RPK，在「我的 → 关于来硬的」点「手表授权」，保持小米运动健康里手表在线。之后在手机上开始训练，手表会自动跟上。
 7. **记得备份**：在「我的 → 关于来硬的 → 数据备份」导出 JSON，存到另一处。
 
 ## 数据与隐私

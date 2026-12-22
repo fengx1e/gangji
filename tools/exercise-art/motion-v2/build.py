@@ -342,7 +342,7 @@ def main():
             json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf8"
         )
         if records and not args.check_only:
-            sheet(args.out, records, name + ".png", f"杠迹 · 第 {args.batch:03} 批")
+            sheet(args.out, records, name + ".png", f"来硬的 · 第 {args.batch:03} 批")
         if production:
             from verify_batch import verify
 

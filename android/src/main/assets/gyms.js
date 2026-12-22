@@ -1,12 +1,12 @@
 'use strict';
 
 (function () {
-  const {stations, owner, searchKey, searchText, styles, types, names, filter, coverage, requirements, needsType, lacking} = window.GangjiGymIndex;
-  const {groups} = window.GangjiEquipment;
+  const {stations, owner, searchKey, searchText, styles, types, names, filter, coverage, requirements, needsType, lacking} = window.LaiyingdeGymIndex;
+  const {groups} = window.LaiyingdeEquipment;
   const defaults = { active:'', items:[] };
   const inventory = personal => personal?.gyms || defaults;
   const current = personal => inventory(personal).items.find(g => g.id === inventory(personal).active);
-  const art = window.GangjiGearArt, photos = window.GangjiGearPhotos;
+  const art = window.LaiyingdeGearArt, photos = window.LaiyingdeGearPhotos;
   function selector(personal, esc) {
     const gym = current(personal);
     return '<button type="button" class="gym-selector' + (gym ? ' chosen' : '') +
@@ -140,7 +140,7 @@
         count();
       }
       function inspect(s) {
-        closePicture=window.GangjiGearViewer.open({
+        closePicture=window.LaiyingdeGearViewer.open({
           sheet,station:s,initial:preview(s),esc,realOnly:onlyPhotos,
           selected:selected(s),loading:{...loading},
           choose(codes,type){setSelection(s,codes,type);},
@@ -206,5 +206,5 @@
     if (items.length) list(); else edit();
   }
 
-  window.GangjiGyms = { current, names, filter, coverage, selector, mount, requirements, needsType, lacking };
+  window.LaiyingdeGyms = { current, names, filter, coverage, selector, mount, requirements, needsType, lacking };
 })();

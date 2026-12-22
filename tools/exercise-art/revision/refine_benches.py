@@ -86,7 +86,7 @@ def install(ex, recipe, design):
     key = ex.key
     if key == "single-arm-incline-lateral-raise":
         side_bench(recipe)
-    elif key == "gj_0104":
+    elif key == "lyd_0380":
         edge_support()
     elif key == "dumbbell-leg-curl":
         prone_grip()
@@ -106,7 +106,7 @@ def install(ex, recipe, design):
                 )
 
         Dip.arms = arms
-    elif key == "gj_0219":
+    elif key == "lyd_0381":
         from bench_long import Hollow
 
         base, spine = Hollow.place, Hollow.spine

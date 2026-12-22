@@ -1,6 +1,6 @@
 # 同步到 ChatGPT 插件：上传与写入约定（版本 2）
 
-杠迹手机端在数据变化后，把与「导出备份」相同格式的 JSON 自动上传到用户自己部署的「杠迹训练」插件服务器（ChatGPT Sites 托管的 MCP Server）。插件的查询工具读取服务器上最新的一份数据。手机端由 Claude / Antigravity 实现，服务器端由 Codex（`codex/workspace`）实现，双方都以本文为准；改动本文需要两端同时更新。
+来硬的手机端在数据变化后，把与「导出备份」相同格式的 JSON 自动上传到用户自己部署的「来硬的训练」插件服务器（ChatGPT Sites 托管的 MCP Server）。插件的查询工具读取服务器上最新的一份数据。手机端由 Claude / Antigravity 实现，服务器端由 Codex（`codex/workspace`）实现，双方都以本文为准；改动本文需要两端同时更新。
 
 > **v2 发版顺序依赖**：插件服务器必须**先上线支持 `version <= 2` 与 64 字符动作编号**，手机端再随正式版本发布 `Backup.VERSION = 2`；过渡期内服务器同时兼容 `version = 1` 与 `version = 2` 快照。
 
@@ -10,7 +10,7 @@
 
 - 手机是数据的唯一来源。服务器只保存手机最近一次上传的完整快照，不合并、不修改快照。
 - ChatGPT 的写入工具只把改动排进服务器的改动队列。手机拉取队列、在本机写入并回报结果，再上传新快照；查询工具因此要等手机同步后才看到改动。
-- 上传、拉取和回报接口只供杠迹 App 使用，与 ChatGPT 调用插件的鉴权分开。照片墙不参与同步。
+- 上传、拉取和回报接口只供来硬的 App 使用，与 ChatGPT 调用插件的鉴权分开。照片墙不参与同步。
 - 上传为可选功能，默认关闭。用户在「我的 → 同步到 ChatGPT」填写服务器地址、Sites 网关凭证和上传密钥并开启后才会联网。
 
 ## 鉴权
@@ -26,7 +26,9 @@
 
 用户填写的「服务器地址」为基地址（例如 `https://<插件的部署地址>`，末尾的 `/` 可有可无），下列路径拼在其后。
 
-### `PUT /gangji/v1/backup`：上传完整快照
+改名前部署的插件只有旧路径。手机先请求 `/laiyingde/v1/…`，收到 404 再改用旧路径，并同时发送新旧两个快照时间请求头；新插件两种路径和请求头都接受（`worker/legacy.js`）。
+
+### `PUT /laiyingde/v1/backup`：上传完整快照
 
 请求头：
 
@@ -36,14 +38,14 @@
 | `Authorization` | `Bearer <密钥>` |
 | `Content-Type` | `application/json; charset=utf-8` |
 | `Content-Encoding` | `gzip` |
-| `X-Gangji-Exported-At` | 快照生成时间，毫秒时间戳，与正文 `exportedAt` 相同 |
+| `X-LaiYingDe-Exported-At` | 快照生成时间，毫秒时间戳，与正文 `exportedAt` 相同 |
 
-正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "gangji-backup"`、`version = 2`（兼容 `version = 1`）、`exportedAt`、`app`、`templates`、`history`、`personal`），上传时去掉 `personal.name`（昵称不上传）。开启可选训练设置后另带下文的 `personal.trainingSettings`，不直接上传本地导出的 tools。
+正文：gzip 压缩的备份 JSON，格式与 `Backup.build()` 导出的文件相同（`format = "laiyingde-backup"`、`version = 2`（兼容 `version = 1`）、`exportedAt`、`app`、`templates`、`history`、`personal`），上传时去掉 `personal.name`（昵称不上传）。开启可选训练设置后另带下文的 `personal.trainingSettings`，不直接上传本地导出的 tools。
 - Android 0.4.0 起 `personal.customExercises` 是用户在手机上新建的自定义动作 `[{k, n, p, e, log?, sides?, load?}]`（`k` 为 `lyd_c_` 加 32 位小写十六进制；`p` 为部位，`e` 为器械分组；v2 起可选带 `log`、`sides`、`load`，省略表示默认 `weight_reps` / `both` / `total`），插件把它们并入动作搜索。
 - 备份 v2 起：
   - `history[].moves[]`、`history[].kept[]` 与 `templates[].moves[]` 可带动作记录元数据快照 `log`（`weight_reps` / `bw_reps` / `assisted_reps` / `reps` / `time` / `weight_time` / `distance_time` / `weight_distance`）、`sides`（`both` / `single` / `alternating`）、`load`（`total` / `per_hand` / `one` / `added` / `assist` / `none`）；缺失时一律按旧数据默认 `weight_reps` + `both` + `total` 解释，不回溯改写历史容量。
   - 计时类（`time` / `weight_time` / `distance_time`）的每组第 3 列（`row[2]`）存**秒数**（`0..86400`）；距离（整数米，`0..500000`）在训练记录中存于 `marks[id].d`（可选单侧拆组标记存于 `marks[id].side` = `'L' | 'R'`），在模板行中存于可选第 6 列 `[0, col1, col2, 0, typeOrEmpty?, distMeters?, side?]`。
-  - 左右分记的模板行第 7 列为 L 或 R。无距离时第 6 列补 0，无组类型时第 5 列补空字符串。训练记录的每行仍是四个整数，左右信息保存在 marks。含左右行的计划分享码使用 GANGJI-PLAN-2，普通计划仍保留 GANGJI-PLAN-1。
+  - 左右分记的模板行第 7 列为 L 或 R。无距离时第 6 列补 0，无组类型时第 5 列补空字符串。训练记录的每行仍是四个整数，左右信息保存在 marks。含左右行的计划分享码使用 LAIYINGDE-PLAN-2，普通计划仍保留 LAIYINGDE-PLAN-1。
   - MCP 的计时组用 `durationSeconds`，距离用 `distanceMeters`，实际次数用 `reps`，单侧用 `side`。传入 v2 计划或训练时，动作可显式携带 `log`、`sides`、`load`。新增记录缺省值从对应动作目录读取，已有快照缺省值仍按旧规则解释。
   - `personal.exercisePrefs` 保存用户的单动作口径覆盖 `{ [key]: { load?, splitSides? } }`。
   - 插件按现行编号解析动作。名称只用于搜索。历史只按同一编号归并，修改时保留原计重方式。显式指定的计量字段优先。新增负重动作使用已同步的计重偏好，新计划可按单侧偏好拆分，补录已完成训练不自动复制组。
@@ -59,7 +61,7 @@
 2. 如果已保存快照的 `exportedAt` 比这次的更新，返回 409，不覆盖（手机端的旧任务晚到时不会回退数据）。
 3. 否则原子地替换为这份快照，记录接收时间。
 
-### `GET /gangji/v1/status`：查询同步状态
+### `GET /laiyingde/v1/status`：查询同步状态
 
 供 App 的「测试连接」使用。不返回任何训练内容。
 
@@ -69,11 +71,11 @@
 
 尚未上传过时返回 `{ "ok": true, "exportedAt": null, "receivedAt": null, "workouts": 0 }`。
 
-### `DELETE /gangji/v1/backup`：删除服务器上的数据
+### `DELETE /laiyingde/v1/backup`：删除服务器上的数据
 
 删除已保存的快照，返回 `{ "ok": true }`。之后插件工具返回「暂无数据」，直到下一次上传。
 
-### `GET /gangji/v1/changes`：拉取 ChatGPT 的改动
+### `GET /laiyingde/v1/changes`：拉取 ChatGPT 的改动
 
 鉴权与上传相同。返回最多 100 条等待写入的改动（Sites 0.4.0 起每批 60 条），按提交顺序：
 
@@ -99,7 +101,7 @@
 
 备份里的计划按用户排好的顺序排列，每个计划可带 `position`（从 0 开始，越小越靠前；没有的排在最后、按创建先后）。只读工具 `list_templates` 按这个顺序返回计划和每组的重量、次数、组类型。
 
-### `POST /gangji/v1/changes`：回报改动结果
+### `POST /laiyingde/v1/changes`：回报改动结果
 
 请求头同上，另加 `Content-Type: application/json; charset=utf-8`（不压缩）。正文：
 
@@ -116,7 +118,7 @@
 | 状态码 | `error` | 含义 | 手机端处理 |
 | --- | --- | --- | --- |
 | 200 | — | 已保存（PUT 时附 `exportedAt`、`workouts`） | 记为同步成功 |
-| 400 | `invalid_backup` | 不是杠迹备份或 JSON 损坏 | 不重试，提示错误 |
+| 400 | `invalid_backup` | 不是来硬的备份或 JSON 损坏 | 不重试，提示错误 |
 | 401 | `unauthorized` | 密钥错误或已作废 | 不重试，提示检查密钥 |
 | 409 | `stale` | 服务器已有更新的快照 | 视为成功，不重试 |
 | 413 | `too_large` | 超过大小上限 | 不重试，提示数据过大 |

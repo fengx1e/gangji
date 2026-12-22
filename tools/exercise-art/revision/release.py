@@ -87,9 +87,9 @@ def annotate(key, recipe, metrics):
             "press": "plate-loaded-iso-lateral-bench-press",
         }.get(recipe["design"])
         url = {
-            "gj_0204": "https://www.panattasport.com/en/free-weight-special/donkey-calf/",
+            "lyd_0521": "https://www.panattasport.com/en/free-weight-special/donkey-calf/",
             "machine-plate-loaded-leg-extension": "https://www.panattasport.com/en/freeweight-one/leg-extension/",
-            "gj_0324": "https://www.corehandf.com/products/nautilus-plate-loaded-glute-drive",
+            "lyd_0519": "https://www.corehandf.com/products/nautilus-plate-loaded-glute-drive",
             "machine-front-military-press": LIFE + "plate-loaded/plate-loaded-iso-lateral-shoulder-press",
             "lever-incline-single-arm-chest-press": LIFE + "plate-loaded/plate-loaded-iso-lateral-incline-press",
             "lever-lying-chest-press-plate-loaded": LIFE + "plate-loaded/plate-loaded-iso-lateral-horizontal-bench-press",
@@ -111,8 +111,8 @@ def annotate(key, recipe, metrics):
                 "lying-leg-curl": leg_curl,
                 "decline-machine-chest-press": LIFE + "plate-loaded/iso-lateral-decline-chest-press",
                 "incline-machine-chest-press": LIFE + "plate-loaded/plate-loaded-iso-lateral-incline-press",
-                "gj_0124": LIFE + "plate-loaded/plate-loaded-iso-lateral-shoulder-press",
-                "gj_0314": "https://www.panattasport.com/en/freeweight-one/leg-extension/",
+                "lyd_0205": LIFE + "plate-loaded/plate-loaded-iso-lateral-shoulder-press",
+                "lyd_0461": "https://www.panattasport.com/en/freeweight-one/leg-extension/",
                 "ex_0582": LIFE + "plate-loaded/plate-loaded-iso-lateral-kneeling-leg-curl",
                 "seated-leg-curl": "https://www.panattasport.com/en/freeweight-one/seated-leg-curling/",
                 "machine-tricep-extension": "https://truefitness.com/products/pls-0900-triceps-extension/",
@@ -130,7 +130,7 @@ def annotate(key, recipe, metrics):
         return url, text + f"负重片中心相对起点的最大位移为 {metrics['stroke_mm']/10:.1f} cm。"
     if fix in ("rack", "sled"):
         ref = SMITH if fix == "rack" else LIFE + "plate-loaded/" + (
-            "hack-squat" if key in ("machine-hack-squat", "reverse-hack-squat", "gj_0202")
+            "hack-squat" if key in ("machine-hack-squat", "reverse-hack-squat", "lyd_0484")
             else "plate-loaded-linear-leg-press")
         note = f"双导轨倾角 {metrics['guide_deg']}°，滑套行程 {metrics['stroke_mm']/10:.1f} cm。"
         if "elbow_forward_mm" in metrics:
@@ -158,7 +158,7 @@ def annotate(key, recipe, metrics):
     if fix == "sissy":
         return "https://mirafit.co.uk/mirafit-sissy-squat-bench.html", "脚踝滚垫与小腿靠垫固定，胸前抱哑铃，增加屈膝幅度。"
     if fix == "smith":
-        if key == "gj_0254":
+        if key == "lyd_0171":
             return "https://www.roguefitness.com/rogue-adjustable-bench-3-0", "可调斜凳、胸托、角度锁和支撑立柱，给横杆保留竖直路径。"
         return SMITH, "保留文字规定的俯身角度。双侧滑套限位，加固立柱，调整机位。"
     if key == "stair-climber":
@@ -318,24 +318,24 @@ def main():
         for key in set(scope) - set(recipes):
             pending[key] = "待重制"
     summary = f"{len(primary)} 个主版 · {len(variants)} 个备选 · 每个 90 帧 · 待人工确认"
-    page(REV, "杠迹 · 动作修订复核", summary, items, "修订预览")
+    page(REV, "来硬的 · 动作修订复核", summary, items, "修订预览")
     for i in range(0, len(items), 6):
-        picture(items[i:i+6], REV / f"review-{i//6+1:02d}.jpg", "杠迹   /   动作复核",
+        picture(items[i:i+6], REV / f"review-{i//6+1:02d}.jpg", "来硬的   /   动作复核",
                 "左边为旧版，右边为本轮修订。两边均为自制成片，按各自关键姿势展示。",
                 start=i+1, label="修订预览")
     seen = {x["key"]: x for x in items if x["version"] == "主版"}
     for filename, title, keys in (
-        ("machines", "支点、靠垫与传动", "hammer-strength-v-squat pendulum-squat-v-squat machine-front-military-press gj_0309"),
-        ("grip", "握法与支撑", "neutral-grip-lat-pulldown machine-pulldown gj_0254 machine-plate-loaded-t-bar-row"),
+        ("machines", "支点、靠垫与传动", "hammer-strength-v-squat pendulum-squat-v-squat machine-front-military-press lyd_0204"),
+        ("grip", "握法与支撑", "neutral-grip-lat-pulldown machine-pulldown lyd_0171 machine-plate-loaded-t-bar-row"),
         ("guides", "滑轨、脚位和前架", "machine-leg-press machine-hack-squat smith-machine-front-squat smith-machine-bench-press"),
         ("cables", "单柱、龙门架与绳路", "cable-pec-fly machine-face-pulls machine-seated-cable-row cable-single-arm-high-row-bench-supported"),
         ("bench", "支撑与握持", "dumbbell-incline-row chest-supported-dumbbell-row dumbbell-row-bilateral dumbbell-neutral-grip-bent-over-row"),
         ("conditioning", "有氧器械", "stair-climber assault-bike rowing-sprint ski-erg"),
     ):
         if all(k in seen for k in keys.split()):
-            samples = [dict(seen[k], sample=("middle" if k in ("gj_0254","gj_0309","stair-climber","assault-bike") else "end"))
+            samples = [dict(seen[k], sample=("middle" if k in ("lyd_0171","lyd_0204","stair-climber","assault-bike") else "end"))
                        for k in keys.split()]
-            picture(samples, REV / (filename + ".jpg"), "杠迹   /   " + title,
+            picture(samples, REV / (filename + ".jpg"), "来硬的   /   " + title,
                     "左边为旧版，右边为本轮修订。两边均为自制成片。", w=298, label="修订预览")
     write(REV / "approved.json", primary)
     write(REV / "released.json", {"primary": primary, "alternatives": variants, "pending": pending,

@@ -1,4 +1,4 @@
-# 杠迹 · 高位下拉 ex_0197
+# 来硬的 · 高位下拉 ex_0197
 
 单动作验证。以 PR #28 的 Body V3 为输入，输出两套三秒循环和主视角、侧视角的关键姿势图。所有输出写入指定目录，源码目录不包含成片。
 
@@ -28,5 +28,5 @@
 
 ## 来源
 
-- 基础人体和骨骼沿用项目 [PR #28](https://github.com/fengx1e/gangji/pull/28) 和 Body V3 的来源记录。MakeHuman 社区的 MPFB 核心人体资产采用 CC0 1.0。
-- 器械、握姿和几何检查改编自项目 [PR #29](https://github.com/fengx1e/gangji/pull/29) 的 `cfe81e7`，分别来自 `batch1/props.py`、`display/hand_grip.py` 和 `batch1/qa_check.py`。没有引入外部动作、器械网格或贴图。
+- 基础人体和骨骼沿用项目 [PR #28](https://github.com/fengx1e/laiyingde/pull/28) 和 Body V3 的来源记录。MakeHuman 社区的 MPFB 核心人体资产采用 CC0 1.0。
+- 器械、握姿和几何检查改编自项目 [PR #29](https://github.com/fengx1e/laiyingde/pull/29) 的 `cfe81e7`，分别来自 `batch1/props.py`、`display/hand_grip.py` 和 `batch1/qa_check.py`。没有引入外部动作、器械网格或贴图。

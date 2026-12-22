@@ -43,14 +43,14 @@ final class CloudSync {
     static final long DEBOUNCE_MS = 15_000;
     static final int MAX_COMPRESSED = 8 << 20;
     static final int MAX_UNCOMPRESSED = 32 << 20;
-    static final String BACKUP_PATH = "/gangji/v1/backup";
-    static final String STATUS_PATH = "/gangji/v1/status";
-    static final String CHANGES_PATH = "/gangji/v1/changes";
+    static final String BACKUP_PATH = "/laiyingde/v1/backup";
+    static final String STATUS_PATH = "/laiyingde/v1/status";
+    static final String CHANGES_PATH = "/laiyingde/v1/changes";
     private static final int MAX_CHANGES_RESPONSE = 4 << 20;
     private static final int MAX_URL = 200;
     private static final int MAX_RESPONSE = 16 * 1024;
     private static final String PREFS = "cloud-sync";
-    private static final String KEY_ALIAS = "gangji-cloud-sync";
+    private static final String KEY_ALIAS = "laiyingde-cloud-sync";
     private static final String KEYSTORE = "AndroidKeyStore";
 
     enum Outcome { OK, RETRY, FAIL }
@@ -154,6 +154,8 @@ final class CloudSync {
     void configure(String url, String key, String token, boolean enable, boolean shareTraining) throws GeneralSecurityException {
         String base = normalizeBase(url);
         if (base == null) throw new IllegalArgumentException("请填写以 https:// 开头的服务器地址");
+        // Move a key and token saved before the rename to the new Keystore key first, so a blank field keeps working.
+        if (hasKey() && hasToken()) try { credentials(); } catch (GeneralSecurityException unreadable) { /* replaced below */ }
         String trimmed = key == null ? "" : key.trim();
         String gate = token == null ? "" : token.trim();
         if (gate.regionMatches(true, 0, "Bearer ", 0, 7)) gate = gate.substring(7).trim();
@@ -182,6 +184,7 @@ final class CloudSync {
             KeyStore store = KeyStore.getInstance(KEYSTORE);
             store.load(null);
             if (store.containsAlias(KEY_ALIAS)) store.deleteEntry(KEY_ALIAS);
+            if (store.containsAlias(Legacy.CLOUD_KEY_ALIAS)) store.deleteEntry(Legacy.CLOUD_KEY_ALIAS);
         } catch (GeneralSecurityException | IOException ignored) {
             // the preferences holding the ciphertext are already gone
         }
@@ -191,14 +194,23 @@ final class CloudSync {
     }
 
     Credentials credentials() throws GeneralSecurityException {
-        return new Credentials(open("token"), open("key"));
+        String alias = DeviceKeys.readable(KEY_ALIAS, Legacy.CLOUD_KEY_ALIAS);
+        Credentials saved = new Credentials(open("token", alias), open("key", alias));
+        if (!alias.equals(KEY_ALIAS)) {
+            // Saved before the rename: seal again under the new key, then drop the old one.
+            String[] token = seal(saved.token()), key = seal(saved.key());
+            prefs.edit().putString("tokenIv", token[0]).putString("tokenData", token[1])
+                    .putString("keyIv", key[0]).putString("keyData", key[1]).commit();
+            DeviceKeys.delete(alias);
+        }
+        return saved;
     }
 
-    private String open(String name) throws GeneralSecurityException {
+    private String open(String name, String alias) throws GeneralSecurityException {
         String iv = prefs.getString(name + "Iv", null), data = prefs.getString(name + "Data", null);
         if (iv == null || data == null) throw new GeneralSecurityException("missing " + name);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, DeviceKeys.secret(KEY_ALIAS), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+        cipher.init(Cipher.DECRYPT_MODE, DeviceKeys.secret(alias), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
         return new String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
@@ -290,7 +302,14 @@ final class CloudSync {
     }
 
     /** exportedAt < 0 sends {@code body} as plain JSON; otherwise as a gzipped snapshot. */
+    /** A Sites plugin deployed before the rename only knows the old paths: retry there once on 404. */
     private Result request(String method, String path, Credentials auth, byte[] body, long exportedAt) {
+        Result result = send(method, path, auth, body, exportedAt);
+        if (result.code() != 404) return result;
+        return send(method, Legacy.SYNC_PREFIX + path.substring("/laiyingde/v1/".length()), auth, body, exportedAt);
+    }
+
+    private Result send(String method, String path, Credentials auth, byte[] body, long exportedAt) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(base() + path).openConnection();
@@ -308,12 +327,13 @@ final class CloudSync {
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 if (exportedAt >= 0) {
                     connection.setRequestProperty("Content-Encoding", "gzip");
-                    connection.setRequestProperty("X-Gangji-Exported-At", Long.toString(exportedAt));
+                    connection.setRequestProperty("X-LaiYingDe-Exported-At", Long.toString(exportedAt));
+                    connection.setRequestProperty(Legacy.EXPORT_HEADER, Long.toString(exportedAt));
                 }
                 try (OutputStream out = connection.getOutputStream()) { out.write(body); }
             }
             int code = connection.getResponseCode();
-            int limit = CHANGES_PATH.equals(path) && "GET".equals(method) ? MAX_CHANGES_RESPONSE : MAX_RESPONSE;
+            int limit = path.endsWith("/changes") && "GET".equals(method) ? MAX_CHANGES_RESPONSE : MAX_RESPONSE;
             return classify(code, read(code >= 400 ? connection.getErrorStream() : connection.getInputStream(), limit));
         } catch (IOException | RuntimeException offline) {
             return new Result(Outcome.RETRY, "网络不可用或服务器无响应，稍后自动重试", 0, new JSONObject());

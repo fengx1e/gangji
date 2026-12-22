@@ -40,7 +40,7 @@ def report(root, name, records, notes, p1):
         x["check_seconds"] + x["render_seconds"] for x in records
     )
     lines = [
-        f"# 杠迹 Blender {name}验收",
+        f"# 来硬的 Blender {name}验收",
         "",
         "## 框架",
         "",
@@ -99,7 +99,7 @@ def main():
     assert set(groups) == set(TITLES)
     for motion, records in groups.items():
         assert 4 <= len(records) <= 5
-        sheet(root, records, TITLES[motion] + "-comparison.png", f"杠迹 · {motion}模板")
+        sheet(root, records, TITLES[motion] + "-comparison.png", f"来硬的 · {motion}模板")
     report(
         root,
         "阶段 1",

@@ -2,17 +2,19 @@
 
 /**
  * Plans shared as text: a readable summary for the chat app, then one line the app reads back.
- *   GANGJI-PLAN-1: (or GANGJI-PLAN-2: for split rows) <base64url of UTF-8 JSON>
+ *   LAIYINGDE-PLAN-1: (or LAIYINGDE-PLAN-2: for split rows) <base64url of UTF-8 JSON>
  * JSON: {n: name, r: rest seconds, m: [[key, name, [[weight×10, reps(, type)], …]], …], c: [[key, name, part, equipment], …]}
  * `c` carries the sender's own exercises the plan uses, so they appear in the receiver's library.
  * Keep legacy 8-hex IDs on import and rename. New IDs are independent of names.
- * Loaded by phone.html as window.GangjiShare and by node tests through module.exports.
+ * Codes copied by versions before the rename use the prefix in legacy.js (window.LaiyingdeLegacy) and still import.
+ * Loaded by phone.html as window.LaiyingdeShare and by node tests through module.exports.
  */
 (function (root) {
-  const MARK = 'GANGJI-PLAN-1:';
-  const PATTERN = /GANGJI-PLAN-[12]:([A-Za-z0-9_-]{8,60000})/;
-  const PACK_MARK = 'GANGJI-PACK-1:';
-  const PACK = /GANGJI-PACK-1:([A-Za-z0-9_-]{8,400000})/;
+  const MARK = 'LAIYINGDE-PLAN-1:';
+  const PREFIX = '(?:LAIYINGDE' + (root.LaiyingdeLegacy ? '|' + root.LaiyingdeLegacy.codePrefix : '') + ')';
+  const PATTERN = new RegExp(PREFIX + '-PLAN-[12]:([A-Za-z0-9_-]{8,60000})');
+  const PACK_MARK = 'LAIYINGDE-PACK-1:';
+  const PACK = new RegExp(PREFIX + '-PACK-1:([A-Za-z0-9_-]{8,400000})');
   const KEY = /^[a-z][a-z0-9_-]{0,63}$/;
   const CUSTOM_KEY = /^lyd_c_[0-9a-f]{32}$/;
   // A move's own progression rule (coach.js parseRule); the phone checks the numbers again when saving.
@@ -128,7 +130,7 @@
       plan.moves.length + ' 个动作 · 共 ' + total + ' 组 · 组间休息 ' + (plan.restSeconds ? plan.restSeconds + ' 秒' : '关闭') + '\n' +
       plan.moves.map(moveLine).join('\n') + '\n\n' +
       '复制整段文字后打开来硬的，即可导入这个计划。\n' +
-      (plan.moves.some(m => m.circuit||m.alternate||m.rule||m.rest!=null||m.sets.some(s => s[6]||s[7])) || payload.w ? 'GANGJI-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
+      (plan.moves.some(m => m.circuit||m.alternate||m.rule||m.rest!=null||m.sets.some(s => s[6]||s[7])) || payload.w ? 'LAIYINGDE-PLAN-2:' : MARK) + toBase64Url(JSON.stringify(payload));
   }
 
   function payloadOf(plan, customOf) {
@@ -161,7 +163,7 @@
   }
 
   /**
-   * A whole folder as one text: GANGJI-PACK-1:<base64url of {n: folder name, p: [plan payloads as above]}>.
+   * A whole folder as one text: LAIYINGDE-PACK-1:<base64url of {n: folder name, p: [plan payloads as above]}>.
    * Personal notes are not part of a plan, so nothing private travels; weights are the sender's plan weights.
    */
   function encodePack(name, plans, customOf) {
@@ -275,6 +277,6 @@
 
   const api = { MARK, PARTS, EQUIPS, loose, newCustomKey, encode, decode, encodePack, decodePack, freeName,
     has: value => PATTERN.test(String(value || '')), hasPack: value => PACK.test(String(value || '')) };
-  root.GangjiShare = api;
+  root.LaiyingdeShare = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

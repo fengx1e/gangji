@@ -13,7 +13,7 @@ const window={};
 for(const name of ['catalog','gym-catalog','gym-index','gear-art','gear-photos','gear-guide']){
   runInNewContext(readFileSync(join(assets,name+'.js'),'utf8'),{window});
 }
-const {GangjiGymIndex:ix,EXERCISE_LIST:exercises,GangjiGearArt:art,GangjiGearPhotos:photos,GangjiGearGuide:guides}=window;
+const {LaiyingdeGymIndex:ix,EXERCISE_LIST:exercises,LaiyingdeGearArt:art,LaiyingdeGearPhotos:photos,LaiyingdeGearGuide:guides}=window;
 function linkName(url){
   const {hostname,hash}=new URL(url);
   if(hostname==='www.fitnessbrands.com')return 'LF / HS · PDF '+hash.slice(6);
@@ -106,6 +106,6 @@ export function exportDirectory(){
     lines.push([x.k,x.n,x.en||'',pathName(first),others.map(pathName).join(' 或 '),typeName(ix.needsType.get(x.k)),
       first.join(' '),others.map(p=>p.join(' ')).join(' | ')]);
   }
-  writeFileSync(join(build,'Gangji-Equipment-Actions.csv'),csv(lines));
+  writeFileSync(join(build,'LaiYingDe-Equipment-Actions.csv'),csv(lines));
   console.log(ix.stations.length+' stations · '+exercises.length+' actions · '+models.length+' scenes');
 }

@@ -13,5 +13,5 @@ export function android(here,out,engine,styles) {
     .replace('__FACE__',()=>JSON.stringify(previewFace).replaceAll('<','\\u003c'))
   write(resolve(out,'preview.html'),demo)
   mkdirSync(resolve(out,'watch-res/drawable'),{recursive:true})
-  cpSync(resolve(here,'../vela/src/icon.png'),resolve(out,'watch-res/drawable/gangji.png'))
+  cpSync(resolve(here,'../vela/src/icon.png'),resolve(out,'watch-res/drawable/laiyingde.png'))
 }

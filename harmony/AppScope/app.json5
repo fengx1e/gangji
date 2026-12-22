@@ -1,7 +1,7 @@
 {
   "app": {
-    "bundleName": "com.strengthvela.gangji",
-    "vendor": "Gangji",
+    "bundleName": "com.strengthvela.laiyingde",
+    "vendor": "LaiYingDe",
     "versionCode": 11,
     "versionName": "0.6.1",
     "icon": "$media:icon",

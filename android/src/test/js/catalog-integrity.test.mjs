@@ -34,8 +34,8 @@ test('mobile course library uses current IDs and names',()=>{
   runInNewContext(source('programs'),{window:programs});
   runInNewContext(source('coach'),{window:coach});
   runInNewContext(source('planning'),{
-    GangjiTools:{register:fn=>fn(tools)},GangjiGyms:{filter:()=>()=>true,current:()=>null},GangjiCoach:coach.GangjiCoach,
-    window:{GangjiPrograms:programs.GangjiPrograms,strengthClipboard(){}}
+    LaiyingdeTools:{register:fn=>fn(tools)},LaiyingdeGyms:{filter:()=>()=>true,current:()=>null},LaiyingdeCoach:coach.LaiyingdeCoach,
+    window:{LaiyingdePrograms:programs.LaiyingdePrograms,strengthClipboard(){}}
   });
   const verify=g=>assert.equal(active.get(g.key)?.n,g.name,g.key);
   routes.get('presets')();
@@ -44,11 +44,11 @@ test('mobile course library uses current IDs and names',()=>{
     assert.equal(draft.moves.length,3);
     draft.moves.forEach(verify);
   }
-  const C=coach.GangjiCoach,ids=new Set();
-  assert.ok(programs.GangjiPrograms.list.length>=25);
-  for(const pg of programs.GangjiPrograms.list){
+  const C=coach.LaiyingdeCoach,ids=new Set();
+  assert.ok(programs.LaiyingdePrograms.list.length>=25);
+  for(const pg of programs.LaiyingdePrograms.list){
     assert.equal(ids.has(pg.id),false,pg.id);ids.add(pg.id);
-    for(const [k,v] of Object.entries(programs.GangjiPrograms.FILTERS))assert.ok(v.includes(pg[k]),pg.id+' '+k);
+    for(const [k,v] of Object.entries(programs.LaiyingdePrograms.FILTERS))assert.ok(v.includes(pg[k]),pg.id+' '+k);
     for(const [key,rule] of Object.entries(pg.rules||{})){
       assert.notEqual(C.parseRule(rule).kind,'auto',pg.id+' '+key);
       assert.ok(pg.plans.some(d=>d[1].some(m=>m[0]===key)),pg.id+' rule for a move it does not use: '+key);
@@ -89,7 +89,7 @@ test('machine chest press and seated dips stay separate without a third entry',(
 test('motion audit labels match the demonstrated variants without losing old searches',()=>{
   const T={slot(){},set(){}};
   runInNewContext(source('initials'),{window});
-  runInNewContext(source('search'),{GangjiInitials:window.GangjiInitials,GangjiTools:{register:f=>f(T)}});
+  runInNewContext(source('search'),{LaiyingdeInitials:window.LaiyingdeInitials,LaiyingdeTools:{register:f=>f(T)}});
   for (const [key,oldName,name] of [
     ['lyd_0048','坐姿绳索推胸','平板绳索卧推'],
     ['lyd_0049','坐姿绳索飞鸟','平板绳索飞鸟'],
@@ -115,7 +115,7 @@ test('motion audit labels match the demonstrated variants without losing old sea
 test('alternate names and initials find the restored rows without conflating movement variants',()=>{
   const T={slot(){},set(){}};
   runInNewContext(source('initials'),{window});
-  runInNewContext(source('search'),{GangjiInitials:window.GangjiInitials,GangjiTools:{register:f=>f(T)}});
+  runInNewContext(source('search'),{LaiyingdeInitials:window.LaiyingdeInitials,LaiyingdeTools:{register:f=>f(T)}});
   for(const [query,key] of [['奥蒂斯卷腹','lyd_0374'],['adsqs','lyd_0374'],['交替侧下拉','lyd_0112'],
       ['坐地反握单侧下拉','lyd_0111'],
       ['坐地单臂下拉','lyd_0111'],

@@ -1,8 +1,8 @@
 'use strict';
 
 // Filenames are checked against the Blender manifest in gym-review.test.mjs.
-window.GangjiGearArt=(()=>{
-  const {types,weighted}=window.GangjiGymIndex;
+window.LaiyingdeGearArt=(()=>{
+  const {types,weighted}=window.LaiyingdeGymIndex;
   const variants=new Set([...weighted].filter(id=>types(id).length>1));
   const plateFirst=new Set('row highrow tbar upperpress lowerpress pullover shrug kneelcurl hip kickback seatcalf hinge'.split(' '));
   function example(id,type){

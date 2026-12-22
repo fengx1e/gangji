@@ -72,7 +72,7 @@ function reset(scene,paired=false){
   document.querySelectorAll('iframe').forEach((frame,i)=>{
     const actions=paired?[]:scene?scenes[scene]:starts[i]
     const connected=paired || actions[0]==='main'
-    frame.srcdoc=face.replace('<script>','<script>window.GangjiDemo='+JSON.stringify({actions:actions.slice(1),paired:connected})+';')
+    frame.srcdoc=face.replace('<script>','<script>window.LaiyingdeDemo='+JSON.stringify({actions:actions.slice(1),paired:connected})+';')
     const article=frame.closest('article')
     article.querySelector('b').lastChild.textContent=scene?names[i]:captions[i][0]
     article.querySelector('small').textContent=scene?sizes[i]+' · '+(paired?'模拟手机联动':scene):captions[i][1]
