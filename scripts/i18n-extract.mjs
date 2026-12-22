@@ -11,7 +11,7 @@ import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'android/src/main/assets');
-const java = path.join(root, 'android/src/main/java/com/strengthvela/training');
+const java = path.join(root, 'android/src/main/java/com/laiyingde/training');
 // Data that is not interface text: the exercise table (it has its own English names), pinyin initials for search.
 const SKIP = new Set(['catalog.js', 'initials.js', 'i18n-en.js', 'i18n.js', 'body-paths.js', 'gear-photos.js', 'gear-art.js']);
 const CJK = /[㐀-鿿]/;

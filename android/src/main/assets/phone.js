@@ -1544,7 +1544,7 @@
       '<section class="card profile-card info-list">' +
       infoRow('手表端', 'Vela 快应用 ' + WATCH_VERSION) +
       infoRow('适配手表', WATCH_DEVICES) +
-      infoRow('应用包名', app.package || 'com.strengthvela.training') +
+      infoRow('应用包名', app.package || 'com.laiyingde.training') +
       infoRow('本机系统', app.android ? 'Android ' + app.android + ' (API ' + app.sdk + ')' : '—') +
       infoRow('数据存储', '训练与身体记录默认保存在本机。主动开启 ChatGPT 同步会上传不含昵称和健身房的备份。WebDAV 加密快照含昵称和身体资料。其他模型只接收你确认的提示词。照片不进入备份。') +
       infoRow('动作资料', window.EXERCISE_DATA_ATTRIBUTION || '—') +

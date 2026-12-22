@@ -1,4 +1,4 @@
-package com.strengthvela.testlink;
+package com.laiyingde.testlink;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;

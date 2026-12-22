@@ -3,10 +3,10 @@ evaluationDependsOn(':android')
 def phoneSigning = project(':android').android.signingConfigs.getByName('localTest')
 
 android {
-    namespace 'com.strengthvela.wrist'
+    namespace 'com.laiyingde.wrist'
     compileSdk 36
     defaultConfig {
-        applicationId 'com.strengthvela.wrist'
+        applicationId 'com.laiyingde.wrist'
         versionCode 7
         versionName '0.6.2'
         minSdk 26

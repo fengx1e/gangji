@@ -18,12 +18,11 @@ def bases(releases, version):
         if (release["draft"] or release["prerelease"] or not re.fullmatch("v" + sync.VERSION, tag)):
             continue
         key = tuple(map(int, tag[1:].split(".")))
-        if not (0, 6, 1) <= key < tuple(map(int, version.split("."))):
+        # 0.6.1 and older use another package name, so a patch from them can never be installed.
+        if not (0, 6, 1) < key < tuple(map(int, version.split("."))):
             continue
         phone = sync.packages(release)["phone"]
         if phone["version"] != tag[1:]:
-            continue
-        if key == (0, 6, 1) and not phone["name"].endswith("-b33.apk"):
             continue
         candidates[key] = phone
     return [candidates[k] for k in sorted(candidates, reverse=True)[:3]]
@@ -46,7 +45,7 @@ def generate(directory, release, phone, pending):
     target = directory / phone["name"]
     sync.download(phone, "source", target)
     subprocess.run(["javac", "-d", str(directory),
-                    "android/src/open/java/com/strengthvela/training/ApkDelta.java",
+                    "android/src/open/java/com/laiyingde/training/ApkDelta.java",
                     "scripts/VerifyDelta.java"], check=True)
     for old, name in pending:
         base, patch = directory / old["name"], directory / name
@@ -56,7 +55,7 @@ def generate(directory, release, phone, pending):
             continue
         result = directory / "result.apk"
         subprocess.run(["java", "-Xmx32m", "-cp", str(directory),
-                        "com.strengthvela.training.VerifyDelta", base, target, patch, result], check=True)
+                        "com.laiyingde.training.VerifyDelta", base, target, patch, result], check=True)
         result.unlink()
         base.unlink()
         current = sync.api(sync.GH + "/releases/latest")

@@ -19,13 +19,13 @@ async function run(){
     {cwd:process.env.GRADLE_USER_HOME || join(homedir(),'.gradle'),withFileTypes:true})[0]
   assert.ok(jar,'Run Android unit tests first to cache android-json')
   const classes='/build/intermediates/javac/release/compileReleaseJavaWithJavac/classes'
-  const codec=classes+'/com/strengthvela/testlink/WristFrames.class'
+  const codec=classes+'/com/laiyingde/testlink/WristFrames.class'
   assert.deepEqual(readFileSync('android'+codec),readFileSync('wear/android/watch'+codec))
   const cp=['android'+classes,join(jar.parentPath,jar.name)].join(delimiter)
   const dir='build/wear/apk-jvm'
   execFileSync('javac',['-encoding','UTF-8','-cp',cp,'-d',dir,'wear/test/Phone.java'])
   const browser=await chromium.launch({channel:process.env.WEAR_BROWSER||'chrome',headless:true})
-  const java=spawn('java',['-Dstdout.encoding=UTF-8','-cp',dir+delimiter+cp,'com.strengthvela.training.Phone'],
+  const java=spawn('java',['-Dstdout.encoding=UTF-8','-cp',dir+delimiter+cp,'com.laiyingde.training.Phone'],
     {stdio:['pipe','pipe','inherit']})
   try {
     const page=await browser.newPage({viewport:{width:466,height:466}})

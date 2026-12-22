@@ -24,5 +24,5 @@ tasks.register('webCore', JavaExec) {
     inputs.files(sourceSets.main.runtimeClasspath)
     outputs.file(layout.buildDirectory.file('web/core.js'))
     args '-d', layout.buildDirectory.dir('web').get().asFile.absolutePath, '-f', 'core.js',
-        '-m', '--js-module-type', 'umd', 'com.strengthvela.training.PhoneCore'
+        '-m', '--js-module-type', 'umd', 'com.laiyingde.training.PhoneCore'
 }

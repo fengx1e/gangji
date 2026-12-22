@@ -1,6 +1,6 @@
-package com.strengthvela.training;
+package com.laiyingde.training;
 
-import com.strengthvela.testlink.WristFrames;
+import com.laiyingde.testlink.WristFrames;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;

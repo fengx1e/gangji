@@ -1,5 +1,5 @@
 {
-  "name": "strength-vela-watch",
+  "name": "laiyingde-watch",
   "version": "0.6.3",
   "private": true,
   "scripts": { "build": "aiot release", "test": "node --test" },

@@ -12,9 +12,9 @@ assert.ok(jar,'Run :android:testDebugUnitTest first to cache android-json.')
 const cp=jar.parentPath+'/'+jar.name
 const dest='build/wear/jvm'
 const files=['Workout','Wire','PlanSet','TrainingOrder','SessionTools']
-  .map(n=>'android/src/main/java/com/strengthvela/training/'+n+'.java').filter(f=>existsSync(f))
+  .map(n=>'android/src/main/java/com/laiyingde/training/'+n+'.java').filter(f=>existsSync(f))
 execFileSync('javac',['-encoding','UTF-8','-cp',cp,'-d',dest,...files,'wear/android/common/WristFrames.java','wear/test/Phone.java'])
-const java=spawn('java',['-Dstdout.encoding=UTF-8','-cp',cp+delimiter+dest,'com.strengthvela.training.Phone'],
+const java=spawn('java',['-Dstdout.encoding=UTF-8','-cp',cp+delimiter+dest,'com.laiyingde.training.Phone'],
   {stdio:['pipe','pipe','inherit']})
 try {
   const lines=createInterface({input:java.stdout})[Symbol.asyncIterator]()

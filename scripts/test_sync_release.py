@@ -64,7 +64,8 @@ class ReleaseTest(unittest.TestCase):
         releases = [version(f"0.6.{n}") for n in range(7)]
         self.assertEqual([], deltas.bases(releases, "0.6.2"))
         releases[1]["assets"].append(dict(releases[1]["assets"][0], name="LaiYingDe-Android-0.6.1-b33.apk"))
-        self.assertTrue(deltas.bases(releases, "0.6.2")[0]["name"].endswith("-b33.apk"))
+        self.assertEqual([], deltas.bases(releases, "0.6.2"))
+        self.assertEqual(["0.6.2"], [p["version"] for p in deltas.bases(releases, "0.6.3")])
         releases[4]["prerelease"] = True
         self.assertEqual(["0.6.5","0.6.3","0.6.2"], [p["version"] for p in deltas.bases(releases,"0.6.6")])
 
