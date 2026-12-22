@@ -32,6 +32,13 @@ test('phone, registry, local reader and media use the same standalone IDs',()=>{
   assert.equal(nextId({lyd_9999:null}),'lyd_10000');
 });
 
+test('the desktop sample only uses exercises in the catalog',()=>{
+  const sample=readFileSync(new URL('../../../../desktop/desk.js',import.meta.url),'utf8').match(/const moves=\[([^\]]+)\]/)[1];
+  const keys=[...sample.matchAll(/'([^']+)'/g)].map(m=>m[1]);
+  assert.ok(keys.length);
+  for (const k of keys) assert.ok(window.EXERCISE_LIST.some(e=>e.k===k),k);
+});
+
 test('provenance covers every active exercise, without importing a retired directory',()=>{
   const rows=readFileSync(new URL('../../../../docs/exercise-sources.csv',import.meta.url),'utf8')
     .trim().split(/\r?\n/).slice(1);
