@@ -39,7 +39,7 @@
   - 双方都会改的位置是「我的 → 设置」、`PersonalData.java`、`MainActivity.java` 的命令分发。设置里主题和「性别（人体图男 / 女）」各占一行，后合并的一方在相邻位置补上。偏好各用独立的键名。
   - Claude 这次基本不改 `vela/`。手表端如要做主题，由主题这边负责。
 - 小步合并：每完成一块就开 PR 合进 `main`，另一方在对方合并后立即同步 `main` 再继续。
-- 统计与练后小结的文件：计算在 `stats.js`（无 DOM，`node --test` 覆盖），页面与分享图在 `insights.js` / `insights.css`，人体图在 `body-map.js` 与 `body-paths.js`。组类型、RPE、动作备注只存手机（`Workout.json()` 的 `marks` / `notes`），`Workout.wire()` 与手表协议不变。
+- 统计与练后小结的文件：计算在 `stats.js`（无 DOM，`node --test` 覆盖），页面与分享图在 `insights.js` / `insights.css`，人体图在 `body-map.js` 与 `body-paths.js`。组类型、RPE、动作备注只存手机（`Workout.json()` 的 `marks` / `notes`），`Workout.wire()` 不下发这两项；计时、距离类动作另带可选的 `metric` 和 `amounts`（行号对应秒数和米数），只供手表显示。
 
 ## 当前并行任务：同步到 ChatGPT 插件
 
