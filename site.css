@@ -163,7 +163,7 @@ h1{font-size:clamp(56px,min(10.4vw,19vh),184px);line-height:1.02;letter-spacing:
 .platforms{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .file{background:var(--card);border-radius:30px;padding:30px;display:flex;flex-direction:column;justify-content:space-between;gap:30px;scroll-margin-top:100px}
 .file h3{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:800;margin-bottom:8px}.file p{color:var(--soft);font-size:16px}.alt{display:flex;gap:16px;margin-top:10px!important;font-size:14px!important}
-.get{background:var(--ink);color:#fff}.get:hover{background:var(--blue)}#vela:target{box-shadow:0 0 0 4px var(--ink)}
+.get{background:var(--ink);color:#fff}.get:hover{background:var(--blue)}#vela:target,#android-watch:target{box-shadow:0 0 0 4px var(--ink)}
 .fold{margin-top:34px}details{border-top:1.5px solid var(--ink);padding:20px 0;scroll-margin-top:90px}details:last-child{border-bottom:1.5px solid var(--ink)}
 summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary:after{content:"+";font:400 26px/1 var(--display)}details[open] summary:after{content:"−"}
 details p,details ol{max-width:52em;margin-top:14px;font-size:16px}details ol{padding-left:1.4em;list-style:decimal}details li{margin-top:6px}details li code,#upgrade code{display:inline}code{display:block;overflow-wrap:anywhere;font-size:14px}
@@ -323,3 +323,12 @@ dialog{border:0;border-radius:28px;padding:34px;text-align:center;color:var(--in
 .small a+a{margin-left:18px}
 
 .js:not(.calm) .hero:not(.live) .bar-still{opacity:var(--fadebar,1)}
+
+@media(min-width:1100px){
+  .platforms{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .platforms .alt{flex-wrap:wrap;row-gap:6px}
+}
+@media(min-width:821px) and (max-width:1099px){
+  .platforms #android-watch{grid-column:1/-1}
+  .platforms .alt{flex-wrap:wrap}
+}

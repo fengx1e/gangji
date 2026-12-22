@@ -8,7 +8,8 @@ let active = -1;
 let pending = false;
 function highlight() {
   pending = false;
-  const boundary = phoneLayout.matches ? sidebar.offsetHeight + 58 : 105;
+  const anchorOffset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const boundary = Math.max(anchorOffset + 2, phoneLayout.matches ? sidebar.offsetHeight + 58 : 105);
   let selected = -1;
   sections.forEach((el, i) => {
     if (!el.hidden && (selected === -1 || el.getBoundingClientRect().top <= boundary)) selected = i;
@@ -110,7 +111,7 @@ async function loadRelease() {
       const ext = watch ? 'rpk' : 'apk';
       if (url.origin !== 'https://cnb.cool' || !url.pathname.startsWith('/laiyingde/downloads/-/releases/download/') || !url.pathname.endsWith('.' + ext)) continue;
       link.href = url.href;
-      link.textContent = '下载 ' + ext.toUpperCase();
+      link.textContent = device === 'wrist' ? '下载手表 APK' : watch ? '下载 RPK' : '下载手机 APK';
       if (watch) document.querySelector('[data-filename]').textContent = url.pathname.split('/').pop();
     }
   } catch { /* Visitors can still use the homepage download cards. */ }
