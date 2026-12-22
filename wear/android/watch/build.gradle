@@ -7,8 +7,8 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'com.laiyingde.wrist'
-        versionCode 8
-        versionName '0.6.3'
+        versionCode 9
+        versionName '0.6.4'
         minSdk 26
         targetSdk 35
     }

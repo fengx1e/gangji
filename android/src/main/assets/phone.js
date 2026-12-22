@@ -40,7 +40,7 @@
     thigh: { label: '大腿围', unit: 'cm', min: 10, max: 200 }
   };
   const BASE_METRICS = ['height', 'weight'];
-  const WATCH_VERSION = '0.6.3';
+  const WATCH_VERSION = '0.6.4';
   const WATCH_DEVICES = '小米 Watch S3 / S4 / S5 · Redmi Watch 6 · 小米手环 9 Pro / 9 / 10（通用单包）';
   const GYMS = window.LaiyingdeGyms;
   const demos = window.LaiyingdeMotionMedia.create(bundledMotions, window.LaiyingdeGymIndex);

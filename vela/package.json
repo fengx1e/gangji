@@ -1,6 +1,6 @@
 {
   "name": "laiyingde-watch",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "scripts": { "build": "aiot release", "test": "node --test" },
   "devDependencies": { "aiot-toolkit": "2.0.5" }
