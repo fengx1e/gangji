@@ -380,6 +380,16 @@ public class WorkoutTest {
         assertEquals(4, wireRun.getJSONArray("sets").getJSONArray(0).length());
         assertEquals(999, wireRun.getJSONArray("sets").getJSONArray(0).getInt(2));
         assertTrue(wireMoves.getJSONObject(4).getString("name").endsWith("（辅助kg）"));
+        // Optional display metadata: the unclamped seconds and metres, only for phone-recorded moves
+        assertEquals("distance_time", wireRun.getString("metric"));
+        JSONObject amounts = wire.getJSONObject("amounts");
+        assertEquals(1, amounts.length());
+        JSONArray amount = amounts.getJSONArray(wireRun.getJSONArray("sets").getJSONArray(0).getString(0));
+        assertEquals(1800, amount.getInt(0));
+        assertEquals(5000, amount.getInt(1));
+        assertFalse(wireMoves.getJSONObject(0).has("metric"));
+        assertFalse(wireMoves.getJSONObject(4).has("metric"));
+        assertFalse(started().wire().has("amounts"));
 
         // Phone json() remains unmodified with full seconds and clean name
         JSONObject fullRun = state.json().getJSONArray("moves").getJSONObject(3);

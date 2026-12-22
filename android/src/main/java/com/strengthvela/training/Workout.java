@@ -27,7 +27,7 @@ final class Workout {
     int selected, restSet, restSeconds = 90, nextId = 1;
     String session = "", name = "空白训练";
     JSONArray moves = new JSONArray(), kept = new JSONArray();
-    /** Phone-only details, never sent to the watch: set id -> {t, rpe, d, side}, and notes by exercise key. */
+    /** Phone-only details: set id -> {t, rpe, d, side}, and notes by exercise key. wire() derives what the watch needs. */
     JSONObject marks = new JSONObject(), notes = new JSONObject();
     static final String[] SET_TYPES = {"warmup", "drop", "failure"};
 
@@ -684,11 +684,16 @@ final class Workout {
                 "name", name, "moves", moves, "finishSupported", true,
                 "pausedMs", pausedMs, "pausedAt", pausedAt, "templateId", templateId, "nextId", nextId, "kept", kept, "marks", marks, "notes", notes);
     }
-    /** Watch v2 wire frame: strictly 4-int set rows and clamped col2; annotates phone-only/assisted names. */
+    /**
+     * Watch v2 wire frame: strictly 4-int set rows and clamped col2; annotates phone-only/assisted names.
+     * Timed and distance moves also carry an optional `metric` (log type) and `amounts` {row id: [seconds, metres]}
+     * for display; watches that do not know them keep showing the annotated name.
+     */
     JSONObject wire() {
         JSONArray safeMoves = new JSONArray();
         JSONObject rests = new JSONObject();
         JSONObject hints = new JSONObject();
+        JSONObject amounts = new JSONObject();
         for (int i = 0; i < moves.length(); i++) {
             JSONObject group = moves.optJSONObject(i);
             if (group == null) continue;
@@ -704,10 +709,14 @@ final class Workout {
                 if (seconds != restSeconds) Wire.put(rests,String.valueOf(id),seconds);
                 String hint = sideOf(id) + ("drop".equals(typeOf(id)) ? "D" : "");
                 if (!hint.isEmpty()) Wire.put(hints, String.valueOf(id), hint);
+                if (isPhoneOnlyMetrics(log)) Wire.put(amounts, String.valueOf(id),
+                        new JSONArray().put(isTimed(log) ? row.optInt(2) : 0).put(distanceOf(id)));
                 int col2 = isPhoneOnlyMetrics(log) ? Math.min(Math.max(0, row.optInt(2)), MAX_REPS) : row.optInt(2);
                 rows.put(set(row.optInt(0), row.optInt(1), col2, row.optInt(3)));
             }
-            safeMoves.put(exercise(group.optString("key"), label, rows));
+            JSONObject wireGroup = exercise(group.optString("key"), label, rows);
+            if (isPhoneOnlyMetrics(log)) Wire.put(wireGroup, "metric", log);
+            safeMoves.put(wireGroup);
         }
         JSONObject frame = Wire.object("epoch", epoch, "rev", rev, "session", session, "startedAt", startedAt,
                 "endedAt", endedAt, "selected", selected, "restUntil", restUntil, "restSet", restSet,
@@ -721,6 +730,7 @@ final class Workout {
         if(pausedAt>0) Wire.put(frame,"pausedAt",pausedAt);
         if (rests.length() > 0) Wire.put(frame,"rests",rests);
         if (hints.length() > 0) Wire.put(frame, "restHints", hints);
+        if (amounts.length() > 0) Wire.put(frame, "amounts", amounts);
         return frame;
     }
     private static String watchName(String name, String suffix) {

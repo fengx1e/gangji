@@ -1,6 +1,7 @@
 import * as wheel from '../src/common/wheel.js'
 import * as form from '../src/common/form.js'
 import * as edge from '../src/common/edge.js'
+import * as metrics from '../src/common/metrics.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -175,7 +176,7 @@ test('previously finished Vela records retry until a matching phone receipt', ()
 function pageFor(sync) {
   const source = readFileSync(new URL('../src/pages/index/index.ux', import.meta.url), 'utf8')
     .split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm, '').replace('export default {', 'return {')
-  const bindings = { ...protocol, ...theme, ...form, ...edge, ...wheel,
+  const bindings = { ...protocol, ...theme, ...form, ...edge, ...wheel, ...metrics,
     sync, brightness:{setKeepScreenOn() {}}, vibrator:{vibrate() {}} }
   const page = new Function(...Object.keys(bindings),source)(...Object.values(bindings))
   Object.assign(page,page.private,{shown:true})
@@ -253,4 +254,69 @@ test('storage errors do not reparse the journal on each 300 ms tick', () => {
   sync.nextStorageAt = 0
   sync.pulse()
   assert.equal(attempts, 2)
+})
+
+test('a workout paused on the phone can still be saved or discarded from the watch, nothing else', () => {
+  for (const save of [true, false]) {
+    const {sync, sent, receive} = fixture()
+    const page = pageFor(sync)
+    const frame = phoneFrame()
+    frame.state.pausedAt = Date.now()
+    receive(frame)
+    page.complete()
+    sync.mutate('weight', 500)
+    assert.equal(sync.cache.pending.length, 0)
+    page.overview()
+    if (save) page.askFinish()
+    else page.askDiscard()
+    page.confirmFinish()
+    assert.equal(page.view, 'ending')
+    assert.equal(sent.at(-1).op, 'finish')
+    assert.equal(sent.at(-1).value, save ? 1 : 0)
+    receive({...frame, state:{...frame.state, rev:2, endedAt:Date.now()}})
+    assert.equal(page.view, 'idle')
+  }
+})
+
+test('timed and distance sets show the phone\'s values and are completed but not edited', () => {
+  const {sync, receive} = fixture()
+  const page = pageFor(sync)
+  const frame = phoneFrame()
+  frame.state.moves = [
+    {name:'平板支撑（手机记）', metric:'time', sets:[[1,0,60,0]]},
+    {name:'跑步（手机记）', metric:'distance_time', sets:[[2,0,999,0]]},
+    {name:'农夫行走（手机记）', metric:'weight_distance', sets:[[3,240,0,0]]},
+    {name:'负重平板（手机记）', metric:'weight_time', sets:[[4,100,45,0]]},
+    {name:'卧推', sets:[[5,425,8,0]]}]
+  frame.state.amounts = {1:[60,0], 2:[1800,5250], 3:[0,40], 4:[45,0]}
+  const shown = () => (page.hasLeft ? [page.leftLabel, page.weight, page.leftUnit] : [])
+    .concat(page.rightLabel, page.reps, page.rightUnit).join(' ')
+  const expected = ['时长 1:00 分秒', '距离 5.25 km 时长 30:00 分秒', '重量 24 kg 距离 40 m', '重量 10 kg 时长 0:45 分秒']
+  expected.forEach((text, i) => {
+    receive({...frame, state:{...frame.state, rev:i + 2, selected:i + 1}})
+    assert.equal(shown(), text)
+    page.editWeight()
+    page.editReps()
+    assert.equal(page.view, 'group')
+    assert.equal(sync.cache.pending.length, 0)
+  })
+  assert.equal(page.nextSet, '第 1 组 · 10kg · 0:45')
+  assert.equal(page.title, '负重平板')
+  assert.equal(page.setLabel, '第 1 / 1 组 · 手机记')
+  page.complete()
+  assert.equal(sync.cache.pending[0].op, 'done')
+  receive({...frame, state:{...frame.state, rev:9, selected:5}, ack:{...sync.cache.pending[0], result:'ok'}})
+  assert.equal(shown(), '重量 42.5 kg 次数 8 次')
+  page.editReps()
+  assert.equal(page.view, 'edit')
+})
+
+test('a released phone that only marks the name still locks the numbers it would reject', () => {
+  const state = {moves:[]}
+  const shown = metrics.metricsFor(state, {group:{name:'跑步（手机记）'}, row:[1,0,999,0], index:0})
+  assert.deepEqual(shown, {locked:true, title:'跑步', left:null, right:{label:'数值', value:'—', unit:'手机'}, text:'数值看手机'})
+  assert.deepEqual(metrics.timeValue(86399), {value:'23:59', unit:'小时'})
+  assert.deepEqual(metrics.distanceValue(500000), {value:'500', unit:'km'})
+  for (const n of [0, 59, 600, 3599, 3600, 86400]) assert.ok(metrics.timeValue(n).value.length <= 5)
+  for (const n of [0, 999, 1234, 12345, 499999]) assert.ok(metrics.distanceValue(n).value.length <= 5)
 })
