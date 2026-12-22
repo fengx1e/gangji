@@ -103,6 +103,43 @@ test('retire old phone epochs, ignore stale revisions and expose conflicts',()=>
   assert.match(f.page.tag,/未采纳/)
   assert.equal(f.page.value,'50 kg')
 })
+test('taps of an earlier workout survive the next one, a reboot, and its end',()=>{
+  const f=fixture({peer:true})
+  f.receive()
+  f.tap('main')
+  f.tap('foot','foot','main')
+  const [done,finish]=f.read().queue
+  assert.deepEqual([done.op,finish.op],['done','finish'])
+  // The phone finished that workout out of reach and has started another.
+  f.receive({rev:9,session:'next',weight:500})
+  assert.deepEqual(f.read().queue,[done,finish])
+  assert.equal(f.read().conflict,false)
+  // The old finish neither hides nor ends the new workout, and old taps do not mark its sets.
+  assert.equal(f.page.title,'卧推')
+  assert.equal(f.page.value,'50 kg')
+  f.boot()
+  assert.equal(f.page.title,'卧推')
+  f.receive({rev:10,session:'next',endedAt:Date.now()})
+  assert.deepEqual(f.read().queue,[done,finish])
+  f.boot()
+  assert.notEqual(f.page.title,'读取记录失败')
+  f.receive({rev:10,session:'next',endedAt:Date.now(),ack:{client:done.client,seq:done.seq,result:'ok'}})
+  assert.deepEqual(f.out.at(-1),finish)
+  // Phones that cannot add late sets answer "closed": the queue still drains and the loss is shown.
+  f.receive({rev:10,session:'next',endedAt:Date.now(),ack:{client:finish.client,seq:finish.seq,result:'closed'}})
+  assert.equal(f.read().queue.length,0)
+  assert.equal(f.read().conflict,true)
+})
+test('a finished workout still drops its own queue, and another phone data set drops all',()=>{
+  for (const params of [{rev:9,endedAt:Date.now()},{rev:1,epoch:'other',session:'next'}]) {
+    const f=fixture({peer:true})
+    f.receive()
+    f.tap('main')
+    f.receive(params)
+    assert.equal(f.read().queue.length,0)
+    assert.equal(f.read().conflict,true)
+  }
+})
 test('remote finish stays pending until the authoritative state arrives',()=>{
   const f=fixture({peer:true})
   f.receive()
