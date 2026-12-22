@@ -38,9 +38,7 @@
 
 ## 项目改名
 
-0.6.3 发布前，项目的代码名、仓库和官网都改成了 laiyingde（仓库 `fengx1e/laiyingde`，官网 `https://fengx1e.github.io/laiyingde/`）。GitHub 的网页、git 和下载地址会从旧仓库名跳转过来，但 GitHub 接口对旧名返回 301，旧官网地址也不会跳转。
+0.6.3 发布前，项目的代码名、仓库和官网都改成了 laiyingde（仓库 `fengx1e/laiyingde`，官网 `https://fengx1e.github.io/laiyingde/`），代码只认新名字。
 
-- 0.6.1 构建 33 只查旧仓库名的接口，不接受跳转，所以查不到 0.6.3，需要从官网手动覆盖安装一次。
-- 0.6.3 起检查更新先查新仓库名，查不到再查旧名，两个名字下的下载地址都认。保存的待安装记录带仓库名，没有仓库名的旧记录按旧名读取。
+- 0.6.1 构建 33 查不到 0.6.3，需要从官网手动覆盖安装一次。改名前导出的备份、分享码、WebDAV 快照和保存的同步密钥，新版都不再读取。
 - 增量补丁改名为 `LaiYingDe-Android-X.Y.Z-from-<旧包SHA256>.lyd`，文件头为 `LYD1`。
-- 改名前的名字只在读取旧数据时用到：旧备份、旧分享码、旧 AI 回复、旧 WebDAV 快照（新快照扩展名为 `.lyv`）、保存在 Keystore 的旧密钥、旧云同步路径和 Health Connect 记录编号。手机原生代码集中在 `Legacy.java`，网页集中在 `assets/legacy.js`，Sites 插件在 `worker/legacy.js` 和已执行过的 `drizzle/0000`–`0002`，本地插件在 `server/legacy.cjs`。

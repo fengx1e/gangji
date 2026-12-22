@@ -41,25 +41,15 @@ public final class DavJob extends JobService {
     }
     static JSONObject readConfig(Context c)throws Exception{
         SharedPreferences p=prefs(c);
-        String alias=DeviceKeys.readable(ALIAS,Legacy.DAV_KEY_ALIAS);
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE,DeviceKeys.secret(alias),new GCMParameterSpec(128,Base64.decode(p.getString("iv",""),Base64.NO_WRAP)));
-        JSONObject config=new JSONObject(new String(cipher.doFinal(Base64.decode(p.getString("data",""),Base64.NO_WRAP)),UTF_8));
-        if(!alias.equals(ALIAS)){
-            // Saved before the rename: seal again under the new key, then drop the old one.
-            Cipher seal=Cipher.getInstance("AES/GCM/NoPadding");
-            seal.init(Cipher.ENCRYPT_MODE,DeviceKeys.secret(ALIAS));
-            p.edit().putString("data",Base64.encodeToString(seal.doFinal(config.toString().getBytes(UTF_8)),Base64.NO_WRAP))
-                    .putString("iv",Base64.encodeToString(seal.getIV(),Base64.NO_WRAP)).commit();
-            DeviceKeys.delete(alias);
-        }
-        return config;
+        cipher.init(Cipher.DECRYPT_MODE,DeviceKeys.secret(ALIAS),new GCMParameterSpec(128,Base64.decode(p.getString("iv",""),Base64.NO_WRAP)));
+        return new JSONObject(new String(cipher.doFinal(Base64.decode(p.getString("data",""),Base64.NO_WRAP)),UTF_8));
     }
     static JSONObject transfer(Context c,JSONObject config,String filename)throws Exception{
         boolean upload=filename.isEmpty();
         long now=System.currentTimeMillis();
         String file=upload?"laiyingde-"+now+"-"+java.util.UUID.randomUUID().toString().substring(0,8)+".lyv":filename;
-        if(!file.matches("laiyingde-[0-9]+-[a-f0-9]{8}[.]lyv")&&!file.matches(Legacy.DAV_FILE))throw new IOException();
+        if(!file.matches("laiyingde-[0-9]+-[a-f0-9]{8}[.]lyv"))throw new IOException();
         String base=config.getString("url");
         if(new URL(base).getQuery()!=null)throw new IOException();
         HttpsURLConnection connection=RemoteIO.connect(base+(base.endsWith("/")?"":"/")+file,upload?"PUT":"GET");

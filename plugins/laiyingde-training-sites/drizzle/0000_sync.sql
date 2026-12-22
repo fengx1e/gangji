@@ -1,4 +1,4 @@
-CREATE TABLE gangji_state (
+CREATE TABLE laiyingde_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     owner_hash TEXT,
     key_hash TEXT,
@@ -8,9 +8,9 @@ CREATE TABLE gangji_state (
     workouts INTEGER NOT NULL DEFAULT 0
 );
 --> statement-breakpoint
-INSERT INTO gangji_state (id) VALUES (1);
+INSERT INTO laiyingde_state (id) VALUES (1);
 --> statement-breakpoint
-CREATE TABLE gangji_chunks (
+CREATE TABLE laiyingde_chunks (
     snapshot_id TEXT NOT NULL,
     part INTEGER NOT NULL,
     gzip_bytes BLOB NOT NULL,

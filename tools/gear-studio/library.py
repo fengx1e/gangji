@@ -24,10 +24,9 @@ groups = json.loads((root / "catalog.json").read_text("utf8"))
 if set(groups) != {item["key"] for item in items} or set(args.keys) - set(groups):
     raise ValueError("Check scene keys and run gallery.mjs --groups")
 
-# Stable UUIDs let users replace the local library without losing catalog associations. The seed keeps the
-# repository's name from before the rename (gangji): a new seed would give every catalog a new UUID.
+# Stable UUIDs let users replace the local library without losing catalog associations.
 cats = {
-    s: str(uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/fengx1e/gangji/gear/" + s))
+    s: str(uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/fengx1e/laiyingde/gear/" + s))
     for s in sorted(set(groups.values()))
 }
 lines = ["VERSION 1", ""] + [f"{uid}:{group}:{group}" for group, uid in cats.items()]

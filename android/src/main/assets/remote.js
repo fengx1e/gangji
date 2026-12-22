@@ -30,7 +30,7 @@ LaiyingdeTools.register(T=>{
   });
   window.strengthRemote=(kind,text)=>{
     if(kind==='answer')show('模型回复','<div style="white-space:pre-wrap;user-select:text">'+esc(text)+'</div>'+
-      note('请核对建议。可将 LAIYINGDE-JSON 计划打开为新草稿。'), '预览计划',(text.includes('LAIYINGDE-JSON')||!!window.LaiyingdeLegacy&&text.includes(window.LaiyingdeLegacy.replyStart))?()=>T.previewSuggestion(text):null);
+      note('请核对建议。可将 LAIYINGDE-JSON 计划打开为新草稿。'), '预览计划',text.includes('LAIYINGDE-JSON')?()=>T.previewSuggestion(text):null);
     else show(kind==='error'?'操作未完成':'WebDAV 备份',note(text));
   };
 });

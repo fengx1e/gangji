@@ -1,4 +1,4 @@
-CREATE TABLE gangji_changes (
+CREATE TABLE laiyingde_changes (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE,
     created_at INTEGER NOT NULL,
@@ -9,4 +9,4 @@ CREATE TABLE gangji_changes (
     settled_at INTEGER
 );
 --> statement-breakpoint
-CREATE INDEX gangji_changes_status ON gangji_changes (status, seq);
+CREATE INDEX laiyingde_changes_status ON laiyingde_changes (status, seq);

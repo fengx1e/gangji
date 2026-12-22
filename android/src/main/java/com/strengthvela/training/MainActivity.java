@@ -201,10 +201,9 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.strengthClipboard(" + JSONObject.quote(text) + "," + asked + ")", null);
     }
 
-    /** Where a plan code starts, including codes copied from versions before the rename; -1 when there is none. */
+    /** Where a plan code starts; -1 when there is none. */
     static int planAt(String text) {
-        int at = text.indexOf(PLAN_MARK);
-        return at >= 0 ? at : text.indexOf(Legacy.PLAN_MARK);
+        return text.indexOf(PLAN_MARK);
     }
 
     private void copyReview(String text) {

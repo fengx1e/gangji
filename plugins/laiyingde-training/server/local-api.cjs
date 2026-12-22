@@ -42,8 +42,8 @@ function subscription(url,load=loadBackup,post=fetch,file=path.join(os.homedir()
 }
 if(require.main===module){
   const env=process.env;
-  const legacy=require('./legacy.cjs').env,webhook=env.LAIYINGDE_WEBHOOK||env[legacy.webhook];
-  http.createServer(handler(env.LAIYINGDE_LOCAL_TOKEN||env[legacy.token])).listen(48673,'127.0.0.1');
+  const webhook=env.LAIYINGDE_WEBHOOK;
+  http.createServer(handler(env.LAIYINGDE_LOCAL_TOKEN)).listen(48673,'127.0.0.1');
   if(webhook){
     const poll=subscription(webhook);
     const check=()=>poll().catch(()=>console.error('回调失败，将于下一周期重试'));

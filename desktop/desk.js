@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), esc=v=>String(v??'').replaceAll('&','&a
 let data,plan,historyRows,exercises;
 function report(message){$('status').textContent=message;}
 function load(input,source){
-  if(input.format!=='laiyingde-backup'&&input.format!==window.LaiyingdeLegacy?.backupFormat||![1,2].includes(input.version)||!Array.isArray(input.history))throw Error('请使用来硬的 v1/v2 JSON 备份');
+  if(input.format!=='laiyingde-backup'||![1,2].includes(input.version)||!Array.isArray(input.history))throw Error('请使用来硬的 v1/v2 JSON 备份');
   data=input;
   exercises=EXERCISE_LIST.concat(data.personal?.customExercises||[]);
   LaiyingdeStats.setCustom((data.personal?.customExercises||[]).map(x=>({...x,assigned:true,

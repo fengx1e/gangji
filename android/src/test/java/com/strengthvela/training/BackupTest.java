@@ -92,9 +92,6 @@ public class BackupTest {
         assertEquals(0, restore.history().get(0).templateId);
         assertEquals(0, restore.history().get(0).restUntil);
         assertEquals(5, restore.skipped());
-        // Backups exported before the rename read the same way.
-        file.put("format", Legacy.BACKUP_FORMAT);
-        assertEquals(1, Backup.read(file, new HashSet<>(), new JSONArray()).history().size());
         assertThrows(IllegalArgumentException.class, () -> Backup.read(file.put("format", "other-backup"), new HashSet<>(), new JSONArray()));
     }
 
