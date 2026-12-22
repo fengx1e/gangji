@@ -241,7 +241,8 @@ class Sync {
 
   mutate(op, value, rowId) {
     if (!this.loaded || this.finishPending()) return
-    if (this.cache.state && this.cache.state.pausedAt) return
+    // Like the phone: a paused workout can only be ended.
+    if (op !== 'finish' && this.cache.state && this.cache.state.pausedAt) return
     if (this.cache.pending.length >= LIMIT) {
       this.queueFull = true
       this.update()
