@@ -142,6 +142,35 @@ public class WorkoutTest {
         assertFalse(state.active());
     }
 
+    @Test public void tapsArrivingAfterThePhoneSavedJoinTheFinishedWorkout() throws Exception {
+        Workout state = started();
+        int first = state.selected;
+        state.end(START + 60_000, true);
+        long rev = state.rev;
+
+        assertEquals("ok", state.applyLate(late(edit(state, "weight", first, 400, 450, START + 30_000)), START + 90_000));
+        assertEquals("ok", state.applyLate(late(edit(state, "done", first, 0, 1, START + 80_000)), START + 90_000));
+        assertEquals(450, state.find(first).optInt(1));
+        assertEquals(1, state.find(first).optInt(3));
+        assertEquals(rev + 2, state.rev);
+        // It stays finished at the same time, without a rest.
+        assertEquals(START + 60_000, state.endedAt);
+        assertFalse(state.active());
+        assertEquals(0, state.restUntil);
+
+        // A value changed on the phone wins, as it does during the workout.
+        assertEquals("conflict", state.applyLate(late(edit(state, "weight", first, 400, 500, START + 30_000)), START + 90_000));
+        JSONObject finish = late(Wire.object("epoch", state.epoch, "session", state.session, "op", "finish",
+                "value", 0, "at", START + 85_000));
+        assertEquals("a late discard never removes a saved record", "closed", state.applyLate(finish, START + 90_000));
+        Wire.put(finish, "value", 1);
+        assertEquals("ok", state.applyLate(finish, START + 90_000));
+        assertEquals("closed", state.applyLate(late(edit(state, "reps", first, 10, 8, START)).put("session", "other"), START + 90_000));
+        assertEquals(rev + 2, state.rev);
+        assertEquals(START + 60_000, state.endedAt);
+        assertEquals("closed", started().applyLate(late(edit(started(), "done", 1, 0, 1, START)), START));
+    }
+
     private static JSONObject late(JSONObject event) {
         Wire.put(event, "client", "watch-test-1");
         return event;

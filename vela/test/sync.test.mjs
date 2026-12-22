@@ -256,6 +256,38 @@ test('storage errors do not reparse the journal on each 300 ms tick', () => {
   assert.equal(attempts, 2)
 })
 
+test('a phone that saved the workout first can still collect every queued tap', () => {
+  const { sync, sent, receive } = fixture()
+  const frame = phoneFrame()
+  receive(frame)
+  const shown = frame.state.rev
+  // Out of reach: the taps stay queued.
+  sync.lastMessage = 0
+  sync.mutate('weight', 500)
+  sync.mutate('done', 1)
+  assert.equal(sync.cache.pending.length, 2)
+  // What LateSets.frame() sends: the revision the watch already has, so its queue survives.
+  const held = { ...frame, at: Date.now(), state: { ...frame.state, rev: shown, endedAt: Date.now(), moves: [] } }
+  sync.nextEventAt = 0
+  receive(held)
+  const got = []
+  while (sync.cache.pending.length) {
+    const event = sent.at(-1)
+    assert.equal(event.type, 'event')
+    got.push(event.op)
+    receive({ ...held, ack: { client: event.client, seq: event.seq, result: 'ok' } })
+    assert.ok(got.length < 5)
+  }
+  assert.deepEqual(got, ['weight', 'done'])
+  assert.deepEqual(sync.cache.rejected, [])
+  assert.equal(sync.state().endedAt, 0)
+  // The next hello reports an empty queue and brings the finished state.
+  sync.hello(false)
+  assert.equal(sent.at(-1).pending, 0)
+  receive({ ...frame, state: { ...frame.state, rev: shown + 3, endedAt: Date.now() } })
+  assert.ok(sync.state().endedAt)
+})
+
 test('a workout paused on the phone can still be saved or discarded from the watch, nothing else', () => {
   for (const save of [true, false]) {
     const {sync, sent, receive} = fixture()

@@ -253,6 +253,23 @@ final class Workout {
         return OK;
     }
 
+    /**
+     * A tap the watch made out of reach, arriving after the workout was saved. Same checks as during the workout,
+     * and it stays finished: the end time does not move and no rest starts.
+     */
+    String applyLate(JSONObject op, long now) {
+        if (endedAt == 0 || !epoch.equals(op.optString("epoch")) || !session.equals(op.optString("session"))) return CLOSED;
+        switch (op.optString("op")) {
+            case "select", "rest" -> { return OK; } // Nothing left to select or time.
+            case "finish" -> { return Wire.integer(op, "value", -1) == 1 ? OK : CLOSED; } // Never discard a saved record.
+            default -> { }
+        }
+        long ended = endedAt;
+        endedAt = 0;
+        try { return apply(op, now); }
+        finally { endedAt = ended; clearRest(); }
+    }
+
     // Only the host owns this one-step checkpoint. Reject stale revisions and never recycle row IDs.
     Workout undo(Workout previous, JSONObject command, long now) throws JSONException {
         if (previous == null || !active() || !previous.active() || pausedAt != 0 || previous.pausedAt != 0

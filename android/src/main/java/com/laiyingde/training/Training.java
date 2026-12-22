@@ -49,6 +49,7 @@ final class Training implements XiaomiLink.Listener {
     boolean serviceRunning;
     long confirmedRevision = -1;
     private int watchPending = -1;
+    private final LateSets lateSets = new LateSets();
     private String launchSession = "";
     private long launchBefore;
     private final WatchPlans.Parts watchParts = new WatchPlans.Parts();
@@ -268,6 +269,7 @@ final class Training implements XiaomiLink.Listener {
                 case "hello" -> {
                     link.received();
                     notePending(Wire.integer(frame, "pending", -1));
+                    lateSets.heard(frame, state.epoch);
                     if (state.epoch.equals(frame.optString("epoch"))) {
                         long seen = frame.optLong("seen", -1);
                         if (seen > confirmedRevision && seen <= state.rev) {
@@ -333,6 +335,9 @@ final class Training implements XiaomiLink.Listener {
         if (seq <= previous.seq()) {
             result = seq == previous.seq() ? previous.result() : "duplicate";
             log("手表重试事件 · #" + seq);
+        } else if (savedAlready(frame)) {
+            result = acceptLate(frame, client, seq);
+            if (result == null) return; // Not stored: the watch keeps the tap and tries again.
         } else {
             Workout next = WorkoutStore.copy(state);
             result = next.apply(frame, System.currentTimeMillis());
@@ -346,7 +351,38 @@ final class Training implements XiaomiLink.Listener {
             log("手表事件 · " + frame.optString("op") + " #" + seq + " · " + result
                     + (lag >= 5 ? " · 延迟 " + lag + " 秒送达" : "") + rest);
         }
-        publish(Wire.object("client", client, "seq", seq, "result", result));
+        publish(Wire.object("client", client, "seq", seq, "result", result), null, LateSets.moreAfter(frame));
+    }
+
+    private boolean savedAlready(JSONObject frame) {
+        String session = frame.optString("session");
+        return !session.isEmpty() && !(state.active() && state.session.equals(session)) && store.historyEntry(session) != null;
+    }
+
+    /** Adds a tap to the workout the phone has already saved. Null when it could not be stored. */
+    private String acceptLate(JSONObject frame, String client, long seq) {
+        Workout record = store.historyEntry(frame.optString("session"));
+        boolean current = state.session.equals(record.session);
+        long before = record.rev;
+        String result = record.applyLate(frame, System.currentTimeMillis());
+        boolean changed = record.rev != before;
+        // The watch compares revisions, so the finished state must stay newer than anything it has seen.
+        if (current) record.rev = Math.max(record.rev, state.rev);
+        try {
+            store.amend(record, current, client, new WorkoutStore.Receipt(seq, result));
+        } catch (RuntimeException error) {
+            log("训练写入失败 · " + error.getClass().getSimpleName());
+            return null;
+        }
+        if (current) state = record;
+        // Keep the link up while the rest of the queue follows.
+        if (!state.active()) finishCommitted();
+        log("手表补传 · " + frame.optString("op") + " #" + seq + " · " + result);
+        if (changed) {
+            CloudSync.changed(app);
+            notifyPage(true);
+        }
+        return result;
     }
 
     private boolean persist(Workout next, String client, WorkoutStore.Receipt receipt, boolean archive) {
@@ -375,11 +411,23 @@ final class Training implements XiaomiLink.Listener {
 
     void publish(JSONObject ack) { publish(ack, null); }
 
-    private void publish(JSONObject ack, JSONObject hello) {
+    private void publish(JSONObject ack, JSONObject hello) { publish(ack, hello, false); }
+
+    /** `more`: this acknowledges a watch event that others may follow. */
+    private void publish(JSONObject ack, JSONObject hello, boolean more) {
         if (!link.hasNode()) return;
+        boolean hold = more || hello != null && lateSets.waiting();
+        boolean unasked = ack == null && hello == null && !lateSets.clear(link.watchResponding());
+        if (hold || unasked) {
+            boolean saved = !state.active() && !state.session.isEmpty() && store.historyEntry(state.session) != null;
+            // The next hello, at most seconds after the watch page opens, brings the finished state.
+            if (saved && !hold) return;
+            hold = saved;
+        }
         long now = System.currentTimeMillis();
         AppTheme theme = currentTheme();
-        JSONObject frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now, "state", state.wire(),
+        JSONObject frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now,
+                "state", hold ? lateSets.frame(state) : state.wire(),
                 "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId,
                 "theme", theme.id, "watchTheme", theme.watchPalette(), "banter", personalData.banter());
         if (!state.active() && hello != null && hello.has("plansTag")) {
@@ -396,7 +444,11 @@ final class Training implements XiaomiLink.Listener {
         tryLaunch();
     }
 
-    @Override public void nodeChanged() { confirmedRevision = -1; triedManualLaunch = false; }
+    @Override public void nodeChanged() {
+        confirmedRevision = -1;
+        triedManualLaunch = false;
+        lateSets.forget();
+    }
 
     void tryLaunch() {
         if (reconnectResult != null && !triedManualLaunch && link.hasNode()) {
