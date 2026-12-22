@@ -37,6 +37,26 @@ public class PhoneReleaseTest {
         assertEquals("notes",r.notes);
     }
 
+    @Test public void acceptBothRepositoryNamesAroundTheRename() throws Exception {
+        String renamed = URL.replace("/fengx1e/gangji/","/fengx1e/laiyingde/");
+        JSONObject root = release();
+        root.getJSONArray("assets").getJSONObject(2).put("browser_download_url",renamed);
+        PhoneRelease r = PhoneRelease.restore(PhoneRelease.parse(root).json().toString());
+        assertEquals("fengx1e/laiyingde",r.repo);
+        assertEquals(renamed,r.url(false));
+        assertEquals("https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1.apk",r.url(true));
+        assertEquals("fengx1e/gangji",PhoneRelease.parse(release()).repo);
+        root.getJSONArray("assets").getJSONObject(2).put("browser_download_url",URL.replace("/fengx1e/gangji/","/fengx1e/other/"));
+        assertThrows(JSONException.class,()->PhoneRelease.parse(root));
+    }
+
+    @Test public void releaseSavedBeforeRenameSupportKeepsTheOldRepository() throws Exception {
+        JSONObject saved = PhoneRelease.parse(release()).json();
+        saved.remove("repo");
+        assertEquals(URL,PhoneRelease.restore(saved.toString()).url(false));
+        assertThrows(JSONException.class,()->PhoneRelease.restore(saved.put("repo","someone/else").toString()));
+    }
+
     @Test public void failClosedOnAmbiguousOrUntrustedMetadata() throws Exception {
         for (String flag : new String[]{"prerelease","draft"})
             assertThrows(JSONException.class,()->PhoneRelease.parse(release().put(flag,true)));
