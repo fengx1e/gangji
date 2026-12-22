@@ -18,7 +18,7 @@ Android 和鸿蒙使用同一套 Workout、PlanSet、Templates、StarterPlans、
 
 ## 修改后的验证
 
-在仓库根目录执行。动作总表或统计规则更新后，先运行两个生成脚本（去掉 --check）并审阅差异。核心测试仅使用合成数据。
+在仓库根目录执行。动作总表或统计规则更新后，先运行两个生成脚本（去掉 --check）并审阅差异。核心测试仅使用合成数据。`node scripts/test-all.mjs --all` 会依次运行下面全部命令和两条浏览器回归，并汇总失败项；下面保留各条命令，便于单独重跑。
 
 ~~~powershell
 node scripts/generate-starter-plans.cjs --check

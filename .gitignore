@@ -25,3 +25,4 @@ debug-logs/
 .claude/settings.local.json
 杠迹-备份-*.json
 .gangji-training.json
+__pycache__/
