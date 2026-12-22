@@ -19,8 +19,8 @@ def sample():
 
 def template():
     html = '<p>0.6.0 migration</p>'
-    for key in ["phone", "vela"]:
-        html += (f'<a data-file="{key}" href="old"></a>' * 2
+    for key in ["phone", "vela", "wrist"]:
+        html += (f'<a data-file="{key}" href="old"></a>' * (1 if key == "wrist" else 2)
                  + f'<a data-fallback="{key}" href="old"></a>'
                  + f'<code data-sha256="{key}">old</code>')
         html += (f'<span data-version="{key}">old</span>'
@@ -75,14 +75,50 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("0.6.0 migration", result)
         self.assertIn("v0.6.1/LaiYingDe-Vela-0.6.0.rpk", result)
         self.assertIn('data-version="vela">v0.6.0', result)
-        self.assertEqual(3, result.count("35 KiB"))
-        self.assertEqual(4, result.count(s.MIRROR))
-        self.assertEqual(2, result.count(s.SOURCE))
-        self.assertNotIn("Android-Watch", result)
+        self.assertEqual(4, result.count("35 KiB"))
+        self.assertEqual(5, result.count(s.MIRROR))
+        self.assertEqual(3, result.count(s.SOURCE))
+        self.assertIn('data-version="wrist">v0.5.2', result)
+        self.assertEqual(2, result.count("v0.6.1/LaiYingDe-Android-Watch-0.5.2.apk"))
+        with self.assertRaises(ValueError):
+            s.render(result.replace('data-file="wrist"', "missing"), files)
         self.assertNotIn("old", result)
         self.assertEqual(result, s.render(result, files))
         with self.assertRaises(ValueError):
             s.render(result.replace('data-size="vela"', "missing"), files)
+
+    def test_optional_wrist_preserves_previous_download_until_added(self):
+        old = s.render(template(), s.packages(sample()))
+        release = sample()
+        release["tag_name"] = "v0.6.2"
+        release["assets"][0]["name"] = "LaiYingDe-Android-0.6.2.apk"
+        wrist = release["assets"].pop(1)
+        files = s.packages(release)
+        self.assertEqual({"phone", "vela"}, set(files))
+        page = s.render(old, files)
+        self.assertIn("v0.6.2/LaiYingDe-Android-0.6.2.apk", page)
+        self.assertIn("v0.6.2/LaiYingDe-Vela-0.6.0.rpk", page)
+        self.assertEqual(old[old.index('<a data-file="wrist"'):],
+                         page[page.index('<a data-file="wrist"'):])
+        release["assets"].append(dict(wrist, name="LaiYingDe-Android-Watch-0.6.2.apk",
+                                      size=677661, digest="sha256:" + "b" * 64))
+        updated = s.render(page, s.packages(release))
+        self.assertNotIn("Android-Watch-0.5.2.apk", updated)
+        self.assertEqual(2, updated.count("v0.6.2/LaiYingDe-Android-Watch-0.6.2.apk"))
+        self.assertIn('data-version="wrist">v0.6.2', updated)
+        self.assertIn('data-size="wrist">662 KiB', updated)
+        self.assertIn('data-sha256="wrist">' + "b" * 64, updated)
+
+    def test_present_wrist_must_be_unique_and_complete(self):
+        for change in (dict(state="new"), dict(size=0), dict(digest="")):
+            release = sample()
+            release["assets"][1].update(change)
+            with self.assertRaisesRegex(ValueError, "wrist"):
+                s.packages(release)
+        release = sample()
+        release["assets"].append(dict(release["assets"][1], name="LaiYingDe-Android-Watch-0.6.1.apk"))
+        with self.assertRaisesRegex(ValueError, "wrist"):
+            s.packages(release)
 
     def test_unsafe_or_partial_releases(self):
         for field, value in [("tag_name", "../bad"), ("draft", True), ("prerelease", True)]:
@@ -96,18 +132,32 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.packages(r)
 
+    @patch.object(s, "upload")
+    @patch.object(s, "download")
+    @patch.object(s, "api")
+    def test_sync_without_wrist(self, api, download, upload):
+        release = sample()
+        release["assets"].pop(1)
+        files = s.packages(release)
+        api.return_value = dict(tag_name="v0.6.1", id="23", assets=[files["phone"]])
+        s.sync("v0.6.1", files)
+        upload.assert_called_once()
+        self.assertEqual(files["vela"], upload.call_args.args[1])
+        self.assertEqual([(files["phone"], "mirror"), (files["vela"], "source"),
+                          (files["vela"], "mirror")], [c.args[:2] for c in download.call_args_list])
+
     @patch.object(s, "api")
     @patch.object(s, "download")
     def test_resume_partial_upload(self, download, api):
         files = s.packages(sample())
         phone = files["phone"]
-        release = dict(tag_name="v0.6.1", id="23", assets=[phone])
+        release = dict(tag_name="v0.6.1", id="23", assets=[phone, files["vela"]])
         api.return_value = release
         with patch.object(s, "upload") as upload:
             s.sync("v0.6.1", files)
             upload.assert_called_once()
-            self.assertEqual(upload.call_args.args[1], files["vela"])
-            self.assertEqual(["mirror", "source", "mirror"],
+            self.assertEqual(upload.call_args.args[1], files["wrist"])
+            self.assertEqual(["mirror", "mirror", "source", "mirror"],
                              [c.args[1] for c in download.call_args_list])
             release["assets"] = [dict(phone, size=12)]
             with self.assertRaises(ValueError):
