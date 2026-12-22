@@ -219,3 +219,5 @@ em{color:inherit}.kicker{color:var(--blue);letter-spacing:0}
 @media(max-width:820px){.intro{grid-template-columns:minmax(0,1fr);gap:0}.lead{padding:40px 0 44px}h1{font-size:clamp(42px,13vw,84px)}
  .art.duo{height:330px;min-height:0}.art.duo img{width:min(210px,48%);border-width:5px;border-radius:26px}.phone-a{left:6%;top:0}.phone-b{left:50%;top:44px}
  .art.one{height:300px;min-height:0}.art.one img{width:250px}}
+
+details ol{padding-left:1.4em;list-style:decimal;margin:0 0 14px}details li{margin-top:6px}

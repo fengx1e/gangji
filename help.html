@@ -12,7 +12,7 @@
 <link rel="icon" href="assets/logo.svg">
 <link rel="preload" href="assets/fonts/lyd-sans-900.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="common.css?v=2">
-<link rel="stylesheet" href="guide.css?v=3">
+<link rel="stylesheet" href="guide.css?v=4">
 <script src="guide.js?v=2" defer></script>
 </head>
 <body id="top" class="help">
@@ -30,7 +30,7 @@
 </div>
 <main class="grid wrap">
 <aside><div class="sidehead">问题分类</div><nav class="toc" aria-label="章节导航"><a href="#android">安装手机版</a><a href="#models">搭配小米手表</a><a href="#upgrade">升级和迁移</a><a href="#data">数据与备份</a><a href="#feedback">问题反馈</a></nav></aside>
-<div class="reading"><div class="frontnote">以安卓开源版 0.6.1（构建 33）和小米 Vela 0.6.2 为准。手机版帮助里若有不同的旧说明，请以本页为准。</div>
+<div class="reading"><div class="frontnote">以安卓开源版 0.6.3 和小米 Vela 0.6.3 为准。手机版帮助里若有不同的旧说明，请以本页为准。</div>
 <section id="android">
 <div class="section-no">安装手机版</div><h2>在安卓手机上装好来硬的</h2>
 <details open><summary>怎么在安卓手机上安装？</summary><p>到<a href="./#get">下载区</a>点「下载 APK」，等待下载完成，在文件管理器的「下载」目录中打开 APK，按系统提示安装。安装包内含离线动作演示，建议连接 Wi-Fi 下载。需要 Android 8.0 及以上。</p></details>
@@ -39,15 +39,16 @@
 </section>
 <section id="models">
 <div class="section-no">搭配小米手表</div><h2>哪些手表能用，怎么连</h2>
-<details open><summary>哪些小米设备能用？</summary><p>国行 Vela 通用包适配小米 Watch S3、S4、S5，Redmi Watch 6 和小米手环 9、9 Pro、10，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。不适用于 Wear OS、安卓手表 APK 或非国行系统。</p><p>此前已在国行 Watch S4 上验证过，手表 0.6.2 的真机安装和重连仍待验证。</p></details>
+<details open><summary>哪些小米设备能用？</summary><p>国行 Vela 通用包适配小米 Watch S3、S4、S5，Redmi Watch 6 和小米手环 9、9 Pro、10，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。不适用于 Wear OS、安卓手表 APK 或非国行系统。</p><p>此前已在国行 Watch S4 上验证过，手表 0.6.3 的逐款真机安装和重连仍待验证。</p></details>
 <details><summary>怎么装手表版？</summary><p>先安装安卓手机版，保留小米运动健康里的配对。再用表盘自定义工具的「工具 → 蓝牙一键安装」，选择下载好的 RPK。装好后在手机端「我的 → 关于来硬的」里点「手表授权」。</p><p><a href="install.html">查看完整的手表安装教程，从获取 AuthKey 到手表授权 →</a></p></details>
-<details><summary>手表能单独开练吗？中途断连怎么办？</summary><p>从手表 0.6.2 起，训练由手机发起和保存。手表可以记组、改重量和次数、看总览、调整休息时间，也可以请求结束训练。安卓手机 0.6.1 的帮助里提到的模板缓存和独立训练仅适用于旧版手表。</p><p>训练中短时断连，手表会暂存当前训练的操作，重连后自动补传。请在手机上确认记录已更新。</p></details>
+<details><summary>手表能单独开练吗？中途断连怎么办？</summary><p>从手表 0.6.2 起，训练由手机发起和保存。手表可以记组、改重量和次数、看总览、调整休息时间，也可以请求结束训练。</p><p>训练中短时断连，手表会暂存当前训练的操作，重连后自动补传。请在手机上确认记录已更新。</p></details>
 </section>
 <section id="upgrade">
 <div class="section-no">升级和迁移</div><h2>升级前，先保住旧记录</h2>
-<details open><summary>升级手表版前要做什么？</summary><p>结束旧版独立训练，保持两端应用打开。等「待回传」消失并核对手机历史后，再覆盖安装。请勿卸载或清除数据，保留原配对和应用数据。新版无法续练旧版独立训练。</p><p><a href="https://github.com/fengx1e/laiyingde/blob/209e471c80c55fa662e478f5e61bbea7437cd7d2/docs/vela-offline.md">查看手表升级说明 ↗</a></p></details>
-<details><summary>手机从 0.6.0 以前的版本升级，要注意什么？</summary><p>动作编号已变更，旧记录和计划不会自动转换。请先导出完整备份，保留原件，按<a href="https://github.com/fengx1e/laiyingde/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。</p></details>
-<details><summary>应用内能直接更新吗？</summary><p>安卓开源版 0.6.1 构建 33 起，可在「我的 → 检查更新」管理检查。有匹配补丁时可选增量更新，否则下载完整包。更早的构建需先手动覆盖安装一次。</p></details>
+<details open><summary>从 0.6.1 或更早的版本升级到 0.6.3，怎么把记录搬过来？</summary><p>0.6.3 换了应用包名，会装成一个新应用，不会覆盖旧版，旧记录也不会自动过来。先别卸载旧版。</p><ol><li>在旧版「我的 → 关于来硬的 → 数据备份」导出备份，照片墙和自定义演示媒体另外保存。</li><li>复制一份备份，用文本编辑器打开副本，把开头 <code>"format"</code> 后面的值改成 <code>"laiyingde-backup"</code>，其他内容不动。</li><li>安装新版，在同样的位置导入改好的副本。</li><li>核对训练、计划和身体记录都在，再卸载旧版。</li></ol><p>通知、桌面小组件、WebDAV 和 ChatGPT 同步要在新版里重新设置。</p></details>
+<details open><summary>手表版要怎么换？</summary><p>手机和手表要一起换。升级前，保持旧版的手机和手表应用都打开，结束训练，等「待回传」消失并核对手机历史。然后手机和手表都装新版，只换一端连不上。装好后要在新版手机里重新授权手表。</p></details>
+<details><summary>从 0.6.0 以前的版本升级，还要注意什么？</summary><p>动作编号也变了，旧记录和计划不会自动转换。导出备份后，先按<a href="https://github.com/fengx1e/laiyingde/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换动作编号，再改 <code>"format"</code> 并导入。请一直留着原件。</p></details>
+<details><summary>应用内能直接更新吗？</summary><p>0.6.3 起可以，在「我的 → 检查更新」管理检查。有匹配补丁时可选增量更新，否则下载完整包。0.6.1 及更早的版本检查不到 0.6.3，要从官网下载完整包，按上面的步骤换一次。</p></details>
 </section>
 <section id="data">
 <div class="section-no">数据与备份</div><h2>记录存在哪，怎么带走</h2>
