@@ -16,9 +16,9 @@ function validate(raw) {
       !Number.isSafeInteger(data.seq) || !Array.isArray(data.queue) || data.queue.length > LIMIT ||
       !Array.isArray(data.retired) || !Number.isFinite(data.offset)) throw Error('cache')
   if (data.phone && !readState({v:VERSION, type:'state', at:0, state:data.phone})) throw Error('record')
-  if (data.queue.some(q=>!q || !active(data.phone) || q.type!=='event' || q.client!==data.client ||
-        !Number.isSafeInteger(q.seq) || q.seq>data.seq || q.session!==data.phone.session ||
-        q.epoch!==data.phone.epoch || q.v!==VERSION)) throw Error('queue')
+  if (data.queue.some(q=>!q || !data.phone || q.type!=='event' || q.client!==data.client ||
+        !Number.isSafeInteger(q.seq) || q.seq>data.seq || typeof q.session!=='string' ||
+        (q.session===data.phone.session && !active(data.phone)) || q.epoch!==data.phone.epoch || q.v!==VERSION)) throw Error('queue')
   return data
 }
 
@@ -59,6 +59,8 @@ export default function createWatch(raw, save, transmit, render) {
     if (!projected) projected = preview(data.phone, data.queue)
     return projected
   }
+  // Taps of an earlier workout may still be queued, so match the session.
+  function finishing(state) { return !!state && data.queue.some(q=>q.op==='finish' && q.session===state.session) }
   function show() {
     const remote = mode === 'phone'
     const s = view()
@@ -92,7 +94,7 @@ export default function createWatch(raw, save, transmit, render) {
       page=panel(status,discard?'放弃训练？':'完成训练？',summary(s),'','','','确认','返回',discard?p.danger:p.accent)
       page.kind='confirm'
       page.detail=discard?'本次训练不计入历史':'保存到手机 · '+summary(s)
-    } else if (remote && data.queue.some(q=>q.op==='finish')) {
+    } else if (remote && finishing(s)) {
       page = panel(status,'等待手机确认','···','','已暂存','','重试','')
     } else if (!active(s)) {
       page = panel(status,s && s.endedAt?'训练已结束':'手机联动','来硬的','','在手机开始训练','','重新连接','返回')
@@ -189,8 +191,10 @@ export default function createWatch(raw, save, transmit, render) {
     }
     if (changed) {
       if (!head && prior && prior.session!==state.session) next.conflict=false
-      const keep=next.queue.filter(q=>active(state)&&q.session===state.session&&q.epoch===state.epoch)
-      if (keep.length!==next.queue.length) next.conflict=true
+      // Like the Vela watch: the phone decides on taps of an earlier workout, so keep them until it answers.
+      const keep=next.queue.filter(q=>q.epoch===state.epoch&&(active(state)||q.session!==state.session))
+      // A heartbeat can show the finished workout before the finish itself is answered. That is not a loss.
+      if (next.queue.some(q=>keep.indexOf(q)<0 && (q.op!=='finish' || q.epoch!==state.epoch))) next.conflict=true
       next.queue=keep
       next.phone=state
     }
@@ -303,7 +307,7 @@ export default function createWatch(raw, save, transmit, render) {
     } else if (menu==='discard'||menu==='finish') {
       if(main)return change('finish',menu==='finish'?1:0)
       if(foot){ menu='wheel';focus=0 }
-    } else if (mode==='phone' && (!active(s)||data.queue.some(q=>q.op==='finish'))) {
+    } else if (mode==='phone' && (!active(s)||finishing(s))) {
       if (foot && !data.queue.length) { mode='home';index=0 }
       else {nextPing=0;retry=0}
     } else if (menu==='overview') {
