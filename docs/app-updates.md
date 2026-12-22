@@ -33,3 +33,11 @@
 3. 对两个渠道各运行 `:android:testDebugUnitTest :android:lintRelease :android:assembleRelease`，分别验签并用 aapt 核对权限。仅开源版可声明 REQUEST_INSTALL_PACKAGES。
 4. 使用鸿蒙预览构建步骤准备页面后，运行 `node harmony/test/updates.cjs`。测试模拟原生状态和更高版本，不触发真实下载或安装。
 5. 真机用两个不同版本码的同签名测试包复核计费网络、断网重试、切出恢复进度、安装来源授权、系统安装确认、数据保留与升级后清理。训练期间和应用在后台时不得自动启动安装器。
+
+## 仓库改名（计划改为 fengx1e/laiyingde）
+
+0.6.1 构建 33 只查 `fengx1e/gangji` 的 GitHub 接口，不接受跳转，也只认这个名字下的下载地址。仓库改名后，GitHub 接口对旧名返回 301，这些版本会查不到更新，需要从官网手动覆盖安装一次。
+
+从下一个版本起，检查更新先查 `fengx1e/laiyingde`，查不到再查 `fengx1e/gangji`，两个名字下的下载地址都认。改名前新名字返回 404，会自动回落到旧名。保存的待安装记录会带上仓库名，旧记录按 `fengx1e/gangji` 读取。
+
+改名顺序：先发布含这项改动的版本，等多数用户升级后再改名。改名当天同时更新 `sync-downloads.yml` 的仓库判断、`scripts/sync_release.py` 的仓库和官网地址、官网的分享图和二维码，以及 README 和反馈链接。`/gangji/v1` 同步路径、备份文件名、插件名和器械图鉴的编号种子都保持不变。
