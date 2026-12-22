@@ -20,7 +20,8 @@ MIRROR = "https://cnb.cool/laiyingde/downloads/-/releases/download"
 SITE = "https://fengx1e.github.io/laiyingde/"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 PACKAGES = {"phone": rf"LaiYingDe-Android-({VERSION})\.apk",
-            "vela": rf"LaiYingDe-Vela-({VERSION})\.rpk"}
+            "vela": rf"LaiYingDe-Vela-({VERSION})\.rpk",
+            "wrist": rf"LaiYingDe-Android-Watch-({VERSION})\.apk"}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -64,6 +65,9 @@ def packages(release):
     result = {}
     for key, pattern in dict(PACKAGES, phone=phone_pattern(release)).items():
         matches = [(a, m) for a in release["assets"] if (m := re.fullmatch(pattern, a["name"]))]
+        # Omit wrist entirely to preserve its last verified links and metadata on the site.
+        if key == "wrist" and not matches:
+            continue
         if len(matches) != 1:
             raise ValueError(f"Expected exactly one {key} package, got {len(matches)}")
         asset, match = matches[0]
@@ -110,7 +114,7 @@ def render(html, files):
         replace(fr'(data-version="{device}">)[^<]*', "v" + f["version"], count)
         replace(fr'(data-size="{device}">)[^<]*', label, count)
         replace(fr'(data-sha256="{device}">)[^<]*', f["sha256"], 1)
-        replace(fr'(data-file="{device}" href=")[^"]*', f["mirror"], 2)
+        replace(fr'(data-file="{device}" href=")[^"]*', f["mirror"], 1 if device == "wrist" else 2)
         replace(fr'(data-fallback="{device}" href=")[^"]*', f["source"], 1)
     return html
 
@@ -143,8 +147,9 @@ def cnb_release(tag, files):
         if exc.code != 404:
             raise
         hashes = "\n".join(f"{f['sha256']}  {f['name']}" for f in files.values())
+        platforms = "安卓手机、小米手表与安卓智能表" if "wrist" in files else "安卓手机与小米手表"
         release = api(CNB, dict(tag_name=tag, target_commitish="main", make_latest="true",
-                                name=f"来硬的 {tag} · 安卓手机与小米手表",
+                                name=f"来硬的 {tag} · {platforms}",
                                 body=f"[安装指南]({SITE}) · [版本说明]({SOURCE}/tag/{tag})\n\n"
                                      f"SHA-256\n\n~~~\n{hashes}\n~~~"))
     if release["tag_name"] != tag or release.get("draft") or release.get("prerelease"):
@@ -212,7 +217,7 @@ def run():
             dict(branch="gh-pages", sha=page["sha"], message=f"Publish verified downloads for {tag}",
                  content=base64.b64encode(new).decode()), "PUT")
     elif os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and live_matches(new):
-        print("Verified both downloads and the deployed page")
+        print("Verified release downloads and the deployed page")
         return
     # A GITHUB_TOKEN push alone will not trigger the branch-based Pages build.
     api(GH + "/pages/builds", method="POST")
