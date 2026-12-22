@@ -166,7 +166,7 @@ h1{font-size:clamp(56px,min(10.4vw,19vh),184px);line-height:1.02;letter-spacing:
 .get{background:var(--ink);color:#fff}.get:hover{background:var(--blue)}#vela:target{box-shadow:0 0 0 4px var(--ink)}
 .fold{margin-top:34px}details{border-top:1.5px solid var(--ink);padding:20px 0;scroll-margin-top:90px}details:last-child{border-bottom:1.5px solid var(--ink)}
 summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary:after{content:"+";font:400 26px/1 var(--display)}details[open] summary:after{content:"−"}
-details p{max-width:52em;margin-top:14px;font-size:16px}code{display:block;overflow-wrap:anywhere;font-size:14px}
+details p,details ol{max-width:52em;margin-top:14px;font-size:16px}details ol{padding-left:1.4em;list-style:decimal}details li{margin-top:6px}details li code,#upgrade code{display:inline}code{display:block;overflow-wrap:anywhere;font-size:14px}
 .site-footer .calm-toggle{color:inherit}.site-footer .calm-toggle:hover{color:var(--blue)}
 dialog{border:0;border-radius:28px;padding:34px;text-align:center;color:var(--ink);max-width:calc(100vw - 32px)}dialog::backdrop{background:#15161bcc}dialog img{display:inline-block}dialog .copy-url{text-decoration:underline;text-underline-offset:4px}
 .close{position:absolute;top:8px;right:16px;font-size:28px;line-height:1;padding:6px;z-index:2}

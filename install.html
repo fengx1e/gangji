@@ -12,7 +12,7 @@
 <link rel="icon" href="assets/logo.svg">
 <link rel="preload" href="assets/fonts/lyd-sans-900.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="common.css?v=2">
-<link rel="stylesheet" href="guide.css?v=3">
+<link rel="stylesheet" href="guide.css?v=4">
 <script src="guide.js?v=2" defer></script>
 </head>
 <body id="top" class="install">
@@ -36,7 +36,7 @@
 <div class="section-no">安装前</div>
 <h2>先确认设备和安装包</h2>
 <p>准备一部安卓手机和一块已绑定「小米运动健康」的国行 Vela 手表或手环。打开手机蓝牙，先在小米运动健康的「设备」页确认当前设备在线，手动同步一次。</p>
-<div class="warning"><b>从旧版手表升级？先把训练存回手机。</b>结束旧版的独立训练，保持两端应用打开，等「待回传」消失并核对手机历史。请直接覆盖安装，保留原配对和应用数据。手表 0.6.2 无法续练旧版独立训练。<a href="https://github.com/fengx1e/laiyingde/blob/209e471c80c55fa662e478f5e61bbea7437cd7d2/docs/vela-offline.md">查看升级说明 ↗</a></div>
+<div class="warning"><b>手表上装过 0.6.2 或更早的版本？手机和手表要一起换。</b>0.6.3 换了应用包名，会装成一个新应用，旧版手机和新版手表连不上。先在旧版结束训练，等「待回传」消失并核对手机历史，再装新版。手机上的旧记录要导出后搬过来。<a href="help.html#upgrade">看升级步骤</a></div>
 <div class="files">
 <div><strong>安卓手机端</strong><p>先在手机上安装 APK。</p><a class="get" data-package="phone" href="./#get">前往下载 APK</a></div>
 <div><strong>小米手表和手环</strong><p>把通用 RPK 存进手机的「下载」文件夹，保留 .rpk 后缀。</p><a class="get" data-package="vela" href="./#vela">前往下载 RPK</a></div>
@@ -44,7 +44,7 @@
 <p>另需在安卓手机上安装第三方应用 <a href="https://www.bandbbs.cn/threads/9797/">表盘自定义工具 ↗</a>。打开底部「探索」，在右上角切换到实际型号，核对尺寸和版本。按提示允许蓝牙或附近设备权限。工具的账号、试用和广告规则以当前版本为准。</p>
 <details><summary>我的型号能用这个 RPK 吗？</summary>
 <p>本项目为小米 Watch S3、S4、S5、Redmi Watch 6、小米手环 9、9 Pro、10 做了屏幕适配，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。本教程不适用于 Wear OS、安卓手表 APK 或非国行系统。</p>
-<p>此前在国行 Watch S4 上验证过。手表 0.6.2 尚未完成逐款真机安装和重连验证，尤其是 S5 系列，请先核对具体固件的快应用兼容性。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">查看工具兼容提示 ↗</a></p></details>
+<p>此前在国行 Watch S4 上验证过。手表 0.6.3 尚未完成逐款真机安装和重连验证，尤其是 S5 系列，请先核对具体固件的快应用兼容性。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">查看工具兼容提示 ↗</a></p></details>
 </section>
 <section id="key">
 <div class="section-no">首次连接</div>
@@ -97,14 +97,14 @@
 <li>在手表应用列表打开「来硬的」。看见「请在手机开始训练」就可以回到手机选择计划，或开始空白训练并添加动作。</li>
 <li>对照手机和手表上显示的动作与组数。完成一组后，点手表的「完成」，确认手机上同一组打勾、休息开始倒计时。</li>
 </ol></div><figure><button class="shot" data-zoom><img loading="lazy" src="assets/guide/profile.webp" alt="手机端「我的」页面，底部有「关于来硬的」入口" width="780" height="1688"></button><figcaption>从「我的」进入「关于来硬的」</figcaption></figure></div>
-<div class="tip"><img src="assets/timer.webp" alt="手表显示休息倒计时" width="110" height="107" loading="lazy"><div><b>记组和倒计时都同步，就连好了。</b>手表 0.6.2 跟随手机训练，短时断连会暂存操作，重连后再补传。训练最终保存在手机上。</div></div>
+<div class="tip"><img src="assets/timer.webp" alt="手表显示休息倒计时" width="110" height="107" loading="lazy"><div><b>记组和倒计时都同步，就连好了。</b>手表跟随手机训练，短时断连会暂存操作，重连后再补传。训练最终保存在手机上。</div></div>
 </section>
 <section id="trouble">
 <div class="section-no">常见问题</div><h2>卡在哪一步？</h2>
 <details><summary>下载后只看到 APK，或者手表安装文件打不开</summary><p>APK 装在安卓手机。请另点「下载手表版」获取 .rpk，回到表盘自定义工具中选择本地文件。若微信内无法下载，请用手机浏览器打开本页。</p></details>
 <details><summary>连接提示 Key 错误</summary><p>核对工具中的型号和设备标识。重新配对后，旧 Key 可能失效。请用当前绑定重新同步，再按<a href="#key">首次连接</a>的步骤读取。请勿将日志或密钥发给客服。</p></details>
 <details><summary>提示预安装失败，或表里找不到应用</summary><p>先确认设备是受支持的国行 Vela 型号，文件下载完整，手表空间和快应用名额足够。可以在表盘自定义工具的「工具 → 快应用管理」查看已装应用。不要为重试卸载仍有待回传训练的旧版「来硬的」。</p></details>
-<details><summary>已装好，为什么手表上不能选计划？</summary><p>从手表 0.6.2 起，手表不再缓存模板或发起独立训练。手机 0.6.1 中若仍有旧版说明，请以本页为准。在手机上选计划并开始，手表会显示当前训练。</p></details>
+<details><summary>已装好，为什么手表上不能选计划？</summary><p>从手表 0.6.2 起，手表不再缓存模板或发起独立训练。在手机上选计划并开始，手表会显示当前训练。</p></details>
 <details><summary>手机开练后，手表仍然在等待</summary><p>先退出安装工具，确认小米运动健康在线，再到「关于来硬的」重新授权。保持两端打开，点手机训练页顶部的手表图标重连。若切到后台后才断开，可检查系统对来硬的和小米运动健康的后台运行限制。</p></details>
 <p>安装以外的问题，比如适配型号、升级迁移和数据备份，见<a href="help.html">常见问题</a>。</p>
 <details><summary>还有问题，怎么反馈？</summary><p>在手机端「我的 → 关于来硬的 → 帮助与反馈」提交机型、系统和工具版本、卡住的步骤与报错原文。提交前遮住账号、设备标识、二维码和密钥，不要附完整日志。</p></details>
