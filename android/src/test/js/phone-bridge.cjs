@@ -17,12 +17,12 @@ const { resolve } = require('node:path');
     await page.goto(pathToFileURL(resolve(__dirname,'../../main/assets/phone.html')).href);
     await page.evaluate(() => {
       const now = Date.now();
-      const group = {key:'barbell-bench-press', name:'杠铃卧推', sets:[[1,600,8,0],[2,600,8,0]]};
+      const group = {key:'lyd_0060', name:'杠铃卧推', sets:[[1,600,8,0],[2,600,8,0]]};
       window.sample = {epoch:'boot',session:'current',rev:2,name:'推日',startedAt:now,endedAt:0,
         selected:1,restSeconds:90,restUntil:0,moves:[group],marks:{},kept:[],notes:{}};
       const history = Array.from({length:2000},(_,i) => ({ ...sample, session:'old-'+i,
         startedAt:now-(i+1)*86400000,endedAt:now-(i+1)*86400000+3000000,
-        moves:[{...group,key:'ex_0025',sets:[[1,600,8,1]]}]}));
+        moves:[{...group,key:'lyd_0060',sets:[[1,600,8,1]]}]}));
       window.reads = 0;
       const build = LaiyingdeStats.comparisonBase;
       LaiyingdeStats.comparisonBase = (...args) => { window.reads++; return build(...args); };

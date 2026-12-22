@@ -131,7 +131,7 @@ const { resolve } = require('node:path');
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.evaluate(() => {
       const moves = [
-        {key:'dumbbell-bench-press',name:'哑铃卧推',sets:[[1,100,8,0]]},
+        {key:'lyd_0038',name:'哑铃卧推',sets:[[1,100,8,0]]},
         {key:'timeTest',name:'计时',log:'time',sets:[[2,0,45,0]]},
         {key:'distTest',name:'距离',log:'distance_time',sets:[[3,0,60,0]]}
       ];

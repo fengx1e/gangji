@@ -67,7 +67,7 @@ $('export').onclick=()=>{try{encode();}catch(e){report(e.message);}};
 $('download').onclick=()=>{try{download('LaiYingDe-Plan.txt',encode());}catch(e){report(e.message);}};
 $('csv').onclick=()=>download('LaiYingDe.csv',LaiyingdeCsv.write(historyRows));
 $('sample').onclick=()=>{
-  const moves=['barbell-bench-press','barbell-bent-over-row-overhand','barbell-squat'].map((key,i)=>({key,name:EXERCISE_LIST.find(x=>x.k===key).n,sets:[[0,400+i*50,8,0],[0,400+i*50,8,0]]}));
+  const moves=['lyd_0060','lyd_0149','lyd_0569'].map((key,i)=>({key,name:EXERCISE_LIST.find(x=>x.k===key).n,sets:[[0,400+i*50,8,0],[0,400+i*50,8,0]]}));
   const history=[1,3,7,11,14,19,24,27].map((n,i)=>{const endedAt=Date.now()-n*86400000;return {name:'力量训练',session:'demo'+i,startedAt:endedAt-3000000,endedAt,moves:moves.slice(0,3-i%3).map((m,k)=>({...m,sets:m.sets.map(([_,kg,r],j)=>[1+2*k+j,kg,r,1])}))};});
   load({format:'laiyingde-backup',version:2,templates:[{name:'全身力量',restSeconds:90,moves}],personal:{},history},'模拟训练');
 };
