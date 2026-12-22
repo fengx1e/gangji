@@ -22,7 +22,7 @@ if (!$sdkRoot) { $sdkRoot = $env:ANDROID_SDK_ROOT }
 if (!$sdkRoot) { $sdkRoot = "$env:LOCALAPPDATA/Android/Sdk" }
 $signer = Join-Path $sdkRoot 'build-tools/36.0.0/apksigner.bat'
 $apkFolder = "$project/android/build/outputs/apk/release"
-$apkMetadata = Get-Content -Raw -LiteralPath "$apkFolder/output-metadata.json" | ConvertFrom-Json
+$apkMetadata = Get-Content -Raw -Encoding UTF8 -LiteralPath "$apkFolder/output-metadata.json" | ConvertFrom-Json
 $apkVersion = $apkMetadata.elements[0].versionName
 $apk = Join-Path $apkFolder $apkMetadata.elements[0].outputFile
 $apkInfo = & $signer verify --print-certs $apk
@@ -35,7 +35,7 @@ $fingerprint = $apkMatch.Groups[1].Value.ToLowerInvariant()
 & $NodeExe "$PSScriptRoot/build-watch.mjs" --expect $fingerprint
 if ($LASTEXITCODE) { throw 'The watch build failed or an RPK signer does not match the APK.' }
 
-$manifest = Get-Content -Raw -LiteralPath "$project/vela/src/manifest.json" | ConvertFrom-Json
+$manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath "$project/vela/src/manifest.json" | ConvertFrom-Json
 $version = $manifest.versionName
 $out = Join-Path $project 'deliverables'
 New-Item -ItemType Directory -Force $out | Out-Null
