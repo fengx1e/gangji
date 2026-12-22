@@ -191,8 +191,11 @@ final class Workout {
 
     String apply(JSONObject op, long now) {
         if (!active() || !epoch.equals(op.optString("epoch")) || !session.equals(op.optString("session"))) return CLOSED;
-        if(pausedAt>0 && !"finish".equals(op.optString("op"))) return CONFLICT;
         String type = op.optString("op");
+        // A watch that knows about the pause queues nothing but "finish". Any other watch event was recorded
+        // out of reach, so keep the set. The phone's own edits, and rest changes, still wait for resume.
+        boolean late = !op.optString("client").isEmpty() && !type.equals("rest");
+        if (pausedAt > 0 && !type.equals("finish") && !late) return CONFLICT;
         int value = Wire.integer(op, "value", Integer.MIN_VALUE);
         if (type.equals("finish")) {
             if (value != 0 && value != 1) return INVALID;
@@ -236,7 +239,7 @@ final class Workout {
                 if (restSet == 0 || completed >= restStarted) {
                     selected = nextIncomplete(id);
                     long deadline = completed + SessionTools.rest(this, id, group) * 1000L;
-                    if (deadline > now && shouldRest(id, selected, group)) {
+                    if (pausedAt == 0 && deadline > now && shouldRest(id, selected, group)) {
                         restSet = id; restUntil = deadline; restStarted = completed;
                         restToken = op.optLong("completionToken", rev + 1);
                     } else clearRest();
