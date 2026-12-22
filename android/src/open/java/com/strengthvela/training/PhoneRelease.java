@@ -14,10 +14,9 @@ import javax.net.ssl.HttpsURLConnection;
 /** Only stable phone releases from the project. Download URLs are derived, never supplied by the page. */
 final class PhoneRelease {
     static final String PAGE = "https://github.com/fengx1e/laiyingde/releases/latest";
-    /** The current repository name first, then its name before the rename. Only these two can supply releases. */
-    static final String[] REPOS = {"fengx1e/laiyingde", Legacy.REPOSITORY};
+    private static final String REPO = "fengx1e/laiyingde";
     private static final String VERSION = "(?:0|[1-9][0-9]{0,7})";
-    final String version, sha256, notes, repo;
+    final String version, sha256, notes;
     final long size;
     final String baseHash, patchHash;
     final long patchSize;
@@ -28,7 +27,6 @@ final class PhoneRelease {
         if (!base.matches("[0-9a-f]{64}") || !patch.matches("[0-9a-f]{64}") ||
                 bytes <= 0 || bytes >= full.size) throw new JSONException("Invalid patch");
         version = full.version;
-        repo = full.repo;
         sha256 = full.sha256;
         notes = full.notes;
         size = full.size;
@@ -37,10 +35,9 @@ final class PhoneRelease {
         patchSize = bytes;
     }
 
-    private PhoneRelease(String repo, String version, String hash, long size, String notes) throws JSONException {
-        if (!known(repo) || !valid(version) || !hash.matches("[0-9a-f]{64}") || size <= 0 || size > 2L * 1024 * 1024 * 1024)
+    private PhoneRelease(String version, String hash, long size, String notes) throws JSONException {
+        if (!valid(version) || !hash.matches("[0-9a-f]{64}") || size <= 0 || size > 2L * 1024 * 1024 * 1024)
             throw new JSONException("Invalid phone release");
-        this.repo = repo;
         this.version = version;
         this.sha256 = hash;
         this.size = size;
@@ -48,11 +45,6 @@ final class PhoneRelease {
         patchSize = 0;
         String text = notes.replaceAll("[\\p{Cntrl}&&[^\n]]", "").trim();
         this.notes = text.length() > 800 ? text.substring(0, 800) + "…" : text;
-    }
-
-    private static boolean known(String repo) {
-        for (String r : REPOS) if (r.equals(repo)) return true;
-        return false;
     }
 
     private static boolean valid(String v) { return v.matches(VERSION + "\\." + VERSION + "\\." + VERSION); }
@@ -70,19 +62,18 @@ final class PhoneRelease {
     String url(boolean alternate) { return url(alternate,false); }
 
     String url(boolean alternate, boolean delta) {
-        String root = alternate ? "https://cnb.cool/laiyingde/downloads/-/" : "https://github.com/" + repo + "/";
+        String root = alternate ? "https://cnb.cool/laiyingde/downloads/-/" : "https://github.com/" + REPO + "/";
         return root + "releases/download/v" + version + "/LaiYingDe-Android-" + version + (delta ? "-from-" + baseHash + ".lyd" : ".apk");
     }
 
     JSONObject json() {
-        return Wire.object("repo",repo, "version",version, "hash",sha256, "size",size, "notes",notes,
+        return Wire.object("version",version, "hash",sha256, "size",size, "notes",notes,
                 "base",baseHash, "patch",patchHash, "patchSize",patchSize);
     }
 
     static PhoneRelease restore(String json) throws JSONException {
         JSONObject r = new JSONObject(json);
-        // Releases saved before the rename support have no repo and always came from the old repository.
-        PhoneRelease full = new PhoneRelease(r.optString("repo", REPOS[1]), r.getString("version"), r.getString("hash"), r.getLong("size"),
+        PhoneRelease full = new PhoneRelease(r.getString("version"), r.getString("hash"), r.getLong("size"),
                 r.getString("notes"));
         return r.optLong("patchSize",0) == 0 ? full : new PhoneRelease(full,
                 r.getString("base"), r.getString("patch"), r.getLong("patchSize"));
@@ -99,11 +90,9 @@ final class PhoneRelease {
             if (!("LaiYingDe-Android-" + version + ".apk").equals(file.optString("name"))) continue;
             String digest = file.optString("digest");
             if (!"uploaded".equals(file.optString("state")) || !digest.startsWith("sha256:")) break;
-            for (String repo : REPOS) {
-                PhoneRelease result = new PhoneRelease(repo, version, digest.substring(7), file.getLong("size"),
-                        release.optString("body",""));
-                if (result.url(false).equals(file.optString("browser_download_url"))) return result;
-            }
+            PhoneRelease result = new PhoneRelease(version, digest.substring(7), file.getLong("size"),
+                    release.optString("body",""));
+            if (result.url(false).equals(file.optString("browser_download_url"))) return result;
             break;
         }
         throw new JSONException("No verified phone asset");
@@ -130,18 +119,8 @@ final class PhoneRelease {
         return full;
     }
 
-    /** Ask the current name first. The old name answers 301 since the rename and is kept only as a fallback. */
     static PhoneRelease latest(String installed, File base) throws IOException, JSONException {
-        IOException failure = null;
-        for (String repo : REPOS) {
-            try { return latest(repo, installed, base); }
-            catch (IOException e) { failure = e; }
-        }
-        throw failure;
-    }
-
-    private static PhoneRelease latest(String repo, String installed, File base) throws IOException, JSONException {
-        HttpsURLConnection conn = (HttpsURLConnection) new URL("https://api.github.com/repos/" + repo + "/releases/latest").openConnection();
+        HttpsURLConnection conn = (HttpsURLConnection) new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
         conn.setInstanceFollowRedirects(false);
         conn.setConnectTimeout(9000);
         conn.setReadTimeout(12000);

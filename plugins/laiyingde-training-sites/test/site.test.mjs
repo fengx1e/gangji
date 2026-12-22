@@ -9,7 +9,7 @@ import worker from '../dist/server/index.js';
 const origin = 'https://laiyingde.example';
 const siteOwner = 'synthetic-owner';
 const now = Date.parse('2026-01-01T12:00:00+08:00');
-const migration = ['0000_sync.sql', '0001_changes.sql', '0002_delivery.sql', '0003_rename.sql']
+const migration = ['0000_sync.sql', '0001_changes.sql', '0002_delivery.sql']
   .map(name => readFileSync(new URL('../drizzle/' + name, import.meta.url), 'utf8')).join('\n');
 const overview = 'get_overview';
 
@@ -274,22 +274,6 @@ test('write tools queue phone-format changes that the phone pulls and settles', 
   assert.deepEqual(all.at(-1).status, 'applied');
   assert.deepEqual(all.at(-2), { ...all.at(-2), status: 'failed', message: '找不到这次训练' });
   assert.equal((await tool(env, overview)).pendingChanges, 6);
-});
-
-test('phones from before the rename still sync over the old paths, header and backup format', async t => {
-  const env = database(t);
-  t.mock.method(Date, 'now', () => now);
-  const key = await issue(env);
-  const { legacy } = await import('../worker/legacy.js');
-  const backup = { ...sample, format: legacy.backupFormat };
-  const response = await request(env, legacy.syncPrefix + 'backup', { method: 'PUT', body: gzipSync(JSON.stringify(backup)), headers: {
-    Authorization: 'Bearer ' + key, 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip',
-    [legacy.exportHeader]: String(backup.exportedAt),
-  } });
-  assert.deepEqual(await response.json(), { ok: true, exportedAt: backup.exportedAt, workouts: 1 });
-  const status = await request(env, legacy.syncPrefix + 'status', { headers: { Authorization: 'Bearer ' + key } });
-  assert.equal((await status.json()).workouts, 1);
-  assert.equal((await request(env, legacy.syncPrefix + 'other')).status, 404);
 });
 
 test('invalid keys receive JSON 401 and signed-in browsers cannot bypass the upload boundary', async t => {
@@ -792,32 +776,26 @@ test('equipment lookup, gym-filtered replacements and hard exclusions; rotation 
   assert.equal((await tool(env,'reschedule_training',{date:'2026-01-03',dryRun:true})).value.defer,'2026-01-03');
 });
 
-test('delivery and rename migrations preserve previous queue and snapshot, protect previously fetched work',t=>{
+test('delivery migration preserves previous queue and snapshot, protects previously fetched work',t=>{
   const sqlite = new DatabaseSync(':memory:');
   t.after(()=>sqlite.close());
   const sql = file=>readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8');
   const migrate = file=>sqlite.exec(sql(file));
-  // 0000–0001 created the tables under the name used before the rename; read it from them.
-  const old = name=>sql(name==='changes'?'0001_changes.sql':'0000_sync.sql').match(new RegExp('CREATE TABLE (\\w+_'+name+') '))[1];
   migrate('0000_sync.sql');
   migrate('0001_changes.sql');
-  sqlite.exec("UPDATE "+old('state')+" SET snapshot_id='synthetic',workouts=3 WHERE id=1");
-  const insert = sqlite.prepare("INSERT INTO "+old('changes')+"(id,created_at,op,summary) VALUES (?,1,'{}','test')");
+  sqlite.exec("UPDATE laiyingde_state SET snapshot_id='synthetic',workouts=3 WHERE id=1");
+  const insert = sqlite.prepare("INSERT INTO laiyingde_changes(id,created_at,op,summary) VALUES (?,1,'{}','test')");
   insert.run('old');
   const writes = sqlite.prepare('SELECT total_changes() AS n').get().n;
   migrate('0002_delivery.sql');
   assert.equal(sqlite.prepare('SELECT total_changes() AS n').get().n,writes);
   // A previous Worker may still handle requests during deployment or after a rollback.
   insert.run('legacy-worker');
-  migrate('0003_rename.sql');
   sqlite.exec("INSERT INTO laiyingde_changes(id,created_at,op,summary,claimed) VALUES ('new',1,'{}','test',0)");
   const cancelled = sqlite.prepare("DELETE FROM laiyingde_changes WHERE status='pending' AND claimed=0 RETURNING id").all();
   assert.deepEqual(cancelled.map(row=>row.id),['new']);
   assert.deepEqual(sqlite.prepare('SELECT claimed FROM laiyingde_changes ORDER BY seq').all().map(row=>row.claimed),[1,1]);
   assert.equal(sqlite.prepare("SELECT workouts FROM laiyingde_state WHERE snapshot_id='synthetic'").get().workouts,3);
-  // The change queue keeps counting from where it was, so previews made before the rename stay invalid.
-  assert.equal(sqlite.prepare("SELECT seq FROM sqlite_sequence WHERE name='laiyingde_changes'").get().seq,3);
-  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE '"+old('state').split('_')[0]+"%'").get().n,0);
 });
 
 test('same timestamp replacement invalidates preview and concurrent commits only queue once',async t=>{

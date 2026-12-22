@@ -96,7 +96,7 @@ final class Backup {
 
     static Restore read(JSONObject file, Set<String> sessions, JSONArray localTemplates) {
         String format = file.optString("format");
-        if (!FORMAT.equals(format) && !Legacy.BACKUP_FORMAT.equals(format)) throw new IllegalArgumentException("这不是来硬的的备份文件");
+        if (!FORMAT.equals(format)) throw new IllegalArgumentException("这不是来硬的的备份文件");
         int version = file.optInt("version", 0);
         if (version < 1) throw new IllegalArgumentException("备份文件无法识别");
         if (version > VERSION) throw new IllegalArgumentException("备份来自更新的来硬的，请先更新应用");

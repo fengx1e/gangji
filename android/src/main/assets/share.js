@@ -6,15 +6,13 @@
  * JSON: {n: name, r: rest seconds, m: [[key, name, [[weight×10, reps(, type)], …]], …], c: [[key, name, part, equipment], …]}
  * `c` carries the sender's own exercises the plan uses, so they appear in the receiver's library.
  * Keep legacy 8-hex IDs on import and rename. New IDs are independent of names.
- * Codes copied by versions before the rename use the prefix in legacy.js (window.LaiyingdeLegacy) and still import.
  * Loaded by phone.html as window.LaiyingdeShare and by node tests through module.exports.
  */
 (function (root) {
   const MARK = 'LAIYINGDE-PLAN-1:';
-  const PREFIX = '(?:LAIYINGDE' + (root.LaiyingdeLegacy ? '|' + root.LaiyingdeLegacy.codePrefix : '') + ')';
-  const PATTERN = new RegExp(PREFIX + '-PLAN-[12]:([A-Za-z0-9_-]{8,60000})');
+  const PATTERN = /LAIYINGDE-PLAN-[12]:([A-Za-z0-9_-]{8,60000})/;
   const PACK_MARK = 'LAIYINGDE-PACK-1:';
-  const PACK = new RegExp(PREFIX + '-PACK-1:([A-Za-z0-9_-]{8,400000})');
+  const PACK = /LAIYINGDE-PACK-1:([A-Za-z0-9_-]{8,400000})/;
   const KEY = /^[a-z][a-z0-9_-]{0,63}$/;
   const CUSTOM_KEY = /^lyd_c_[0-9a-f]{32}$/;
   // A move's own progression rule (coach.js parseRule); the phone checks the numbers again when saving.

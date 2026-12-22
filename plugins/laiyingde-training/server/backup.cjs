@@ -3,9 +3,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const MAX_BYTES = 64 * 1024 * 1024; // Backup.MAX_BYTES
-const legacy = require('./legacy.cjs');
 const FORMAT = 'laiyingde-backup';
-const known = format => format === FORMAT || format === legacy.backupFormat;
+const known = format => format === FORMAT;
 
 class ToolError extends Error {
   constructor(code, message) {
@@ -57,13 +56,8 @@ async function readJson(file, stat, maxBytes = MAX_BYTES) {
 }
 
 async function configuredPath(env, configFile) {
-  const fromEnv = env.LAIYINGDE_BACKUP || env[legacy.env.backup];
+  const fromEnv = env.LAIYINGDE_BACKUP;
   if (fromEnv) return localPath(fromEnv);
-  // A settings file made before the rename, when the new one does not exist.
-  const old = path.join(path.dirname(configFile), legacy.configFile);
-  if (path.basename(configFile) !== legacy.configFile) {
-    try { await fs.access(configFile); } catch { try { await fs.access(old); configFile = old; } catch { /* neither */ } }
-  }
   try {
     const config = await readJson(configFile, await inspect(configFile), 64 * 1024);
     return localPath(config?.backupPath);

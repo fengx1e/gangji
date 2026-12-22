@@ -25,7 +25,7 @@ const coach = commonJS(phoneAsset('coach.js'), ['Date','globalThis'], ['Shanghai
 const stats = commonJS(upstream('stats.js'), ['Date', 'globalThis'], ['ShanghaiDate', '{}']);
 const catalog = JSON.parse(upstream('catalog.json'));
 const tools = commonJS(upstream('tools.cjs'), ['require', 'Date'], ['importLaiYingDe', 'ShanghaiDate']);
-const parts = ['legacy', 'storage', 'sync', 'plans', 'changes', 'settings', 'review', 'analysis', 'admin', 'index'];
+const parts = ['storage', 'sync', 'plans', 'changes', 'settings', 'review', 'analysis', 'admin', 'index'];
 const output = [
   read('../worker/shanghai-date.js'),
   'const format = ' + commonJS(upstream('format.cjs'), [], []) + ';',

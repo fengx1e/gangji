@@ -2,9 +2,7 @@
 // Parse only explicit data. Numbers become editable targets, never completed sets.
 // A week comes as {"plans":[…]} in one block, or as several blocks; one plan as a plain object, as before.
 function parseSuggestedPlans(text, catalog, meta) {
-  // Replies to prompts from versions before the rename carry the old markers (legacy.js).
-  const old=globalThis.LaiyingdeLegacy,start=old?'(?:LAIYINGDE-JSON|'+old.replyStart+')':'LAIYINGDE-JSON',end=old?'(?:END-LAIYINGDE|'+old.replyEnd+')':'END-LAIYINGDE';
-  const blocks=[...String(text).matchAll(new RegExp(start+'\\s*([\\s\\S]*?)\\s*'+end,'g'))];
+  const blocks=[...String(text).matchAll(/LAIYINGDE-JSON\s*([\s\S]*?)\s*END-LAIYINGDE/g)];
   if(!blocks.length)throw Error('请粘贴含 LAIYINGDE-JSON 与 END-LAIYINGDE 的计划。');
   const list=[];
   for(const [,body] of blocks){

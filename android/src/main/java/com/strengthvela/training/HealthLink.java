@@ -50,7 +50,7 @@ final class HealthLink {
                 }
             });
         }else{
-            var metadata=new Metadata.Builder().setClientRecordId(Legacy.HEALTH_RECORD_PREFIX+record.session)
+            var metadata=new Metadata.Builder().setClientRecordId("laiyingde-"+record.session)
                 .setClientRecordVersion(Math.max(1,record.rev)).setRecordingMethod(Metadata.RECORDING_METHOD_MANUAL_ENTRY).build();
             var session=new ExerciseSessionRecord.Builder(metadata,Instant.ofEpochMilli(record.startedAt),Instant.ofEpochMilli(record.endedAt),
                 ExerciseSessionType.EXERCISE_SESSION_TYPE_STRENGTH_TRAINING).build();
