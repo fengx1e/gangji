@@ -153,6 +153,14 @@ test('remote finish stays pending until the authoritative state arrives',()=>{
   assert.equal(f.read().archive,undefined)
 })
 
+test('a finished state arriving before the finish receipt is not reported as a loss',()=>{
+  const f=fixture({peer:true})
+  f.receive()
+  f.tap('foot','foot','main')
+  f.receive({rev:5,endedAt:Date.now()})
+  assert.equal(f.read().queue.length,0)
+  assert.equal(f.read().conflict,false)
+})
 test('card edits stay local until confirmed, decimal pad rejects extra precision and supports undo',()=>{
   const f=fixture({peer:true})
   f.receive()

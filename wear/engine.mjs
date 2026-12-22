@@ -193,7 +193,8 @@ export default function createWatch(raw, save, transmit, render) {
       if (!head && prior && prior.session!==state.session) next.conflict=false
       // Like the Vela watch: the phone decides on taps of an earlier workout, so keep them until it answers.
       const keep=next.queue.filter(q=>q.epoch===state.epoch&&(active(state)||q.session!==state.session))
-      if (keep.length!==next.queue.length) next.conflict=true
+      // A heartbeat can show the finished workout before the finish itself is answered. That is not a loss.
+      if (next.queue.some(q=>keep.indexOf(q)<0 && (q.op!=='finish' || q.epoch!==state.epoch))) next.conflict=true
       next.queue=keep
       next.phone=state
     }

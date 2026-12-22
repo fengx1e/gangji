@@ -82,6 +82,42 @@ test('finishing waits for phone authority and survives an offline request', () =
   assert.equal(sent.at(-1).receipt, true)
 })
 
+// The Android watch has the same test in wear/test/engine.test.mjs. Keep both watches in step.
+test('taps of an earlier workout survive the next one, a reboot, and its end', () => {
+  const { sync, sent, receive } = fixture()
+  const state = { epoch: 'phone', rev: 4, session: 'first', startedAt: 1000, endedAt: 0, selected: 1, restUntil: 0,
+    restSeconds: 90, finishSupported: true, moves: [{ name: '卧推', sets: [[1, 300, 8, 0], [2, 300, 8, 0]] }] }
+  const frame = (changes, ack) => ({ v: 2, type: 'state', at: Date.now(), ack, state: { ...state, ...changes } })
+  receive(frame({}))
+  sync.lastMessage = 0
+  sync.mutate('done', 1)
+  sync.mutate('finish', 1)
+  const [done, finish] = sync.cache.pending
+  assert.deepEqual([done.op, finish.op], ['done', 'finish'])
+  // The phone finished that workout out of reach and has started another.
+  const next = { rev: 9, session: 'next', moves: [{ name: '卧推', sets: [[1, 500, 8, 0], [2, 500, 8, 0]] }] }
+  receive(frame(next))
+  assert.deepEqual(sync.cache.pending, [done, finish])
+  assert.deepEqual(sync.cache.rejected, [])
+  // The old finish neither hides nor ends the new workout, and old taps do not mark its sets.
+  assert.equal(sync.finishPending(), false)
+  assert.equal(protocol.active(sync.state()), true)
+  assert.equal(sync.state().moves[0].sets[0][3], 0)
+  // Restart from what was stored.
+  const again = fixture()
+  again.sync.cache = JSON.parse(JSON.stringify(sync.cache))
+  const ended = { ...next, rev: 10, endedAt: Date.now() }
+  again.receive(frame(ended))
+  assert.deepEqual(again.sync.cache.pending, [done, finish])
+  again.sync.nextEventAt = 0
+  again.receive(frame(ended, { client: done.client, seq: done.seq, result: 'ok' }))
+  assert.deepEqual(again.sent.at(-1), finish)
+  // Phones that cannot add late sets answer "closed": the queue still drains and the loss is recorded.
+  again.receive(frame(ended, { client: finish.client, seq: finish.seq, result: 'closed' }))
+  assert.deepEqual(again.sync.cache.pending, [])
+  assert.deepEqual(again.sync.cache.rejected.map(item => item.op), ['finish'])
+})
+
 test('watch only offers a finish event when the phone supports it', () => {
   const state = { epoch: 'phone', session: 'workout', endedAt: 0, moves: [] }
   const at = Date.now()
