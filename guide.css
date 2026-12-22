@@ -221,3 +221,5 @@ em{color:inherit}.kicker{color:var(--blue);letter-spacing:0}
  .art.one{height:300px;min-height:0}.art.one img{width:250px}}
 
 details ol{padding-left:1.4em;list-style:decimal;margin:0 0 14px}details li{margin-top:6px}
+
+.lead p{text-wrap:balance}.toc .sidehead{margin-top:22px}

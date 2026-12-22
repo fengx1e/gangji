@@ -329,6 +329,9 @@ dialog{border:0;border-radius:28px;padding:34px;text-align:center;color:var(--in
   .platforms .alt{flex-wrap:wrap;row-gap:6px}
 }
 @media(min-width:821px) and (max-width:1099px){
-  .platforms #android-watch{grid-column:1/-1}
+  .platforms #android-watch{grid-column:1/-1;flex-direction:row;align-items:center}
+  .platforms #android-watch .get{flex:none;width:calc(50% - 39px)}
   .platforms .alt{flex-wrap:wrap}
 }
+
+.small.also{margin-top:10px}

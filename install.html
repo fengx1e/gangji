@@ -12,7 +12,7 @@
 <link rel="icon" href="assets/logo.svg">
 <link rel="preload" href="assets/fonts/lyd-sans-900.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="common.css?v=2">
-<link rel="stylesheet" href="guide.css?v=4">
+<link rel="stylesheet" href="guide.css?v=5">
 <script src="guide.js?v=3" defer></script>
 </head>
 <body id="top" class="install">
@@ -28,10 +28,10 @@
 <nav class="site-nav" aria-label="官网导航"><a href="./">首页</a><a href="features.html">功能</a><a href="install.html" aria-current="page">手表安装</a><a href="help.html">常见问题</a><a class="nav-get" href="./#get"><svg aria-hidden="true"><use href="#download"/></svg>下载</a></nav>
 </header></div>
 <div class="splash">
-<div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 手表和手环</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>小米 Watch 5 / 6 选安卓手表 APK。<br>Watch S 系列、REDMI Watch 6 和手环选 Vela RPK。</p><div class="buttons"><a class="solid" href="#prepare">Vela RPK <svg><use href="#forward"/></svg></a><a class="outline" href="#android-watch">安卓手表 APK</a></div></div><div class="art one" aria-hidden="true"><img alt="" src="assets/watch.webp" width="534" height="518"></div></div>
+<div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 手表和手环</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>先看型号，两类手表的装法不一样。<br>Watch S 系列、REDMI Watch 6 和手环属于 Vela。</p><div class="buttons"><a class="solid" href="#prepare">Vela 手表和手环 <svg><use href="#forward"/></svg></a><a class="outline" href="#android-watch">小米 Watch 5 / 6</a></div></div><div class="art one" aria-hidden="true"><img alt="" src="assets/watch.webp" width="534" height="518"></div></div>
 </div>
 <main class="grid wrap">
-<aside><div class="sidehead">安装步骤</div><nav class="toc" aria-label="章节导航"><a href="#prepare">Vela 安装包</a><a href="#key">获取 AuthKey</a><a href="#bluetooth-install">蓝牙一键安装</a><a href="#authorize">授权和验证</a><a href="#trouble">Vela 常见问题</a><a href="#android-watch">安卓手表 APK</a></nav></aside>
+<aside><div class="sidehead">Vela 手表和手环</div><nav class="toc" aria-label="章节导航"><a href="#prepare">Vela 安装包</a><a href="#key">获取 AuthKey</a><a href="#bluetooth-install">蓝牙一键安装</a><a href="#authorize">授权和验证</a><a href="#trouble">Vela 常见问题</a><div class="sidehead">小米 Watch 5 / 6</div><a href="#android-watch">安卓手表 APK</a></nav></aside>
 <div class="reading"><section id="prepare">
 <div class="section-no">安装前</div>
 <h2>小米 Vela 手表和手环</h2>
@@ -43,8 +43,8 @@
 </div>
 <p>另需在安卓手机上安装第三方应用 <a href="https://www.bandbbs.cn/threads/9797/">表盘自定义工具 ↗</a>。打开底部「探索」，在右上角切换到实际型号，核对尺寸和版本。按提示允许蓝牙或附近设备权限。工具的账号、试用和广告规则以当前版本为准。</p>
 <details><summary>我的型号能用这个 RPK 吗？</summary>
-<p>本项目为小米 Watch S3、S4、S5、Redmi Watch 6、小米手环 9、9 Pro、10 做了屏幕适配，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。本节只适用于国行 Vela 设备。小米 Watch 5 / 6 请看<a href="#android-watch">安卓手表 APK 教程</a>。</p>
-<p>此前在国行 Watch S4 上验证过。手表 0.6.3 尚未完成逐款真机安装和重连验证，尤其是 S5 系列，请先核对具体固件的快应用兼容性。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">查看工具兼容提示 ↗</a></p></details>
+<p>本项目为小米 Watch S3、S4、S5、REDMI Watch 6、小米手环 9、9 Pro、10 做了屏幕适配，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。本节只适用于国行 Vela 设备。小米 Watch 5 / 6 请看<a href="#android-watch">安卓手表 APK 教程</a>。</p>
+<p>此前在国行 Watch S4 上验证过。新版手表端尚未完成逐款真机安装和重连验证，尤其是 S5 系列，请先核对具体固件的快应用兼容性。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">查看工具兼容提示 ↗</a></p></details>
 </section>
 <section id="key">
 <div class="section-no">首次连接</div>
@@ -83,7 +83,7 @@
 </ol>
 <details><summary>工具搜不到表，需要进入「连接新手机」吗？</summary>
 <p>先核对设备型号、附近设备权限和蓝牙状态。如果已有可用连接，无需更改配对。部分固件需要在手表上打开「连接新手机」的等待页面，工具才能发现设备。</p>
-<div class="models"><div><b>小米 Watch S3、S4 和手环 9 系列、10</b>设置 → 系统操作（部分版本显示「系统」）→ 连接新手机</div><div><b>Redmi Watch 6、小米 Watch S5 等较新机型</b>部分固件在设置 → 我的设备 → 连接新手机</div></div>
+<div class="models"><div><b>小米 Watch S3、S4 和手环 9 系列、10</b>设置 → 系统操作（部分版本显示「系统」）→ 连接新手机</div><div><b>REDMI Watch 6、小米 Watch S5 等较新机型</b>部分固件在设置 → 我的设备 → 连接新手机</div></div>
 <p>这项功能也用于迁移配对。请保留原小米运动健康绑定。若提示要替换已绑定手机、解绑、清空数据或恢复出厂设置，请停止操作。不同固件能否保留原绑定尚未逐款验证。</p>
 <p><a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">米坛连接问题说明 ↗</a>　<a href="https://www.mi.com/global/support/faq/details/KA-517264/">小米 Watch S4 配对说明 ↗</a></p></details>
 <p class="credit">参考<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-install-resources.html">米坛本地文件安装教程</a>。具体按钮名称以工具版本为准。</p>
@@ -116,7 +116,7 @@
 <div class="warning"><b>先确认手表支持无线调试</b>需要允许安装第三方 APK、可用的系统 WebView 和经典蓝牙。安装步骤参考米坛社区，来硬的尚未在 Watch 5 / 6 真机验证。请先用示例训练测试，不要解除原配对。</div>
 <h3>准备手机版和手表版</h3>
 <div class="files">
-<div><strong>来硬的 · 安卓手机</strong><p>直接在手机上安装。已装 0.6.3 可跳过。旧版用户请先<a href="help.html#upgrade">备份并迁移记录</a>。</p><a class="get" data-package="phone" href="./#get">下载手机版</a></div>
+<div><strong>来硬的 · 安卓手机</strong><p>直接在手机上安装。已装最新版可跳过。旧版用户请先<a href="help.html#upgrade">备份并迁移记录</a>。</p><a class="get" data-package="phone" href="./#get">下载手机版</a></div>
 <div><strong>来硬的腕上 · 手表</strong><p>文件名含 Android-Watch。存到手机的「下载」文件夹，稍后用工具箱传给手表。</p><a class="get" data-package="wrist" href="./#android-watch">下载手表 APK</a></div>
 </div>
 <p>在手机安装第三方工具<a href="https://wearosbox.com/zh/download.html">WearOS 工具箱中国版 ↗</a>。如果下载受限，请用系统浏览器打开<a href="./#android-watch">下载页</a>，选择 GitHub 链接。</p>
