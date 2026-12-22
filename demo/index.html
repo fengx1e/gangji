@@ -4094,40 +4094,6 @@ button.ins-pr { appearance: none; width: 100%; border: 0; background: transparen
     <div id="photo-viewer" class="photo-viewer hidden" aria-hidden="true"></div>
   </div>
   <script>'use strict';
-/**
- * Names from before the project was renamed from 杠迹 (gangji) to 来硬的 (laiyingde), in the phone pages.
- *
- * This is the only page script that still spells them, and it only reads them: share codes, AI replies and
- * backups made by older versions stay importable, and settings saved by older versions move to the new keys.
- * phone.html loads it first, before any script reads a setting. The native code keeps its own list in Legacy.java.
- */
-(function (root) {
-  const OLD = 'GANGJI';
-  const legacy = {
-    // Plan and folder share codes: GANGJI-PLAN-1:, GANGJI-PLAN-2:, GANGJI-PACK-1:
-    codePrefix: OLD,
-    // AI replies wrapped in GANGJI-JSON … END-GANGJI
-    replyStart: OLD + '-JSON',
-    replyEnd: 'END-' + OLD,
-    backupFormat: 'gangji-backup'
-  };
-  // Settings this page saved under the old names. Each moves once; a value already under the new name wins.
-  const moved = { 'gangji-lang': 'laiyingde-lang', 'gangji.theme': 'laiyingde.theme',
-    'gangji-report-dismissed': 'laiyingde-report-dismissed', 'gangji-fold': 'laiyingde-fold' };
-  try {
-    const store = root.localStorage;
-    for (const [from, to] of Object.entries(moved)) {
-      const value = store?.getItem(from);
-      if (value == null) continue;
-      if (store.getItem(to) == null) store.setItem(to, value);
-      store.removeItem(from);
-    }
-  } catch (ignored) { /* private mode or no storage: nothing was saved under the old names */ }
-  root.LaiyingdeLegacy = legacy;
-  if (typeof module !== 'undefined' && module.exports) module.exports = legacy;
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>'use strict';
 
 // The phone rebuilds pages and sheets on selection. Retain only the previous
 // position of the same control during a synchronous DOM replacement.
@@ -10271,15 +10237,13 @@ window.LaiyingdeMotionMedia = (() => {
  * JSON: {n: name, r: rest seconds, m: [[key, name, [[weight×10, reps(, type)], …]], …], c: [[key, name, part, equipment], …]}
  * `c` carries the sender's own exercises the plan uses, so they appear in the receiver's library.
  * Keep legacy 8-hex IDs on import and rename. New IDs are independent of names.
- * Codes copied by versions before the rename use the prefix in legacy.js (window.LaiyingdeLegacy) and still import.
  * Loaded by phone.html as window.LaiyingdeShare and by node tests through module.exports.
  */
 (function (root) {
   const MARK = 'LAIYINGDE-PLAN-1:';
-  const PREFIX = '(?:LAIYINGDE' + (root.LaiyingdeLegacy ? '|' + root.LaiyingdeLegacy.codePrefix : '') + ')';
-  const PATTERN = new RegExp(PREFIX + '-PLAN-[12]:([A-Za-z0-9_-]{8,60000})');
+  const PATTERN = /LAIYINGDE-PLAN-[12]:([A-Za-z0-9_-]{8,60000})/;
   const PACK_MARK = 'LAIYINGDE-PACK-1:';
-  const PACK = new RegExp(PREFIX + '-PACK-1:([A-Za-z0-9_-]{8,400000})');
+  const PACK = /LAIYINGDE-PACK-1:([A-Za-z0-9_-]{8,400000})/;
   const KEY = /^[a-z][a-z0-9_-]{0,63}$/;
   const CUSTOM_KEY = /^lyd_c_[0-9a-f]{32}$/;
   // A move's own progression rule (coach.js parseRule); the phone checks the numbers again when saving.
@@ -14668,7 +14632,7 @@ LaiyingdeTools.register(T=>{
   });
   window.strengthRemote=(kind,text)=>{
     if(kind==='answer')show('模型回复','<div style="white-space:pre-wrap;user-select:text">'+esc(text)+'</div>'+
-      note('请核对建议。可将 LAIYINGDE-JSON 计划打开为新草稿。'), '预览计划',(text.includes('LAIYINGDE-JSON')||!!window.LaiyingdeLegacy&&text.includes(window.LaiyingdeLegacy.replyStart))?()=>T.previewSuggestion(text):null);
+      note('请核对建议。可将 LAIYINGDE-JSON 计划打开为新草稿。'), '预览计划',text.includes('LAIYINGDE-JSON')?()=>T.previewSuggestion(text):null);
     else show(kind==='error'?'操作未完成':'WebDAV 备份',note(text));
   };
 });
@@ -15081,9 +15045,7 @@ LaiyingdeTools.register(T=>{
 // Parse only explicit data. Numbers become editable targets, never completed sets.
 // A week comes as {"plans":[…]} in one block, or as several blocks; one plan as a plain object, as before.
 function parseSuggestedPlans(text, catalog, meta) {
-  // Replies to prompts from versions before the rename carry the old markers (legacy.js).
-  const old=globalThis.LaiyingdeLegacy,start=old?'(?:LAIYINGDE-JSON|'+old.replyStart+')':'LAIYINGDE-JSON',end=old?'(?:END-LAIYINGDE|'+old.replyEnd+')':'END-LAIYINGDE';
-  const blocks=[...String(text).matchAll(new RegExp(start+'\\s*([\\s\\S]*?)\\s*'+end,'g'))];
+  const blocks=[...String(text).matchAll(/LAIYINGDE-JSON\s*([\s\S]*?)\s*END-LAIYINGDE/g)];
   if(!blocks.length)throw Error('请粘贴含 LAIYINGDE-JSON 与 END-LAIYINGDE 的计划。');
   const list=[];
   for(const [,body] of blocks){
