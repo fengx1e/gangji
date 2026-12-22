@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小米手表和手环安装教程 · 来硬的</title>
-<meta name="description" content="从小米运动健康获取自己设备的 AuthKey，用表盘自定义工具安装来硬的 Vela 通用 RPK，再回到手机授权，验证手表记组和休息倒计时。">
+<title>手表和手环安装教程 · 来硬的</title>
+<meta name="description" content="小米 Watch 5 / 6 全智能表用安卓手机无线安装手表 APK。国行 Vela 手表和手环用表盘自定义工具安装 RPK。">
 <meta name="theme-color" content="#f4f3f0">
-<meta property="og:title" content="小米手表和手环安装教程 · 来硬的">
-<meta property="og:description" content="从小米运动健康获取自己设备的 AuthKey，用表盘自定义工具安装来硬的 Vela 通用 RPK，再回到手机授权，验证手表记组和休息倒计时。">
+<meta property="og:title" content="手表和手环安装教程 · 来硬的">
+<meta property="og:description" content="小米 Watch 5 / 6 全智能表用安卓手机无线安装手表 APK。国行 Vela 手表和手环用表盘自定义工具安装 RPK。">
 <meta property="og:image" content="https://fengx1e.github.io/laiyingde/assets/share.jpg?v=3">
 <link rel="icon" href="assets/logo.svg">
 <link rel="preload" href="assets/fonts/lyd-sans-900.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="common.css?v=2">
 <link rel="stylesheet" href="guide.css?v=4">
-<script src="guide.js?v=2" defer></script>
+<script src="guide.js?v=3" defer></script>
 </head>
 <body id="top" class="install">
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -28,13 +28,13 @@
 <nav class="site-nav" aria-label="官网导航"><a href="./">首页</a><a href="features.html">功能</a><a href="install.html" aria-current="page">手表安装</a><a href="help.html">常见问题</a><a class="nav-get" href="./#get"><svg aria-hidden="true"><use href="#download"/></svg>下载</a></nav>
 </header></div>
 <div class="splash">
-<div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 国行 Vela</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>第一次连接，从获取设备密钥开始。<br>已经用过表盘自定义工具？可以直接装包。</p><div class="buttons"><a class="solid" href="#prepare">从头开始 <svg><use href="#forward"/></svg></a><a class="outline" href="#bluetooth-install">已连过，直接安装</a></div></div><div class="art one" aria-hidden="true"><img alt="" src="assets/watch.webp" width="534" height="518"></div></div>
+<div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 手表和手环</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>小米 Watch 5 / 6 选安卓手表 APK。<br>Watch S 系列、REDMI Watch 6 和手环选 Vela RPK。</p><div class="buttons"><a class="solid" href="#prepare">Vela RPK <svg><use href="#forward"/></svg></a><a class="outline" href="#android-watch">安卓手表 APK</a></div></div><div class="art one" aria-hidden="true"><img alt="" src="assets/watch.webp" width="534" height="518"></div></div>
 </div>
 <main class="grid wrap">
-<aside><div class="sidehead">安装步骤</div><nav class="toc" aria-label="章节导航"><a href="#prepare">准备安装包</a><a href="#key">获取 AuthKey</a><a href="#bluetooth-install">蓝牙一键安装</a><a href="#authorize">授权和验证</a><a href="#trouble">常见问题</a></nav></aside>
+<aside><div class="sidehead">安装步骤</div><nav class="toc" aria-label="章节导航"><a href="#prepare">Vela 安装包</a><a href="#key">获取 AuthKey</a><a href="#bluetooth-install">蓝牙一键安装</a><a href="#authorize">授权和验证</a><a href="#trouble">Vela 常见问题</a><a href="#android-watch">安卓手表 APK</a></nav></aside>
 <div class="reading"><section id="prepare">
 <div class="section-no">安装前</div>
-<h2>先确认设备和安装包</h2>
+<h2>小米 Vela 手表和手环</h2>
 <p>准备一部安卓手机和一块已绑定「小米运动健康」的国行 Vela 手表或手环。打开手机蓝牙，先在小米运动健康的「设备」页确认当前设备在线，手动同步一次。</p>
 <div class="warning"><b>手表上装过 0.6.2 或更早的版本？手机和手表要一起换。</b>0.6.3 换了应用包名，会装成一个新应用，旧版手机和新版手表连不上。先在旧版结束训练，等「待回传」消失并核对手机历史，再装新版。手机上的旧记录要导出后搬过来。<a href="help.html#upgrade">看升级步骤</a></div>
 <div class="files">
@@ -43,7 +43,7 @@
 </div>
 <p>另需在安卓手机上安装第三方应用 <a href="https://www.bandbbs.cn/threads/9797/">表盘自定义工具 ↗</a>。打开底部「探索」，在右上角切换到实际型号，核对尺寸和版本。按提示允许蓝牙或附近设备权限。工具的账号、试用和广告规则以当前版本为准。</p>
 <details><summary>我的型号能用这个 RPK 吗？</summary>
-<p>本项目为小米 Watch S3、S4、S5、Redmi Watch 6、小米手环 9、9 Pro、10 做了屏幕适配，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。本教程不适用于 Wear OS、安卓手表 APK 或非国行系统。</p>
+<p>本项目为小米 Watch S3、S4、S5、Redmi Watch 6、小米手环 9、9 Pro、10 做了屏幕适配，同一份 RPK 按屏幕自动布局。小米 Watch 5 与 Watch S5 是不同设备。本节只适用于国行 Vela 设备。小米 Watch 5 / 6 请看<a href="#android-watch">安卓手表 APK 教程</a>。</p>
 <p>此前在国行 Watch S4 上验证过。手表 0.6.3 尚未完成逐款真机安装和重连验证，尤其是 S5 系列，请先核对具体固件的快应用兼容性。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">查看工具兼容提示 ↗</a></p></details>
 </section>
 <section id="key">
@@ -101,13 +101,43 @@
 </section>
 <section id="trouble">
 <div class="section-no">常见问题</div><h2>卡在哪一步？</h2>
-<details><summary>下载后只看到 APK，或者手表安装文件打不开</summary><p>APK 装在安卓手机。请另点「下载手表版」获取 .rpk，回到表盘自定义工具中选择本地文件。若微信内无法下载，请用手机浏览器打开本页。</p></details>
+<details><summary>下载后只看到 APK，或者手表安装文件打不开</summary><p>使用 Vela 设备时，请另点「下载 RPK」获取 .rpk，回到表盘自定义工具中选择本地文件。若微信内无法下载，请用手机浏览器打开本页。</p></details>
 <details><summary>连接提示 Key 错误</summary><p>核对工具中的型号和设备标识。重新配对后，旧 Key 可能失效。请用当前绑定重新同步，再按<a href="#key">首次连接</a>的步骤读取。请勿将日志或密钥发给客服。</p></details>
 <details><summary>提示预安装失败，或表里找不到应用</summary><p>先确认设备是受支持的国行 Vela 型号，文件下载完整，手表空间和快应用名额足够。可以在表盘自定义工具的「工具 → 快应用管理」查看已装应用。不要为重试卸载仍有待回传训练的旧版「来硬的」。</p></details>
 <details><summary>已装好，为什么手表上不能选计划？</summary><p>从手表 0.6.2 起，手表不再缓存模板或发起独立训练。在手机上选计划并开始，手表会显示当前训练。</p></details>
 <details><summary>手机开练后，手表仍然在等待</summary><p>先退出安装工具，确认小米运动健康在线，再到「关于来硬的」重新授权。保持两端打开，点手机训练页顶部的手表图标重连。若切到后台后才断开，可检查系统对来硬的和小米运动健康的后台运行限制。</p></details>
 <p>安装以外的问题，比如适配型号、升级迁移和数据备份，见<a href="help.html">常见问题</a>。</p>
 <details><summary>还有问题，怎么反馈？</summary><p>在手机端「我的 → 关于来硬的 → 帮助与反馈」提交机型、系统和工具版本、卡住的步骤与报错原文。提交前遮住账号、设备标识、二维码和密钥，不要附完整日志。</p></details>
+</section>
+<section id="android-watch">
+<div class="section-no">安卓全智能表 · 实验版</div>
+<h2>小米 Watch&nbsp;5&nbsp;/&nbsp;6<br>用手机无线安装 APK</h2>
+<p>准备一部安卓手机和已配对的手表。全程可以只用手机操作，无需电脑、数据线或 AuthKey。<strong>REDMI Watch 6 和小米 Watch S5</strong> 请看<a href="#prepare">上面的 Vela 教程</a>。</p>
+<div class="warning"><b>先确认手表支持无线调试</b>需要允许安装第三方 APK、可用的系统 WebView 和经典蓝牙。安装步骤参考米坛社区，来硬的尚未在 Watch 5 / 6 真机验证。请先用示例训练测试，不要解除原配对。</div>
+<h3>准备手机版和手表版</h3>
+<div class="files">
+<div><strong>来硬的 · 安卓手机</strong><p>直接在手机上安装。已装 0.6.3 可跳过。旧版用户请先<a href="help.html#upgrade">备份并迁移记录</a>。</p><a class="get" data-package="phone" href="./#get">下载手机版</a></div>
+<div><strong>来硬的腕上 · 手表</strong><p>文件名含 Android-Watch。存到手机的「下载」文件夹，稍后用工具箱传给手表。</p><a class="get" data-package="wrist" href="./#android-watch">下载手表 APK</a></div>
+</div>
+<p>在手机安装第三方工具<a href="https://wearosbox.com/zh/download.html">WearOS 工具箱中国版 ↗</a>。如果下载受限，请用系统浏览器打开<a href="./#android-watch">下载页</a>，选择 GitHub 链接。</p>
+<h3>首次配对和安装</h3>
+<ol class="steps">
+<li><b>连接同一个网络。</b>让手表连接手机的 2.4 GHz 热点，或让两端连接同一个能互访的可信 Wi-Fi。</li>
+<li><b>开启开发者模式。</b>在手表「设置 → 我的设备 → 关于本机」连续轻点 Xiaomi HyperOS，看到开发者提示后返回，打开「开发者模式 → 无线调试」。</li>
+<li><b>输入配对码。</b>手表点「与新设备配对」并保持亮屏。手机打开工具箱，点「扫描 → 可配对的设备」，选自己的手表，输入表上的配对码。</li>
+<li><b>连接手表。</b>配对后回到手表的无线调试主页。工具箱未自动连接时，填入主页显示的 IP 地址和端口。配对弹窗的端口只用于配对。</li>
+<li><b>传入手表 APK。</b>在手机工具箱里依次点「功能 → 安装 APK → 选择 APK」，选中带 Android-Watch 的文件，点「开始安装」。出现「来硬的腕上」后关闭无线调试，保留蓝牙。</li>
+</ol>
+<p><a href="https://wiki.bandbbs.cn/Guides/Android-Watch/install-third-party-resources.html">查看米坛的 Watch 5 / 6 分步截图 ↗</a>。菜单名称以实际固件为准。下次更新如仍有配对记录，可从连接手表这一步开始。</p>
+<h3>安装后，先在表上连接手机</h3>
+<div class="route"><small>手表先操作，再在 30 秒内操作手机</small><div><span>手表 · 连接手机</span><i>→</i><span>手机 · 连接安卓表</span></div></div>
+<ol class="steps">
+<li>打开手表上的「来硬的腕上」，点「连接手机」，允许附近设备权限并选择已经配对的手机。</li>
+<li>在手机打开「来硬的 → 我的 → 关于来硬的 → 连接安卓表」，允许附近设备权限，选中这块手表。超时可在表上点「重新连接」。</li>
+<li>从手机开始一场示例训练。在手表修改次数、完成一组，再到手机确认次数和休息倒计时。手机应用进程重启后，可能需要重新选择「连接安卓表」。</li>
+</ol>
+<details><summary>配对成功，为什么工具箱还连不上？</summary><p>重新打开无线调试主页，确认 IP 地址和最新的连接端口。两台设备需在同一可互访网络。保持手表亮屏，必要时换用手机热点。</p></details>
+<details><summary>提示缺少系统 WebView，或两端找不到对方</summary><p>当前实验版依赖系统 WebView。若固件没有提供，重复安装无法解决。若能打开应用但找不到设备，核对两端蓝牙、附近设备权限和系统已配对列表。请保留原配对，<a href="https://github.com/fengx1e/laiyingde/issues">反馈机型、固件版本和提示文字</a>，不要附配对码或设备地址。</p></details>
 </section>
 <div class="end"><h2>准备好开练了？</h2><p>从选择课表、记录第一组，到回看一整年的进步。</p><div class="buttons"><a class="solid" href="features.html">浏览全部功能 <svg><use href="#forward"/></svg></a><a class="outline" href="./#get">去下载</a></div></div></div>
 </main>
