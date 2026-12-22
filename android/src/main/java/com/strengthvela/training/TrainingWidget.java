@@ -37,6 +37,6 @@ public final class TrainingWidget extends AppWidgetProvider {
             view.setOnClickPendingIntent(R.id.widget_body,PendingIntent.getActivity(context,72,open,
                 PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
             manager.updateAppWidget(name,view);
-        }catch(RuntimeException ignored){ android.util.Log.w("Gangji","无法刷新训练小组件"); }
+        }catch(RuntimeException ignored){ android.util.Log.w("LaiYingDe","无法刷新训练小组件"); }
     }
 }

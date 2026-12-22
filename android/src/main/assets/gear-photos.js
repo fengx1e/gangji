@@ -1,6 +1,6 @@
 'use strict';
 // Files in gear-photos/ are local WebP copies. Keep credits in licenses/gear-photos.txt in sync.
-window.GangjiGearPhotos=(()=>{
+window.LaiyingdeGearPhotos=(()=>{
   const licenses={
     'CC0':'https://creativecommons.org/publicdomain/zero/1.0/',
     'CC BY-SA 3.0':'https://creativecommons.org/licenses/by-sa/3.0/',

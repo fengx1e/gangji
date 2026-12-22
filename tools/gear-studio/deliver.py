@@ -26,7 +26,7 @@ items = load(here / "models.json")
 groups = load(out / "catalog.json")
 fixes = load(here / "review.json")
 mapping = load(out / "mapping.json")
-actions = (build / "Gangji-Equipment-Actions.csv").read_bytes()
+actions = (build / "LaiYingDe-Equipment-Actions.csv").read_bytes()
 master = list(csv.reader(io.StringIO(actions.decode("utf-8-sig"))))[1:]
 keys = {row[0] for row in master}
 if len(keys) != len(master) or set(mapping) != {r["key"] for r in items}:
@@ -131,9 +131,9 @@ for spec in sorted(items, key=lambda s: (groups[s["key"]], s["id"], s["type"])):
     )
 index = table.getvalue().encode("utf-8-sig")
 (out / "index.csv").write_bytes(index)
-(build / "Gangji-Equipment-Index.csv").write_bytes(index)
+(build / "LaiYingDe-Equipment-Index.csv").write_bytes(index)
 
-intro = f"""杠迹 · 健身房器材图册
+intro = f"""来硬的 · 健身房器材图册
 
 {len(items)} 个场景，{parts:,} 个独立部件，{len(pictures)} 个视角。
 健身房有 {len(stations)} 项器材，其中 {len(paired)} 项可对比挂片、插片两款。三组两用机分别展示两种功能。
@@ -170,7 +170,7 @@ renders 中按场景代码命名。主视角为 <代码>.png，第二视角为 <
 
 
 def bundle(label, files, explanation):
-    path = build / ("Gangji-Equipment-" + label + ".zip")
+    path = build / ("LaiYingDe-Equipment-" + label + ".zip")
     staged = path.with_suffix(".pending")
     with ZipFile(staged, "w", compression=ZIP_DEFLATED, compresslevel=6) as z:
         z.writestr("README.txt", (intro + explanation).encode("utf-8-sig"))

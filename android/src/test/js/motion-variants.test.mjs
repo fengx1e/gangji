@@ -12,7 +12,7 @@ for (const file of ['catalog', 'gym-catalog', 'gym-index', 'motion-variants']) {
   const url = new URL('../../main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(url, 'utf8'), {window});
 }
-const {GangjiGymIndex:index, GangjiMotionVariants:{create}} = window;
+const {LaiyingdeGymIndex:index, LaiyingdeMotionMedia:{create}} = window;
 const keys = new Set(window.EXERCISE_LIST.map(e => e.k));
 const routes = [...index.requirements].flatMap(([key, codes]) =>
   codes.filter(code => index.weighted.has(code)).map(station => [key, station]));
@@ -105,7 +105,7 @@ test('a missing second file tries the main demo once, then offers text without r
 });
 
 test('the Harmony staging step checks both copies and rejects unsafe paths', t => {
-  const root = mkdtempSync(join(tmpdir(),'gangji-variants-'));
+  const root = mkdtempSync(join(tmpdir(),'laiyingde-variants-'));
   t.after(()=>rmSync(root, {recursive:true,force:true}));
   const target = join(root,'target');
   mkdirSync(target);

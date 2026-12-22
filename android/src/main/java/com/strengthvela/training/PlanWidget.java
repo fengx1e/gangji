@@ -43,7 +43,7 @@ public final class PlanWidget extends AppWidgetProvider {
             if (manager == null) return;
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, PlanWidget.class));
             if (ids.length > 0) update(context, manager, ids, templates);
-        } catch (RuntimeException ignored) { android.util.Log.w("Gangji", "无法刷新计划小组件"); }
+        } catch (RuntimeException ignored) { android.util.Log.w("LaiYingDe", "无法刷新计划小组件"); }
     }
 
     static void update(Context context, AppWidgetManager manager, int[] ids, JSONArray templates) {
@@ -53,7 +53,7 @@ public final class PlanWidget extends AppWidgetProvider {
             JSONObject plan = find(templates, planId);
             RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.plan_widget);
             Intent open = new Intent(context, plan == null ? PlanWidgetConfig.class : MainActivity.class)
-                    .setData(Uri.parse("gangji://plan-widget/" + id))
+                    .setData(Uri.parse("laiyingde://plan-widget/" + id))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             if (plan == null) {
                 open.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);

@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {model,slot,set,send,show,note,row,btn,el,close}=T;
   const android=()=>!model().app?.localOnly&&window.Strength?.csv;
   let heart='';

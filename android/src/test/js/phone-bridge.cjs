@@ -24,8 +24,8 @@ const { resolve } = require('node:path');
         startedAt:now-(i+1)*86400000,endedAt:now-(i+1)*86400000+3000000,
         moves:[{...group,key:'ex_0025',sets:[[1,600,8,1]]}]}));
       window.reads = 0;
-      const build = GangjiStats.comparisonBase;
-      GangjiStats.comparisonBase = (...args) => { window.reads++; return build(...args); };
+      const build = LaiyingdeStats.comparisonBase;
+      LaiyingdeStats.comparisonBase = (...args) => { window.reads++; return build(...args); };
       strengthUpdate({workout:sample,history,templates:[],personal:{},logs:[],online:false,status:'off'});
     });
     await page.locator('.ex-vs').first().waitFor();

@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
             "deleteTemplate", "orderTemplates", "saveProfile", "editMeasurement", "deleteMeasurement", "saveBodyFields", "gptUndo",
             "importPlan", "saveCustomExercise", "deleteCustomExercise", "updatePlanFrom", "saveExercisePref");
     /** Shared plans carry this mark; see share.js. */
-    private static final String PLAN_MARK = "GANGJI-PLAN-";
+    private static final String PLAN_MARK = "LAIYINGDE-PLAN-";
     private static final int MAX_CLIP_CHARS = 60_000;
     private byte[] pendingImage;
     private static final String HOME = "file:///android_asset/phone.html";
@@ -190,14 +190,21 @@ public final class MainActivity extends Activity {
         ClipData clip = clipboard.getPrimaryClip();
         CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(this);
         String text = raw == null ? "" : raw.toString();
-        if (text.length() > MAX_CLIP_CHARS || !text.contains(PLAN_MARK)) {
+        int mark = planAt(text);
+        if (text.length() > MAX_CLIP_CHARS || mark < 0) {
             if (asked) toast("剪贴板里没有来硬的计划");
             return;
         }
-        int hash = text.substring(text.indexOf(PLAN_MARK)).trim().hashCode();
+        int hash = text.substring(mark).trim().hashCode();
         if (!asked && seen.getInt("plan", 0) == hash) return;
         seen.edit().putInt("plan", hash).apply();
         web.evaluateJavascript("window.strengthClipboard(" + JSONObject.quote(text) + "," + asked + ")", null);
+    }
+
+    /** Where a plan code starts, including codes copied from versions before the rename; -1 when there is none. */
+    static int planAt(String text) {
+        int at = text.indexOf(PLAN_MARK);
+        return at >= 0 ? at : text.indexOf(Legacy.PLAN_MARK);
     }
 
     private void copyReview(String text) {
@@ -228,7 +235,7 @@ public final class MainActivity extends Activity {
         if (clipboard == null || text.isEmpty() || text.length() > MAX_CLIP_CHARS) return;
         clipboard.setPrimaryClip(ClipData.newPlainText("来硬的训练计划", text));
         // Coming back to the app should not offer the user their own plan.
-        int at = text.indexOf(PLAN_MARK);
+        int at = planAt(text);
         if (at >= 0) getSharedPreferences("clipboard", MODE_PRIVATE).edit()
                 .putInt("plan", text.substring(at).trim().hashCode()).apply();
         // Android 13+ confirms copies itself.
@@ -340,7 +347,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 pendingCsv=text;
-                createDocument("text/csv","Gangji-"+stamp()+".csv",WRITE_CSV);
+                createDocument("text/csv","LaiYingDe-"+stamp()+".csv",WRITE_CSV);
             });
         }
         @JavascriptInterface public void send(String raw) {
@@ -953,7 +960,7 @@ public final class MainActivity extends Activity {
                 "已导出 " + history.size() + " 次训练", "备份导出失败", "export-backup");
     }
 
-    private static String imageName() { return "gangji-" + stamp() + ".png"; }
+    private static String imageName() { return "laiyingde-" + stamp() + ".png"; }
 
     private void shareImage(byte[] png) {
         new Thread(() -> {

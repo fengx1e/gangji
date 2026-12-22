@@ -1,4 +1,4 @@
-# 杠迹人体研究 · 第三轮 V3
+# 来硬的人体研究 · 第三轮 V3
 
 本目录在项目 `antigravity/exercise-art` 的 `d768458` 静态人体基础上迭代。代码和预览输出彼此独立。只做站立 A 姿势，动作编号只用于选择肌群权重。
 
@@ -38,4 +38,4 @@ python "$src/stitch_sheets.py" --dir $dst
 ## 来源
 
 - 基础人体、形态目标、骨骼与权重来自 [MakeHuman 社区的 MPFB](https://static.makehumancommunity.org/mpfb/)，沿用项目记录的 CC0 1.0 核心资产。构建时调用本机 Blender 和 MPFB，不打包插件。
-- 人体分区、灯光与姿势基于杠迹项目已有代码。上一版分区布局参考 [Jsplice / MuscleMap](https://github.com/Jsplice/MuscleMap)（MIT），未复制 SVG 路径。本次重烘只使用 MPFB 人体和项目生成的分区。
+- 人体分区、灯光与姿势基于来硬的项目已有代码。上一版分区布局参考 [Jsplice / MuscleMap](https://github.com/Jsplice/MuscleMap)（MIT），未复制 SVG 路径。本次重烘只使用 MPFB 人体和项目生成的分区。

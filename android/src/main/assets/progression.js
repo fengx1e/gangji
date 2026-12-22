@@ -1,17 +1,17 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,model,stats,slot,set,btn,clone,show,note,close,esc,select,input,num,val,el}=T;
   const plan=id=>model().templates.find(p=>p.id===+id);
   // Rules live in coach.js: weight only when the gym can load the next step, otherwise reps; RPE when recorded;
   // three flat sessions deload; the feel after training holds or trims. Fixed machines compare within one gym.
   function suggestion(p,past){
-    const edits=[],here=GangjiGyms.current(model().personal)?.id||'';
+    const edits=[],here=LaiyingdeGyms.current(model().personal)?.id||'';
     p.moves.forEach((g,i)=>{
       if((g.log||'weight_reps')!=='weight_reps'||p.moves.filter(x=>x.key===g.key).length!==1)return;
       const own=here&&T.fixedMachine?.(g.key)?past.filter(w=>!T.gymOf(w)||T.gymOf(w)===here):past;
-      const sessions=own.slice(0,5).map(w=>({feel:GangjiCoach.feelOf(w),sets:stats.working(w)
+      const sessions=own.slice(0,5).map(w=>({feel:LaiyingdeCoach.feelOf(w),sets:stats.working(w)
         .filter(s=>s.key===g.key&&s.log==='weight_reps'&&s.load===(g.load||'total')).map(s=>({weight:s.weight,reps:s.reps,rpe:s.rpe}))}));
-      const r=GangjiCoach.progress(g,sessions,T.loads(g));
+      const r=LaiyingdeCoach.progress(g,sessions,T.loads(g));
       const targets=g.sets.filter(s=>s[4]!=='warmup');
       edits.push({i,change:r.kind,reason:r.reason,old:targets.map(s=>s[1]/10),weights:r.weights.map(w=>Math.round(w*10)/10),reps:r.reps,sets:r.sets,reset:r.reset,count:sessions.length});
     });
@@ -55,9 +55,9 @@ GangjiTools.register(T=>{
   }
   // ---- the user's own rule per move (训记的递增规则): kept on the plan move as `rule` -----------------------------------
   slot('draftGroup',(g,i)=>(g.log||'weight_reps')==='weight_reps'?
-    '<div class="tool-row">'+btn('rule','加重规则 · '+GangjiCoach.ruleLabel(g.rule),i)+'</div>':'');
+    '<div class="tool-row">'+btn('rule','加重规则 · '+LaiyingdeCoach.ruleLabel(g.rule),i)+'</div>':'');
   set('rule',i=>{
-    const g=ctx.ui.draft.moves[i],r=GangjiCoach.parseRule(g.rule),step=Math.max(.25,Math.round(T.loads(g).step*4)/4);
+    const g=ctx.ui.draft.moves[i],r=LaiyingdeCoach.parseRule(g.rule),step=Math.max(.25,Math.round(T.loads(g).step*4)/4);
     const ranged=g.sets.some(s=>s[4]!=='warmup'&&s[7]?.max>s[7]?.min);
     show(g.name+' · 加重规则',select('kind','怎么加重',{auto:'自动判断（默认）',linear:'每次做满就加重',double:'双重渐进：先加次数，做到上限再加重',hold:'不自动调整'},r.kind)+
       '<div id="t-ruleopts">'+input('step','每次加 kg',r.step||step,'number','step="0.25"')+
@@ -74,7 +74,7 @@ GangjiTools.register(T=>{
           const t=s[7]||{min:s[2],max:s[2],effort:0};
           s[7]={...t,min:t.min||s[2],max:Math.max(t.max||0,(t.min||s[2])+4)};
         });
-        g.rule=GangjiCoach.formatRule(next);close();ctx.refresh();
+        g.rule=LaiyingdeCoach.formatRule(next);close();ctx.refresh();
       },root=>{
         const why={auto:'连续两次每组做满目标次数就按场地最小档加重；配不出时先加次数。连续两次低于下限减重，三次停滞减约 10%。填了 RPE 也会参考。',
           linear:'每次训练每组都做满目标次数，下次就加上面的重量；没做满就保持；连续没完成到设定次数，按比例降重再爬。适合新手线性进步。',
@@ -90,7 +90,7 @@ GangjiTools.register(T=>{
     const dates=past.slice(0,3).map(w=>stats.dayKey(w.startedAt).slice(5).replace('-','/')).reverse();
     const body='<div class="pg-plan"><b>'+esc(p.name)+'</b><span>'+(dates.length?dates.join(' · '):'暂无训练')+'</span></div>'+
       Object.keys(KINDS).map(k=>group(p,edits,k)).join('')+unchanged(p,edits,past.length);
-    const own=p.moves.filter(g=>g.rule).map(g=>g.name+'：'+GangjiCoach.ruleLabel(g.rule));
+    const own=p.moves.filter(g=>g.rule).map(g=>g.name+'：'+LaiyingdeCoach.ruleLabel(g.rule));
     const rules=own.length?note('按你设的规则：'+own.join('；')+'。其余动作自动判断。在编辑计划里每个动作的「加重规则」修改。'):
       note('每个动作都可以在编辑计划里设「加重规则」，例如每次做满就加 2.5 kg。');
     if(!changes.length)return show('渐进建议',body+rules+note('不填 RPE 也能判断：连续两次每组做满目标次数即可加重。'));

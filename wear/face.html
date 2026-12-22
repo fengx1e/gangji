@@ -189,7 +189,7 @@ html[data-form=pill] #pad .bottom button{font-size:10vw}
 /*ENGINE*/
 const root=document.querySelector('main')
 /*SIMULATOR*/
-const demo=window.GangjiDemo
+const demo=window.LaiyingdeDemo
 let bridge=window.Wrist
 if(demo && typeof createProbe==='function'){
   const phone=createProbe('',()=>true,0)
@@ -260,7 +260,7 @@ function renderWheel(p){
   highlight()
 }
 let linked=false
-const storeKey='gangji-watch-preview-'+location.hash
+const storeKey='laiyingde-watch-preview-'+location.hash
 let raw
 try {raw=bridge?bridge.read():demo?'':localStorage.getItem(storeKey)} catch(_){raw='invalid'}
 const watch=createWatch(raw,(data,done)=>{

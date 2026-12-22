@@ -12,12 +12,12 @@ const catalog = { window: {} };
 vm.runInNewContext(fs.readFileSync(new URL('catalog.js', assets), 'utf8'), catalog);
 const { create } = require('../../main/assets/i18n.js');
 const names = Object.fromEntries(catalog.window.EXERCISE_LIST.filter(x => x.en).map(x => [x.n, x.en]));
-const { t } = create(box.window.GANGJI_EN, names);
+const { t } = create(box.window.LAIYINGDE_EN, names);
 
 test('machine demos and equipment cues distinguish the two resistance types', () => {
   const guide = { window: {} };
   vm.runInNewContext(fs.readFileSync(new URL('gear-guide.js', assets), 'utf8'), guide);
-  assert.match(t(guide.window.GangjiGearGuide.twist), /only selectorized/i);
+  assert.match(t(guide.window.LaiyingdeGearGuide.twist), /only selectorized/i);
   assert.equal(t('切换演示机型'), 'Switch demo machine type');
   assert.match(t('该演示暂不可用，已显示挂片式演示'), /Plate-loaded/);
   assert.match(t('该演示暂不可用，已显示插片式演示'), /Selectorized/);
@@ -48,7 +48,7 @@ test('user text stays as it is', () => {
 
 test('every value fills the same number of # as its key has, or names them', () => {
   const bad = [];
-  for (const [k, v] of Object.entries(box.window.GANGJI_EN)) {
+  for (const [k, v] of Object.entries(box.window.LAIYINGDE_EN)) {
     const kn = (k.match(/#/g) || []).length;
     const vn = (v.replace(/#\d/g, '@').match(/#/g) || []).length + (v.match(/#\d/g) || []).length;
     if (vn > kn) bad.push(k);

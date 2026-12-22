@@ -1,4 +1,4 @@
-"""Blender 4.5 primitives for the Gangji equipment library. Coordinates in metres."""
+"""Blender 4.5 primitives for the LaiYingDe equipment library. Coordinates in metres."""
 
 import itertools
 from contextlib import contextmanager

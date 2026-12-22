@@ -84,7 +84,7 @@ def patches(release, phone):
     result = {}
     for asset in release["assets"]:
         name = asset["name"]
-        if not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{64}\.gjd", name):
+        if not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{64}\.lyd", name):
             continue
         digest = asset.get("digest") or ""
         if (asset["state"] != "uploaded" or not 0 < asset["size"] < phone["size"]

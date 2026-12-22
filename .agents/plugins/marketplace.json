@@ -1,14 +1,14 @@
 {
-  "name": "gangji",
+  "name": "laiyingde",
   "interface": {
-    "displayName": "杠迹"
+    "displayName": "来硬的"
   },
   "plugins": [
     {
-      "name": "gangji-training",
+      "name": "laiyingde-training",
       "source": {
         "source": "local",
-        "path": "./plugins/gangji-training"
+        "path": "./plugins/laiyingde-training"
       },
       "policy": {
         "installation": "AVAILABLE",

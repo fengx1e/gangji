@@ -2,7 +2,7 @@
 
 // The original index still counts exercises, not files. Extra media is optional,
 // local to this build and never a part of the gym profile or workout history.
-window.GangjiMotionVariants = (() => {
+window.LaiyingdeMotionMedia = (() => {
   const kinds = ['plate', 'pin'];
 
   function readManifest() {

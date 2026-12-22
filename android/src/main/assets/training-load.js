@@ -1,7 +1,7 @@
 'use strict';
 
 // All calculations use completed records. Load is a display heuristic, never a prescription.
-const GangjiLoad = (() => {
+const LaiyingdeLoad = (() => {
   const hour = 3600000, week = 168 * hour;
   const monday = time => {
     const d = new Date(time);
@@ -66,4 +66,4 @@ const GangjiLoad = (() => {
   }
   return {aggregate,level,related,monday};
 })();
-if(typeof module!=='undefined')module.exports=GangjiLoad;
+if(typeof module!=='undefined')module.exports=LaiyingdeLoad;

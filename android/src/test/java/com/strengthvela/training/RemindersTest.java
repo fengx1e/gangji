@@ -59,7 +59,7 @@ public class RemindersTest {
     }
 
     @Test public void langTranslatesWithNumbersPiecesAndFallsBack() throws Exception {
-        Lang en = new Lang(true, Lang.parse("window.GANGJI_EN = {\"# 个动作 · # 组 · 开练 ›\":\"# exercises · # sets · Start ›\","
+        Lang en = new Lang(true, Lang.parse("window.LAIYINGDE_EN = {\"# 个动作 · # 组 · 开练 ›\":\"# exercises · # sets · Start ›\","
                 + "\"已经 # 天没练了，下一练「#」\":\"# days without training; next: \\\"#\\\"\",\"继续训练 ›\":\"Continue workout ›\","
                 + "\"今天练「#」\":\"Today: \\\"#\\\"\",\"推\":\"Push\",\"来硬的\":\"Laiyingde\",\"查看计划\":\"View plans\"};"));
         assertEquals("5 exercises · 18 sets · Start ›", en.t("5 个动作 · 18 组 · 开练 ›"));

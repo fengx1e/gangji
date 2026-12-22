@@ -7,8 +7,8 @@
  * Every color comes from the theme variables (CSS classes here, getComputedStyle for the Canvas image).
  */
 (function () {
-  const S = window.GangjiStats;
-  const BODY = window.GangjiBody;
+  const S = window.LaiyingdeStats;
+  const BODY = window.LaiyingdeBody;
   const WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const PERIODS = [['week', '本周'], ['month', '本月'], ['year', '今年'], ['all', '全部']];
   const PREV = { week: '上周', month: '上月', year: '去年', half: '上半年' };
@@ -188,7 +188,7 @@
 
   /** Main lifts against bodyweight standards; bands read as names and a marker on a scale, never by color alone. */
   function strengthCard(list) {
-    const C = window.GangjiCoach;
+    const C = window.LaiyingdeCoach;
     if (!C || !C.strength) return '';
     const bw = Number(personal().latest && personal().latest.weight) || 0;
     const rows = C.strength(list, S, bw, sex(), Date.now(), 180);
@@ -1060,7 +1060,7 @@
   // ---------------------------------------------------------------- report entry points
 
   function dismissedReports() {
-    try { return JSON.parse(localStorage.getItem('gangji-report-dismissed') || '[]'); } catch (ignored) { return []; }
+    try { return JSON.parse(localStorage.getItem('laiyingde-report-dismissed') || '[]'); } catch (ignored) { return []; }
   }
 
   function reportId(r) { return r.kind + ':' + r.year + (r.month ? '-' + r.month : ''); }
@@ -1523,7 +1523,7 @@
       case 'insReportMetric': state.reportMetric = ds.metric; ctx.render(); return;
       case 'insReportDismiss': {
         const list = dismissedReports().concat(ds.id).slice(-24);
-        try { localStorage.setItem('gangji-report-dismissed', JSON.stringify(list)); } catch (ignored) { /* shows again next time */ }
+        try { localStorage.setItem('laiyingde-report-dismissed', JSON.stringify(list)); } catch (ignored) { /* shows again next time */ }
         ctx.render();
         return;
       }
@@ -1570,7 +1570,7 @@
     return true;
   }
 
-  window.GangjiInsights = {
+  window.LaiyingdeInsights = {
     init(c) { ctx = c; },
     active() { return state.stack.length > 0; },
     reset() { state.stack = []; state.preview = null; },

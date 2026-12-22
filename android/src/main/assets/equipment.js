@@ -1,13 +1,13 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {model,stats,prefs,input,select,show,val,save,close,set,note,num,ctx}=T;
-  const key=()=> 'rack_'+(GangjiGyms.current(model().personal)?.id||'default');
+  const key=()=> 'rack_'+(LaiyingdeGyms.current(model().personal)?.id||'default');
   const rack=()=>prefs()[key()]||{bar:20,stock:[[25,2],[20,4],[15,2],[10,2],[5,1],[2.5,1],[1.25,1]],step:2.5};
   const store=patch=>save(key(),{...rack(),...patch});
   T.rack=rack;
   T.saveRack=store;
   // The machine an exercise uses, so one weight stack serves every exercise done on it.
-  const index=window.GangjiGymIndex;
+  const index=window.LaiyingdeGymIndex;
   const deviceOf=k=>index?.requirements.get(k)?.find(id=>index.weighted.has(id))||'';
   T.deviceOf=deviceOf;
   T.machine=g=>{
@@ -24,7 +24,7 @@ GangjiTools.register(T=>{
     return [...new Set(list)].sort((a,b)=>a-b);
   }
   set('rackStep',()=>{
-    const r=rack(),here=GangjiGyms.current(model().personal)?.id||'default';
+    const r=rack(),here=LaiyingdeGyms.current(model().personal)?.id||'default';
     const others=(model().personal?.gyms?.items||[]).filter(g=>g.id!==here&&prefs()['rack_'+g.id]);
     show('本场地的器械档位',input('db','哑铃每只步进 kg',r.db||2,'number')+
       input('pin','插销可选重量 kg，逗号分隔',(r.pin||[]).join(','))+

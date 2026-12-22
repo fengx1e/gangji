@@ -89,7 +89,7 @@ final class Reminders {
                     tools.optJSONObject("schedule"), store.templates(), store.history(), store.load().active());
             if (message != null) notify(context, message);
         } catch (RuntimeException error) {
-            android.util.Log.w("Gangji", "训练提醒失败 · " + error.getClass().getSimpleName());
+            android.util.Log.w("LaiYingDe", "训练提醒失败 · " + error.getClass().getSimpleName());
         }
         schedule(context);
     }
@@ -108,7 +108,7 @@ final class Reminders {
                 .setContentIntent(PendingIntent.getActivity(context, 73, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         if (message.plan() > 0) {
             Intent start = new Intent(context, MainActivity.class).putExtra(PlanWidget.START_PLAN, message.plan())
-                    .setData(android.net.Uri.parse("gangji://reminder/" + message.plan()))
+                    .setData(android.net.Uri.parse("laiyingde://reminder/" + message.plan()))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             card.addAction(new Notification.Action.Builder(null, lang.t("开练"),
                     PendingIntent.getActivity(context, 74, start, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());

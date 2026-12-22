@@ -15,7 +15,7 @@ import javax.net.ssl.HttpsURLConnection;
 final class PhoneRelease {
     static final String PAGE = "https://github.com/fengx1e/laiyingde/releases/latest";
     /** The current repository name first, then its name before the rename. Only these two can supply releases. */
-    static final String[] REPOS = {"fengx1e/laiyingde", "fengx1e/gangji"};
+    static final String[] REPOS = {"fengx1e/laiyingde", Legacy.REPOSITORY};
     private static final String VERSION = "(?:0|[1-9][0-9]{0,7})";
     final String version, sha256, notes, repo;
     final long size;
@@ -71,7 +71,7 @@ final class PhoneRelease {
 
     String url(boolean alternate, boolean delta) {
         String root = alternate ? "https://cnb.cool/laiyingde/downloads/-/" : "https://github.com/" + repo + "/";
-        return root + "releases/download/v" + version + "/LaiYingDe-Android-" + version + (delta ? "-from-" + baseHash + ".gjd" : ".apk");
+        return root + "releases/download/v" + version + "/LaiYingDe-Android-" + version + (delta ? "-from-" + baseHash + ".lyd" : ".apk");
     }
 
     JSONObject json() {
@@ -81,7 +81,7 @@ final class PhoneRelease {
 
     static PhoneRelease restore(String json) throws JSONException {
         JSONObject r = new JSONObject(json);
-        // Releases saved before the rename support have no repo and always came from fengx1e/gangji.
+        // Releases saved before the rename support have no repo and always came from the old repository.
         PhoneRelease full = new PhoneRelease(r.optString("repo", REPOS[1]), r.getString("version"), r.getString("hash"), r.getLong("size"),
                 r.getString("notes"));
         return r.optLong("patchSize",0) == 0 ? full : new PhoneRelease(full,
@@ -120,7 +120,7 @@ final class PhoneRelease {
             if (a == null || !a.optString("name").startsWith(prefix)) continue;
             try {
                 if (hash == null) hash = ApkDelta.sha(base);
-                if (!(prefix + hash + ".gjd").equals(a.optString("name"))) continue;
+                if (!(prefix + hash + ".lyd").equals(a.optString("name"))) continue;
                 String digest = a.optString("digest");
                 if (!"uploaded".equals(a.optString("state")) || !digest.startsWith("sha256:")) return full;
                 PhoneRelease candidate = new PhoneRelease(full,hash,digest.substring(7),a.getLong("size"));

@@ -128,5 +128,5 @@
   }
   const api = { rows, html, line, shorten, matches, names, weights };
   if (typeof module !== 'undefined') module.exports = api;
-  else window.GangjiMuscles = api;
+  else window.LaiyingdeMuscles = api;
 })();

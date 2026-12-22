@@ -2,8 +2,10 @@
 // Parse only explicit data. Numbers become editable targets, never completed sets.
 // A week comes as {"plans":[…]} in one block, or as several blocks; one plan as a plain object, as before.
 function parseSuggestedPlans(text, catalog, meta) {
-  const blocks=[...String(text).matchAll(/GANGJI-JSON\s*([\s\S]*?)\s*END-GANGJI/g)];
-  if(!blocks.length)throw Error('请粘贴含 GANGJI-JSON 与 END-GANGJI 的计划。');
+  // Replies to prompts from versions before the rename carry the old markers (legacy.js).
+  const old=globalThis.LaiyingdeLegacy,start=old?'(?:LAIYINGDE-JSON|'+old.replyStart+')':'LAIYINGDE-JSON',end=old?'(?:END-LAIYINGDE|'+old.replyEnd+')':'END-LAIYINGDE';
+  const blocks=[...String(text).matchAll(new RegExp(start+'\\s*([\\s\\S]*?)\\s*'+end,'g'))];
+  if(!blocks.length)throw Error('请粘贴含 LAIYINGDE-JSON 与 END-LAIYINGDE 的计划。');
   const list=[];
   for(const [,body] of blocks){
     let p;
@@ -42,11 +44,11 @@ parseSuggestedPlan.one=function(p, catalog, meta) {
   return {id:0,name:p.name.trim(),restSeconds:check(p.restSeconds,0,900),moves};
 }
 if(typeof module!=='undefined')module.exports=parseSuggestedPlan;
-if(typeof GangjiTools!=='undefined')GangjiTools.register(T=>{
+if(typeof LaiyingdeTools!=='undefined')LaiyingdeTools.register(T=>{
   const {ctx,slot,set,show,btn,note,val,esc,close}=T;
   slot('connections',()=>btn('pastePlan','粘贴 AI 计划'));
   set('pastePlan',(_,text)=>T.previewSuggestion(text||''));
-  T.previewSuggestion=text=>show('预览 AI 计划',note('粘贴提示词生成的 GANGJI-JSON。一次训练打开为草稿；一周的多次训练可一起导入成一个文件夹。请核对动作、每只或总重、组次与时间。')+
+  T.previewSuggestion=text=>show('预览 AI 计划',note('粘贴提示词生成的 LAIYINGDE-JSON。一次训练打开为草稿；一周的多次训练可一起导入成一个文件夹。请核对动作、每只或总重、组次与时间。')+
     '<textarea id="t-suggestion" maxlength="60000">'+esc(text)+'</textarea>','下一步',()=>{
       const plans=parseSuggestedPlan.all(val('suggestion'),ctx.list(),ctx.meta);
       if(plans.length===1){close();ctx.dismiss();ctx.draft(plans[0]);return;}

@@ -23,7 +23,7 @@ export function makeDemo(markup, resources, output) {
     .replace('/*WATCH*/', () => read(join(here, 'watch.js')))
     .replace('/*APP*/', () => JSON.stringify(app).replaceAll('<','\\u003c'));
   mkdirSync(output, {recursive:true});
-  writeFileSync(join(output, 'Gangji-Demo.html'), html);
+  writeFileSync(join(output, 'LaiYingDe-Demo.html'), html);
   // A single-file phone preview has its own storage and no simulated watch.
   const experience = read(join(here,'experience.js'));
   const ribbon = `<style>
@@ -39,7 +39,7 @@ export function makeDemo(markup, resources, output) {
   const phone = app.replace('<html data-demo ', '<html data-phone-preview ')
     .replace('</head>', () => ribbon + '</head>')
     .replace('</body>', () => '<template>' + licenses.replaceAll('&','&amp;').replaceAll('<','&lt;') + '</template></body>');
-  writeFileSync(join(output, 'Gangji-Phone.html'), phone);
-  writeFileSync(join(output, 'Gangji-Experience.html'), phone.replace('<html data-phone-preview ', '<html data-phone-preview data-experience '));
-  writeFileSync(join(output, 'Gangji-Tutorial.html'), phone.replace('<html data-phone-preview ', '<html data-phone-preview data-experience data-tutorial '));
+  writeFileSync(join(output, 'LaiYingDe-Phone.html'), phone);
+  writeFileSync(join(output, 'LaiYingDe-Experience.html'), phone.replace('<html data-phone-preview ', '<html data-phone-preview data-experience '));
+  writeFileSync(join(output, 'LaiYingDe-Tutorial.html'), phone.replace('<html data-phone-preview ', '<html data-phone-preview data-experience data-tutorial '));
 }

@@ -1,8 +1,8 @@
 'use strict';
 
 // Keep the saved function IDs independent of the physical stations displayed in the gym.
-window.GangjiGymIndex = (() => {
-  const {groups, exercises, alternatives} = window.GangjiEquipment;
+window.LaiyingdeGymIndex = (() => {
+  const {groups, exercises, alternatives} = window.LaiyingdeEquipment;
   const labels = Object.assign({}, ...Object.values(groups));
   const styles = {plate:'挂片式', pin:'插片式', both:'两种都有'};
   const dual = {

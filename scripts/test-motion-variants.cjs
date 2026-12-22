@@ -28,12 +28,12 @@ async function checkPairs(page, variants, host, files) {
     assert.equal(await page.locator('.motion-choice').count(), 0)
     return
   }
-  const shots = process.env.GANGJI_MOTION_SCREENSHOTS
+  const shots = process.env.LAIYINGDE_MOTION_SCREENSHOTS
   if (shots) mkdirSync(shots, {recursive:true})
   const close = () => page.locator('button[data-act=closeOverlay]').first().evaluate(el=>el.click())
   await close()
   const cases = await page.evaluate(items => {
-    const index = window.GangjiGymIndex
+    const index = window.LaiyingdeGymIndex
     return window.EXERCISE_LIST.filter(ex => index.requirements.get(ex.k).some(c=>index.weighted.has(c)))
       .map(ex => ({key:ex.k, name:ex.n, allowed:index.needsType.get(ex.k), item:items[ex.k]}))
   }, Object.fromEntries(Object.entries(files).map(([id,file])=>[id, variants.items[file]])))
@@ -44,7 +44,7 @@ async function checkPairs(page, variants, host, files) {
     for (const type of list) {
       const expected = style => 'motions/'+(item && style === item.alternative ? style+'/' : '')+files[key]+'.webp'
       await page.evaluate(({key,type,name}) => {
-        const ix = window.GangjiGymIndex
+        const ix = window.LaiyingdeGymIndex
         const station = ix.requirements.get(key).find(id=>ix.weighted.has(id))
         const gym = {name:'回归测试场地', id:'pair-test', equipment:Object.keys(ix.labels), loading:{[station]:type}}
         strengthUpdate({app:{version:'test'},workout:null,personal:{name:'测试用户',gyms:{active:gym.id,items:[gym]}},

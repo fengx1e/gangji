@@ -3,7 +3,7 @@
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
   <uses-feature android:name="android.hardware.watch" android:required="false" />
   <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
-  <application android:allowBackup="false" android:icon="@drawable/gangji" android:label="来硬的腕上"
+  <application android:allowBackup="false" android:icon="@drawable/laiyingde" android:label="来硬的腕上"
       android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
     <activity android:name=".WorkoutFace" android:exported="true">
       <intent-filter>

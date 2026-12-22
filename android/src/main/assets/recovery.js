@@ -1,7 +1,7 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,model,prefs,stats,esc,show,set,note,close,el}=T;
-  const names=GangjiMuscles.names, keys=Object.keys(names);
+  const names=LaiyingdeMuscles.names, keys=Object.keys(names);
   const levels={high:'高负荷',mid:'中负荷',low:'低负荷',unknown:'无记录'};
   const dot=level=>'<i class="rm-dot rm-'+level+'"></i>';
   const decimal=n=>Number(n.toFixed(2));
@@ -12,7 +12,7 @@ GangjiTools.register(T=>{
     const {history,personal}=model(),now=Date.now();
     const mapping=JSON.stringify([personal?.customExercises,personal?.tools?.muscles]);
     if(!cache||cache.history!==history||cache.mapping!==mapping||Math.floor(cache.data.now/60000)!==Math.floor(now/60000)){
-      cache={history,mapping,data:GangjiLoad.aggregate(history||[],stats,ctx.resolve,keys,now)};
+      cache={history,mapping,data:LaiyingdeLoad.aggregate(history||[],stats,ctx.resolve,keys,now)};
     }
     return cache.data;
   }
@@ -24,15 +24,15 @@ GangjiTools.register(T=>{
   function states(data){
     const result={},goals=prefs().targets||{};
     for(const key of keys){
-      const m=data.muscles[key],level=goals[key]?.hide?'hidden':GangjiLoad.level(m);
+      const m=data.muscles[key],level=goals[key]?.hide?'hidden':LaiyingdeLoad.level(m);
       result[key]={level,label:level==='hidden'?'已隐藏':levels[level]};
     }
     return result;
   }
   function recommendations(key,data){
-    const gym=GangjiGyms.current(model().personal);
+    const gym=LaiyingdeGyms.current(model().personal);
     const planned=new Set((model().templates||[]).flatMap(p=>(p.moves||[]).map(g=>g.key)));
-    return GangjiLoad.related(ctx.list(),key,GangjiGyms.filter(gym),data.used,new Set(prefs().favorites||[]),planned);
+    return LaiyingdeLoad.related(ctx.list(),key,LaiyingdeGyms.filter(gym),data.used,new Set(prefs().favorites||[]),planned);
   }
   function exercise(r){
     const {x,main,last,favorite}=r;
@@ -43,18 +43,18 @@ GangjiTools.register(T=>{
     const matches=recommendations(key,data);
     const main=matches.filter(r=>r.main);
     const list=(main.length?main:matches).slice(0,3);
-    const heavy=feel==='疲劳'||(!prefs().targets?.[key]?.hide&&GangjiLoad.level(data.muscles[key])==='high');
+    const heavy=feel==='疲劳'||(!prefs().targets?.[key]?.hide&&LaiyingdeLoad.level(data.muscles[key])==='high');
     const title=!list.length||!main.length?'相关动作':'推荐动作';
     return '<section class="rm-exercises"><header><h2>'+title+'</h2>'+
       (matches.length?button('related','全部 '+matches.length+' 个'+arrow,key,'rm-link'):'')+'</header>'+
       (list.length?(heavy?note('按肌群和器械匹配，供安排后续训练。'):'')+list.map(exercise).join(''):
-       note('当前场地没有匹配的动作。可切换场地查看。')+GangjiGyms.selector(model().personal,esc))+'</section>';
+       note('当前场地没有匹配的动作。可切换场地查看。')+LaiyingdeGyms.selector(model().personal,esc))+'</section>';
   }
   function muscles(data){
     const status=states(data),goals=prefs().targets||{};
     if(!selected)selected=keys.filter(k=>!goals[k]?.hide).sort((a,b)=>data.muscles[b].load-data.muscles[a].load)[0]||'chest';
     const k=selected,m=data.muscles[k],g=goals[k]||{},state=status[k];
-    const figure=side=>'<div>'+GangjiBody.interactive(model().personal.bodySex,side,status,k)+
+    const figure=side=>'<div>'+LaiyingdeBody.interactive(model().personal.bodySex,side,status,k)+
       '<small>'+(side==='front'?'正面':'背面')+'</small></div>';
     const last=g.hide?'':(m.latest?'上次训练 · ':'')+age(m.latest,data.now);
     const lastEx=[...m.exercises].find(([,at])=>at===m.latest);
@@ -87,11 +87,11 @@ GangjiTools.register(T=>{
   };
   T.analysisPage=()=>{
     const mode=ctx.ui.analysisMode||'muscles';
-    const content=mode==='reports'?GangjiInsights.reportsPage():
+    const content=mode==='reports'?LaiyingdeInsights.reportsPage():
       mode==='progress'?T.html('progressOverview',snapshot()):muscles(snapshot());
     return '<div class="scroll-pane rm-page">'+
       '<div class="gym-heading"><h1 class="page-title">记录</h1>'+
-      (mode==='muscles'?GangjiGyms.selector(model().personal,esc):'<span class="rm-date">'+stats.dayKey(Date.now())+'</span>')+'</div>'+
+      (mode==='muscles'?LaiyingdeGyms.selector(model().personal,esc):'<span class="rm-date">'+stats.dayKey(Date.now())+'</span>')+'</div>'+
       T.recordSeg(mode)+content+'</div>';
   };
   set('analysisMode',setMode);

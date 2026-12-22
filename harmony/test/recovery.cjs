@@ -25,7 +25,7 @@ const {resolve}=require('node:path');
       await p.touchscreen.tap(pt.x,pt.y);
       await p.waitForSelector('path[data-ref="'+key+'"][aria-pressed=true]');
     }
-    await p.goto(pathToFileURL(resolve('build/Gangji-Experience.html')).href);
+    await p.goto(pathToFileURL(resolve('build/LaiYingDe-Experience.html')).href);
     await records();
     assert.equal(await p.locator('.rm-body').count(),2);
     assert.equal(await p.locator('nav.tab-bar button').count(),4);
@@ -57,13 +57,13 @@ const {resolve}=require('node:path');
     await tap('[data-act=openGyms]');await tap('[data-gym="use:g_sample_free"]');
     await p.waitForFunction(()=>document.querySelector('.gym-selector')?.innerText.includes('出差'));
     assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.rm-ex')].every(b=>
-      GangjiGyms.requirements.get(b.dataset.ref).length===0)));
+      LaiyingdeGyms.requirements.get(b.dataset.ref).length===0)));
     await tool('muscleList');assert.equal(await p.locator('.rm-pick').count(),17);
     await tap('button[data-ref=gluteal]');await tool('targetMuscle');
     await p.selectOption('#t-feel','疲劳');await p.fill('#t-high','12');await tap('#t-ok');
     await p.waitForFunction(()=>document.querySelector('.rm-focus')?.innerText.includes('疲劳'));
     await tap('.rm-ex');await tap('[data-act=addFromDetail]');
-    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('gangji.browser.experience.v1')).workout.moves.length===2);
+    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('laiyingde.browser.experience.v1')).workout.moves.length===2);
     await tap('[data-act=minimizeActive]');await records();await tap('[data-tool=analysisMode][data-ref=progress]');
     await p.waitForSelector('.rm-panel svg');await shoot('training-progress');
     await tap('[data-act=insPeriod][data-kind=year]');

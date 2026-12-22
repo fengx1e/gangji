@@ -1,13 +1,13 @@
 'use strict';
 
 // Browsing a model, switching angle and opening a credit do not change the gym draft.
-window.GangjiGearViewer = (() => {
-  const art=window.GangjiGearArt, photos=window.GangjiGearPhotos, guide=window.GangjiGearGuide;
+window.LaiyingdeGearViewer = (() => {
+  const art=window.LaiyingdeGearArt, photos=window.LaiyingdeGearPhotos, guide=window.LaiyingdeGearGuide;
   const titles={model:'建模图',plate:'挂片款',pin:'插片款',real:'实拍'};
   const expand='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>';
   const rotate='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8c2-1 4-1.4 6-1.4 5.5 0 10 2.5 10 5.6s-4.5 5.6-10 5.6S2 15.3 2 12.2M6 4v4l4 1"/></svg>';
 
-  const {styles,types,actions,others}=window.GangjiGymIndex;
+  const {styles,types,actions,others}=window.LaiyingdeGymIndex;
 
   function movementList(id,type,esc){
     const matches=actions(id,type==='real'?undefined:type);

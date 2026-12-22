@@ -50,10 +50,10 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(3, page.count(newer["name"]))
         self.assertNotIn(old["name"], page)
         self.assertIn("b" * 64, page)
-        name = newer["name"][:-4] + "-from-" + "a" * 64 + ".gjd"
-        release["assets"].extend([dict(old, name=name, size=50), dict(old, name="../../escape.gjd")])
+        name = newer["name"][:-4] + "-from-" + "a" * 64 + ".lyd"
+        release["assets"].extend([dict(old, name=name, size=50), dict(old, name="../../escape.lyd")])
         self.assertEqual([name], list(s.patches(release, files["phone"])))
-        self.assertNotIn(".gjd", s.render(template(), s.packages(release)))
+        self.assertNotIn(".lyd", s.render(template(), s.packages(release)))
 
     def test_eligible_sources(self):
         def version(v):

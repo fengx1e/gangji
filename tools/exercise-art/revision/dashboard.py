@@ -45,13 +45,13 @@ def preview_sheets(sources, q, machinery):
     if all((k, v) in sources for k, v, _ in pairs):
         rows = [dict(key=k, name=q[k]["name"], version=v, sample=t,
                      old=machinery[k, v]["source"], new=sources[k, v][0]) for k, v, t in pairs]
-        picture(rows, REV / "总览对拍.jpg", "杠迹   /   器械结构对照",
-                "每组左边为原版，右边为本轮修订。均为杠迹自制画面。", w=310, label="修订版")
+        picture(rows, REV / "总览对拍.jpg", "来硬的   /   器械结构对照",
+                "每组左边为原版，右边为本轮修订。均为来硬的自制画面。", w=310, label="修订版")
     keys = ["machine-chest-press", "machine-dips", "machine-horizontal-leg-press", "single-leg-press"]
     if all((k, v) in sources for k in keys for v in ("主版", "备选")):
         rows = [dict(key=k, name=q[k]["name"], version="主版", sample="middle",
                      old=sources[k, "主版"][0], new=sources[k, "备选"][0]) for k in keys]
-        picture(rows, REV / "插片与挂片.jpg", "杠迹   /   同一动作 · 两种器械",
+        picture(rows, REV / "插片与挂片.jpg", "来硬的   /   同一动作 · 两种器械",
                 "左右均为本轮自制成片。比较配重形式、传动路径和支撑点。", w=310,
                 left_label="插片主版", label="挂片备选")
 

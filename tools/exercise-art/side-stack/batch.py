@@ -39,7 +39,7 @@ def worklist(group="all"):
         expected = "交替下拉" if key == "ex_0007" else "固定器械双插片"
         if row["group"] == "单组与助力":
             expected = row["group"]
-        load = "counterweight" if row["key"] in ("gj_0078", "machine-assisted-pull-up") else "cable_stack"
+        load = "counterweight" if row["key"] in ("lyd_0045", "machine-assisted-pull-up") else "cable_stack"
         if (row["group"] != expected or row["res"] != load
                 or row["version"] not in ("主版", "备选") or key in rows):
             raise ValueError(f"Unexpected audit entry {key}")

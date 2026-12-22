@@ -4,7 +4,7 @@
   const root = document.documentElement;
   const sample = location.hash === '#sample' ||
     (root.hasAttribute('data-experience') && location.hash !== '#normal');
-  const key = 'gangji.browser.experience.v1';
+  const key = 'laiyingde.browser.experience.v1';
   const foldKey = key + '.fold';
 
   function generate() {
@@ -16,7 +16,7 @@
       date.setHours(18, 30, 0, 0);
       return Math.min(+date, +now - 60000);
     };
-    const day = days => GangjiStats.dayKey(at(days));
+    const day = days => LaiyingdeStats.dayKey(at(days));
     const reduce = (cmd, time = +now) => {
       const r = JSON.parse(window.reduceWorkout('', JSON.stringify(cmd), time));
       if (r.error) throw Error(r.error);
@@ -91,8 +91,8 @@
         ]}}};
   }
 
-  window.GangjiExperience={
-    foldKey:sample?foldKey:'gangji-fold',
+  window.LaiyingdeExperience={
+    foldKey:sample?foldKey:'laiyingde-fold',
     storage:sample?{
       read(){
         let raw=localStorage.getItem(key);
@@ -116,7 +116,7 @@
     const switchMode=mode=>{location.hash=mode;location.reload();};
     document.getElementById('switch-data').onclick=()=>switchMode(sample?'normal':'sample');
     if(!sample)return;
-    const T=window.GangjiTools;
+    const T=window.LaiyingdeTools;
     if(root.hasAttribute('data-tutorial'))T.open('tutorial','welcome');
     document.getElementById('guide').onclick=()=>T.show('体验指南',
       T.row(T.btn('tutorial','新手教程','welcome'),T.btn('tutorial','进阶教程','advanced'))+

@@ -32,12 +32,12 @@
 
 ```powershell
 node scripts/generate-starter-plans.cjs
-node plugins/gangji-training/scripts/sync-android-assets.cjs
+node plugins/laiyingde-training/scripts/sync-android-assets.cjs
 node scripts/generate-starter-plans.cjs --check
-node plugins/gangji-training/scripts/sync-android-assets.cjs --check
-node --test android/src/test/js/*.test.mjs plugins/gangji-training/test/*.test.cjs
-node plugins/gangji-training-sites/scripts/build.mjs
-node --test plugins/gangji-training-sites/test/site.test.mjs
+node plugins/laiyingde-training/scripts/sync-android-assets.cjs --check
+node --test android/src/test/js/*.test.mjs plugins/laiyingde-training/test/*.test.cjs
+node plugins/laiyingde-training-sites/scripts/build.mjs
+node --test plugins/laiyingde-training-sites/test/site.test.mjs
 ```
 
 ## 一次性迁移
@@ -45,7 +45,7 @@ node --test plugins/gangji-training-sites/test/site.test.mjs
 保留最新完整原件。历史快照中可能混用多代编号，不能只看版本号。私有转换表留在本地，独立转换工具只使用人工核对过的对应项，未识别的编号、偏好冲突和已存在的输出都会让转换停止。
 
 ```powershell
-python -I -X utf8 scripts/convert-exercise-backup.py $source $freshCopy $reviewedIds plugins/gangji-training/server/vendor/catalog.json
+python -I -X utf8 scripts/convert-exercise-backup.py $source $freshCopy $reviewedIds plugins/laiyingde-training/server/vendor/catalog.json
 ```
 
 转换表的 ids 字段把来源编号指向现行编号。没有可靠对应项时，分配独立自定义编号，在 custom 数组提供 k、n、p、e。训练和计划中的 key、alternate、名称、备注与动作偏好一起更新。组数据与计重快照保留。确认训练次数、组数、计划、备注和个人资料后再恢复。照片和本地媒体不在 JSON 中，按旧编号保存的本地演示需要重新关联。

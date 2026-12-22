@@ -15,7 +15,7 @@ export function packProject(root, assets) {
     'entry/src/main/ets/pages/Index.ets', 'entry/src/main/ets/pages/WorkoutNotice.ets', 'entry/src/main/resources/base/element/color.json',
     'entry/src/main/resources/base/profile/main_pages.json',
     ...[...assets, 'phone.html', 'phone-local.css', 'host.js', 'core.js',
-      'licenses/Apache-2.0.txt', 'licenses/core.txt', 'licenses/Gangji.txt',
+      'licenses/Apache-2.0.txt', 'licenses/core.txt', 'licenses/LaiYingDe.txt',
       'licenses/exercises-dataset.txt', 'licenses/movekit.txt', 'licenses/gear-photos.txt',
       'licenses/react-native-body-highlighter.txt'].map(name => phone + name)
   ];
@@ -26,7 +26,7 @@ export function packProject(root, assets) {
     }
   }
   mkdirSync(build, {recursive:true});
-  const archive = join(build, 'Gangji-DevEco.zip');
+  const archive = join(build, 'LaiYingDe-DevEco.zip');
   execFileSync('tar', ['-acf', archive, ...entries], {cwd:root});
   console.log('DevEco project:', archive);
 }

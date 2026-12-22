@@ -26,7 +26,7 @@ public class ApkDeltaTest {
         Files.write(target.toPath(),new byte[]{2,3,4});
         for (int offset : new int[]{-1,0,2,1}) {
             try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(new FileOutputStream(patch)))) {
-                out.writeInt(0x474a4431);
+                out.writeInt(0x4c594431);
                 hash(out,base);
                 hash(out,target);
                 out.writeLong(3);

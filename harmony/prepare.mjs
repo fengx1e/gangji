@@ -20,7 +20,7 @@ for (const file of ['gyms.css','gear-models.css']) {
     (_,image)=>'url("data:image/webp;base64,'+read(join(assets,image)).toString('base64')+'")'));
 }
 cpSync(join(assets, 'licenses'), join(out, 'licenses'), {recursive:true});
-copyFileSync(resolve(root,'../LICENSE'), join(out,'licenses/Gangji.txt'));
+copyFileSync(resolve(root,'../LICENSE'), join(out,'licenses/LaiYingDe.txt'));
 copyFileSync(join(root,'web/Apache-2.0.txt'), join(out,'licenses/Apache-2.0.txt'));
 write(join(out,'licenses/core.txt'), 'TeaVM 0.14.1 (https://teavm.org/) and android-json 0.0.20131108.vaadin1 (Android Open Source Project) are used in the compiled JS core under Apache-2.0.');
 for (const file of ['host.js','phone-local.css']) copyFileSync(join(root,'web',file),join(out,file));

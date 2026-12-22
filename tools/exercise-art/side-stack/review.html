@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>杠迹 · 动作复核</title>
+<title>来硬的 · 动作复核</title>
 <style>
 :root{color-scheme:dark;--fg:#f3f5f6;--lime:#c5fa72;--muted:#a7b2b9;--rim:#343f45}
 *{box-sizing:border-box}body{font:15px/1.6 "Microsoft YaHei","PingFang SC",sans-serif;margin:0;color:var(--fg);background:#11171a}
@@ -30,7 +30,7 @@ p{margin:4px 0 8px}footer{padding-top:13px;border-top:1px solid var(--rim)}
 <div class="bar"><button class="on" id="play">暂停</button><button id="back" aria-label="上一帧">−1</button><input aria-label="逐帧" type="range" value="0" min="0" max="89" id="seek"><button id="forward" aria-label="下一帧">+1</button><output id="frame">01 / 90</output><button id="rate">1×</button></div>
 <div class="bar" id="modes"><button data-mode="video" class="on">同步对比</button><button data-mode="start.png">起始</button><button data-mode="middle.png">中段</button><button data-mode="end.png">终点</button><button data-mode="360.webp">App 动图</button><a id="qa">逐帧检查 ↗</a></div>
 <div class="bar"><span id="basis"></span><a id="model" href="#" target="_blank" rel="noreferrer">查看实机 ↗</a><a id="overhead" target="_blank">俯视图 ↗</a><a id="side" target="_blank">正侧图 ↗</a></div>
-<p id="details"></p><footer id="footer">左右键切换动作，空格暂停。左右两栏均为杠迹自制素材。动图模式由浏览器控制播放，逐帧请使用同步对比。</footer>
+<p id="details"></p><footer id="footer">左右键切换动作，空格暂停。左右两栏均为来硬的自制素材。动图模式由浏览器控制播放，逐帧请使用同步对比。</footer>
 </main>
 <script>
 const data=__INITIAL_DATA__, $=s=>document.getElementById(s);

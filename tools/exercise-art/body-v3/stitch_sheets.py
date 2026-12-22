@@ -214,7 +214,7 @@ def build_reviews(out_dir, previous):
         sheet.save(out_dir / file, optimize=True)
 
     views = [("front", "正面"), ("back", "背面"), ("three_quarter", "斜侧")]
-    strip("body-v3-lines.png", "杠迹    /    人体研究   03", "两级分区线   ·   无高亮   ·   95 mm",
+    strip("body-v3-lines.png", "来硬的    /    人体研究   03", "两级分区线   ·   无高亮   ·   95 mm",
           [(out_dir, f"03_lines_only_{view}", name, ink) for view, name in views], (242, 86, 782, 988))
     strip("body-v3-single-side.png", "0192    /    单侧高亮",
           "三角肌中束  1.0      斜方肌  0.5      ·      左右以人体自身为准",
@@ -238,7 +238,7 @@ def build_reviews(out_dir, previous):
     if previous:
         for key, title, crop in [("03_lines_only", "体型与分区线", (260, 92, 764, 990)),
                                   ("02_region_id", "肌群分区", (311, 192, 713, 735))]:
-            strip(f"body-v3-v2-vs-v3-{key}.png", f"杠迹    /    {title}",
+            strip(f"body-v3-v2-vs-v3-{key}.png", f"来硬的    /    {title}",
                   "同一站姿与机位   ·   每组左为上一版，右为本轮",
                   [(d, f"{key}_{view}", f"{name}   /   {tag}", c)
                    for view, name in views[:2]

@@ -3,7 +3,7 @@
 // The saved choice is a preference: "auto" follows the system's light or dark mode, or one theme id.
 
 (function () {
-  const STORAGE_KEY = 'gangji.theme';
+  const STORAGE_KEY = 'laiyingde.theme';
   const DEFAULT_ID = "light";
   const AUTO = 'auto';
 
@@ -121,5 +121,5 @@
   // Fast boot paint from the cached preference before native strengthUpdate arrives.
   try { apply(localStorage.getItem(STORAGE_KEY)); } catch (ignored) {}
 
-  window.GangjiThemes = { LIST, DEFAULT_ID, AUTO, preference, resolve, normalize, find, setNight, apply, label, swatchBadge, sheetHtml };
+  window.LaiyingdeThemes = { LIST, DEFAULT_ID, AUTO, preference, resolve, normalize, find, setNight, apply, label, swatchBadge, sheetHtml };
 })();

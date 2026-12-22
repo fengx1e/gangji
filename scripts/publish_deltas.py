@@ -76,7 +76,7 @@ def run():
     existing = sync.patches(latest, phone)
     pending = []
     for old in bases(sync.api(sync.GH + "/releases?per_page=30"), phone["version"]):
-        name = phone["name"][:-4] + "-from-" + old["sha256"] + ".gjd"
+        name = phone["name"][:-4] + "-from-" + old["sha256"] + ".lyd"
         if name not in existing:
             pending.append((old, name))
     if pending:

@@ -1,6 +1,6 @@
 'use strict';
 // Stable catalog IDs grouped by required equipment. An empty list of requirements means no special equipment.
-window.GangjiEquipment = {
+window.LaiyingdeEquipment = {
   groups: {
     自由重量: { db: '哑铃', bb: '杠铃套装', plate: '杠铃片', ez: '曲杆', kb: '壶铃', trap: '六角杠', safety: '安全深蹲杠', landmine: '地雷管' },
     训练架与凳: { bench: '平板凳', incline: '可调上斜凳', decline: '下斜凳', rack: '深蹲/卧推架', smith: '史密斯机', preacher: '牧师凳', pull: '单杠', dip: '双杠', captain: '举腿架', roman: '罗马椅', box: '跳箱/踏板' },

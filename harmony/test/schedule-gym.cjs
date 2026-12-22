@@ -11,11 +11,11 @@ const {pathToFileURL}=require('node:url'), {resolve}=require('node:path');
     p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
     const tap=s=>p.locator(s).first().tap();
     const sc=id=>tap('[data-sc="'+id+'"]');
-    const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('gangji.browser.experience.v1')).personal);
+    const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('laiyingde.browser.experience.v1')).personal);
     const schedule=()=>tap('[data-tool=schedule]');
     const ok=()=>tap('#t-ok');
     const date=d=>tap('[data-sc=date][data-date="'+d+'"]');
-    await p.goto(pathToFileURL(resolve('build/Gangji-Experience.html')).href);
+    await p.goto(pathToFileURL(resolve('build/LaiYingDe-Experience.html')).href);
     const original=(await read()).tools.schedule;
     await schedule();
     assert.equal(await p.locator('.sc-dates button').count(),7);
@@ -52,7 +52,7 @@ const {pathToFileURL}=require('node:url'), {resolve}=require('node:path');
     await gym();
     assert.equal(await p.locator('.gear-tile .gear-photo').count(),94);
     assert.deepEqual(await p.evaluate(async()=>{
-      const art=window.GangjiGearArt, photos=window.GangjiGearPhotos;
+      const art=window.LaiyingdeGearArt, photos=window.LaiyingdeGearPhotos;
       const probe=document.createElement('div');
       document.body.append(probe);
       const urls=new Map();
@@ -62,7 +62,7 @@ const {pathToFileURL}=require('node:url'), {resolve}=require('node:path');
         if(!url.startsWith('data:image/webp;base64,'))throw Error('Expected an embedded WebP');
         urls.set(url,size);
       }
-      const ids=[...window.GangjiGymIndex.owner.keys()];
+      const ids=[...window.LaiyingdeGymIndex.owner.keys()];
       for(const id of [...ids,'detail-pin','detail-plate']){
         for(const type of art.paired(id)?['pin','plate']:['']){
           for(const view of ['main','side','thumb'])add(art.photo(id,type,view),view==='thumb'?216:640);

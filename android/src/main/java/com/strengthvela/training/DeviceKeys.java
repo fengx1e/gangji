@@ -25,4 +25,25 @@ final class DeviceKeys {
         return generator.generateKey();
     }
 
+    /** The alias to read with: legacy while only a key saved before the rename exists. */
+    static synchronized String readable(String alias, String legacy) throws GeneralSecurityException {
+        KeyStore store = load();
+        return !store.containsAlias(alias) && store.containsAlias(legacy) ? legacy : alias;
+    }
+
+    static synchronized void delete(String alias) throws GeneralSecurityException {
+        KeyStore store = load();
+        if (store.containsAlias(alias)) store.deleteEntry(alias);
+    }
+
+    private static KeyStore load() throws GeneralSecurityException {
+        try {
+            KeyStore store = KeyStore.getInstance(KEYSTORE);
+            store.load(null);
+            return store;
+        } catch (IOException unreadable) {
+            throw new GeneralSecurityException(unreadable);
+        }
+    }
+
 }

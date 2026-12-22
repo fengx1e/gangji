@@ -1,8 +1,8 @@
 /*
- * 杠迹 statistics: pure functions over finished workouts (the `history` frame), no DOM.
+ * 来硬的 statistics: pure functions over finished workouts (the `history` frame), no DOM.
  * A workout row is [id, weight × 10, reps, done]; warm-up sets (marks[id].t === 'warmup') count toward
  * volume (the load lifted) but never toward working sets, muscle load or records. Dates are local; weeks start on Monday.
- * Loaded by phone.html as window.GangjiStats and by node tests through module.exports.
+ * Loaded by phone.html as window.LaiyingdeStats and by node tests through module.exports.
  */
 (function (root) {
   'use strict';
@@ -1042,6 +1042,6 @@
     lastUsedSet, recommendReplacements,
     MILESTONE_WORKOUTS, MILESTONE_TONNES, REP_MAX, PR_KINDS, PR_BY_LOG,
   };
-  root.GangjiStats = api;
+  root.LaiyingdeStats = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

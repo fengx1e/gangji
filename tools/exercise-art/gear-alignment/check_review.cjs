@@ -122,8 +122,8 @@ async function main() {
       await player.waitForFunction(()=>document.querySelector('#frame')?.textContent.includes('/ 90'))
       assert.match(await player.locator('body').innerText(),/坐姿器械背伸/)
       await player.close()
-      await page.goto(path+'#key=gj_0052')
-      await page.locator('[data-entry="gj_0052"][aria-current="true"]').waitFor()
+      await page.goto(path+'#key=lyd_0967')
+      await page.locator('[data-entry="lyd_0967"][aria-current="true"]').waitFor()
       assert.equal(await page.locator('.frames').count(),1)
       const problems=await page.evaluate(()=>{
         const invalid=[]

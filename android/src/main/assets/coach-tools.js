@@ -1,11 +1,11 @@
 'use strict';
 // Wires coach.js into the page: one equipment check before a plan is opened or started, the plan tools sheet
 // (progression, today's time, weeks), the next-set hint while training and the gym each workout happened in.
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,model,stats,prefs,save,send,work,btn,row,note,select,input,num,val,el,show,set,slot,close,clone,esc}=T;
-  const C=window.GangjiCoach;
-  const gym=()=>GangjiGyms.current(model().personal);
-  const allowed=()=>GangjiGyms.filter(gym());
+  const C=window.LaiyingdeCoach;
+  const gym=()=>LaiyingdeGyms.current(model().personal);
+  const allowed=()=>LaiyingdeGyms.filter(gym());
   const plan=id=>model().templates.find(p=>p.id===+id);
   const warn=text=>text?'<div class="tool-note tool-warn">'+esc(text)+'</div>':'';
 
@@ -18,7 +18,7 @@ GangjiTools.register(T=>{
     const g=gym();
     if(!g||!p?.moves?.length)return [];
     const ok=allowed();
-    return C.fit(p,k=>{const x=ctx.resolve(k);return !x||x.custom?null:GangjiGyms.lacking(g,x.k);},
+    return C.fit(p,k=>{const x=ctx.resolve(k);return !x||x.custom?null:LaiyingdeGyms.lacking(g,x.k);},
       (k,used)=>{
         const source=ctx.resolve(k),recs=stats.recommendReplacements(source?.k||k,{catalog:ctx.list(),allow:x=>!x.custom&&ok(x),
           history:model().history,excludeKeys:used,limit:8}).map(r=>r.ex);
@@ -127,14 +127,14 @@ GangjiTools.register(T=>{
   const musclesOf=(w,plan)=>{const load=T.stats.muscleLoad(plan?asDone(w):w);return {load,levels:T.stats.muscleLevels(load)};};
   const byLoad=load=>Object.entries(load).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   const sexOf=()=>model().personal?.bodySex;
-  const figure=(side,levels,cls)=>GangjiBody.svg(sexOf(),side,levels,side==='front'?'正面':'背面').replace('class="body-map"','class="body-map '+cls+'"');
+  const figure=(side,levels,cls)=>LaiyingdeBody.svg(sexOf(),side,levels,side==='front'?'正面':'背面').replace('class="body-map"','class="body-map '+cls+'"');
   slot('training',w=>{
-    if(!window.GangjiBody||!(w.moves||[]).length)return '';
+    if(!window.LaiyingdeBody||!(w.moves||[]).length)return '';
     const done=musclesOf(w),plan=!byLoad(done.load).length,m=plan?musclesOf(w,true):done,top=byLoad(m.load);
     if(!top.length)return '';
     return '<button type="button" class="live-muscles ins-body-card" data-tool="liveMuscles" data-ref="'+(plan?'plan':'done')+'">'+
       '<span class="lm-figs">'+figure('front',m.levels,'lm-mini')+figure('back',m.levels,'lm-mini')+'</span>'+
-      '<span class="lm-text"><b>'+(plan?'计划练到':'已练到')+'</b><small>'+top.slice(0,3).map(([k,v])=>esc(GangjiBody.NAMES[k]||k)+' '+v).join(' · ')+' 组</small></span>'+
+      '<span class="lm-text"><b>'+(plan?'计划练到':'已练到')+'</b><small>'+top.slice(0,3).map(([k,v])=>esc(LaiyingdeBody.NAMES[k]||k)+' '+v).join(' · ')+' 组</small></span>'+
       '<span class="lm-go">›</span></button>';
   });
   set('liveMuscles',ref=>{
@@ -146,7 +146,7 @@ GangjiTools.register(T=>{
       (list.length?'<div class="ins-body-card"><div class="ins-bodies"><figure>'+figure('front',m.levels,'lm-big')+'<figcaption>正面</figcaption></figure>'+
         '<figure>'+figure('back',m.levels,'lm-big')+'<figcaption>背面</figcaption></figure></div>'+
         '<div class="ins-legend"><span>1–2 组</span>'+[1,2,3,4].map(l=>'<i class="bm-swatch bm-l'+l+'"></i>').join('')+'<span>10+ 组</span></div></div>'+
-        '<div class="ins-chips">'+list.map(([k,v])=>'<span class="ins-chip">'+esc(GangjiBody.NAMES[k]||k)+' <b class="tabular">'+v+'</b> 组</span>').join('')+'</div>'
+        '<div class="ins-chips">'+list.map(([k,v])=>'<span class="ins-chip">'+esc(LaiyingdeBody.NAMES[k]||k)+' <b class="tabular">'+v+'</b> 组</span>').join('')+'</div>'
         :note('还没有完成的正式组。'))+
       note('按正式组计算：主练肌群算 1 组，辅助算 0.5 组；热身和恢复动作不计入。'));
   });

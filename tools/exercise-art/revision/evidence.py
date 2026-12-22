@@ -63,7 +63,7 @@ def metadata(file):
 
 
 def feedback():
-    data = read(next(COVER.glob("杠迹-对比反馈-全库1074-*.json")))
+    data = read(next(COVER.glob("来硬的-对比反馈-全库1074-*.json")))
     return {v["key"]: v for _, v in data["notes"]}
 
 

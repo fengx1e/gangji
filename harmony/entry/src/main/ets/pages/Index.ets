@@ -93,7 +93,7 @@ struct Index {
         .blockNetwork(true)
         .javaScriptProxy({
           object: this.store,
-          name: 'GangjiDisk',
+          name: 'LaiyingdeDisk',
           methodList: ['read', 'commit', 'syncNotice', 'openFeedback'],
           controller: this.controller
         })

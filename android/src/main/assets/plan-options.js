@@ -1,7 +1,7 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,stats,model,slot,btn,row,note,select,input,num,val,show,set,clone,close}=T;
-  const allowed=()=>GangjiGyms.filter(GangjiGyms.current(model().personal));
+  const allowed=()=>LaiyingdeGyms.filter(LaiyingdeGyms.current(model().personal));
   slot('draftGroup',(g,i)=>row(btn('alternate',ctx.resolve(g.alternate)?.n?'备选 · '+ctx.resolve(g.alternate).n:'添加备选动作',i),
     stats.groupMeta(g).log==='weight_reps'&&!g.sets.some(s=>s[6])?btn('sequence','组序列',i):''));
   set('alternate',i=>{

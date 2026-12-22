@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,model,stats,send,work,btn,row,note,input,el,val,num,select,show,slot,set,close,clone,esc}=T;
   const local=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16);
   const record=id=>model().history.find(w=>w.session===id);

@@ -58,7 +58,7 @@ final class Lang {
         return table;
     }
 
-    /** The first object literal, `window.GANGJI_EN = {...};`; the skip list after it is not needed here. */
+    /** The first object literal, `window.LAIYINGDE_EN = {...};`; the skip list after it is not needed here. */
     static Map<String, String> parse(String js) throws JSONException {
         JSONObject o = new JSONObject(new org.json.JSONTokener(js.substring(js.indexOf('{'))));
         Map<String, String> out = new LinkedHashMap<>();

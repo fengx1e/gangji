@@ -7,7 +7,7 @@ for (const file of ['catalog', 'gym-catalog', 'gym-index']) {
   const asset = new URL('../../../android/src/main/assets/' + file + '.js', import.meta.url);
   runInNewContext(readFileSync(asset, 'utf8'), {window});
 }
-const index = window.GangjiGymIndex;
+const index = window.LaiyingdeGymIndex;
 const routes = {};
 const keys = window.EXERCISE_LIST.map(item => item.k);
 for (const key of keys) {

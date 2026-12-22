@@ -1,4 +1,4 @@
-# 杠迹 Blender motion-v2
+# 来硬的 Blender motion-v2
 
 使用项目定稿的 Body V3。先对完整动作做 90 帧几何检查，再用 Eevee 输出 3 秒循环。背景采用 `#F9F8F6`，高位下拉额外用同一透明帧合成 `#F2F1EE` 对照。
 

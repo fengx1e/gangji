@@ -114,7 +114,7 @@ def summary(root, qa):
     s = qa["summary"]
     p = s["peak_by_penetrating_pair_mm"]
     text = [
-        "杠迹 0197   ·   高位下拉   /   逐帧几何检查",
+        "来硬的 0197   ·   高位下拉   /   逐帧几何检查",
         f"通过 {s['frames']}/90 帧，检查 {s['machine_parts']} 个器械部件，超限 {len(qa['violations'])} 帧。",
         f"最大穿入 {s['max_penetration_mm']:.2f} mm（臀部与座面），限值 5 mm。挡垫 {p['skin / Station / thigh_pad.1']:.2f} mm，握把 {p['skin / ProLatBar / grip.1']:.2f} mm。",
         f"固定接触与握把最大偏差 {s['max_contact_mm']:.2f} mm，限值 10 mm。骨盆、膝及踝漂移 {s['max_drift_mm']:.3f} mm。",
@@ -141,7 +141,7 @@ def sheet(root, qa, view):
         d.text((x, y), text, font=font(size, bold), fill=color, anchor=anchor)
 
     d.rectangle((0, 0, width, 111), fill=ink)
-    label(42, 53, "杠迹    /    高位下拉", 39, "white", True)
+    label(42, 53, "来硬的    /    高位下拉", 39, "white", True)
     label(
         width - 40,
         54,

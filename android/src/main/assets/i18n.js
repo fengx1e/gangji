@@ -2,7 +2,7 @@
 /*
  * English interface. The page is written in Chinese; when the language is English this layer translates what is
  * shown: text nodes, placeholders, aria-labels and titles, as they are added or changed (a MutationObserver), so
- * no page script has to know about languages. Canvas images call GangjiLang.t() themselves.
+ * no page script has to know about languages. Canvas images call LaiyingdeLang.t() themselves.
  *
  * The table (i18n-en.js, keys from scripts/i18n-extract.mjs) holds Chinese with numbers written as #. A text is
  * looked up whole first; then against keys whose # stands for any value (a name, a date); then piece by piece
@@ -124,7 +124,7 @@
   }
   function start() {
     if (observer || !root.document) return;
-    engine = engine || create(root.GANGJI_EN, namesFromCatalog());
+    engine = engine || create(root.LAIYINGDE_EN, namesFromCatalog());
     document.documentElement.lang = 'en';
     translateNode(document.body);
     observer = new MutationObserver(list => {
@@ -144,7 +144,7 @@
   /** 'zh' | 'en' | 'auto' (the system language). Switching back to Chinese needs a redraw, which the next frame does. */
   function set(choice) {
     const next = (choice === 'auto' ? (/^zh/i.test(root.navigator?.language || 'zh') ? 'zh' : 'en') : choice) === 'en' ? 'en' : 'zh';
-    try { root.localStorage?.setItem('gangji-lang', choice || 'zh'); } catch (ignored) { /* private mode */ }
+    try { root.localStorage?.setItem('laiyingde-lang', choice || 'zh'); } catch (ignored) { /* private mode */ }
     if (next === lang) return false;
     lang = next;
     if (lang === 'en') start();
@@ -156,9 +156,9 @@
     create, set,
     get lang() { return lang; },
     /** For canvas text and other strings that never reach the DOM. */
-    t: s => (lang === 'en' ? (engine = engine || create(root.GANGJI_EN, namesFromCatalog())).t(s) : s),
+    t: s => (lang === 'en' ? (engine = engine || create(root.LAIYINGDE_EN, namesFromCatalog())).t(s) : s),
   };
-  root.GangjiLang = api;
+  root.LaiyingdeLang = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   // Share images are drawn on canvas: text is translated where it is measured and drawn, so layouts stay consistent.
   const C2D = root.CanvasRenderingContext2D && root.CanvasRenderingContext2D.prototype;
@@ -169,7 +169,7 @@
   // The last choice, so the first paint is already in the right language; the saved setting confirms it per frame.
   if (root.document) {
     let saved = 'zh';
-    try { saved = root.localStorage?.getItem('gangji-lang') || 'zh'; } catch (ignored) { /* private mode */ }
+    try { saved = root.localStorage?.getItem('laiyingde-lang') || 'zh'; } catch (ignored) { /* private mode */ }
     const go = () => { set(saved); booted = true; };
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
   }

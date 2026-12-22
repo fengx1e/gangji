@@ -6,15 +6,20 @@ from pathlib import Path
 import sys
 import uuid
 
+# Backups exported before the project was renamed from 杠迹 (gangji) to 来硬的 (laiyingde) carry this
+# format. They are read and written back in the new format; this is the only place the script spells the old name.
+LEGACY_FORMAT = "gangji-backup"
+
 
 def read(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def convert(original, mapping, catalog):
-    if original.get("format") != "gangji-backup" or original.get("version") not in (1, 2):
+    if original.get("format") not in ("laiyingde-backup", LEGACY_FORMAT) or original.get("version") not in (1, 2):
         raise ValueError("Unsupported backup")
     out = copy.deepcopy(original)
+    out["format"] = "laiyingde-backup"
     current = {x["k"]: x["n"] for x in catalog["exercises"]}
     if any(not re.fullmatch(r"lyd_[0-9]{4,}", k) for k in current):
         raise ValueError("A standalone target catalog is required")

@@ -1,6 +1,6 @@
 'use strict';
 // Every selector resolves to the existing control. A read-only stop explains the result of an operation.
-const GangjiLessons=(()=>{
+const LaiyingdeLessons=(()=>{
   const tap=(selector,text)=>({selector,text});
   const act=(key,text)=>tap('[data-act="'+key+'"]',text);
   const tool=(key,text)=>tap('[data-tool="'+key+'"]',text);

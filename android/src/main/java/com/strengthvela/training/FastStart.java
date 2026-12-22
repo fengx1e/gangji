@@ -29,7 +29,7 @@ final class FastStart {
     /** Rewrites `file` with the index first. Returns false (and leaves it alone) when it already is, or is no MP4. */
     static boolean apply(File file) throws IOException {
         // Keep the original intact on failure. Windows also requires closing the input before replacement.
-        File temp = File.createTempFile("gangji-", ".faststart", file.getAbsoluteFile().getParentFile());
+        File temp = File.createTempFile("laiyingde-", ".faststart", file.getAbsoluteFile().getParentFile());
         try {
             if (!writeIndexed(file, temp)) return false;
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

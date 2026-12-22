@@ -142,7 +142,7 @@ def observe(qa, recipe):
             lo, hi = (1.42, 1.7) if key == "wide-push-up" else (1.78, 2.03)
             ensure(lo <= min(ratios) <= max(ratios) <= hi, "Wrist/shoulder ratio")
             values["width_ratio"] = round(min(ratios), 2)
-        if key == "gj_0217":
+        if key == "lyd_0024":
             forward = max(x["reach_mm"] for x in samples)
             ensure(forward > 165, "Shoulder does not reach beyond the wrists")
             values["lean_mm"] = round(forward, 1)
@@ -164,19 +164,19 @@ def observe(qa, recipe):
                 peak = max((sample["arms"][s] for sample in samples), key=lambda a: a[1][2])
                 ensure(peak[1][2] > peak[2][2] + 0.025, "Upper arm does not lead the wrist")
             values["elbow_above_wrist_mm"] = round(1000 * (peak[1][2] - peak[2][2]), 1)
-    if key in ("gj_0129", "dumbbell-upright-row") and recipe.get("note"):
+    if key in ("lyd_0216", "dumbbell-upright-row") and recipe.get("note"):
         diff = max(abs(f["joints"]["elbow_L"] - f["joints"]["elbow_R"]) for f in records)
         ensure(diff < 2, "Elbows do not bend together")
         values["symmetry_deg"] = round(diff, 2)
     contacts = {
-        "gj_0297": ("hand / ankle", "后手与后脚"),
+        "lyd_0629": ("hand / ankle", "后手与后脚"),
         "kettlebell-single-arm-row": ("forearm support", "前臂与大腿"),
         "bird-dog": ("diagonal support", "对侧支撑"),
-        "gj_0221": ("hand / thigh", "空手与大腿"),
-        "gj_0100": ("heel.", "指尖与足跟"),
-        "gj_0343": ("elbow support", "肘部支撑"),
+        "lyd_0382": ("hand / thigh", "空手与大腿"),
+        "lyd_0371": ("heel.", "指尖与足跟"),
+        "lyd_0378": ("elbow support", "肘部支撑"),
         "sissy-squat": ("shin.", "小腿与滚垫"),
-        "gj_0104": ("hand on edge.", "掌缘与凳面"),
+        "lyd_0380": ("hand on edge.", "掌缘与凳面"),
         "dumbbell-leg-curl": ("palm.", "掌缘与凳侧"),
     }
     if key in contacts and recipe.get("note"):

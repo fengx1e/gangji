@@ -16,9 +16,9 @@ const { resolve } = require('node:path');
     const tool=id=>tap('[data-tool="'+id+'"]');
     // Progression now sits in each plan card's tools sheet.
     const progress=async id=>{await tap('[data-tool=planTools][data-ref="'+id+'"]');await tap('.tool-panel [data-tool=progress]');};
-    const goto=async name=>p.goto(pathToFileURL(resolve('build/Gangji-'+name+'.html')).href);
-    const mode=async(sample)=>p.waitForFunction(value=>!!window.GangjiExperience?.storage===value&&!!document.querySelector('#preview-bar'),sample);
-    const normal='gangji.browser.phone.v1',demo='gangji.browser.experience.v1';
+    const goto=async name=>p.goto(pathToFileURL(resolve('build/LaiYingDe-'+name+'.html')).href);
+    const mode=async(sample)=>p.waitForFunction(value=>!!window.LaiyingdeExperience?.storage===value&&!!document.querySelector('#preview-bar'),sample);
+    const normal='laiyingde.browser.phone.v1',demo='laiyingde.browser.experience.v1';
     const read=key=>p.evaluate(k=>localStorage.getItem(k),key);
     await goto('Phone');
     await mode(false);
@@ -36,7 +36,7 @@ const { resolve } = require('node:path');
     assert.equal(d.personal.gyms.items.length,3);
     assert.ok(await p.evaluate(()=>{
       const byKey=new Map(EXERCISE_LIST.map(x=>[x.k,x.n]));
-      const {history,templates}=JSON.parse(localStorage.getItem('gangji.browser.experience.v1'));
+      const {history,templates}=JSON.parse(localStorage.getItem('laiyingde.browser.experience.v1'));
       return [...history,...templates].every(w=>w.moves.every(g=>byKey.get(g.key)===g.name));
     }));
     for(const [id,match] of [[1,'47.5'],[2,'37.5']]){

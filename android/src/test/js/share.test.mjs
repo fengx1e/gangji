@@ -85,7 +85,7 @@ test('split prescriptions use a distinct marker and retain unequal weights', () 
   const sets = [[0,100,10,0,'',0,'L'], [0,120,8,0,'',0,'R']];
   const plan = {name:'左右',restSeconds:90,moves:[{key:'row',name:'划船',sides:'single',sets}]};
   const code = S.encode(plan);
-  assert.match(code, /GANGJI-PLAN-2:/);
+  assert.match(code, /LAIYINGDE-PLAN-2:/);
   assert.deepEqual(S.decode(code).moves[0].sets, sets);
 });
 

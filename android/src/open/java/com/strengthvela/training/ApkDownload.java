@@ -41,7 +41,7 @@ final class ApkDownload {
     private File file(boolean delta) throws IOException {
         File dir = context.getExternalFilesDir(DIR);
         if (dir == null) throw new IOException("No storage");
-        return new File(dir, delta ? "phone.gjd" : FILE);
+        return new File(dir, delta ? "phone.lyd" : FILE);
     }
 
     String enqueue(PhoneRelease release, boolean metered, boolean alternate) throws IOException {

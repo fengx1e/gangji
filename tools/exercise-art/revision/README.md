@@ -140,11 +140,11 @@ $gear = Join-Path $env:ART 'gear-alignment-r4'
 定位动作问题时先用定稿步骤和关节轨迹核对。短暂离地、击掌、换手等事件可能落在常规三帧之间。下例只写新的渲染尝试，不自动改变选片。
 
 ```powershell
-& $env:BLENDER -b --factory-startup -t 1 --python-exit-code 1 --python "$r/trace_motion.py" -- trace01 gj_0332 --inspect 51 52
+& $env:BLENDER -b --factory-startup -t 1 --python-exit-code 1 --python "$r/trace_motion.py" -- trace01 lyd_0028 --inspect 51 52
 if ($LASTEXITCODE) { throw '轨迹采集失败' }
-python -I -B -X utf8 "$r/run.py" fresh01 check gj_0332 --threads 1
+python -I -B -X utf8 "$r/run.py" fresh01 check lyd_0028 --threads 1
 if ($LASTEXITCODE) { throw '几何检查失败' }
-python -I -B -X utf8 "$r/run.py" fresh02 full gj_0332 --threads 1
+python -I -B -X utf8 "$r/run.py" fresh02 full lyd_0028 --threads 1
 if ($LASTEXITCODE) { throw '成片检查失败' }
 ```
 

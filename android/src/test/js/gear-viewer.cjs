@@ -22,13 +22,13 @@ const { resolve }=require('node:path');
       function mount(){
         root.replaceChildren();
         root.classList.remove('hidden');
-        GangjiGyms.mount(root,saved?{gyms:saved}:{},String,()=>{},next=>{saved=next;});
+        LaiyingdeGyms.mount(root,saved?{gyms:saved}:{},String,()=>{},next=>{saved=next;});
         if(saved)$('[data-gym^="edit:"]').click();
         else $('#gym-name').value='图库验证';
       }
       mount();
       const inputs=[...root.querySelectorAll('.gear-grid input')],ids=inputs.map(i=>i.value);
-      const art=GangjiGearArt,photos=GangjiGearPhotos,ix=GangjiGymIndex;
+      const art=LaiyingdeGearArt,photos=LaiyingdeGearPhotos,ix=LaiyingdeGymIndex;
       check(ids.join()===ix.stations.map(s=>s.id).join(),'one tile per station');
       const tally={codes:ids.length,models:0,real:0,registered:0};
       const open=id=>$('[data-gym="picture:'+id+'"]').click();

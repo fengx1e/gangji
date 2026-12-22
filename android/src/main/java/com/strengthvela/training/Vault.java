@@ -9,9 +9,9 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** GJV1 || random salt || nonce || authenticated ciphertext. */
+/** LYV1 (older snapshots: Legacy.VAULT_MAGIC) || random salt || nonce || authenticated ciphertext. */
 final class Vault {
-    private static final int MAGIC=0x474a5631;
+    private static final int MAGIC=0x4c595631; // "LYV1"
     private static Cipher cipher(char[] password,byte[] salt,byte[] nonce,int mode) throws GeneralSecurityException{
         PBEKeySpec spec=new PBEKeySpec(password,salt,600000,256);
         byte[] raw=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
@@ -29,7 +29,8 @@ final class Vault {
     }
     static byte[] open(byte[] data,char[] password)throws GeneralSecurityException{
         ByteBuffer buffer=ByteBuffer.wrap(data);
-        if(data.length<48||buffer.getInt()!=MAGIC)throw new GeneralSecurityException();
+        int magic=data.length<48?0:buffer.getInt();
+        if(magic!=MAGIC&&magic!=Legacy.VAULT_MAGIC)throw new GeneralSecurityException();
         byte[] salt=new byte[16],nonce=new byte[12];buffer.get(salt).get(nonce);
         return cipher(password,salt,nonce,Cipher.DECRYPT_MODE).doFinal(data,32,data.length-32);
     }

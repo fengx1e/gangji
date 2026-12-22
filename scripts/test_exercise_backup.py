@@ -12,7 +12,7 @@ class ConversionTest(unittest.TestCase):
     def test_references_and_same_names(self):
         short, long = "cx_01234567", "cx_" + "a" * 32
         row = {"key": short, "name": "甲", "sets": [[1, 200, 8, 1]], "alternate": long}
-        data = {"format": "gangji-backup", "version": 2,
+        data = {"format": "laiyingde-backup", "version": 2,
                 "history": [{"kept": [row], "moves": [], "notes": {long: "备注"}}],
                 "templates": [{"moves": [row]}],
                 "personal": {"customExercises": [{"k": key, "n": "同名"} for key in (short, long)],
@@ -40,7 +40,7 @@ class ConversionTest(unittest.TestCase):
 
     def test_both_settings_and_history_notes_are_converted(self):
         old, new = "ex_0025", "lyd_0001"
-        data = {"format": "gangji-backup", "version": 2, "app": {"exerciseIds": 2},
+        data = {"format": "laiyingde-backup", "version": 2, "app": {"exerciseIds": 2},
                 "history": [{"moves": [], "notes": {old: "ex_0025"}}],
                 "personal": {"trainingSettings": {"rack_default": {"machines": {old: 1}}},
                              "tools": {"rack_home": {"machines": {old: 2}}, "favorites": [old]}}}
@@ -54,7 +54,7 @@ class ConversionTest(unittest.TestCase):
         self.assertEqual(convert(result, {}, catalog), result)
 
     def test_no_implicit_merge(self):
-        data = {"format": "gangji-backup", "version": 1, "personal": {
+        data = {"format": "laiyingde-backup", "version": 1, "personal": {
             "customExercises": [{"k": prefix + "a" * 32} for prefix in ("cx_", "lyd_c_")]}}
         with self.assertRaises(ValueError):
             convert(data, {}, catalog)

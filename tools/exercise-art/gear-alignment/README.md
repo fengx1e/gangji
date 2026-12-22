@@ -50,4 +50,4 @@ $env:LAIYINGDE_MOTION_ASSETS = Join-Path $paired 'assets'
 
 `routes.mjs` 从手机目录读取当前有效机型。`assemble.py` 校验封存摘要、机型映射、完整帧时序和配重类型。`directions.py` 区分先下降、单侧、双侧和交替发力，检查配重峰值、方向和回程。有相应关节通道时再对照关节角度。负重行程是模型中的运动距离，静态扫掠间隙只代表已检查部件，二者均未实测商用机器。
 
-完成 Android 和鸿蒙构建后，对实际包执行 `node scripts/test-motions.cjs "$paired/manifest.json" <APK 路径> <HAP 路径>`。脚本校验包内摘要，在 Chromium 中模拟原生桥接并操作离线页面。可用 `GANGJI_MOTION_SCREENSHOTS` 指定截图目录。真机安装、系统 WebView 和发行签名需要另行验证。
+完成 Android 和鸿蒙构建后，对实际包执行 `node scripts/test-motions.cjs "$paired/manifest.json" <APK 路径> <HAP 路径>`。脚本校验包内摘要，在 Chromium 中模拟原生桥接并操作离线页面。可用 `LAIYINGDE_MOTION_SCREENSHOTS` 指定截图目录。真机安装、系统 WebView 和发行签名需要另行验证。

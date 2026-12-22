@@ -1,5 +1,5 @@
 'use strict';
-GangjiTools.register(T=>{
+LaiyingdeTools.register(T=>{
   const {ctx,stats,slot,set,btn,row,show,note,select,model,val,clone,close,send,input}=T;
   slot('report',r=>btn('impression','练后感受',r.session));
   set('impression',id=>{

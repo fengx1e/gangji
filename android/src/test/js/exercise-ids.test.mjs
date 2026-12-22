@@ -7,19 +7,19 @@ import {runInNewContext} from 'node:vm';
 const require = createRequire(import.meta.url);
 const registry = require('../../../../scripts/exercise-ids.json');
 const {nextId} = require('../../../../scripts/exercise-ids.cjs');
-const current = require('../../../../plugins/gangji-training/server/vendor/catalog.json');
+const current = require('../../../../plugins/laiyingde-training/server/vendor/catalog.json');
 const window = {};
 for (const file of ['catalog','stats','motion-variants','gym-catalog','gym-index']) {
   runInNewContext(readFileSync(new URL('../../main/assets/'+file+'.js',import.meta.url),'utf8'),{window});
 }
-const stats = window.GangjiStats;
+const stats = window.LaiyingdeStats;
 
 test('phone, registry, local reader and media use the same standalone IDs',()=>{
   const active = new Map(window.EXERCISE_LIST.map(e=>[e.k,e]));
   assert.deepEqual(Object.keys(current),['exercises']);
   assert.equal(active.size,1072);
   assert.deepEqual([...active.keys()],current.exercises.map(e=>e.k));
-  const media = window.GangjiMotionVariants.create(new Set([...active.keys(),'ex_0025']),window.GangjiGymIndex);
+  const media = window.LaiyingdeMotionMedia.create(new Set([...active.keys(),'ex_0025']),window.LaiyingdeGymIndex);
   for (const {k,n,al} of current.exercises) {
     assert.match(k,/^lyd_[0-9]{4,}$/);
     assert.equal(active.get(k).n,n);

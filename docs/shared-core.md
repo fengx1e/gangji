@@ -22,12 +22,12 @@ Android 和鸿蒙使用同一套 Workout、PlanSet、Templates、StarterPlans、
 
 ~~~powershell
 node scripts/generate-starter-plans.cjs --check
-node plugins/gangji-training/scripts/sync-android-assets.cjs --check
+node plugins/laiyingde-training/scripts/sync-android-assets.cjs --check
 .\gradlew.bat :android:testDebugUnitTest :android:lintRelease
 .\gradlew.bat -p harmony/core webCore
 node harmony/prepare.mjs --demo
-node plugins/gangji-training-sites/scripts/build.mjs
-node --test android/src/test/js/*.test.mjs harmony/test/host.test.mjs plugins/gangji-training/test/plugin.test.cjs plugins/gangji-training-sites/test/site.test.mjs
+node plugins/laiyingde-training-sites/scripts/build.mjs
+node --test android/src/test/js/*.test.mjs harmony/test/host.test.mjs plugins/laiyingde-training/test/plugin.test.cjs plugins/laiyingde-training-sites/test/site.test.mjs
 Push-Location vela
 node --test
 Pop-Location

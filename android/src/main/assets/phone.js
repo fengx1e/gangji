@@ -42,16 +42,16 @@
   const BASE_METRICS = ['height', 'weight'];
   const WATCH_VERSION = '0.6.3';
   const WATCH_DEVICES = '小米 Watch S3 / S4 / S5 · Redmi Watch 6 · 小米手环 9 Pro / 9 / 10（通用单包）';
-  const GYMS = window.GangjiGyms;
-  const demos = window.GangjiMotionVariants.create(bundledMotions, window.GangjiGymIndex);
+  const GYMS = window.LaiyingdeGyms;
+  const demos = window.LaiyingdeMotionMedia.create(bundledMotions, window.LaiyingdeGymIndex);
   document.addEventListener('error', demos.recover, true);
-  const THEMES = window.GangjiThemes;
-  const INS = window.GangjiInsights;
-  const PHOTOS = window.GangjiPhotos;
-  const SHARE = window.GangjiShare;
-  const STATS = window.GangjiStats;
-  const T = window.GangjiTools;
-  const MUSCLES = window.GangjiMuscles;
+  const THEMES = window.LaiyingdeThemes;
+  const INS = window.LaiyingdeInsights;
+  const PHOTOS = window.LaiyingdePhotos;
+  const SHARE = window.LaiyingdeShare;
+  const STATS = window.LaiyingdeStats;
+  const T = window.LaiyingdeTools;
+  const MUSCLES = window.LaiyingdeMuscles;
   // Lists show the roles on one line. The detail sheet keeps the full labels, focus included.
   function muscleLabels(ex) { return MUSCLES.line(ex, esc); }
   function muscleDetail(ex) { return MUSCLES.html(ex, esc); }
@@ -118,12 +118,12 @@
   // fold/unfold wins and survives app switches and WebView reloads.
   function loadFold() {
     try {
-      const saved = JSON.parse(localStorage.getItem(window.GangjiExperience?.foldKey || 'gangji-fold') || 'null');
+      const saved = JSON.parse(localStorage.getItem(window.LaiyingdeExperience?.foldKey || 'laiyingde-fold') || 'null');
       if (saved && typeof saved.session === 'string' && saved.open && saved.closed) return saved;
     } catch (ignored) {}
     return { session: '', open: {}, closed: {} };
   }
-  function saveFold() { if(T.rehearsal)return; try { localStorage.setItem(window.GangjiExperience?.foldKey || 'gangji-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
+  function saveFold() { if(T.rehearsal)return; try { localStorage.setItem(window.LaiyingdeExperience?.foldKey || 'laiyingde-fold', JSON.stringify(ui.fold)); } catch (ignored) {} }
   function foldFor(w) {
     if (ui.fold.session !== w.session) { ui.fold = { session: w.session, open: {}, closed: {} }; saveFold(); }
     return ui.fold;
@@ -1538,7 +1538,7 @@
     }
     bodyEl.innerHTML = subPageHeader('关于') + '<div class="scroll-pane profile-pane">' +
       '<section class="card about-hero"><div class="about-logo">' + (INS && INS.iconSvg ? INS.iconSvg(56) : '来') + '</div><div><div class="about-name">来硬的</div>' +
-      '<div class="page-sub">力量训练记录 · 原杠迹</div>' +
+      '<div class="page-sub">力量训练记录 · 原来硬的</div>' +
       '<div class="about-version tabular">版本 ' + esc(app.version || '—') + (app.code ? ' (' + esc(app.code) + ')' : '') + '</div></div></section>' +
       T.html('tutorials') + T.html('about') +
       '<section class="card profile-card info-list">' +
@@ -1613,7 +1613,7 @@
     const c = ui.model.cloudSync || {};
     return '<section class="card profile-card" id="cloud-sync-card"><div class="card-head"><h2>自动同步</h2>' +
       '<button type="button" class="btn btn-sm" data-act="openCloudSync">' + (c.url ? '设置' : '开启') + '</button></div>' +
-      '<p class="profile-note">开启后，训练记录、计划和身体记录在变化后自动上传到你自己的「杠迹训练」私有站点，ChatGPT 对话里 @杠迹训练 就能读取。昵称不上传。</p>' +
+      '<p class="profile-note">开启后，训练记录、计划和身体记录在变化后自动上传到你自己的「来硬的训练」私有站点，ChatGPT 对话里 @来硬的训练 就能读取。昵称不上传。</p>' +
       '<p class="sync-status' + (c.enabled && c.lastError ? ' warn' : c.enabled ? ' on' : '') + '">' + esc(cloudSyncStatus(c)) + '</p>' +
       (c.enabled ? '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncNow">立即同步</button>' +
         '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncTest">测试连接</button></div>' : '') +
@@ -1851,7 +1851,7 @@
     overlayEl.classList.remove('hidden');
 
     if (ov.type === 'review') {
-      window.GangjiReview.mount(overlayEl, ui.model, BODY_METRICS, esc, bridgeSend, closeOverlay);
+      window.LaiyingdeReview.mount(overlayEl, ui.model, BODY_METRICS, esc, bridgeSend, closeOverlay);
       return;
     }
     if (ov.type === 'gyms') {
@@ -1904,7 +1904,7 @@
           '<label class="setting-row"><span>同步训练设置</span><input type="checkbox" name="shareTraining"'+(c.shareTraining?' checked':'')+'></label>' +
           '<p class="profile-note">可选。允许 ChatGPT 读取和修改场地名称、器械、动作偏好、收藏、排除项、排程、提醒和计划文件夹。关闭后请保持自动上传开启并同步一次，以替换服务器快照。</p>' +
           '<p class="sync-status warn sync-form-error" hidden></p>' +
-          '<p class="profile-note">服务器地址是「杠迹训练」私有站点的网址；网关令牌（Sign in with ChatGPT bypass token）在该站点的 Sites 设置中生成；上传密钥在站点的「管理上传密钥」页面生成。两份凭证加密保存在本机，保存后不再显示，更换后需在这里重新填写。关闭同步或清除凭证不会删除服务器上的数据。</p></div>' +
+          '<p class="profile-note">服务器地址是「来硬的训练」私有站点的网址；网关令牌（Sign in with ChatGPT bypass token）在该站点的 Sites 设置中生成；上传密钥在站点的「管理上传密钥」页面生成。两份凭证加密保存在本机，保存后不再显示，更换后需在这里重新填写。关闭同步或清除凭证不会删除服务器上的数据。</p></div>' +
           '<button class="btn btn-primary btn-wide" type="submit">保存</button>' +
           (c.url || c.hasKey || c.hasToken ? '<button type="button" class="btn btn-danger btn-wide" data-act="cloudSyncClear">关闭并清除本机凭证</button>' : '') +
         '</form>';
