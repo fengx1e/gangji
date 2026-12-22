@@ -1,23 +1,26 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="calm">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>来硬的 - 力量训练记录 | 安卓手机与小米手表下载</title>
-<meta name="description" content="在安卓手机上安排和记录力量训练，无需注册，支持离线使用。从手机开始训练后，可用小米手表或手环记组、调整重量和次数、查看组间倒计时。">
-<meta name="theme-color" content="#204adb">
+<meta name="description" content="力量训练记录 App。在安卓手机上排计划、记组、看进步，搭配小米手表抬腕就能记。1,072 个动作带离线演示，无需注册，没网也能练，代码开源。">
+<meta name="theme-color" content="#f4f3f0">
 <meta property="og:title" content="来硬的 · 练完一组，抬腕就记">
 <meta property="og:description" content="安卓手机可离线记录力量训练。连接小米手表或手环后，从手机开练，抬腕记组、看倒计时。">
-<meta property="og:image" content="https://fengx1e.github.io/laiyingde/assets/share.jpg?v=2">
+<meta property="og:image" content="https://fengx1e.github.io/laiyingde/assets/share.jpg?v=3">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="common.css?v=1">
-<link rel="stylesheet" href="site.css?v=8">
-<script src="site.js?v=7" defer></script>
+<link rel="preload" href="assets/fonts/lyd-sans-900.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="common.css?v=2">
+<link rel="stylesheet" href="site.css?v=14">
+<script>document.documentElement.className='js'</script>
+<script src="site.js?v=11" defer></script>
+<noscript><style>.chapters,.screen-box .btn-main,.fig,.load,.chart,.heat,.play-load,.forms,.sum,.cells,.plot,.calm-toggle,.film-open,.qr,.tabs button:not(:first-child){display:none!important}.belt::-webkit-media-controls{display:none}</style></noscript>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
-<symbol id="wrist" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="5"/><path d="m8 5 1-3h6l1 3M8 19l1 3h6l1-3m-4-10v3l2 1"/></symbol>
+<symbol id="ic-wrist" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="5"/><path d="m8 5 1-3h6l1 3M8 19l1 3h6l1-3m-4-10v3l2 1"/></symbol>
 <symbol id="scan" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 14v3h-2m8-3h-2v4h2v3m-5 0h-2"/></symbol>
 <symbol id="android" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M1 18a11 11 0 0 1 22 0ZM6.3 13a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0m9.2 0a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0"/><path stroke-width="1.3" d="m5 4 3 5m11-5-3 5"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
@@ -27,139 +30,149 @@
 <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8v8l6-4z"/></symbol>
 <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6Q4 19 12 22q8-3 8.5-11V5zM8 12l3 3 5-6"/></symbol>
+<symbol id="ic-film" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
 </svg>
-<main>
-<section class="hero" id="top">
-<div class="notice wrap" hidden>若无法下载，请用系统浏览器打开本页。<button class="copy-url">复制网址</button></div>
-<header class="site-header wrap">
-<a class="brand" href="./"><img src="assets/logo.svg" width="40" height="40" alt="来硬的"><span>来硬的</span></a>
+<div class="notice" hidden><span>若无法下载，请用系统浏览器打开本页。</span><button class="copy-url">复制网址</button></div>
+<div class="top"><header class="site-header wrap">
+<a class="brand" href="./"><img src="assets/logo.svg" width="34" height="34" alt=""><span>来硬的</span></a>
 <nav class="site-nav" aria-label="官网导航"><a href="./" aria-current="page">首页</a><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a class="nav-get" href="#get"><svg aria-hidden="true"><use href="#download"/></svg>下载</a></nav>
-</header>
-<div class="lead wrap">
-<div class="copy">
-<h1>练完一组，<br><em>抬腕就记。</em></h1>
-<p>在安卓手机上开始训练。搭配小米手表，<br>抬腕就能改重量、记次数、看休息倒计时。</p>
+</header></div>
+<nav class="chapters" aria-label="本页章节"><a href="#features">记组</a><a href="#rest">休息</a><a href="#wrist">手表</a><a href="#moves">动作</a><a href="#load">肌群</a><a href="#records">进步</a><a href="#film-reel">影片</a><a href="#try">试玩</a><a href="#get">下载</a></nav>
+<main>
+
+<section class="hero" id="top" data-pin>
+<div class="stick">
+<picture><source media="(max-aspect-ratio:4/5)" srcset="assets/bar/tall-00.webp"><img class="bar-still" src="assets/hero.webp" width="1600" height="1000" alt="" fetchpriority="high"></picture>
+<canvas id="bar" aria-hidden="true"></canvas>
+<div class="hero-copy wrap">
+<h1><span class="ln"><i>练完一组，</i></span><span class="ln"><i>抬腕就记。</i></span></h1>
+<div class="hero-foot">
+<p>力量训练记录 App。安卓手机排计划、记组、看进步，<br>小米手表管抬腕那一下。</p>
 <div class="actions">
-<a class="primary" data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk"><svg><use href="#android"/></svg>下载安卓版</a>
-<button class="qr" aria-label="手机扫码下载" aria-haspopup="dialog"><svg><use href="#scan"/></svg></button>
-<a class="secondary" data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk"><svg><use href="#wrist"/></svg>下载手表版</a>
+<a class="btn-main" data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk"><svg aria-hidden="true"><use href="#android"/></svg>下载安卓版</a>
+<button class="btn-line film-open" type="button"><svg aria-hidden="true"><use href="#ic-film"/></svg>看影片</button>
+<button class="btn-line qr" type="button" aria-label="手机扫码下载" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#scan"/></svg></button>
 </div>
-<div class="meta"><span data-version="phone">v0.6.1</span>　·　<span data-size="phone">387 MiB</span>　·　Android 8.0+　<a href="#upgrade">旧版升级须知</a></div>
-<a class="explore" href="#features"><svg aria-hidden="true"><use href="#down"/></svg>下滑看功能介绍</a>
-</div>
-<div class="visual" aria-label="手机和手表同步记录训练的界面模拟">
-<div class="orbits"></div>
-<div class="phone"><div><img id="phone-screen" src="assets/wrist-start.webp" fetchpriority="high" width="975" height="2110" alt="手机端杠铃卧推训练记录，45 公斤，10 次"></div></div>
-<button id="watch" aria-label="模拟完成一组，查看休息倒计时"><img src="assets/watch.webp" fetchpriority="high" width="534" height="518" alt="手表端杠铃卧推，第 1 组"></button>
-<button class="try" type="button">点手表，试试记一组</button>
+<div class="meta"><span data-version="phone">v0.6.1</span><span data-size="phone">387 MiB</span><span>Android 8.0+</span><a href="#upgrade">旧版升级须知</a></div>
 </div>
 </div>
-</section>
-<button type="button" id="motion-toggle" aria-controls="features" hidden>开启分屏动画</button>
-<section id="features" aria-label="训练功能介绍">
-<div class="stage">
-<div class="stage-bar wrap">
-<div class="chapters" role="group" aria-label="选择功能">
-<button type="button" aria-controls="plan"><span>01</span> 训练前</button>
-<button type="button" aria-controls="work"><span>02</span> 训练中</button>
-<button type="button" aria-controls="review"><span>03</span> 训练后</button>
-<button type="button" aria-controls="journal"><span>04</span> <span class="full-label">训练</span>档案</button>
-<button type="button" aria-controls="offline"><span>05</span> <span class="full-label">手机</span>离线</button>
-</div>
-<a href="#get">去下载 <svg aria-hidden="true"><use href="#download"/></svg></a>
-</div>
-<div class="scenes wrap">
-<div class="halo" aria-hidden="true"><i></i></div>
-<article class="scene active" id="plan">
-<div class="caption">
-<div class="eyebrow"><svg aria-hidden="true"><use href="#list"/></svg>训练计划</div>
-<h2>今天练什么，<br><em>提前排好。</em></h2>
-<p>从 25 套课表里挑一套，或从 1,072 个动作中搭配自己的计划。到健身房，打开手机就能按组开练。</p>
-</div>
-<div class="demo">
-<button type="button" class="crop device" aria-label="放大查看训练计划" aria-haspopup="dialog">
-<img src="assets/home.webp" loading="lazy" width="975" height="2110" alt="训练首页的计划、排程和课表库">
-</button>
-<div class="float schedule" aria-hidden="true">
-<span><i></i> 今天 · 下一练</span><b>背部训练</b>
-<div>5 个动作<small> / </small>20 组</div>
-</div>
-</div>
-</article>
-<article class="scene" id="work">
-<div class="caption">
-<div class="eyebrow"><svg aria-hidden="true"><use href="#wrist"/></svg>手表记组</div>
-<h2>记完这组，<br><em>开始倒计时。</em></h2>
-<p>在手机上开始训练，手表就会显示当前组。计划推 10 次，实际推了 8 次？在手表上改成 8 次，点「完成」就开始倒计时。</p>
-</div>
-<div class="demo">
-<button type="button" class="crop device" aria-label="放大查看手机端的记组界面" aria-haspopup="dialog">
-<img src="assets/rest.webp" loading="lazy" width="975" height="2110" alt="杠铃卧推的组数、重量和次数">
-</button>
-<button type="button" class="crop float countdown" aria-label="放大查看小米手表组间倒计时" aria-haspopup="dialog"><img src="assets/timer.webp" loading="lazy" width="534" height="518" alt="小米手表上的组间倒计时"></button>
-</div>
-</article>
-<article class="scene" id="review">
-<div class="caption">
-<div class="eyebrow"><svg aria-hidden="true"><use href="#pulse"/></svg>肌群负荷</div>
-<h2>哪里练得多，<br><em>一眼看清。</em></h2>
-<p>卧推时，胸、肩和手臂都在发力。肌群图会把主练和辅助动作一起算进去，点一下就能看到各部位这周练了多少。</p>
-</div>
-<div class="demo">
-<button type="button" class="crop device" aria-label="放大查看肌群负荷" aria-haspopup="dialog">
-<img src="assets/muscle.webp" loading="lazy" width="975" height="2110" alt="各部位负荷和肌群折算组">
-</button>
-<div class="float load" aria-hidden="true"><span><i></i> 胸大肌 · 本周</span><b>12 <small>折算组</small></b><div class="meter"></div></div>
-</div>
-</article>
-<article class="scene" id="journal">
-<div class="caption">
-<div class="eyebrow"><span id="records" class="journal-anchor"></span><svg aria-hidden="true"><use href="#calendar"/></svg>训练档案</div>
-<h2>练了多久，<br><em>进步了多少？</em></h2>
-<p>点开日历，回看那天的动作、重量和次数。用 12&nbsp;周热力图看训练频率，用雷达图对比两周的肌群训练量，还能追踪单个动作的进步。</p>
-</div>
-<div class="demo">
-<button type="button" class="crop device calendar" aria-label="放大查看训练日历" aria-haspopup="dialog"><img loading="lazy" src="assets/history.webp" width="975" height="2110" alt="训练日历及当日记录"></button>
-<button type="button" class="crop device progress" aria-label="放大查看训练热力图和肌群雷达图" aria-haspopup="dialog"><img loading="lazy" src="assets/progress.webp" width="780" height="1688" alt="训练热力图与两周肌群训练量对比"></button>
-</div>
-</article>
-<article class="scene" id="offline">
-<div class="caption">
-<div class="eyebrow"><svg aria-hidden="true"><use href="#shield"/></svg>手机离线</div>
-<h2>没网，<br><em>也能练。</em></h2>
-<p>没有网络，安卓手机也能选计划、看动作、记训练。搭配手表时，请保持手表和手机连接。</p>
-</div>
-<ul class="demo benefits">
-<li><svg aria-hidden="true"><use href="#user"/></svg><div><h3>无需注册</h3><p>打开应用就能选计划、记训练。</p></div></li>
-<li><svg aria-hidden="true"><use href="#play"/></svg><div><h3>离线动作演示</h3><p>动作演示随安装包提供，断网也能看。</p></div></li>
-<li><svg aria-hidden="true"><use href="#shield"/></svg><div><h3>记录默认留在本机</h3><p>换手机或卸载前，记得导出完整备份。</p></div></li>
-</ul>
-</article>
-</div>
-<div class="stage-foot wrap">
-<span>点图片可放大 · 界面数据为示例</span>
-<button type="button" class="advance"><span>下一步 · 手表记组</span><svg aria-hidden="true"><use href="#down"/></svg></button>
-</div>
+<p class="ask a1">第几组了？</p>
+<p class="ask a2">上次多重？</p>
+<p class="ask a3">歇了多久？</p>
+<div class="answer"><h2>都给你记着。</h2><p>点一下「完成」，试试看。</p></div>
+<div class="watch" id="hero-watch"><div class="case"><i class="crown"></i><i class="key"></i><div class="face"></div></div></div>
 </div>
 </section>
-<section class="downloads" id="get"><div class="wrap section">
-<h2>下载来硬的</h2>
-<p class="intro">默认从腾讯 CNB 直接下载，无需登录。手表版需要先装好安卓手机版，再按<a href="install.html">手表安装教程</a>传到手表上。</p>
-<div id="upgrade">
-<h3>升级前请先看</h3>
-<p><strong>升级手表前，先同步旧记录。</strong> 结束旧版独立训练，保持两端应用打开。等「待回传」消失并核对手机历史后，再覆盖安装。请勿卸载或清除数据。新版无法续练旧版独立训练。</p>
-<p><strong>手机从 0.6.0 以前的版本升级？</strong> 动作编号已变更，旧记录和计划不会自动转换。请先导出完整备份，保留原件，按<a href="https://github.com/fengx1e/laiyingde/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。</p>
-<p><a href="help.html#upgrade">更多升级和迁移问题 →</a></p>
+
+<section class="set" id="features" data-pin>
+<div class="stick wrap">
+<div class="steps">
+<article class="on"><span class="no">开练</span><h2>今天练什么，<br>打开就知道。</h2><p>25 套课表挑一套，或者自己排。固定星期练，练完往后轮，都行。</p><div class="fig" aria-hidden="true"><span class="num">20</span><small>组，5 个动作<br>今天的量排好了</small></div></article>
+<article><span class="no">照着推</span><h2>重量和次数，<br>已经填好了。</h2><p>上次做了多少就写在这一组下面。不用翻记录，也不用靠脑子记。</p><div class="fig" aria-hidden="true"><span class="num">45×10</span><small>上次<br>就是这样</small></div></article>
+<article><span class="no">改一下</span><h2>只推了 8 次？<br>那就写 8。</h2><p>计划归计划，练成什么样就记成什么样。点数字，改完，接着练。</p><div class="fig" aria-hidden="true"><span class="num was">10</span><span class="num">8</span><small>次</small></div></article>
+<article><span class="no">打个勾</span><h2>这一组，<br>记下了。</h2><p>容量、进度、练到的肌肉一起更新。放下手机，该歇了。</p><div class="fig" aria-hidden="true"><span class="num" data-roll="360">360</span><small>公斤<br>本次容量</small></div></article>
 </div>
-<div class="platforms"><div class="file"><div><h3><svg aria-hidden="true"><use href="#android"/></svg>安卓手机</h3><p><span data-version="phone">v0.6.1</span> · Android 8.0 及以上 · <span data-size="phone">387 MiB</span></p><p><a data-fallback="phone" href="https://github.com/fengx1e/laiyingde/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk">GitHub 备用下载</a></p></div><a data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk"><svg><use href="#download"/></svg>下载 APK</a></div>
-<div class="file" id="vela"><div><h3><svg aria-hidden="true"><use href="#wrist"/></svg>小米手表和手环</h3><p><span data-version="vela">v0.6.2</span> · 国行 Vela 通用包 · <span data-size="vela">32 KiB</span></p><p>需搭配安卓手机，从手机开始训练。</p><p><a data-fallback="vela" href="https://github.com/fengx1e/laiyingde/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk">GitHub 备用下载</a> · <a href="help.html#models">适配型号</a> · <a href="install.html">安装教程</a></p></div><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk"><svg><use href="#download"/></svg>下载 RPK</a></div></div>
+<div class="phone set-phone"><div class="glass"><img src="assets/ui/home.webp" width="780" height="1688" alt="训练首页，显示今天的下一练" loading="lazy" class=on data-shot="home"><img src="assets/ui/w0.webp" width="780" height="1688" alt="杠铃卧推训练页，第 1 组 45 公斤 10 次" loading="lazy" data-shot="w0"><img src="assets/ui/pad8.webp" width="780" height="1688" alt="数字键盘，次数改为 8" loading="lazy" data-shot="pad8"><img src="assets/ui/r1.webp" width="780" height="1688" alt="第 1 组已完成，组间休息倒计时开始" loading="lazy" data-shot="r1"></div></div>
+<span class="tap" aria-hidden="true"></span>
+<div class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</div>
+</section>
+
+<section class="rest" id="rest" data-pin>
+<div class="stick">
+<svg class="ring" viewBox="0 0 1000 1000" aria-hidden="true"><circle cx="500" cy="500" r="470"/><circle class="run" cx="500" cy="500" r="470" pathLength="1"/></svg>
+<div class="rest-copy"><span class="next">下一组 · 杠铃卧推 · 第 2 组</span><div class="clock" aria-label="组间休息倒计时">01:30</div>
+<h2><span class="r1">歇着，我看表。</span><span class="r2">到点了，上。</span></h2>
+<p>打完勾倒计时自动开始，通知栏里也看得到。嫌短加 10 秒，嫌长直接跳过。</p></div>
+</div>
+</section>
+
+<section class="wrist" id="wrist">
+<div class="wrap head"><h2 class="rise">手机放一边，<br>抬腕就行。</h2><p class="rise">在手机上开始训练，手表自动跟到当前这一组。改重量、改次数、点完成、看倒计时，都在手腕上。短时断连会先存着，连上再补传。</p></div>
+<div class="forms wrap">
+<figure><div class="dev round" data-form="round" data-view="group"></div><figcaption><b>圆表</b>小米 Watch S3 / S4 / S5</figcaption></figure>
+<figure><div class="dev rect" data-form="rect" data-view="rest"></div><figcaption><b>方表</b>Redmi Watch 6</figcaption></figure>
+<figure><div class="dev compact" data-form="compact" data-view="group"></div><figcaption><b>宽手环</b>小米手环 9 Pro</figcaption></figure>
+<figure><div class="dev pill" data-form="pill" data-view="rest"></div><figcaption><b>窄手环</b>小米手环 9 / 10</figcaption></figure>
+</div>
+<p class="wrap small">同一个安装包，自动适应屏幕。仅限国行 Vela 系统，需搭配安卓手机。此前在 Watch S4 上做过真机验证，手表 0.6.2 的逐款验证还没做完。<a href="install.html">看安装教程</a><a data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk">下载手表版</a></p>
+</section>
+
+<section class="wall" id="moves">
+<div class="wrap giant"><h2><span class="num" data-scrub="1072">1,072</span><span class="line rise">个动作，个个会动。</span></h2><p class="rise">练哪块肌肉，哪块就是红的。演示都装在安装包里，地下室没信号也照样能看。</p></div>
+<div class="tabs wrap" role="tablist" aria-label="按部位看动作"><button role="tab" aria-selected="true" data-part="chest">胸部<small>102</small></button><button role="tab" aria-selected="false" data-part="back">背部<small>156</small></button><button role="tab" aria-selected="false" data-part="legs">下肢<small>372</small></button><button role="tab" aria-selected="false" data-part="shoulders">肩部<small>137</small></button><button role="tab" aria-selected="false" data-part="arms">手臂<small>124</small></button><button role="tab" aria-selected="false" data-part="core">核心<small>135</small></button></div>
+<div class="belt"><div class="track"><video muted loop playsinline preload="none" poster="assets/wall/chest.webp" width="1800" height="688" aria-label="动作演示"></video><div class="labels"></div></div></div>
+</section>
+
+<section class="load" id="load">
+<div class="wrap load-grid">
+<div class="load-copy"><h2 class="rise">哪里练得多，<br>一眼看清。</h2><p class="rise">卧推练胸，也用肩和三头。来硬的把主练和辅助一起折算，再告诉你哪块还没歇过来。点一块肌肉看看。</p>
+<div class="muscle-card" aria-live="polite"></div>
+<div class="legend"><span class="l3">高负荷</span><span class="l2">中负荷</span><span class="l1">低负荷</span><span class="l0">无记录</span></div></div>
+<div class="bodies" aria-label="肌群负荷图，正面和背面"></div>
+</div>
+</section>
+
+<section class="grow" id="records">
+<div class="wrap">
+<div class="head"><h2 class="rise">进步这事，<br>得看得见。</h2><p class="rise">每一次的重量都连成线。日历、热力图、周期对比和年度总结，也都是从你打过的勾里长出来的。</p></div>
+<div class="bento">
+<div class="tile chart"><div class="tile-head"><h3>杠铃卧推</h3><p>每次训练的最高重量，公斤</p></div><div class="plot" id="plot"></div></div>
+<div class="tile heat"><div class="tile-head"><h3>近 12 周</h3><p>练过的日子</p></div><div class="cells" id="cells"></div></div>
+<div class="tile vol"><div class="tile-head"><h3>本月容量</h3><p>对比上月同期</p></div><div class="big"><span class="num" data-count="74.2">74.2</span><small>吨</small></div><p class="delta">▲ 23%</p></div>
+<div class="tile shots"><div class="tile-head"><h3>训练日历</h3><p>点开哪天，看哪天</p></div><div class="peek"><img src="assets/ui/calendar.webp" loading="lazy" width="780" height="1688" alt="训练日历，每天标出练了什么和容量"></div></div>
+<div class="tile shots reports"><div class="tile-head"><h3>肌群雷达</h3><p>最近 7 天和前 7 天比一比</p></div><div class="peek"><img src="assets/ui/radar.webp" loading="lazy" width="780" height="1688" alt="肌群训练雷达和周期对比"></div></div>
+</div>
+<p class="small">图中均为示例数据。<a href="features.html">看全部功能</a></p>
+</div>
+</section>
+
+<section class="reel" id="film-reel" data-pin>
+<div class="stick">
+<div class="reel-copy wrap"><h2>48 秒，<br>看完一次训练。</h2></div>
+<div class="screen-box"><video muted loop playsinline preload="none" poster="assets/film/poster.webp" width="1920" height="1080" aria-label="宣传片无声预览"></video>
+<button class="btn-main film-open" type="button"><svg aria-hidden="true"><use href="#ic-film"/></svg>有声播放</button></div>
+</div>
+</section>
+
+<section class="play" id="try">
+<div class="wrap play-grid">
+<div><h2 class="rise">别光看，<br>上手试试。</h2><p class="rise">这是用同一套界面代码做的网页试玩版，带 12 周示例训练。点计划、改重量、打勾、看肌群，随便折腾，不影响任何真实记录。</p>
+<div class="actions"><button class="btn-main play-load" type="button">在这里试玩</button><a class="btn-line" href="demo/" target="_blank" rel="noopener">新窗口打开<svg aria-hidden="true"><use href="#go"/></svg></a></div>
+<p class="small">首次载入约 2 MB，动作演示边看边载。试玩版只带部分动作演示，也没有手表联动和通知。</p></div>
+<div class="phone play-phone"><div class="glass"><img src="assets/ui/home.webp" class="on" loading="lazy" width="780" height="1688" alt="试玩版首页"></div></div>
+</div>
+</section>
+
+<section class="plain" id="offline">
+<div class="wrap">
+<div class="row rise"><h2>没网能练。</h2><p>计划、动作演示、记组和统计都在手机里。地下健身房也不耽误。</p></div>
+<div class="row rise"><h2>不用注册。</h2><p>打开就用。记录默认只留在这台手机上，换机前导出一份备份就好。</p></div>
+<div class="row rise"><h2>代码公开。</h2><p>MIT 许可，全部放在 <a href="https://github.com/fengx1e/laiyingde">GitHub</a>。想知道它做了什么，自己去看。</p></div>
+</div>
+</section>
+
+<section class="downloads" id="get"><div class="wrap">
+<div class="get-head"><img src="assets/logo.svg" width="132" height="132" alt="" class="stamp"><h2>来都来了，<br>来硬的。</h2></div>
+<div class="platforms">
+<div class="file"><div><h3><svg aria-hidden="true"><use href="#android"/></svg>安卓手机</h3><p><span data-version="phone">v0.6.1</span> · Android 8.0 及以上 · <span data-size="phone">387 MiB</span></p><p>内含离线动作演示，建议连 Wi-Fi 下载。</p><p class="alt"><a data-fallback="phone" href="https://github.com/fengx1e/laiyingde/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk">GitHub 备用下载</a></p></div><a class="get" data-file="phone" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Android-0.6.1-b33.apk"><svg aria-hidden="true"><use href="#download"/></svg>下载 APK</a></div>
+<div class="file" id="vela"><div><h3><svg aria-hidden="true"><use href="#ic-wrist"/></svg>小米手表和手环</h3><p><span data-version="vela">v0.6.2</span> · 国行 Vela 通用包 · <span data-size="vela">32 KiB</span></p><p>先装好安卓手机版，再传到手表上。</p><p class="alt"><a data-fallback="vela" href="https://github.com/fengx1e/laiyingde/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk">GitHub 备用下载</a><a href="help.html#models">适配型号</a><a href="install.html">安装教程</a></p></div><a class="get" data-file="vela" href="https://cnb.cool/laiyingde/downloads/-/releases/download/v0.6.1/LaiYingDe-Vela-0.6.2.rpk"><svg aria-hidden="true"><use href="#download"/></svg>下载 RPK</a></div>
+</div>
+<div class="fold">
+<details id="upgrade"><summary>升级前请先看</summary>
+<p><strong>升级手表前，先同步旧记录。</strong>结束旧版独立训练，保持两端应用打开。等「待回传」消失并核对手机历史后，再覆盖安装。请勿卸载或清除数据。新版无法续练旧版独立训练。</p>
+<p><strong>手机从 0.6.0 以前的版本升级？</strong>动作编号已变更，旧记录和计划不会自动转换。请先导出完整备份，保留原件，按<a href="https://github.com/fengx1e/laiyingde/blob/v0.6.0/docs/exercise-ids.md">迁移说明</a>转换、核对数据。</p>
+<p><a href="help.html#upgrade">更多升级和迁移问题</a></p></details>
 <details><summary>怎么核对安装包？</summary>
-<p>下载后可将文件的 SHA-256 校验值与下方的官方发布记录比对。在微信里点下载没反应，请先<button class="copy-url">复制网页地址</button>，用系统浏览器打开。</p>
+<p>下载后把文件的 SHA-256 和下面的值比一比，一致就没问题。默认从腾讯 CNB 直接下载，无需登录。在微信里点下载没反应，请先<button class="copy-url">复制网页地址</button>，用系统浏览器打开。</p>
 <p>安卓 APK<code data-sha256="phone">f087e4a3eaca6813c616e0efef9868034ebad8c022639c420defeed94a78c80d</code></p>
 <p>手表 RPK<code data-sha256="vela">826bb87754b6d6328d6042bbb08371de00a8570380a55ff0f9cb8d0bb50c5366</code></p></details>
+</div>
 </div></section>
 </main>
-<footer class="site-footer wrap"><a class="brand" href="./"><img src="assets/logo.svg" width="30" height="30" alt="来硬的"><span>来硬的</span></a><nav aria-label="页脚导航"><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a href="https://github.com/fengx1e/laiyingde">GitHub ↗</a><a href="https://github.com/fengx1e/laiyingde/issues">问题反馈 ↗</a></nav></footer>
-<dialog><button aria-label="关闭" class="close">×</button><h3>手机扫码下载</h3><img src="assets/qr.png" alt="来硬的下载页二维码" width="236" height="236"><br><button class="copy-url">复制网页地址</button></dialog>
-<dialog id="preview" aria-label="界面预览"><button aria-label="关闭预览" class="close">×</button><h3></h3><div><img src="assets/watch.webp" alt=""></div></dialog>
+<footer class="site-footer wrap"><a class="brand" href="./"><img src="assets/logo.svg" width="28" height="28" alt=""><span>来硬的</span></a><nav aria-label="页脚导航"><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a href="https://github.com/fengx1e/laiyingde">GitHub</a><a href="https://github.com/fengx1e/laiyingde/issues">问题反馈</a><button type="button" class="calm-toggle" aria-pressed="false">减少动效</button></nav></footer>
+<dialog id="qr"><button aria-label="关闭" class="close">×</button><h3>手机扫码下载</h3><img src="assets/qr.png" alt="来硬的下载页二维码" width="236" height="236"><br><button class="copy-url">复制网页地址</button></dialog>
+<dialog id="film" aria-label="来硬的宣传片"><button aria-label="关闭影片" class="close">×</button><video controls playsinline preload="none" poster="assets/film/poster.webp" width="1920" height="1080" src="assets/film/ep01.mp4"></video></dialog>
+<script type="application/json" id="moves-data">{"chest":[["杠铃卧推","胸大肌"],["上斜哑铃卧推","胸大肌"],["哑铃飞鸟","胸大肌"],["双杠臂屈伸","胸大肌"],["俯卧撑","胸大肌"],["平板绳索飞鸟","胸大肌"],["蝴蝶机夹胸","胸大肌"],["绳索夹胸","胸大肌"],["哑铃卧推","胸大肌"],["上斜杠铃卧推","胸大肌"],["器械推胸","胸大肌"],["上斜单臂器械推胸","胸大肌"]],"back":[["高位下拉","背阔肌"],["引体向上","背阔肌"],["俯身双哑铃划船","背阔肌"],["T杠划船","菱形肌"],["杠铃俯身划船","菱形肌"],["直臂下压","背阔肌"],["宽握高位下拉","背阔肌"],["反手引体向上","肱二头肌"],["对握高位下拉","背阔肌"],["单臂哑铃划船","背阔肌"],["45度哑铃山羊挺身","竖脊肌"],["三头绳直臂下压","背阔肌"]],"legs":[["杠铃深蹲","股四头肌"],["器械臀推","臀大肌"],["坐姿腿举","股四头肌"],["杠铃臀推","臀大肌"],["哑铃后撤弓步蹲","股四头肌"],["B字站姿哑铃罗马尼亚硬拉","臀大肌"],["坐姿腿弯举","腘绳肌"],["史密斯保加利亚分腿蹲","股四头肌"],["杠铃硬拉","臀大肌"],["反向哈克深蹲","臀大肌"],["哑铃高脚杯深蹲","股四头肌"],["45度单腿腿举","股四头肌"]],"shoulders":[["坐姿哑铃推肩","三角肌前束"],["哑铃侧平举","三角肌中束"],["器械推肩","三角肌前束"],["坐姿杠铃推举","三角肌前束"],["俯身哑铃反向飞鸟","三角肌后束"],["站姿绳索推肩","三角肌前束"],["哑铃前平举","三角肌前束"],["器械侧平举","三角肌中束"],["古巴推举","三角肌前束"],["阿诺德推举","三角肌前束"],["三头绳直立划船","三角肌中束"],["上斜侧卧单臂哑铃侧平举","三角肌中束"]],"arms":[["上斜哑铃弯举","肱二头肌"],["三头绳下压","肱三头肌"],["杠铃弯举","肱二头肌"],["三头绳锤式弯举","肱二头肌"],["交替哑铃锤式弯举","肱二头肌"],["壶铃仰卧臂屈伸","肱三头肌"],["单臂哑铃牧师凳弯举","肱二头肌"],["V形把下压","肱三头肌"],["佐特曼弯举","肱二头肌"],["直杆下压","肱三头肌"],["坐姿器械臂屈伸","肱三头肌"],["JM推举","肱三头肌"]],"core":[["卷腹","腹直肌"],["悬垂举腿","腹直肌"],["俄罗斯转体","腹斜肌"],["平板支撑","腹直肌"],["自行车卷腹","腹直肌"],["健腹轮","腹直肌"],["站姿绳索卷腹","腹直肌"],["双杠提膝","腹直肌"],["反向卷腹","腹直肌"],["下斜卷腹","腹直肌"],["下斜哑铃卷腹","腹直肌"],["仰卧起坐推举","腹直肌"]]}</script>
 </body></html>
