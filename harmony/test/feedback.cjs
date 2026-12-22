@@ -51,7 +51,7 @@ const fs = require('node:fs');
         }
         const url = new URL(address);
         assert.match(url.origin+url.pathname,/^https:\/\/[a-z0-9]+\.feishu\.cn\/share\/base\/shr\w+$/);
-        for (const file of ['android/src/main/java/com/strengthvela/training/MainActivity.java',
+        for (const file of ['android/src/main/java/com/laiyingde/training/MainActivity.java',
           'harmony/entry/src/main/ets/pages/Index.ets']) {
           assert.ok(fs.readFileSync(file,'utf8').includes(url.origin+url.pathname+'?prefill_'));
         }

@@ -1,6 +1,6 @@
 # 来硬的腕上 0.6.2 · 安卓实验版
 
-配套手机端就是本仓库的 Android 应用 `com.strengthvela.training`。小米 XMS 仍是默认连接。手机「我的 → 关于来硬的」可临时选择已配对的安卓表，也可手动切回小米。无需另装联调版手机应用。表端 `com.strengthvela.wrist` 为标准安卓 APK。
+配套手机端就是本仓库的 Android 应用 `com.laiyingde.training`。小米 XMS 仍是默认连接。手机「我的 → 关于来硬的」可临时选择已配对的安卓表，也可手动切回小米。无需另装联调版手机应用。表端 `com.laiyingde.wrist` 为标准安卓 APK。
 
 [安装与首次连接](START-HERE.txt) · 目标设备须支持 APK 安装、WebView 及经典蓝牙 RFCOMM。无真机适配承诺。其他厂商原生工程独立保留在 `codex/vendors-050`，未纳入此版。
 

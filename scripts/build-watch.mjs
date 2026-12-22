@@ -1,4 +1,4 @@
-// Builds the single universal signed Vela RPK into vela/dist/StrengthVela-<version>-watch.rpk.
+// Builds the single universal signed Vela RPK into vela/dist/LaiYingDe-Vela-<version>-watch.rpk.
 // Auto-adapts at runtime across round watches (S4/S3/S5), square watches (Redmi Watch 6),
 // Pro bands (Band 9 Pro), and narrow pill bands (Band 9/10).
 // Usage: node scripts/build-watch.mjs [--expect <apk signer sha256>]
@@ -27,16 +27,16 @@ mkdirSync(dist, { recursive: true })
 
 // Clean stale raw package output before compiling so we always pick up the freshly built RPK.
 for (const name of readdirSync(dist)) {
-  if (name.endsWith('.rpk') && !name.startsWith('StrengthVela-')) {
+  if (name.endsWith('.rpk') && !name.startsWith('LaiYingDe-Vela-')) {
     rmSync(join(dist, name), { force: true })
   }
 }
 
 execFileSync(process.execPath, [aiot, 'release'], { cwd: vela, stdio: ['ignore', 'ignore', 'inherit'] })
-const built = readdirSync(dist).find(name => name.endsWith('.rpk') && !name.startsWith('StrengthVela-'))
+const built = readdirSync(dist).find(name => name.endsWith('.rpk') && !name.startsWith('LaiYingDe-Vela-'))
 if (!built) throw new Error('aiot release produced no RPK in vela/dist')
 
-const out = join(dist, 'StrengthVela-' + version + '-watch.rpk')
+const out = join(dist, 'LaiYingDe-Vela-' + version + '-watch.rpk')
 copyFileSync(join(dist, built), out)
 rmSync(join(dist, built), { force: true })
 

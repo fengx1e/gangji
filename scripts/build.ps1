@@ -39,9 +39,9 @@ $manifest = Get-Content -Raw -LiteralPath "$project/vela/src/manifest.json" | Co
 $version = $manifest.versionName
 $out = Join-Path $project 'deliverables'
 New-Item -ItemType Directory -Force $out | Out-Null
-$apkName = "StrengthVela-$apkVersion.apk"
+$apkName = "LaiYingDe-Android-$apkVersion.apk"
 Copy-Item -LiteralPath $apk -Destination "$out/$apkName"
-$rpks = Get-ChildItem "$project/vela/dist/StrengthVela-$version-*.rpk"
+$rpks = Get-ChildItem "$project/vela/dist/LaiYingDe-Vela-$version-*.rpk"
 $rpks | Copy-Item -Destination $out
 $hashes = Get-FileHash (@("$out/$apkName") + ($rpks | ForEach-Object { Join-Path $out $_.Name }))
 $lines = $hashes | ForEach-Object { $_.Hash.ToLowerInvariant() + '  ' + (Split-Path $_.Path -Leaf) }

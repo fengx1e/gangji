@@ -18,7 +18,7 @@ function Confirm-WristPackage([string]$Apk,[string]$Package,[string]$Asset) {
 }
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
-    Confirm-WristPackage 'android/build/outputs/apk/release/android-release.apk' 'com.strengthvela.training' 'assets/phone.js'
-    Confirm-WristPackage 'wear/android/watch/build/outputs/apk/release/wrist-release.apk' 'com.strengthvela.wrist' 'assets/index.html'
+    Confirm-WristPackage 'android/build/outputs/apk/release/android-release.apk' 'com.laiyingde.training' 'assets/phone.js'
+    Confirm-WristPackage 'wear/android/watch/build/outputs/apk/release/wrist-release.apk' 'com.laiyingde.wrist' 'assets/index.html'
     Write-Output "Both APKs verified against $ExpectedSha256"
 } finally { Pop-Location }

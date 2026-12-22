@@ -4,7 +4,7 @@
 
 ## 在手机上试用
 
-用 DevEco Studio 打开解压后的 `LaiYingDe-DevEco.zip` 根目录，里面已包含手机资源，无需再准备 Android 工程。只连接目标手机并开启 USB 调试，在 File → Project Structure → Project → Signing Configs 中使用自己的华为开发者账号[自动签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)，然后选中 entry 和目标手机运行。未签名的 HAP 不能直接安装。鸿蒙手机应用在开发者中心登记的包名为 `com.strengthvela.laiyingde`。Android 和 Vela 继续使用 `com.strengthvela.training`。此前沿用旧包名的鸿蒙本地构建与新包使用独立数据目录，无法直接覆盖迁移。请保留原应用与数据。
+用 DevEco Studio 打开解压后的 `LaiYingDe-DevEco.zip` 根目录，里面已包含手机资源，无需再准备 Android 工程。只连接目标手机并开启 USB 调试，在 File → Project Structure → Project → Signing Configs 中使用自己的华为开发者账号[自动签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)，然后选中 entry 和目标手机运行。未签名的 HAP 不能直接安装。鸿蒙、Android 和 Vela 的包名都是 `com.laiyingde.training`。打发布包前，要先在华为开发者中心用这个包名登记应用，并申请对应的证书和 Profile。0.6.1 及更早的鸿蒙构建用的是另一个包名，数据目录独立，不能覆盖迁移，请保留原应用与数据。
 
 建议先用测试数据验证以下流程。
 
@@ -55,7 +55,7 @@ hvigorw.bat --mode module -p product=default -p module=entry@default -p buildMod
 | 层次 | 共用源码 | 鸿蒙新增部分 |
 |---|---|---|
 | 手机界面 | 从 [phone.html](../android/src/main/assets/phone.html) 枚举 13 个 JS、CSS 文件。训练编辑、动作库、统计、历史、小结、人体图和主题沿用原页面 | [prepare.mjs](prepare.mjs) 生成本地资源并注入适配器。只带代码、图标和许可，排除用户文件、外部动图 |
-| 训练与校验 | [Android Java 包](../android/src/main/java/com/strengthvela/training) 内的 Workout、Templates、Wire、BodyRecords、CustomExercises、StarterPlans | [独立构建](core/build.gradle) 将这六个不依赖安卓系统的类通过 TeaVM 0.14.1 编译为 JS。[PhoneCore](core/src/com/strengthvela/training/PhoneCore.java) 提供 JSON 入口 |
+| 训练与校验 | [Android Java 包](../android/src/main/java/com/laiyingde/training) 内的 Workout、Templates、Wire、BodyRecords、CustomExercises、StarterPlans | [独立构建](core/build.gradle) 将这六个不依赖安卓系统的类通过 TeaVM 0.14.1 编译为 JS。[PhoneCore](core/src/com/laiyingde/training/PhoneCore.java) 提供 JSON 入口 |
 | 状态与存储 | 沿用 Strength.ready、send、strengthUpdate 和 strengthBack。手机持有权威状态，重量单位 0.1 kg，休息使用毫秒截止时间 | [host.js](web/host.js) 在副本上处理命令，提交成功后才发布。[Index.ets](entry/src/main/ets/pages/Index.ets) 暴露固定路径的读取与提交，写临时文件并核对完整内容后替换。桌面演示使用独立 localStorage |
 | 表型实验 | [Vela 分类函数、事件生成与主题](../vela/src/common) 和 Workout.wire() | [watch.js](preview/watch.js) 按屏幕比例切换圆形与矩形。浏览器内直接传递事件，手机工程拒绝演示事件，不打入表型面板 |
 

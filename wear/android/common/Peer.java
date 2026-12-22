@@ -1,4 +1,4 @@
-package com.strengthvela.testlink;
+package com.laiyingde.testlink;
 
 import android.Manifest;
 import android.app.Activity;

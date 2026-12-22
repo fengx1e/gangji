@@ -395,7 +395,7 @@ function buildAppThemeJava(spec, base) {
       `                    watch(${wArgs})))`
   }).join(',\n')
 
-  return `package com.strengthvela.training;
+  return `package com.laiyingde.training;
 
 import org.json.JSONObject;
 
@@ -532,7 +532,7 @@ const outputs = [
   ['android/src/main/assets/phone.css', buildPhoneCss(spec, base)],
   ['android/src/main/assets/themes.css', buildThemesCss(spec)],
   ['android/src/main/assets/themes.js', buildThemesJs(spec, base)],
-  ['android/src/main/java/com/strengthvela/training/AppTheme.java', buildAppThemeJava(spec, base)],
+  ['android/src/main/java/com/laiyingde/training/AppTheme.java', buildAppThemeJava(spec, base)],
   ['vela/src/common/theme.js', buildVelaThemeJs(spec)]
 ]
 

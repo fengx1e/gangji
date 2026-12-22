@@ -36,7 +36,7 @@ const px = (base, form, prop) => {
 }
 
 test('manifest declares universal watch package with system.device and designWidth 466', () => {
-  assert.equal(manifest.package, 'com.strengthvela.training')
+  assert.equal(manifest.package, 'com.laiyingde.training')
   assert.deepEqual(manifest.deviceTypeList, ['watch'])
   assert.equal(manifest.config.designWidth, 466)
   assert.ok(manifest.features.some(f => f.name === 'system.device'), 'manifest must declare system.device')

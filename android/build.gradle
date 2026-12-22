@@ -7,11 +7,11 @@ def distribution = providers.gradleProperty('distribution').getOrElse('open')
 if (!(distribution in ['open', 'store'])) throw new GradleException('Use -Pdistribution=open or store')
 
 android {
-    namespace = 'com.strengthvela.training'
+    namespace = 'com.laiyingde.training'
     compileSdk = 36
 
     defaultConfig {
-        applicationId = 'com.strengthvela.training'
+        applicationId = 'com.laiyingde.training'
         minSdk = 26
         targetSdk = 35
         versionCode = 34

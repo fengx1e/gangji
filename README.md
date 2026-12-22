@@ -15,10 +15,10 @@
 
 升级前请先导出完整备份，用原签名的安装包直接覆盖安装，不要卸载或清除数据。
 
+- **从 0.6.1 或更早版本升级到之后的版本**：包名改为 `com.laiyingde.training`，新版会作为新应用安装，不能覆盖旧版。先在旧版导出 JSON 备份并单独保存照片墙，再按[更换包名](docs/app-updates.md#更换包名)的说明导入新版，核对无误后再卸载旧版。手表要同时换成同一次发布的 RPK，并重新授权。
 - **手机从 0.6.0 以前升级**：动作编号已统一为 `lyd_` 体系，旧备份需要先按[迁移说明](docs/exercise-ids.md)转换。
-- **手机 0.6.0 或 0.6.1 构建 32**：手动覆盖安装一次构建 33。之后可以在「我的 → 检查更新」使用应用内更新，详见[手机应用更新](docs/app-updates.md)。
-- **Android 9、10 或早期 Android 13 的手机**：构建 32 和 33 在这些系统上读不到安装包签名，应用内更新会提示校验未通过。升级到下一个版本时，请从官网下载完整包手动覆盖安装一次。
-- **手表从旧版升级**：先在旧版结束独立训练，等「待回传」消失并核对手机历史，再覆盖安装。手表 0.6.2 起只跟随手机发起的训练，详见[小米手表升级说明](docs/vela-offline.md)。
+- **应用内更新**：装好换包名后的版本，之后就能在「我的 → 检查更新」更新，详见[手机应用更新](docs/app-updates.md)。
+- **手表从旧版升级**：先在旧版结束独立训练，等「待回传」消失并核对手机历史，再安装新版。手表 0.6.2 起只跟随手机发起的训练，详见[小米手表升级说明](docs/vela-offline.md)。
 
 ## 功能概览
 
@@ -98,7 +98,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 .\scripts\build.ps1
 ~~~
 
-只打手表包时运行 `node scripts/build-watch.mjs`，产物为 `vela/dist/StrengthVela-<版本>-watch.rpk`。
+只打手表包时运行 `node scripts/build-watch.mjs`，产物为 `vela/dist/LaiYingDe-Vela-<版本>-watch.rpk`。
 
 内置动图不在 Git 源码中，随手机 Release 包提供。自行构建时，可解压同一版本的鸿蒙 DevEco 工程，把环境变量 `LAIYINGDE_MOTION_ASSETS` 设为解压后 `entry/src/main/resources/rawfile/phone` 的绝对路径。目录应包含 `motions/index.json` 和配套 WebP，双机型演示还需要 `motions/variants.json` 和 `motions/plate/`、`motions/pin/`。详见[器材与动作复核](tools/exercise-art/gear-alignment/README.md)。
 
