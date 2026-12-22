@@ -94,7 +94,7 @@ const fs = require('node:fs');
       await tool('publicIssue');
       assert.equal(await p.locator('#t-diag').count(),0);
       await tap('#t-ok');
-      assert.deepEqual(await p.evaluate(()=>opened.splice(0)),['https://github.com/fengx1e/gangji/issues/new']);
+      assert.deepEqual(await p.evaluate(()=>opened.splice(0)),['https://github.com/fengx1e/laiyingde/issues/new']);
       await tool('close');
       await tap('[data-tab=library]');
       const key='lyd_0002';

@@ -3,7 +3,7 @@
 // Only the form's public fill link belongs here. Never embed the Base URL or an API token.
 GangjiTools.register(T => {
   const form = 'https://r0cha4lx2kh.feishu.cn/share/base/shrcnGQEtd4j6pwlEV16r98sBzc';
-  const issues = 'https://github.com/fengx1e/gangji/issues/new';
+  const issues = 'https://github.com/fengx1e/laiyingde/issues/new';
   const paths = {
     chat:'M4 4h16v13H10l-6 4zM8 9h8m-8 4h5',
     bug:'M5 5h14v14H5zM12 9v3m0 3v.1',

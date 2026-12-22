@@ -13,9 +13,8 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** Only stable phone releases from the project. Download URLs are derived, never supplied by the page. */
 final class PhoneRelease {
-    // GitHub keeps redirecting web pages after the planned rename to fengx1e/laiyingde, so the old page works for both.
-    static final String PAGE = "https://github.com/fengx1e/gangji/releases/latest";
-    /** The new repository name first, then the current one. Only these two can supply releases. */
+    static final String PAGE = "https://github.com/fengx1e/laiyingde/releases/latest";
+    /** The current repository name first, then its name before the rename. Only these two can supply releases. */
     static final String[] REPOS = {"fengx1e/laiyingde", "fengx1e/gangji"};
     private static final String VERSION = "(?:0|[1-9][0-9]{0,7})";
     final String version, sha256, notes, repo;
@@ -131,7 +130,7 @@ final class PhoneRelease {
         return full;
     }
 
-    /** Ask the new repository name first. Before the rename it answers 404, and afterwards the old name answers 301. */
+    /** Ask the current name first. The old name answers 301 since the rename and is kept only as a fallback. */
     static PhoneRelease latest(String installed, File base) throws IOException, JSONException {
         IOException failure = null;
         for (String repo : REPOS) {

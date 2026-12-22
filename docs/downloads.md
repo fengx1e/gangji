@@ -1,6 +1,6 @@
 # 官网安装包发布
 
-在 [GitHub Releases](https://github.com/fengx1e/gangji/releases) 创建草稿，上传文件并发布为最新正式版。标签使用 vX.Y.Z，两个包的文件名各自包含真实版本号。
+在 [GitHub Releases](https://github.com/fengx1e/laiyingde/releases) 创建草稿，上传文件并发布为最新正式版。标签使用 vX.Y.Z，两个包的文件名各自包含真实版本号。
 
 - 手机包用 LaiYingDe-Android-X.Y.Z.apk
 - 小米手表通用包用 LaiYingDe-Vela-X.Y.Z.rpk
@@ -9,7 +9,7 @@
 
 两个版本号可以不同。每种只上传一个，保留其他平台附件不影响同步。发版前仍需完成签名及兼容性检查。流程校验的是 GitHub 提供的文件 SHA-256，不负责构建和签名。
 
-[同步工作流](https://github.com/fengx1e/gangji/actions/workflows/sync-downloads.yml) 读取最新正式版，忽略草稿和预发布。它在 [CNB](https://cnb.cool/laiyingde/downloads/-/releases) 创建同名版本，补齐缺失的附件，匿名回读两个文件并逐个核对大小与 SHA-256。已有同名附件不会被覆盖。校验成功后，它只修改 gh-pages 分支 index.html 的下载链接、各端版本、大小和校验值，重新构建并核对[线上页面](https://fengx1e.github.io/gangji/)。旧版迁移说明与功能文案仍由维护者编辑。
+[同步工作流](https://github.com/fengx1e/laiyingde/actions/workflows/sync-downloads.yml) 读取最新正式版，忽略草稿和预发布。它在 [CNB](https://cnb.cool/laiyingde/downloads/-/releases) 创建同名版本，补齐缺失的附件，匿名回读两个文件并逐个核对大小与 SHA-256。已有同名附件不会被覆盖。校验成功后，它只修改 gh-pages 分支 index.html 的下载链接、各端版本、大小和校验值，重新构建并核对[线上页面](https://fengx1e.github.io/laiyingde/)。旧版迁移说明与功能文案仍由维护者编辑。
 
 ## 排查
 

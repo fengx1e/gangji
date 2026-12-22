@@ -3,7 +3,7 @@
   "name": "gangji-training",
   "version": "0.1.0",
   "description": "通过本地只读 MCP 工具查询杠迹训练备份。",
-  "repository": "https://github.com/fengx1e/gangji",
+  "repository": "https://github.com/fengx1e/laiyingde",
   "extensions": {
     "com.openai": {
       "interface": {
