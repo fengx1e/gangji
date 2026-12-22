@@ -100,6 +100,53 @@ public class WorkoutTest {
         assertEquals(START + 2_000, state.restStarted);
     }
 
+    @Test public void setsRecordedOutOfReachSurviveAPhonePause() {
+        Workout state = started();
+        int first = state.selected;
+        assertEquals("ok", state.structure(Wire.object("action", "pause", "rev", state.rev), START + 60_000));
+
+        // Recorded before the pause, delivered during it: weight, reps and completion all count.
+        assertEquals("ok", state.apply(late(edit(state, "weight", first, 400, 450, START + 30_000)), START + 90_000));
+        assertEquals("ok", state.apply(late(edit(state, "reps", first, 10, 8, START + 31_000)), START + 90_000));
+        assertEquals("ok", state.apply(late(edit(state, "done", first, 0, 1, START + 32_000)), START + 90_000));
+        assertEquals(450, state.find(first).optInt(1));
+        assertEquals(8, state.find(first).optInt(2));
+        assertEquals(1, state.find(first).optInt(3));
+        int second = state.selected;
+        assertNotEquals(first, second);
+
+        // The watch had not heard of the pause yet. The set counts, the pause goes on and no rest starts.
+        assertEquals("ok", state.apply(late(edit(state, "done", second, 0, 1, START + 80_000)), START + 90_000));
+        assertEquals(START + 60_000, state.pausedAt);
+        assertEquals(0, state.restUntil);
+
+        assertEquals("ok", state.structure(Wire.object("action", "pause", "rev", state.rev), START + 120_000));
+        assertEquals(60_000, state.pausedMs);
+        assertEquals(0, state.restUntil);
+    }
+
+    @Test public void pauseStillBlocksPhoneEditsRestAndStaleWatchValues() {
+        Workout state = started();
+        int first = state.selected;
+        assertEquals("ok", state.apply(edit(state, "weight", first, 400, 420, START), START));
+        assertEquals("ok", state.structure(Wire.object("action", "pause", "rev", state.rev), START + 60_000));
+        long rev = state.rev;
+        assertEquals("conflict", state.apply(edit(state, "done", first, 0, 1, START + 61_000), START + 61_000));
+        assertEquals("conflict", state.apply(late(edit(state, "weight", first, 400, 450, START + 30_000)), START + 61_000));
+        assertEquals("conflict", state.apply(late(Wire.object("epoch", state.epoch, "session", state.session,
+                "op", "rest", "value", 10, "token", 101L, "at", START + 30_000)), START + 61_000));
+        assertEquals(rev, state.rev);
+        assertEquals(420, state.find(first).optInt(1));
+        assertEquals("ok", state.apply(late(Wire.object("epoch", state.epoch, "session", state.session,
+                "op", "finish", "value", 1, "at", START + 62_000)), START + 62_000));
+        assertFalse(state.active());
+    }
+
+    private static JSONObject late(JSONObject event) {
+        Wire.put(event, "client", "watch-test-1");
+        return event;
+    }
+
     @Test public void watchCanJumpToAnotherExerciseWithoutStoppingRest() {
         Workout state = started();
         int firstId = state.selected;
