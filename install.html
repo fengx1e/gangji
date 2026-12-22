@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>小米手表和手环安装教程 · 来硬的</title>
 <meta name="description" content="从小米运动健康获取自己设备的 AuthKey，用表盘自定义工具安装来硬的 Vela 通用 RPK，再回到手机授权，验证手表记组和休息倒计时。">
-<meta name="theme-color" content="#101936">
+<meta name="theme-color" content="#f4f3f0">
 <meta property="og:title" content="小米手表和手环安装教程 · 来硬的">
 <meta property="og:description" content="从小米运动健康获取自己设备的 AuthKey，用表盘自定义工具安装来硬的 Vela 通用 RPK，再回到手机授权，验证手表记组和休息倒计时。">
-<meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg?v=2">
+<meta property="og:image" content="https://fengx1e.github.io/gangji/assets/share.jpg?v=3">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="common.css?v=1">
-<link rel="stylesheet" href="guide.css?v=2">
+<link rel="preload" href="assets/fonts/lyd-sans-900.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="common.css?v=2">
+<link rel="stylesheet" href="guide.css?v=3">
 <script src="guide.js?v=2" defer></script>
 </head>
 <body id="top" class="install">
@@ -22,17 +23,17 @@
 <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
 <symbol id="bluetooth" viewBox="0 0 24 24"><path d="m5 6 13 12-6 4V2l6 4L5 18"/></symbol>
 </svg>
-<div class="splash">
-<header class="site-header wrap">
-<a class="brand" href="./"><img src="assets/logo.svg" width="40" height="40" alt="来硬的"><span>来硬的</span></a>
+<div class="top solid"><header class="site-header wrap">
+<a class="brand" href="./"><img src="assets/logo.svg" width="34" height="34" alt=""><span>来硬的</span></a>
 <nav class="site-nav" aria-label="官网导航"><a href="./">首页</a><a href="features.html">功能</a><a href="install.html" aria-current="page">手表安装</a><a href="help.html">常见问题</a><a class="nav-get" href="./#get"><svg aria-hidden="true"><use href="#download"/></svg>下载</a></nav>
-</header>
-<div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 国行 Vela</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>第一次连接，从获取设备密钥开始。<br>已经用过表盘自定义工具？可以直接装包。</p><div class="buttons"><a class="solid" href="#prepare">从头开始 <svg><use href="#forward"/></svg></a><a class="outline" href="#bluetooth-install">已连过，直接安装</a></div></div><div class="art" aria-hidden="true"><div class="orbit"></div><div class="transfer"><div><svg><use href="#bluetooth"/></svg></div><b>RPK</b><small>Vela 通用包</small></div><img class="watch" src="assets/watch.webp" alt="" width="534" height="518"><div class="sendline"></div></div></div>
+</header></div>
+<div class="splash">
+<div class="intro wrap"><div class="lead"><div class="kicker"><svg><use href="#bluetooth"/></svg> 安卓手机 × 国行 Vela</div><h1>把来硬的<br>装到<em>手腕上。</em></h1><p>第一次连接，从获取设备密钥开始。<br>已经用过表盘自定义工具？可以直接装包。</p><div class="buttons"><a class="solid" href="#prepare">从头开始 <svg><use href="#forward"/></svg></a><a class="outline" href="#bluetooth-install">已连过，直接安装</a></div></div><div class="art one" aria-hidden="true"><img alt="" src="assets/watch.webp" width="534" height="518"></div></div>
 </div>
 <main class="grid wrap">
-<aside><div class="sidehead">安装步骤</div><nav class="toc" aria-label="章节导航"><a href="#prepare"><span>01</span>准备安装包</a><a href="#key"><span>02</span>获取 AuthKey</a><a href="#bluetooth-install"><span>03</span>蓝牙一键安装</a><a href="#authorize"><span>04</span>授权和验证</a><a href="#trouble"><span>05</span>常见问题</a></nav></aside>
+<aside><div class="sidehead">安装步骤</div><nav class="toc" aria-label="章节导航"><a href="#prepare">准备安装包</a><a href="#key">获取 AuthKey</a><a href="#bluetooth-install">蓝牙一键安装</a><a href="#authorize">授权和验证</a><a href="#trouble">常见问题</a></nav></aside>
 <div class="reading"><section id="prepare">
-<div class="section-no">01　安装前</div>
+<div class="section-no">安装前</div>
 <h2>先确认设备和安装包</h2>
 <p>准备一部安卓手机和一块已绑定「小米运动健康」的国行 Vela 手表或手环。打开手机蓝牙，先在小米运动健康的「设备」页确认当前设备在线，手动同步一次。</p>
 <div class="warning"><b>从旧版手表升级？先把训练存回手机。</b>结束旧版的独立训练，保持两端应用打开，等「待回传」消失并核对手机历史。请直接覆盖安装，保留原配对和应用数据。手表 0.6.2 无法续练旧版独立训练。<a href="https://github.com/fengx1e/gangji/blob/209e471c80c55fa662e478f5e61bbea7437cd7d2/docs/vela-offline.md">查看升级说明 ↗</a></div>
@@ -46,7 +47,7 @@
 <p>此前在国行 Watch S4 上验证过。手表 0.6.2 尚未完成逐款真机安装和重连验证，尤其是 S5 系列，请先核对具体固件的快应用兼容性。<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-question.html">查看工具兼容提示 ↗</a></p></details>
 </section>
 <section id="key">
-<div class="section-no">02　首次连接</div>
+<div class="section-no">首次连接</div>
 <h2>在自己的手机上获取 AuthKey</h2>
 <p>AuthKey 是手表与手机之间的配对凭据，表盘自定义工具首次连接时可能会用到。已经连接过同一块表且工具仍能识别它，可以<a href="#bluetooth-install">直接去蓝牙安装</a>。</p>
 <div class="safety"><b>密钥只留在自己的设备上</b>本网页和「来硬的」都不接收 AuthKey。请勿把密钥、完整日志或含密钥的截图发送给别人，也不要上传到在线解析网站。</div>
@@ -70,7 +71,7 @@
 <p class="credit">菜单路径依据<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-install.html">米坛知识库的首次连接教程</a>整理。米坛及表盘自定义工具均为第三方。</p>
 </section>
 <section id="bluetooth-install">
-<div class="section-no">03　蓝牙传输</div>
+<div class="section-no">蓝牙传输</div>
 <h2>选中本地 RPK，装到手表</h2>
 <p>还没下载？<a href="./#vela" data-package="vela">前往下载 RPK</a>，保存到安卓手机的「下载」目录。</p>
 <p>打开表盘自定义工具，进入底部「工具」里的<strong>「蓝牙一键安装」</strong>。这里用的是快应用安装包，请避开「智能快速安装」和「表盘替换安装」。</p>
@@ -88,7 +89,7 @@
 <p class="credit">参考<a href="https://wiki.bandbbs.cn/Guides/watchface_custom_tool/watchface_custom_tool-install-resources.html">米坛本地文件安装教程</a>。具体按钮名称以工具版本为准。</p>
 </section>
 <section id="authorize">
-<div class="section-no">04　回到来硬的</div>
+<div class="section-no">回到来硬的</div>
 <h2>授权后，从手机开练</h2>
 <div class="pairing"><div><ol class="steps">
 <li>退出安装工具的蓝牙连接，回到「小米运动健康」，确认原来的手表在线，数据能正常同步。</li>
@@ -99,7 +100,7 @@
 <div class="tip"><img src="assets/timer.webp" alt="手表显示休息倒计时" width="110" height="107" loading="lazy"><div><b>记组和倒计时都同步，就连好了。</b>手表 0.6.2 跟随手机训练，短时断连会暂存操作，重连后再补传。训练最终保存在手机上。</div></div>
 </section>
 <section id="trouble">
-<div class="section-no">05　常见问题</div><h2>卡在哪一步？</h2>
+<div class="section-no">常见问题</div><h2>卡在哪一步？</h2>
 <details><summary>下载后只看到 APK，或者手表安装文件打不开</summary><p>APK 装在安卓手机。请另点「下载手表版」获取 .rpk，回到表盘自定义工具中选择本地文件。若微信内无法下载，请用手机浏览器打开本页。</p></details>
 <details><summary>连接提示 Key 错误</summary><p>核对工具中的型号和设备标识。重新配对后，旧 Key 可能失效。请用当前绑定重新同步，再按<a href="#key">首次连接</a>的步骤读取。请勿将日志或密钥发给客服。</p></details>
 <details><summary>提示预安装失败，或表里找不到应用</summary><p>先确认设备是受支持的国行 Vela 型号，文件下载完整，手表空间和快应用名额足够。可以在表盘自定义工具的「工具 → 快应用管理」查看已装应用。不要为重试卸载仍有待回传训练的旧版「来硬的」。</p></details>
@@ -110,6 +111,6 @@
 </section>
 <div class="end"><h2>准备好开练了？</h2><p>从选择课表、记录第一组，到回看一整年的进步。</p><div class="buttons"><a class="solid" href="features.html">浏览全部功能 <svg><use href="#forward"/></svg></a><a class="outline" href="./#get">去下载</a></div></div></div>
 </main>
-<footer class="site-footer wrap"><a class="brand" href="./"><img src="assets/logo.svg" width="30" height="30" alt="来硬的"><span>来硬的</span></a><nav aria-label="页脚导航"><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a href="https://github.com/fengx1e/gangji">GitHub ↗</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈 ↗</a></nav></footer>
+<footer class="site-footer wrap"><a class="brand" href="./"><img src="assets/logo.svg" width="28" height="28" alt=""><span>来硬的</span></a><nav aria-label="页脚导航"><a href="features.html">功能</a><a href="install.html">手表安装</a><a href="help.html">常见问题</a><a href="https://github.com/fengx1e/gangji">GitHub</a><a href="https://github.com/fengx1e/gangji/issues">问题反馈</a></nav></footer>
 <dialog id="zoom" aria-label="界面大图"><button type="button" aria-label="关闭大图">×</button><img alt=""><p></p></dialog>
 </body></html>
