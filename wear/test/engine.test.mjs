@@ -153,6 +153,26 @@ test('remote finish stays pending until the authoritative state arrives',()=>{
   assert.equal(f.read().archive,undefined)
 })
 
+// LateSets on the phone relies on this. vela/test/sync.test.mjs has the same check.
+test('a question at the shown revision is answered at once with the queue size and leaves the queue alone',()=>{
+  const f=fixture({peer:true})
+  f.receive()
+  const ask=request=>{
+    const frame=state({endedAt:Date.now()})
+    frame.request=request
+    frame.state.moves=[]
+    const from=f.out.length
+    f.w.receive(JSON.stringify(frame))
+    return f.out.slice(from).filter(x=>x.receipt).map(x=>[x.request,x.pending])
+  }
+  assert.deepEqual(ask(50),[[50,0]])
+  f.tap('main')
+  assert.deepEqual(ask(51),[[51,1]])
+  assert.deepEqual(ask(52),[[52,1]])
+  assert.equal(f.read().queue.length,1)
+  assert.equal(f.read().conflict,false)
+  assert.equal(f.read().phone.endedAt,0)
+})
 test('a finished state arriving before the finish receipt is not reported as a loss',()=>{
   const f=fixture({peer:true})
   f.receive()
