@@ -145,13 +145,7 @@ final class WorkoutStore extends SQLiteOpenHelper {
             current.put("id", 1);
             current.put("value", json);
             db.replaceOrThrow("current", null, current);
-            if (receipt != null) {
-                ContentValues ack = new ContentValues();
-                ack.put("client", client);
-                ack.put("seq", receipt.seq);
-                ack.put("result", receipt.result);
-                db.replaceOrThrow("receipt", null, ack);
-            }
+            if (receipt != null) putReceipt(db, client, receipt);
             if (archive) {
                 ContentValues history = new ContentValues();
                 history.put("session", state.session);
@@ -160,6 +154,33 @@ final class WorkoutStore extends SQLiteOpenHelper {
                 db.replaceOrThrow("history", null, history);
             }
             if (template != null) saveTemplate(db, template);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static void putReceipt(SQLiteDatabase db, String client, Receipt receipt) {
+        ContentValues ack = new ContentValues();
+        ack.put("client", client);
+        ack.put("seq", receipt.seq);
+        ack.put("result", receipt.result);
+        db.replaceOrThrow("receipt", null, ack);
+    }
+
+    /** A late watch tap: the saved record, its copy in `current` when no newer workout replaced it, and the receipt. */
+    void amend(Workout record, boolean current, String client, Receipt receipt) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            putHistory(record);
+            if (current) {
+                ContentValues row = new ContentValues();
+                row.put("id", 1);
+                row.put("value", record.json().toString());
+                db.replaceOrThrow("current", null, row);
+            }
+            putReceipt(db, client, receipt);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();

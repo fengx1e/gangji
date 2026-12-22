@@ -256,6 +256,58 @@ test('storage errors do not reparse the journal on each 300 ms tick', () => {
   assert.equal(attempts, 2)
 })
 
+test('a phone that saved the workout first can still collect every queued tap', () => {
+  const { sync, sent, receive } = fixture()
+  const frame = phoneFrame()
+  receive(frame)
+  const shown = frame.state.rev
+  // Out of reach: the taps stay queued.
+  sync.lastMessage = 0
+  sync.mutate('weight', 500)
+  sync.mutate('done', 1)
+  assert.equal(sync.cache.pending.length, 2)
+  // What LateSets.frame() sends: the revision the watch already has, so its queue survives.
+  const held = { ...frame, at: Date.now(), state: { ...frame.state, rev: shown, endedAt: Date.now(), moves: [] } }
+  sync.nextEventAt = 0
+  receive(held)
+  const got = []
+  while (sync.cache.pending.length) {
+    const event = sent.at(-1)
+    assert.equal(event.type, 'event')
+    got.push(event.op)
+    receive({ ...held, ack: { client: event.client, seq: event.seq, result: 'ok' } })
+    assert.ok(got.length < 5)
+  }
+  assert.deepEqual(got, ['weight', 'done'])
+  assert.deepEqual(sync.cache.rejected, [])
+  assert.equal(sync.state().endedAt, 0)
+  // The next hello reports an empty queue and brings the finished state.
+  sync.hello(false)
+  assert.equal(sent.at(-1).pending, 0)
+  receive({ ...frame, state: { ...frame.state, rev: shown + 3, endedAt: Date.now() } })
+  assert.ok(sync.state().endedAt)
+})
+
+test('the phone\'s question after saving is answered at once with the number of queued taps', () => {
+  const { sync, sent, receive } = fixture()
+  const frame = phoneFrame()
+  receive(frame)
+  // LateSets.frame() with a request id, right after the last hello said the queue was empty.
+  const held = request => ({ ...frame, at: Date.now(), request, state: { ...frame.state, endedAt: Date.now(), moves: [] } })
+  receive(held(50))
+  const answer = sent.at(-1)
+  assert.deepEqual([answer.type, answer.receipt, answer.request, answer.pending], ['hello', true, 50, 0])
+
+  // The way to the phone breaks: taps go out but never arrive, while the phone is still heard.
+  sync.mutate('weight', 500)
+  sync.mutate('done', 1)
+  const from = sent.length
+  receive(held(51))
+  assert.equal(sent.slice(from).find(f => f.receipt).pending, 2)
+  assert.equal(sync.cache.pending.length, 2)
+  assert.deepEqual(sync.cache.rejected, [])
+})
+
 test('a workout paused on the phone can still be saved or discarded from the watch, nothing else', () => {
   for (const save of [true, false]) {
     const {sync, sent, receive} = fixture()
