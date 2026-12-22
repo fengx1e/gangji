@@ -284,7 +284,7 @@ final class Training implements XiaomiLink.Listener {
                             stopFinishedService();
                         }
                     }
-                    if (!frame.optBoolean("receipt")) publish(null, frame);
+                    if (!frame.optBoolean("receipt") || lateSets.cleared(frame)) publish(null, frame);
                 }
                 case "archive" -> acceptIndependent(frame);
                 case "archivePart" -> {
@@ -416,19 +416,15 @@ final class Training implements XiaomiLink.Listener {
     /** `more`: this acknowledges a watch event that others may follow. */
     private void publish(JSONObject ack, JSONObject hello, boolean more) {
         if (!link.hasNode()) return;
-        boolean hold = more || hello != null && lateSets.waiting();
-        boolean unasked = ack == null && hello == null && !lateSets.clear(link.watchResponding());
-        if (hold || unasked) {
-            boolean saved = !state.active() && !state.session.isEmpty() && store.historyEntry(state.session) != null;
-            // The next hello, at most seconds after the watch page opens, brings the finished state.
-            if (saved && !hold) return;
-            hold = saved;
-        }
+        // Unasked, nobody knows what the watch still holds, however recently it was heard.
+        boolean hold = (more || (hello == null ? ack == null : lateSets.waiting()))
+                && !state.active() && !state.session.isEmpty() && store.historyEntry(state.session) != null;
+        long request = !hold ? reconnectId : lateSets.ask(reconnectId != 0 ? reconnectId : ++messageId);
         long now = System.currentTimeMillis();
         AppTheme theme = currentTheme();
         JSONObject frame = Wire.object("v", Wire.VERSION, "type", "state", "at", now,
                 "state", hold ? lateSets.frame(state) : state.wire(),
-                "ack", ack == null ? JSONObject.NULL : ack, "request", reconnectId,
+                "ack", ack == null ? JSONObject.NULL : ack, "request", request,
                 "theme", theme.id, "watchTheme", theme.watchPalette(), "banter", personalData.banter());
         if (!state.active() && hello != null && hello.has("plansTag")) {
             JSONObject snapshot = WatchPlans.snapshot(store.templates(), personalData.tools().optJSONObject("watchPlans"), now);
@@ -444,11 +440,7 @@ final class Training implements XiaomiLink.Listener {
         tryLaunch();
     }
 
-    @Override public void nodeChanged() {
-        confirmedRevision = -1;
-        triedManualLaunch = false;
-        lateSets.forget();
-    }
+    @Override public void nodeChanged() { confirmedRevision = -1; triedManualLaunch = false; }
 
     void tryLaunch() {
         if (reconnectResult != null && !triedManualLaunch && link.hasNode()) {

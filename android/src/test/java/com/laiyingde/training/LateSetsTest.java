@@ -13,22 +13,43 @@ public class LateSetsTest {
 
     @Test public void finishedStateWaitsUntilTheWatchHasNothingLeftToSend() {
         LateSets late = new LateSets();
-        assertFalse("nothing heard yet", late.clear(true));
+        assertFalse("nothing asked yet", late.cleared(receipt(7, 0, 0)));
         late.heard(hello("phone", 7, 2), "phone");
         assertTrue(late.waiting());
-        assertFalse(late.clear(true));
         late.heard(hello("phone", 7, 0), "phone");
         assertFalse(late.waiting());
-        assertTrue(late.clear(true));
-        assertFalse("a silent watch may have recorded more", late.clear(false));
-        late.forget();
-        assertFalse(late.clear(true));
         // Taps for another phone's data cannot be collected, so they do not hold anything back.
         late.heard(hello("old-phone", 7, 2), "phone");
         assertFalse(late.waiting());
         // Watches from before the count was sent.
         late.heard(Wire.object("type", "hello", "epoch", "phone", "seen", 7), "phone");
         assertFalse(late.waiting());
+    }
+
+    @Test public void anEarlierHelloDoesNotProveTheQueueIsStillEmpty() {
+        LateSets late = new LateSets();
+        // Empty a moment ago, then the way from watch to phone broke and three taps were queued.
+        late.heard(hello("phone", 7, 0), "phone");
+        assertEquals(50, late.ask(50));
+        JSONObject older = receipt(7, 49, 0);
+        late.heard(older, "phone");
+        assertFalse("answers another question", late.cleared(older));
+        JSONObject queued = receipt(7, 50, 3);
+        late.heard(queued, "phone");
+        assertFalse(late.cleared(queued));
+        // Each acknowledged tap asks again; the last answer releases the finished state, once.
+        late.ask(51);
+        JSONObject empty = receipt(7, 51, 0);
+        late.heard(empty, "phone");
+        assertTrue(late.cleared(empty));
+        assertFalse(late.cleared(empty));
+    }
+
+    private static JSONObject receipt(long seen, long request, int pending) {
+        JSONObject frame = hello("phone", seen, pending);
+        Wire.put(frame, "receipt", true);
+        Wire.put(frame, "request", request);
+        return frame;
     }
 
     @Test public void onlyFinishIsKnownToBeLast() {
