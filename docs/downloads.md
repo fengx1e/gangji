@@ -5,6 +5,8 @@
 - 手机包用 LaiYingDe-Android-X.Y.Z.apk
 - 小米手表通用包用 LaiYingDe-Vela-X.Y.Z.rpk
 
+手机包不要加 `-b<构建号>` 之类的后缀。应用内更新只认 `LaiYingDe-Android-X.Y.Z.apk`，同步工作流遇到带后缀的手机包会直接报错。同一版本需要重新打包时，递增版本号发新版本。0.6.1 的 `-b33.apk` 是唯一保留的例外。
+
 两个版本号可以不同。每种只上传一个，保留其他平台附件不影响同步。发版前仍需完成签名及兼容性检查。流程校验的是 GitHub 提供的文件 SHA-256，不负责构建和签名。
 
 [同步工作流](https://github.com/fengx1e/gangji/actions/workflows/sync-downloads.yml) 读取最新正式版，忽略草稿和预发布。它在 [CNB](https://cnb.cool/laiyingde/downloads/-/releases) 创建同名版本，补齐缺失的附件，匿名回读两个文件并逐个核对大小与 SHA-256。已有同名附件不会被覆盖。校验成功后，它只修改 gh-pages 分支 index.html 的下载链接、各端版本、大小和校验值，重新构建并核对[线上页面](https://fengx1e.github.io/gangji/)。旧版迁移说明与功能文案仍由维护者编辑。

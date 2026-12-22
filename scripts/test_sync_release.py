@@ -29,6 +29,15 @@ def template():
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_build_suffix_rejected_after_061(self):
+        release = sample()
+        release["tag_name"] = "v0.6.2"
+        release["assets"][0] = dict(release["assets"][0], name="LaiYingDe-Android-0.6.2-b34.apk")
+        with self.assertRaisesRegex(ValueError, "without a build suffix"):
+            s.packages(release)
+        release["assets"][0] = dict(release["assets"][0], name="LaiYingDe-Android-0.6.2.apk")
+        self.assertEqual("LaiYingDe-Android-0.6.2.apk", s.packages(release)["phone"]["name"])
+
     def test_build33_and_patch_mirrors(self):
         release = sample()
         old = release["assets"][0]
