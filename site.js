@@ -18,11 +18,13 @@ for (const button of document.querySelectorAll('.copy-url')) {
     } catch { window.prompt('复制网页地址', url); }
   };
 }
-function openHelp() {
-  if (location.hash === '#models') one('#models').open = true;
+// The FAQ moved to its own page. Keep old shared links such as ./#models working.
+function movedToHelp() {
+  const moved = { '#help': '', '#models': '#models' }[location.hash];
+  if (moved !== undefined) location.replace('help.html' + moved);
 }
-window.addEventListener('hashchange', openHelp);
-openHelp();
+window.addEventListener('hashchange', movedToHelp);
+movedToHelp();
 let resting = false;
 one('#watch').onclick = () => {
   resting = !resting;

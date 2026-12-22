@@ -1,0 +1,43 @@
+/* Shared page frame: width, header, navigation and footer for every page. */
+.wrap{width:min(1190px,88%);margin:0 auto}
+.symbols{position:absolute;width:0;height:0}
+.site-header,.site-nav,.brand,.nav-get,.site-footer,.site-footer nav{display:flex;align-items:center}
+.site-header a,.site-footer a{color:inherit;text-decoration:none}
+.site-header{height:94px;justify-content:space-between;position:relative;z-index:3;gap:24px;color:#fff}
+.brand{font-weight:950;font-size:27px;gap:12px;letter-spacing:-1px;white-space:nowrap}
+.brand img{width:40px;height:40px;flex:none}
+.site-nav{gap:36px;font-size:15px;font-weight:620;white-space:nowrap}
+.site-nav a:hover,.site-nav [aria-current]{color:#c8ff2e}
+.site-nav [aria-current]:not(.nav-get){text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:9px}
+.nav-get{gap:6px;padding:7px 18px;border-radius:40px;background:#c8ff2e;color:#10162c!important;font-weight:750;transition:transform .2s}
+.nav-get:hover{transform:translateY(-2px)}
+.nav-get svg{width:17px;height:17px;stroke-width:2.2}
+.site-footer{gap:28px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #dfe5f1;padding:30px 0;color:#52607b;font-size:15px}
+.site-footer .brand{color:#111a36;font-size:20px;gap:8px}
+.site-footer .brand img{width:30px;height:30px}
+.site-footer nav{gap:26px;flex-wrap:wrap}
+.site-footer nav a:hover{color:#204adb}
+@media(max-width:1040px){
+ .wrap{width:91%}
+ .site-nav{gap:22px}
+}
+@media(max-width:720px){
+ .wrap{width:89%}
+ .site-header{height:70px;gap:12px}
+ .brand{font-size:21px;gap:7px}.brand img{width:32px;height:32px}
+ .site-nav{gap:14px;font-size:14px}
+ .site-nav>a:first-child{display:none}
+ .nav-get{padding:4px 12px}
+ .site-nav [aria-current]:not(.nav-get){text-underline-offset:6px}
+ .site-footer{gap:16px;font-size:14px}.site-footer nav{gap:8px 18px}
+ .site-footer .brand{font-size:17px}.site-footer .brand img{width:26px;height:26px}
+}
+@media(max-width:380px){
+ .site-nav{gap:10px;font-size:13px}
+ .brand{font-size:18px;gap:5px}.brand img{width:28px;height:28px}
+ .nav-get{padding:4px 10px}.nav-get svg{display:none}
+}
+@media(max-width:345px){
+ .site-header .brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(prefers-reduced-motion:reduce){.nav-get{transition:none}}
