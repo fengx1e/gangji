@@ -174,8 +174,8 @@ function drawSet() {
   const p = clamp(-b.top / (b.height - vh * 2.7)), x = p * 4; goStep(Math.min(3, Math.floor(x)));
   ticks.forEach((t, i) => t.style.setProperty('--f', clamp(x - i)));
   if (!small.matches) { // the phone swings in, then gives a small turn at every step change
-    const come = 1 - outQ(clamp((vh - b.top) / (vh * 1.15))), near = Math.min(3, Math.max(1, Math.round(x))), turn = Math.max(0, 1 - Math.abs(x - near) / .3);
-    setPhone.style.transform = `perspective(1500px) translateY(${come * 160}px) rotateY(${-come * 34 + Math.sin((x - near) / .3 * Math.PI) * turn * 15}deg) rotateZ(${come * 5}deg)`;
+    const come = 1 - outQ(clamp((vh - b.top) / (vh * 1.15))), near = Math.min(3, Math.max(1, Math.round(x))), turn = Math.max(0, 1 - Math.abs(x - near) / .2);
+    setPhone.style.transform = `perspective(1500px) translateY(${come * 160}px) rotateY(${-come * 34 + Math.sin((x - near) / .2 * Math.PI) * turn * 15}deg) rotateZ(${come * 5}deg)`;
   }
   const hit = x % 1 > .72 && step < 3; if (hit !== tap.classList.contains('hit')) tap.classList.toggle('hit', hit);
 }
@@ -312,6 +312,43 @@ $('.play-load').onclick = e => {
   g.append(f);
 };
 
+/* ---------- settle: when scrolling stops between two pictures, finish the move ---------- */
+// Each range is a stretch of scroll where a pinned chapter is in place. Inside one the page is never touched.
+function places() {
+  const y = e => e.getBoundingClientRect().top + scrollY, list = [];
+  const add = (from, span, ranges) => ranges.forEach(([a, b]) => list.push([from + span * a, from + span * b]));
+  add(y(hero), hero.offsetHeight - vh, [[0, .03], [.176, .264], [.348, .412], [.514, .596], [.86, 1]]);
+  const turn = (set.offsetHeight - vh * 2.7) / 4; add(y(set), turn, [[0, .8], [1.2, 1.8], [2.2, 2.8]]); list.push([y(set) + turn * 3.2, y(rest)]);
+  add(y(rest), rest.offsetHeight - vh, [[.2, 1]]); add(y(film2), film2.offsetHeight - vh, [[0, .02], [.6, 1]]);
+  return list;
+}
+function settleAt(y, dir) {
+  const list = places(), next = list.findIndex(([, b]) => b >= y - 1); if (next < 1 || list[next][0] <= y + 1) return null;
+  const back = list[next - 1][1], on = list[next][0], gap = on - back, [ahead, behind] = dir > 0 ? [on, back] : [back, on];
+  if (gap <= vh * .5) return Math.abs(y - behind) > gap * .2 ? ahead : behind; // a short change inside a chapter always completes
+  return Math.abs(ahead - y) <= vh * .22 ? ahead : null; // otherwise only when nearly there, and never backwards
+}
+if (!calm) {
+  let armed = false, held = false, glide = 0, timer = 0, dir = 1, last = scrollY;
+  const drop = () => { clearTimeout(timer); cancelAnimationFrame(glide); glide = 0; };
+  const user = () => { drop(); armed = true; };
+  const go = () => {
+    if (!armed || held || glide || $('dialog[open]')) return;
+    const from = scrollY, to = settleAt(from, dir); armed = false; if (to === null) return;
+    const ms = 300 + Math.min(1, Math.abs(to - from) / (vh * .4)) * 320, t0 = performance.now();
+    glide = requestAnimationFrame(function run(n) {
+      const k = clamp((n - t0) / ms); scrollTo({ top: from + (to - from) * ease(k), behavior: 'instant' }); glide = k < 1 ? requestAnimationFrame(run) : 0;
+    });
+  };
+  const wait = ms => { clearTimeout(timer); timer = setTimeout(go, ms); };
+  addEventListener('scroll', () => { const y = scrollY; if (!glide && y !== last) { dir = y > last ? 1 : -1; if (!('onscrollend' in window)) wait(180); } last = y; }, { passive: true });
+  addEventListener('scrollend', () => { if (!glide) wait(160); });
+  addEventListener('wheel', e => { if (!e.ctrlKey) user(); }, { passive: true });
+  addEventListener('touchstart', () => { held = true; user(); }, { passive: true });
+  for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => { held = e.touches.length > 0; if (!held) wait(180); }, { passive: true });
+  addEventListener('pointerdown', drop, { passive: true });
+  addEventListener('keydown', e => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key)) user(); else drop(); });
+}
 /* ---------- one loop, only while something moves ---------- */
 let queued = false;
 function frame(now) {
