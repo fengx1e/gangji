@@ -46,9 +46,9 @@ final class XiaomiLink {
     private long queryingSince;
     private long lastReceive;
     private long listenerRegisteredAt;
-    private long nextRepairAt;
-    private boolean repairLogged;
-    private int silentRepairs;
+    private final SilentRepair repair = new SilentRepair();
+    private boolean replaceService;
+    private boolean replacing;
     private long changingSince;
     private long nextStaleResetAt;
     private boolean serviceWatched;
@@ -83,13 +83,13 @@ final class XiaomiLink {
             }
         }
         // Coming back from a pause: a listener that has heard nothing may have been dropped by XMS.
-        nextRepairAt = 0;
+        repair.soon();
         refresh();
     }
 
     /** The app came back on screen: rebuild a listener that has stopped hearing the watch. */
     void foreground() {
-        nextRepairAt = 0;
+        repair.soon();
         refresh();
     }
 
@@ -127,21 +127,47 @@ final class XiaomiLink {
 
     /**
      * XMS can drop a registered listener without telling us: the phone can still send, but the watch's
-     * hello and taps never arrive. The watch says hello every 5 s while its page is open, so a listener
-     * that has heard nothing for a while is rebuilt, at most every 30 s. Re-registering is cheap and
-     * harmless when the watch page is simply closed.
+     * hello and taps never arrive. SilentRepair says when to register again and when to replace the connection.
      */
     private void repairIfSilent(boolean now) {
-        long at = SystemClock.elapsedRealtime();
-        if (!running || !hasSilentListener() || changingListener || registeredTopology != topology
-                || at - listenerRegisteredAt < (now ? 5_000 : 20_000) || at < nextRepairAt) return;
-        nextRepairAt = at + 30_000;
-        if (!repairLogged) listener.log("手表应用无回执 · 重建 XMS 消息监听");
-        repairLogged = true;
-        if (++silentRepairs == 3) {
+        if (!running || !hasSilentListener() || changingListener || registeredTopology != topology) return;
+        SilentRepair.Step step = repair.next(SystemClock.elapsedRealtime(), listenerRegisteredAt, now);
+        if (step == SilentRepair.Step.NONE) return;
+        replaceService = step == SilentRepair.Step.SERVICE;
+        if (replaceService) listener.log("手表应用无回执 · 重新连接小米运动健康服务");
+        else if (repair.attempts() == 1) listener.log("手表应用无回执 · 重建 XMS 消息监听");
+        if (repair.attempts() == 3) {
             listener.log("重建监听后仍收不到手表消息 · 请确认手表上已打开来硬的；仍不行时强行停止小米运动健康再打开，来硬的会自动重新注册");
         }
         removeListener();
+    }
+
+    /**
+     * Drops the binding to 小米运动健康 and binds again, as a restart of this app would. The SDK has no call for
+     * it and keeps one connection per process, so this resets its client. serviceConnected() then registers the
+     * listener; if the service does not come back, the next poll makes the SDK bind once more.
+     */
+    private void replaceService() {
+        replaceService = false;
+        com.xiaomi.xms.wearable.d client = messages.apiClient;
+        serviceSeen = true;
+        serviceLost = false;
+        replacing = true;
+        query++;
+        queryingSince = 0;
+        busy();
+        try {
+            client.c.unbindService(client.i);
+        } catch (IllegalArgumentException notBound) { /* Already unbound: bind again below. */ }
+        client.f = null;
+        client.d = false;
+        forgetSdkListener();
+        try {
+            client.a();
+        } catch (RuntimeException error) {
+            changingListener = false;
+            logError("重新连接小米运动健康", error);
+        }
     }
 
     /**
@@ -162,6 +188,7 @@ final class XiaomiLink {
         registeredNode = null;
         // Calls queued in the SDK are dropped on disconnect, so their callbacks never arrive.
         changingListener = false;
+        replaceService = false;
         query++;
         queryingSince = 0;
         listener.changed();
@@ -180,11 +207,13 @@ final class XiaomiLink {
         }
         boolean announced = serviceLost;
         serviceLost = false;
-        listener.log(announced ? "小米运动健康服务已重连 · 重新注册监听" : "小米运动健康服务已重启 · 重新注册监听");
+        listener.log(announced || replacing ? "小米运动健康服务已重连 · 重新注册监听" : "小米运动健康服务已重启 · 重新注册监听");
+        if (!replacing) repair.soon();
+        replacing = false;
+        replaceService = false;
         forgetSdkListener();
         registeredNode = null;
         changingListener = false;
-        nextRepairAt = 0;
         query++;
         queryingSince = 0;
         refresh();
@@ -207,6 +236,11 @@ final class XiaomiLink {
         if (changingListener && now - changingSince >= 15_000) {
             changingListener = false;
             listener.log("小米 SDK 未回应监听操作 · 重试");
+            // A service that does not even answer the removal is replaced without it.
+            if (replaceService) {
+                registeredNode = null;
+                replaceService();
+            }
         }
         if (queryingSince == 0 || now - queryingSince >= 8_000) {
             queryingSince = now;
@@ -288,7 +322,8 @@ final class XiaomiLink {
     private void listenerRemoved() {
         changingListener = false;
         registeredNode = null;
-        ensureListening();
+        if (replaceService) replaceService();
+        else ensureListening();
     }
 
     private void register(String target) {
@@ -339,8 +374,7 @@ final class XiaomiLink {
     void received() {
         boolean first = !watchResponding();
         lastReceive = SystemClock.elapsedRealtime();
-        repairLogged = false;
-        silentRepairs = 0;
+        repair.heard();
         if (first) listener.log("收到手表应用消息");
     }
 

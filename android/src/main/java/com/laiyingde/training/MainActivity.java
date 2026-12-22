@@ -740,7 +740,32 @@ public final class MainActivity extends Activity {
             }
             return;
         }
-        training.reconnect(ok -> { if (!isDestroyed()) toast(ok ? "手表连接成功" : "手表连接失败"); });
+        training.reconnect(ok -> {
+            if (isDestroyed() || isFinishing()) return;
+            if (!ok && training.link.hasSilentListener()) explainSilentWatch();
+            else toast(ok ? "手表连接成功" : "手表连接失败");
+        });
+    }
+
+    /** Sending works but nothing comes back. Only the user can restart 小米运动健康, so say how. */
+    private void explainSilentWatch() {
+        Lang lang = Lang.of(this);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(lang.t("没有收到手表的消息"))
+                .setMessage(lang.t("请先确认手表上已打开来硬的，再试一次。") + "\n\n"
+                        + lang.t("仍连不上时，在小米运动健康的应用信息里点「强行停止」，再打开它，等手表连上后重试。") + "\n\n"
+                        + lang.t("手表上还没同步的组会保留。连上之前，请不要在手机上结束训练。"))
+                .setPositiveButton(lang.t("打开应用信息"), (dialog, which) -> companionSettings())
+                .setNegativeButton(lang.t("知道了"), null).show();
+    }
+
+    private void companionSettings() {
+        String name = getPackageManager().getLaunchIntentForPackage("com.mi.health") != null ? "com.mi.health" : "com.xiaomi.wearable";
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", name, null)));
+        } catch (ActivityNotFoundException missing) {
+            toast("请在系统设置 → 应用管理中找到小米运动健康");
+        }
     }
 
     @SuppressWarnings("deprecation")
