@@ -11,6 +11,7 @@ function validMove(move, version, marks = {}, plan = false) {
     if (!Array.isArray(row) || row.length < 4 || !Number.isSafeInteger(row[0]) || row[0] < (plan ? 0 : 1) ||
         !int(row[1],5000) || !int(row[2],version === 2 && timed(move.log) ? 86400 : 999) || !int(row[3],1)) return false;
     const mark = marks[row[0]];
+    if (!plan && mark?.at !== undefined && (!int(mark.at, 8_640_000_000_000_000) || !mark.at || !row[3])) return false;
     const distance = plan ? row[5] : mark?.d;
     const side = plan ? row[6] : mark?.side;
     return (distance === undefined || int(distance,500000)) &&
@@ -45,7 +46,7 @@ function hasForeignIds(backup) {
   const foreignKeys = map => map != null && typeof map === 'object' && Object.keys(map).some(foreign);
   const moves = list => Array.isArray(list) && list.some(m => foreign(m?.key) || (m?.alternate && foreign(m.alternate)));
   const refs = list => Array.isArray(list) && list.some(w =>
-    moves(w?.moves) || moves(w?.kept) || foreignKeys(w?.notes));
+    moves(w?.moves) || moves(w?.kept) || Object.keys(w?.notes ?? {}).some(key => key !== '_session' && foreign(key)));
   const personal = backup.personal ?? {};
   if (refs(backup.history) || refs(backup.templates) ||
       foreignKeys(personal.notes) || foreignKeys(personal.exercisePrefs) ||

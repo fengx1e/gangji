@@ -13,6 +13,17 @@ import java.util.zip.GZIPInputStream;
 import static org.junit.Assert.*;
 
 public class CloudSyncTest {
+    @Test public void legacyFallbackChangesOnlyTheEnvelope() throws Exception {
+        JSONObject data = Wire.object("format", Backup.FORMAT, "version", 2, "exportedAt", 456,
+                "history", new JSONArray().put(Wire.object("marks", Wire.object("1", Wire.object("at", 123)))));
+        byte[] bytes = CloudSync.legacyUpload(CloudSync.gzip(data.toString().getBytes(StandardCharsets.UTF_8)));
+        try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
+            JSONObject old = new JSONObject(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            assertEquals("gangji-backup", old.getString("format"));
+            assertEquals(data.put("format", "gangji-backup").toString(), old.toString());
+        }
+    }
+
     @Test public void acceptsOnlyPlainHttpsBaseUrls() {
         assertEquals("https://laiyingde.example.com", CloudSync.normalizeBase("  https://LaiYingDe.Example.com/ "));
         assertEquals("https://example.com:8443/plugin", CloudSync.normalizeBase("https://example.com:8443/plugin//"));

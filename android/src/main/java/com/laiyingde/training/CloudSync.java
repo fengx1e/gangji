@@ -44,8 +44,10 @@ final class CloudSync {
     static final int MAX_COMPRESSED = 8 << 20;
     static final int MAX_UNCOMPRESSED = 32 << 20;
     static final String BACKUP_PATH = "/laiyingde/v1/backup";
+    static final String HEALTH_PATH = "/hub/v1/health/export";
     static final String STATUS_PATH = "/laiyingde/v1/status";
     static final String CHANGES_PATH = "/laiyingde/v1/changes";
+    private static final int MAX_HEALTH_RESPONSE = 4 << 20;
     private static final int MAX_CHANGES_RESPONSE = 4 << 20;
     private static final int MAX_URL = 200;
     private static final int MAX_RESPONSE = 16 * 1024;
@@ -280,6 +282,18 @@ final class CloudSync {
         return request("GET", STATUS_PATH, auth, null, 0);
     }
 
+    // Optional read only. Never record an error or schedule a retry on the backup channel.
+    JSONObject health(HealthHub.Query query, String expectedBase) throws GeneralSecurityException {
+        if (!enabled()) return null;
+        Credentials auth = credentials();
+        if (!enabled() || !expectedBase.equals(base())) return null;
+        return healthBody(request("GET", query.path(), auth, null, 0, expectedBase));
+    }
+
+    static JSONObject healthBody(Result response) {
+        return response.code() == 200 && response.body().optBoolean("ok") ? response.body() : null;
+    }
+
     /** The changes ChatGPT queued. A 404 means the plugin predates ChatGPT writes. */
     Result changes(Credentials auth) {
         return request("GET", CHANGES_PATH, auth, null, 0);
@@ -293,9 +307,32 @@ final class CloudSync {
 
     /** exportedAt < 0 sends {@code body} as plain JSON; otherwise as a gzipped snapshot. */
     private Result request(String method, String path, Credentials auth, byte[] body, long exportedAt) {
+        String server = base();
+        Result result = request(method, path, auth, body, exportedAt, server);
+        if (result.code() != 404 || !path.startsWith("/laiyingde/v1/")) return result;
+        // Old Sites validate both the path and the backup envelope. Never retry auth or ambiguous failures.
+        if (BACKUP_PATH.equals(path)) {
+            try {
+                body = legacyUpload(body);
+            } catch (IOException | JSONException invalid) {
+                return result;
+            }
+        }
+        return request(method, path.replace("/laiyingde/v1/", "/gangji/v1/"), auth, body, exportedAt, server);
+    }
+
+    static byte[] legacyUpload(byte[] snapshot) throws IOException, JSONException {
+        try (InputStream input = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(snapshot))) {
+            JSONObject data = new JSONObject(read(input, MAX_UNCOMPRESSED));
+            data.put("format", "gangji-backup");
+            return gzip(data.toString().getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private Result request(String method, String path, Credentials auth, byte[] body, long exportedAt, String server) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(base() + path).openConnection();
+            connection = (HttpURLConnection) new URL(server + path).openConnection();
             connection.setRequestMethod(method);
             connection.setConnectTimeout(15_000);
             connection.setReadTimeout(30_000);
@@ -310,12 +347,13 @@ final class CloudSync {
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 if (exportedAt >= 0) {
                     connection.setRequestProperty("Content-Encoding", "gzip");
-                    connection.setRequestProperty("X-LaiYingDe-Exported-At", Long.toString(exportedAt));
+                    connection.setRequestProperty(path.startsWith("/gangji/") ? "X-Gangji-Exported-At" : "X-LaiYingDe-Exported-At", Long.toString(exportedAt));
                 }
                 try (OutputStream out = connection.getOutputStream()) { out.write(body); }
             }
             int code = connection.getResponseCode();
-            int limit = path.endsWith("/changes") && "GET".equals(method) ? MAX_CHANGES_RESPONSE : MAX_RESPONSE;
+            int limit = path.startsWith(HEALTH_PATH + "?") ? MAX_HEALTH_RESPONSE
+                    : path.endsWith("/changes") && "GET".equals(method) ? MAX_CHANGES_RESPONSE : MAX_RESPONSE;
             return classify(code, read(code >= 400 ? connection.getErrorStream() : connection.getInputStream(), limit));
         } catch (IOException | RuntimeException offline) {
             return new Result(Outcome.RETRY, "网络不可用或服务器无响应，稍后自动重试", 0, new JSONObject());

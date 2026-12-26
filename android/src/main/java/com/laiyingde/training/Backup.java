@@ -96,7 +96,7 @@ final class Backup {
 
     static Restore read(JSONObject file, Set<String> sessions, JSONArray localTemplates) {
         String format = file.optString("format");
-        if (!FORMAT.equals(format)) throw new IllegalArgumentException("这不是来硬的的备份文件");
+        if (!FORMAT.equals(format) && !"gangji-backup".equals(format)) throw new IllegalArgumentException("这不是来硬的的备份文件");
         int version = file.optInt("version", 0);
         if (version < 1) throw new IllegalArgumentException("备份文件无法识别");
         if (version > VERSION) throw new IllegalArgumentException("备份来自更新的来硬的，请先更新应用");
@@ -169,7 +169,7 @@ final class Backup {
             Workout record = Workout.read(data);
             if (record.session.isEmpty() || record.session.length() > 64 || record.startedAt <= 0
                     || record.endedAt < record.startedAt || record.name.length() > 64) return null;
-            if (!groups(record.moves) || !groups(record.kept) || !validMarks(record.marks)) return null;
+            if (!groups(record.moves, record.marks) || !groups(record.kept, record.marks) || !validMarks(record.marks)) return null;
             record.templateId = 0; // plan ids belong to the phone that made the backup
             record.selected = 0;
             record.clearRest();
@@ -186,6 +186,7 @@ final class Backup {
             String key = keys.next();
             JSONObject entry = marks.optJSONObject(key);
             if (entry == null) continue;
+            if (entry.has("at") && !Workout.validCompletion(entry.opt("at"))) return false;
             if (entry.has("d")) {
                 int dist = entry.optInt("d", -1);
                 if (dist < 0 || dist > Workout.MAX_DISTANCE) return false;
@@ -197,7 +198,7 @@ final class Backup {
         return true;
     }
 
-    private static boolean groups(JSONArray groups) throws JSONException {
+    private static boolean groups(JSONArray groups, JSONObject marks) throws JSONException {
         if (groups.length() > Workout.MAX_MOVES * 4) return false;
         for (int i = 0; i < groups.length(); i++) {
             JSONObject group = groups.getJSONObject(i);
@@ -209,6 +210,8 @@ final class Backup {
             for (int j = 0; j < sets.length(); j++) {
                 JSONArray row = sets.getJSONArray(j);
                 int id = row.getInt(0), weight = row.getInt(1), reps = row.getInt(2), done = row.getInt(3);
+                JSONObject mark = marks.optJSONObject(String.valueOf(id));
+                if (done == 0 && mark != null && mark.has("at")) return false;
                 if (id <= 0 || weight < 0 || weight > Workout.MAX_WEIGHT || reps < 0 || reps > maxSecond || (done != 0 && done != 1)) return false;
             }
         }

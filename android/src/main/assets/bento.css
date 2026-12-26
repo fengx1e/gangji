@@ -81,6 +81,15 @@
 .bento-hero-title { font-size: 25px; font-weight: 900; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .bento-hero-sub { font-size: 13px; line-height: 1.5; }
 .bento-hero .plan-chip { background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--accent-text); }
+.hub-recovery-slot:empty, .hub-chart-slot:empty { display: none; }
+.hub-recovery-slot { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.5; }
+.hub-chart { font-size: 14px; }
+.hub-chart .hub-heading, .hub-chart .hub-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; color:var(--muted); font-size:12px; }
+.hub-heading b { font-size:16px; color:var(--ink-strong); }
+.hub-stats { margin-top:5px; color:var(--ink); font-weight:650; }
+.hub-chart svg { display:block; width:100%; color:var(--muted); margin:9px 0 6px; }
+.hub-chart svg text { font-size:10.5px; fill:currentColor; }
+.hub-chart p { margin:9px 0 0; padding-top:8px; border-top:1px solid var(--border); color:var(--ink-soft); font-size:12px; line-height:1.65; }
 .bento-hero-actions { display: flex; gap: 8px; margin-top: 2px; }
 .bento-go { flex: 1; min-height: 50px; border-radius: 999px; font-size: 16px; }
 .bento-ghost {

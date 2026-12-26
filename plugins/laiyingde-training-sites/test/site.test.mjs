@@ -335,6 +335,22 @@ test('unconverted custom IDs and old phone creation requests fail safely', async
   assert.equal((await tool(env,overview)).pendingChanges,0);
 });
 
+test('v2 accepts session notes and completed set times, while the standalone Site has no health route', async t => {
+  const {env, key, data} = await modern(t, b => {
+    b.history[0].marks[1].at = now - 2000000;
+    b.history[0].notes = {_session: '模拟整场备注'};
+  });
+  assert.equal((await request(env, '/hub/v1/health/export?include_hr=false', {
+    headers: {Authorization: 'Bearer ' + key},
+  })).status, 404);
+  assert.equal((await sync(env, 'GET', key)).status, 200);
+  data.exportedAt++;
+  for (const value of [0, -1, 1.5, '1', null, 8_640_000_000_000_001]) {
+    data.history[0].marks[1].at = value;
+    await expectError(await sync(env, 'PUT', key, data), 400, 'invalid_backup');
+  }
+});
+
 function migrationFixture() {
   const data = structuredClone(sample);
   data.version = 2;

@@ -69,6 +69,9 @@ public final class MainActivity extends Activity {
     private static final String HOME = "file:///android_asset/phone.html";
     private Training training;
     private PersonalData personal;
+    private final java.util.concurrent.ExecutorService healthReads = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile int healthGeneration;
+    private JSONObject recovery;
     private JSONObject app;
     private AppUpdates updates;
     private ProgressPhotos photos;
@@ -265,6 +268,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onDestroy() {
         if(heart!=null)heart.close();
+        healthReads.shutdownNow();
         web.destroy();
         super.onDestroy();
     }
@@ -443,6 +447,16 @@ public final class MainActivity extends Activity {
             case "pinNote" -> { personal.pinNote(command.getString("key"), command.optString("text")); sendState(); }
             case "saveGyms" -> { personal.saveGyms(command.getJSONObject("gyms")); sendState(); }
             case "setBodySex" -> { personal.saveBodySex(command.getString("sex")); sendState(); }
+            case "healthRead" -> readHealth(command);
+            case "healthWeight" -> {
+                String today = HealthHub.today().toString();
+                if (recovery != null && new CloudSync(this).enabled() && today.equals(recovery.optString("day"))
+                        && recovery.optDouble("kg", 0) > 0 && personal.importWeight(today, recovery.optDouble("kg"))) {
+                    CloudSync.changed(this);
+                    sendState();
+                    toast("已导入今日体重");
+                }
+            }
             case "cloudSyncSave" -> { if (!saveCloudSync(command)) return; }
             case "cloudSyncNow" -> {
                 CloudSync sync = new CloudSync(this);
@@ -465,7 +479,7 @@ public final class MainActivity extends Activity {
                 }
                 sendState();
             }
-            case "cloudSyncClear" -> { new CloudSync(this).clear(this); sendState(); toast("已关闭同步并清除本机凭证"); }
+            case "cloudSyncClear" -> { new CloudSync(this).clear(this); resetHealth(); sendState(); toast("已关闭同步并清除本机凭证"); }
             case "exportData" -> createDocument("application/json", "来硬的-备份-" + stamp() + ".json", EXPORT_DATA);
             case "importData" -> selectBackup();
             case "saveTemplate" -> { training.store.saveTemplate(Templates.parse(command.getJSONObject("template"), false)); sendState(); }
@@ -621,6 +635,36 @@ public final class MainActivity extends Activity {
         if (SYNCED.contains(type) || (setting && new CloudSync(this).shareTraining())) CloudSync.changed(this);
     }
 
+    private void resetHealth() {
+        healthGeneration++;
+        recovery = null;
+        web.evaluateJavascript("window.LaiyingdeHealth?.reset()", null);
+    }
+
+    private void readHealth(JSONObject command) throws JSONException {
+        CloudSync sync = new CloudSync(this);
+        if (!sync.enabled() || !sync.hasToken() || !sync.hasKey()) return;
+        String session = command.optString("session");
+        Workout record = session.isEmpty() ? null : training.store.historyEntry(session);
+        if (!session.isEmpty() && record == null) return;
+        HealthHub.Query query = record == null ? HealthHub.recovery(HealthHub.today())
+                : HealthHub.workout(record.startedAt, record.endedAt);
+        int generation = healthGeneration, id = command.optInt("requestId");
+        String base = sync.base();
+        healthReads.execute(() -> {
+            if (generation != healthGeneration) return;
+            JSONObject response;
+            try { response = sync.health(query, base); }
+            catch (GeneralSecurityException | RuntimeException unavailable) { response = null; }
+            JSONObject data = query.extract(response);
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing() || generation != healthGeneration || !sync.enabled()) return;
+                if (session.isEmpty()) recovery = data;
+                web.evaluateJavascript("window.LaiyingdeHealth?.receive(" + id + "," + data + ")", null);
+            });
+        });
+    }
+
     private boolean saveCloudSync(JSONObject command) {
         CloudSync sync = new CloudSync(this);
         try {
@@ -634,6 +678,7 @@ public final class MainActivity extends Activity {
             toast("无法安全保存凭证");
             return false;
         }
+        resetHealth();
         if (sync.enabled()) {
             sync.markDirty(System.currentTimeMillis());
             CloudSync.schedule(this, 0);

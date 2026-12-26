@@ -78,6 +78,9 @@ final class PersonalData {
         JSONObject data = backup();
         Wire.put(data, "gyms", gyms());
         JSONObject settings=tools();
+        // Schedule IDs refer to exported template refs, never restore them as local tool IDs.
+        if (settings.optJSONObject("schedule") != null)
+            Wire.put(data, "trainingSettings", Wire.object("revision", 1, "schedule", settings.optJSONObject("schedule")));
         for(String transientKey:new String[]{"interval","folders","schedule","alert","watchPlans"})settings.remove(transientKey);
         Wire.put(data,"tools",settings);
         return data;
