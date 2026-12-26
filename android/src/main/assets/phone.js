@@ -748,6 +748,7 @@
           '<div class="bento-kicker tabular"><span>今天 · 下一练</span><span>' + (next.moves || []).length + ' 个动作 · ' + planSets(next) + ' 组</span></div>' +
           '<div class="bento-hero-title">' + esc(next.name) + '</div>' +
           '<div class="plan-chips">' + planChips(next, 3) + '</div>' +
+          (window.LaiyingdeHealth?.slot(ui.model, bridgeSend) || '') +
           '<div class="bento-hero-actions">' +
             '<button type="button" class="btn btn-primary bento-go" data-tool="planned" data-ref="' + next.id + '">开始训练</button>' +
             '<button type="button" class="btn bento-ghost" data-act="previewTpl" data-id="' + next.id + '">预览</button>' +
@@ -757,6 +758,7 @@
           '<div class="bento-kicker"><span>今天</span></div>' +
           '<div class="bento-hero-title">今天想练哪儿？</div>' +
           '<div class="bento-hero-sub">' + (all.length ? '从下面的计划开始，或边练边加动作。' : '先开一场空白训练，或新建一套计划。') + '</div>' +
+          (window.LaiyingdeHealth?.slot(ui.model, bridgeSend) || '') +
           '<div class="bento-hero-actions">' +
             '<button type="button" class="btn btn-primary bento-go" data-act="startBlank">开始空白训练</button>' +
           '</div>' +
@@ -1613,7 +1615,7 @@
     const c = ui.model.cloudSync || {};
     return '<section class="card profile-card" id="cloud-sync-card"><div class="card-head"><h2>自动同步</h2>' +
       '<button type="button" class="btn btn-sm" data-act="openCloudSync">' + (c.url ? '设置' : '开启') + '</button></div>' +
-      '<p class="profile-note">开启后，训练记录、计划和身体记录在变化后自动上传到你自己的「来硬的训练」私有站点，ChatGPT 对话里 @来硬的训练 就能读取。昵称不上传。</p>' +
+      '<p class="profile-note">开启后，训练记录、计划和身体记录在变化后自动上传到你自己的「来硬的训练」私有站点，ChatGPT 对话里 @来硬的训练 就能读取。昵称不上传。连接健康中枢后可读取睡眠、静息心率和训练心率，体重需点按导入。</p>' +
       '<p class="sync-status' + (c.enabled && c.lastError ? ' warn' : c.enabled ? ' on' : '') + '">' + esc(cloudSyncStatus(c)) + '</p>' +
       (c.enabled ? '<div class="profile-actions"><button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncNow">立即同步</button>' +
         '<button type="button" class="btn btn-sm" data-act="bridge" data-cmd="cloudSyncTest">测试连接</button></div>' : '') +
@@ -2541,7 +2543,7 @@
             '<div><div class="cal-stat-label">完成组</div><div class="cal-stat-val tabular">' + c.done + '/' + c.total + '</div></div>' +
             '<div><div class="cal-stat-label">动作数</div><div class="cal-stat-val tabular">' + groups.length + ' 个</div></div>' +
           '</div>' +
-          '<div class="sheet-body">' + T.html('record',rec) + bodyRows + '</div>' +
+          '<div class="sheet-body">' + (window.LaiyingdeHealth?.slot(ui.model, bridgeSend, rec) || '') + T.html('record',rec) + bodyRows + '</div>' +
           '<button type="button" class="btn btn-primary btn-wide" data-act="insSummary" data-session="' + esc(rec.session) + '">训练小结与分享图</button>' +
           '<button type="button" class="btn btn-danger btn-wide" data-act="deleteHistory" data-session="' + esc(rec.session) + '">删除训练记录</button>' +
         '</div>';

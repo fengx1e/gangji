@@ -368,6 +368,34 @@ public class WorkoutTest {
         assertEquals(600, state.moves.optJSONObject(0).optJSONArray("sets").optJSONArray(0).optInt(1));
     }
 
+    @Test public void completionTimesSurviveEditsButNeverReachWatchOrPlans() throws Exception {
+        Workout w = started();
+        for (int id = 1; id <= 3; id++)
+            assertEquals("ok", w.apply(edit(w,"done",id,0,1,START + id * 1000), START + 4000));
+        assertEquals("ok", w.apply(edit(w,"done",2,1,0,START + 5000), START + 5000));
+        assertFalse(w.marks.has("2")); // not the set currently resting
+        assertEquals("ok", w.apply(edit(w,"done",2,0,1,START + 6000), START + 6500));
+        assertEquals("ok", w.apply(edit(w,"done",2,0,1,START + 7000), START + 7000));
+        assertEquals("ok", w.structure(Wire.object("action","markSet","id",2,"rpe",8.5)));
+        assertEquals(START + 1000, w.marks.getJSONObject("1").getLong("at"));
+        assertEquals(START + 6000, w.marks.getJSONObject("2").getLong("at"));
+        assertEquals(START + 3000, w.marks.getJSONObject("3").getLong("at"));
+        assertEquals("ok", w.apply(edit(w,"done",3,1,0,START + 8000), START + 8000));
+        assertFalse(w.marks.has("3"));
+        assertFalse(w.wire().has("marks"));
+        assertEquals(4, w.find(2).length());
+        assertFalse(w.template().toString().contains("\"at\""));
+        w.end(START + 9000, true);
+        w = Workout.read(new JSONObject(w.json().toString()));
+        w.editFinished(w.moves, Wire.object("2", Wire.object("rpe",9)), w.notes);
+        assertEquals(START + 6000, w.marks.getJSONObject("2").getLong("at"));
+        assertEquals(START + 1000, w.marks.getJSONObject("1").getLong("at"));
+        w.find(2).put(3, 0);
+        w.editFinished(w.moves, w.marks, w.notes);
+        assertFalse(w.marks.getJSONObject("2").has("at"));
+        assertEquals(9, w.marks.getJSONObject("2").getInt("rpe"));
+    }
+
     private static Workout started() {
         Workout state = new Workout();
         state.start(LegacyFixture.defaultTemplate(), START);

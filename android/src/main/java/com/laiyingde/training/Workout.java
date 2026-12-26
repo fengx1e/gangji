@@ -236,6 +236,7 @@ final class Workout {
             setValue(row, field, value);
             if (field == 3 && value == 1) {
                 long completed = Math.min(now, Math.max(startedAt, op.optLong("at", now)));
+                setMarkField(id, "at", completed);
                 if (restSet == 0 || completed >= restStarted) {
                     selected = nextIncomplete(id);
                     long deadline = completed + SessionTools.rest(this, id, group) * 1000L;
@@ -244,8 +245,9 @@ final class Workout {
                         restToken = op.optLong("completionToken", rev + 1);
                     } else clearRest();
                 } else if (selected == id) selected = nextIncomplete(id);
-            } else if (field == 3 && value == 0 && (id == restSet || selected == 0)) {
-                selected = id;
+            } else if (field == 3) {
+                setMarkField(id, "at", null);
+                if (id == restSet || selected == 0) selected = id;
                 if (id == restSet) clearRest();
             }
         }
@@ -417,7 +419,7 @@ final class Workout {
                         String type = typeOf(id);
                         String side = sideOf(id);
                         if (r.optInt(3) == 0 && !"warmup".equals(type) && side.isEmpty() && next.length() + 2 <= MAX_SETS) {
-                            setSideMark(id, "L");
+                            setMarkField(id, "side", "L");
                             next.put(r);
                             int rId = nextId++;
                             next.put(set(rId, r.optInt(1), r.optInt(2), 0));
@@ -445,7 +447,7 @@ final class Workout {
                         }
                         if (r.optInt(3) == 0 && !side.isEmpty()) {
                             prevIncompleteLeft = "L".equals(side);
-                            setSideMark(id, "");
+                            setMarkField(id, "side", null);
                         } else {
                             prevIncompleteLeft = false;
                         }
@@ -480,6 +482,7 @@ final class Workout {
                 int row = command.optInt("row", -1);
                 if (rows.optJSONArray(row) == null) return INVALID;
                 if (rows.optJSONArray(row).optInt(0) == restSet) clearRest();
+                marks.remove(String.valueOf(rows.optJSONArray(row).optInt(0)));
                 rows.remove(row);
             }
             case "markSet", "moveNote" -> {
@@ -513,6 +516,7 @@ final class Workout {
         if (rpe != 0) Wire.put(entry, "rpe", rpe);
         if (dist > 0) Wire.put(entry, "d", dist);
         if (!side.isEmpty()) Wire.put(entry, "side", side);
+        if (existing != null && existing.has("at")) Wire.put(entry, "at", existing.optLong("at"));
         if(existing!=null && existing.has("lb"))Wire.put(entry,"lb",existing.optInt("lb"));
         if(existing!=null && existing.has("target"))Wire.put(entry,"target",existing.optJSONObject("target"));
         if (existing != null && existing.has("rest")) Wire.put(entry,"rest",existing.optInt("rest"));
@@ -569,19 +573,24 @@ final class Workout {
         return false;
     }
 
-    private void setSideMark(int id, String side) {
+    static boolean validCompletion(Object value) {
+        return value instanceof Number n && n.longValue() > 0 && n.longValue() <= 8_640_000_000_000_000L
+                && n.doubleValue() == n.longValue();
+    }
+
+    private void setMarkField(int id, String field, Object value) {
         String key = String.valueOf(id);
         JSONObject entry = marks.optJSONObject(key);
-        if (side.isEmpty()) {
+        if (value == null) {
             if (entry == null) return;
-            entry.remove("side");
+            entry.remove(field);
             if (entry.length() == 0) marks.remove(key);
         } else {
             if (entry == null) {
                 entry = new JSONObject();
                 Wire.put(marks, key, entry);
             }
-            Wire.put(entry, "side", side);
+            Wire.put(entry, field, value);
         }
     }
 
@@ -592,7 +601,8 @@ final class Workout {
     void editFinished(JSONArray input, JSONObject newMarks, JSONObject newNotes) throws JSONException {
         if (active() || endedAt == 0) throw new IllegalArgumentException("只能修改已结束的训练");
         if (input.length() == 0 || input.length() > MAX_MOVES) throw new IllegalArgumentException("动作数量超出范围");
-        java.util.Set<Integer> seen = new java.util.HashSet<>(), used = new java.util.HashSet<>();
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        java.util.Map<String, Boolean> doneById = new java.util.HashMap<>();
         int next = Math.max(nextId, 1);
         for (int i = 0; i < kept.length(); i++) collectIds(kept.optJSONObject(i), seen);
         for (int i = 0; i < moves.length(); i++) next = Math.max(next, maxId(moves.optJSONObject(i)) + 1);
@@ -612,7 +622,7 @@ final class Workout {
                 int id = row.optInt(0), weight = row.getInt(1), reps = row.getInt(2), done = row.optInt(3, 1);
                 if (weight < 0 || weight > MAX_WEIGHT || reps < 0 || reps > maxSecond || (done != 0 && done != 1)) throw new IllegalArgumentException("重量或次数超出范围");
                 if (id <= 0 || !seen.add(id)) id = next++;
-                used.add(id);
+                doneById.put(String.valueOf(id), done == 1);
                 rows.put(set(id, weight, reps, done));
             }
             keys.add(key);
@@ -623,15 +633,21 @@ final class Workout {
         JSONObject cleanMarks = new JSONObject(), cleanNotes = new JSONObject();
         for (int i=0;i<kept.length();i++) {
             JSONObject preserved = kept.optJSONObject(i);
-            collectIds(preserved, used);
+            JSONArray rows = preserved.getJSONArray("sets");
+            for (int r = 0; r < rows.length(); r++) {
+                JSONArray row = rows.getJSONArray(r);
+                doneById.put(String.valueOf(row.getInt(0)), row.optInt(3) == 1);
+            }
             keys.add(preserved.optString("key"));
         }
-        java.util.Iterator<String> ids = newMarks.keys();
-        while (ids.hasNext()) {
-            String id = ids.next();
+        for (String id : doneById.keySet()) {
             JSONObject entry = newMarks.optJSONObject(id);
-            if (entry == null || !id.matches("[0-9]{1,9}") || !used.contains(Integer.parseInt(id))) continue;
+            if (entry == null) entry = new JSONObject();
             JSONObject clean = new JSONObject();
+            // Older editors omit timestamps. The saved time takes precedence over editable fields.
+            JSONObject old = marks.optJSONObject(id);
+            Object at = old != null && old.has("at") ? old.opt("at") : entry.opt("at");
+            if (doneById.get(id) && validCompletion(at)) Wire.put(clean, "at", at);
             if (isSetType(entry.optString("t"))) Wire.put(clean, "t", entry.optString("t"));
             double rpe = entry.optDouble("rpe", 0);
             if (rpe >= 6 && rpe <= 10 && rpe * 2 == Math.rint(rpe * 2)) Wire.put(clean, "rpe", rpe);

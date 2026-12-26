@@ -4,7 +4,7 @@ const path = require('node:path');
 
 const MAX_BYTES = 64 * 1024 * 1024; // Backup.MAX_BYTES
 const FORMAT = 'laiyingde-backup';
-const known = format => format === FORMAT;
+const known = format => format === FORMAT || format === 'gangji-backup';
 
 class ToolError extends Error {
   constructor(code, message) {

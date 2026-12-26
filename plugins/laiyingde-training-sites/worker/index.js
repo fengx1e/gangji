@@ -121,7 +121,7 @@ export default {
         return json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Server unavailable' } }, 503);
       }
     }
-    const sync = pathname.startsWith('/laiyingde/v1/') ? pathname.slice(14) : null;
+    const sync = /^\/(?:laiyingde|gangji)\/v1\/([^/]+)$/.exec(pathname)?.[1];
     if (['status', 'backup', 'changes'].includes(sync)) return handleSync(request, env.DB, sync);
     if (pathname === adminPath) return handleAdmin(request, env.DB);
     if (pathname === '/' && ['GET', 'HEAD'].includes(request.method)) {

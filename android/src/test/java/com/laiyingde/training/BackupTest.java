@@ -14,6 +14,21 @@ import static org.junit.Assert.*;
 public class BackupTest {
     private static final long START = 1_800_000_000_000L;
 
+    @Test public void optionalSetTimeMustBePositiveIntegralMilliseconds() throws Exception {
+        Workout w = finished(START);
+        w.find(1).put(3, 1);
+        JSONObject mark = Wire.object("at", START);
+        w.marks.put("1", mark);
+        JSONObject file = Backup.build(new JSONObject(), new JSONArray(), List.of(w), new JSONObject(), START);
+        assertEquals(2, file.getInt("version"));
+        assertEquals(START, Backup.read(file, new HashSet<>(), new JSONArray()).history().get(0)
+                .marks.getJSONObject("1").getLong("at"));
+        for (Object bad : new Object[]{0,-1,3.5,"123",JSONObject.NULL,8_640_000_000_000_001L}) {
+            mark.put("at", bad);
+            assertEquals(1, Backup.read(file, new HashSet<>(), new JSONArray()).skipped());
+        }
+    }
+
     @Test public void rejectLegacyCustomEvenIfThereAreNoSessions() {
         JSONObject file = Wire.object("format", Backup.FORMAT, "version", 2,
                 "personal", Wire.object("customExercises", new JSONArray().put(Wire.object("k", "cx_12345678"))));

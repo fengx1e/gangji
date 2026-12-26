@@ -70,7 +70,7 @@ function validWorkout(workout, version) {
 }
 
 function validateSnapshot(backup, header) {
-  if (!object(backup) || backup.format !== 'laiyingde-backup') throw new SyncError('invalid_backup');
+  if (!object(backup) || !['laiyingde-backup', 'gangji-backup'].includes(backup.format)) throw new SyncError('invalid_backup');
   if (Number.isInteger(backup.version) && backup.version > 2) throw new SyncError('unsupported_version');
   if (![1, 2].includes(backup.version) || !Number.isSafeInteger(backup.exportedAt) || backup.exportedAt <= 0 ||
       header !== String(backup.exportedAt) || !object(backup.app) || !Array.isArray(backup.templates) ||
@@ -93,7 +93,7 @@ async function parseUpload(request) {
   await readChunks(request.body, MAX_COMPRESSED, chunk => chunks.push(chunk));
   const gzip = new Blob(chunks);
   const backup = await decodeSnapshot(gzip.stream());
-  validateSnapshot(backup, request.headers.get('X-LaiYingDe-Exported-At'));
+  validateSnapshot(backup, request.headers.get('X-LaiYingDe-Exported-At') ?? request.headers.get('X-Gangji-Exported-At'));
   if (format.hasForeignIds(backup)) throw new SyncError('migration_required');
   return { backup, compressed: new Uint8Array(await gzip.arrayBuffer()) };
 }
